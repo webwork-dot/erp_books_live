@@ -1,62 +1,201 @@
-<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+<div class="stock-page">
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
 	<div>
-		<h6 class="mb-1">Stock Management</h6>
-		<p class="text-muted mb-0">Simple stock entry screen for uniforms/books with size-wise rows.</p>
+		<h6 class="mb-0">Stock Management</h6>
+		<small class="text-muted">Uniforms / books stock by size</small>
 	</div>
-	<div class="d-flex gap-2">
-		<button type="button" class="btn btn-outline-info btn-sm" id="openOutOfStockMsgBtn">Out of Stock Msg</button>
-		<a href="<?php echo base_url('products/stock_management/update'); ?>" class="btn btn-primary btn-sm">Update Stock</a>
-		<a href="<?php echo base_url('products/stock_management/import'); ?>" class="btn btn-outline-primary btn-sm">Import Stock</a>
-		<a href="<?php echo base_url('products/stock_management/export'); ?>" class="btn btn-outline-success btn-sm">Download Excel (CSV)</a>
+	<div class="d-flex gap-1 flex-wrap">
+		<button type="button" class="btn btn-outline-info btn-sm py-0 px-2" id="openOutOfStockMsgBtn">Out of Stock Msg</button>
+		<a href="<?php echo base_url('products/stock_management/ledger'); ?>" class="btn btn-outline-secondary btn-sm py-0 px-2">Stock Ledger</a>
+		<a href="<?php echo base_url('products/stock_management/update'); ?>" class="btn btn-primary btn-sm py-0 px-2">Adjust Stock</a>
+		<a href="<?php echo base_url('products/stock_management/import'); ?>" class="btn btn-outline-primary btn-sm py-0 px-2">Import</a>
+		<a href="<?php echo base_url('products/stock_management/export'); ?>" class="btn btn-outline-success btn-sm py-0 px-2">Export CSV</a>
 	</div>
 </div>
 <style>
+.stock-page .form-label {
+	font-size: 0.68rem;
+	font-weight: 600;
+	margin-bottom: 0.05rem;
+	line-height: 1.15;
+}
+.stock-page .card {
+	border: 1px solid #d8e0ea;
+	border-radius: 6px;
+}
+.stock-page .card-body {
+	padding: 0.55rem 0.7rem;
+}
+.stock-page .stock-filter-card {
+	border-radius: 6px;
+}
+.stock-page .stock-filter-card .card-body {
+	padding: 0.3rem 0.45rem;
+}
+.stock-page .form-control-sm,
+.stock-page .form-select-sm {
+	height: 30px;
+	min-height: 30px;
+	padding: 0.15rem 0.45rem;
+	font-size: 0.78rem;
+	line-height: 1.2;
+}
+.stock-page .card-header {
+	padding: 0.4rem 0.7rem;
+	font-size: 0.8rem;
+	background: #f8fafc;
+	border-bottom: 1px solid #e2e8f0;
+}
 .stock-table-wrap {
 	overflow-x: auto;
 	-webkit-overflow-scrolling: touch;
 }
 .stock-table-wrap .table {
-	min-width: 1280px;
+	min-width: 780px;
 	margin-bottom: 0;
+	border-collapse: collapse;
+}
+.stock-col-product .stock-product-meta {
+	display: block;
+	font-size: 0.65rem;
+	color: #64748b;
+	line-height: 1.25;
+	margin-top: 0.1rem;
+	white-space: normal;
 }
 .stock-table-wrap .table th,
 .stock-table-wrap .table td {
 	vertical-align: middle;
 	white-space: nowrap;
+	padding: 0.28rem 0.4rem !important;
+	font-size: 0.75rem;
+	border-color: #c5d0de !important;
+}
+.stock-table-wrap .table thead th {
+	background: var(--vendor-sidebar-bg, var(--vendor-primary, #1e293b)) !important;
+	color: #fff !important;
+	font-size: 0.68rem;
+	text-transform: uppercase;
+	letter-spacing: .03em;
+	font-weight: 650;
 }
 .stock-col-product {
-	min-width: 140px;
-	max-width: 180px;
+	min-width: 160px;
+	max-width: 240px;
+	white-space: normal !important;
+	line-height: 1.2;
 }
 .stock-col-school {
-	min-width: 150px;
-	max-width: 210px;
+	min-width: 120px;
+	max-width: 170px;
 	white-space: normal !important;
 	line-height: 1.2;
 }
 .stock-col-action {
-	min-width: 120px;
+	min-width: 150px;
 }
 .stock-col-action .d-flex {
 	flex-wrap: nowrap;
+	gap: 0.3rem;
+}
+.stock-col-action .btn {
+	padding: 0.15rem 0.5rem;
+	font-size: 0.7rem;
+	line-height: 1.25;
+	border-radius: 4px;
+	white-space: nowrap;
+}
+.stock-thumb {
+	width: 32px;
+	height: 32px;
+	object-fit: cover;
+	border-radius: 3px;
+	border: 1px solid #e2e8f0;
+	background: #f8fafc;
+	display: block;
+}
+.stock-oos-badge {
+	display: inline-block;
+	font-size: 0.65rem;
+	font-weight: 650;
+	padding: 0.12rem 0.35rem;
+	border-radius: 3px;
+	background: #fee2e2;
+	color: #b91c1c;
+	white-space: nowrap;
+}
+.stock-low-badge {
+	display: inline-block;
+	font-size: 0.62rem;
+	font-weight: 650;
+	padding: 0.1rem 0.3rem;
+	border-radius: 3px;
+	background: #fef3c7;
+	color: #92400e;
+	margin-left: 0.2rem;
+}
+.stock-page .stock-hint {
+	font-size: 0.68rem;
+	color: #64748b;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+.stock-page .stock-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 0.25rem 0.4rem;
+}
+.stock-page .stock-filters .sf-field {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.stock-page .stock-filters .sf-search { flex: 1 1 160px; max-width: 240px; }
+.stock-page .stock-filters .sf-school { flex: 1 1 130px; max-width: 180px; }
+.stock-page .stock-filters .sf-board { flex: 0 1 90px; max-width: 110px; }
+.stock-page .stock-filters .sf-low { flex: 0 0 68px; }
+.stock-page .stock-filters .sf-stock { flex: 0 1 100px; max-width: 120px; }
+.stock-page .stock-filters .sf-actions {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 0.3rem;
+	flex: 0 0 auto;
+	height: 30px;
+}
+.stock-page .stock-filters .sf-actions .btn {
+	height: 30px;
+	min-height: 30px;
+	padding: 0 0.6rem;
+	font-size: 0.75rem;
+	line-height: 1;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
 }
 </style>
 
+<?php
+	$has_uniform_feature = !empty($has_uniform_feature);
+	$stock_colspan = $has_uniform_feature ? 8 : 5;
+?>
 <?php if (!$tables_ready): ?>
-	<div class="alert alert-warning">
+	<div class="alert alert-warning py-2">
 		Stock tables are not available yet. Enable <code>stock_management</code> and sync vendor features first.
 	</div>
 <?php else: ?>
-	<div class="card mb-3">
+	<div class="card mb-2 stock-filter-card">
 		<div class="card-body">
 			<form method="get" action="<?php echo base_url('products/stock_management'); ?>">
-			<div class="row g-3 align-items-end">
-				<div class="col-md-3">
-					<label class="form-label mb-1">Search</label>
+			<div class="stock-filters">
+				<div class="sf-field sf-search">
+					<label class="form-label">Search</label>
 					<input type="text" name="q" value="<?php echo htmlspecialchars((string)$search_q); ?>" class="form-control form-control-sm" placeholder="Product, size, type, id">
 				</div>
-				<div class="col-md-2">
-					<label class="form-label mb-1">School</label>
+				<div class="sf-field sf-school">
+					<label class="form-label">School</label>
 					<select name="school_id" class="form-select form-select-sm">
 						<option value="">All Schools</option>
 						<?php foreach ($schools as $s): ?>
@@ -66,10 +205,10 @@
 						<?php endforeach; ?>
 					</select>
 				</div>
-				<div class="col-md-2">
-					<label class="form-label mb-1">Board</label>
+				<div class="sf-field sf-board">
+					<label class="form-label">Board</label>
 					<select name="board_id" class="form-select form-select-sm">
-						<option value="">All Boards</option>
+						<option value="">All</option>
 						<?php foreach ($boards as $b): ?>
 							<option value="<?php echo (int)$b['id']; ?>" <?php echo ((int)$filter_board_id === (int)$b['id']) ? 'selected' : ''; ?>>
 								<?php echo htmlspecialchars((string)$b['board_name']); ?>
@@ -77,84 +216,105 @@
 						<?php endforeach; ?>
 					</select>
 				</div>
-				<div class="col-md-2">
-					<label class="form-label mb-1">Low Stock Alert Threshold</label>
-					<input type="number" min="0" name="low_stock" value="<?php echo (int)$low_stock_threshold; ?>" class="form-control form-control-sm">
-				</div>
-				<div class="col-md-2">
-					<label class="form-label mb-1">Stock Filter</label>
+				<div class="sf-field sf-stock">
+					<label class="form-label">Stock Filter</label>
 					<select name="stock_filter" class="form-select form-select-sm">
 						<option value="ALL" <?php echo ((string)$stock_filter === 'ALL') ? 'selected' : ''; ?>>All</option>
 						<option value="IN" <?php echo ((string)$stock_filter === 'IN') ? 'selected' : ''; ?>>In Stock</option>
 						<option value="OUT" <?php echo ((string)$stock_filter === 'OUT') ? 'selected' : ''; ?>>Out of Stock</option>
 					</select>
 				</div>
-				<div class="col-md-3 d-flex gap-2">
+				<div class="sf-actions">
 					<button type="submit" class="btn btn-sm btn-primary">Apply</button>
 					<a href="<?php echo base_url('products/stock_management'); ?>" class="btn btn-sm btn-outline-secondary">Reset</a>
-					<small class="text-muted align-self-center">Rows with quantity <= <?php echo (int)$low_stock_threshold; ?> are highlighted as low stock.</small>
 				</div>
 			</div>
 			</form>
 		</div>
 	</div>
 
-		<div class="card">
-			<div class="card-header d-flex justify-content-between align-items-center">
-				<strong>Stock List</strong>
-			</div>
+		<div class="card mb-2">
 			<div class="card-body p-0">
 				<div class="stock-table-wrap">
 					<table class="table table-sm table-bordered mb-0">
 						<thead>
 							<tr>
-								<th style="min-width: 70px;">Image</th>
-								<th class="stock-col-product">Product Name</th>
-								<th style="min-width: 140px;">Uniform Type</th>
-								<th style="min-width: 110px;">Size</th>
-								<th style="min-width: 90px;">Gender</th>
-								<th class="stock-col-school">School</th>
-								<th style="min-width: 110px;">Board</th>
-								<th style="min-width: 120px;">Grade</th>
-								<th style="min-width: 140px;">Total Qty</th>
-								<th style="min-width: 170px;">Last Update</th>
-								<th style="min-width: 160px;">Action</th>
+								<th style="min-width: 48px;">Img</th>
+								<th class="stock-col-product">Product</th>
+								<?php if ($has_uniform_feature): ?>
+									<th style="min-width: 70px;">Size</th>
+									<th style="min-width: 70px;">Gender</th>
+									<th class="stock-col-school">School</th>
+								<?php endif; ?>
+								<th style="min-width: 110px;">Total Qty</th>
+								<th style="min-width: 130px;">Last Update</th>
+								<th style="min-width: 140px;">Action</th>
 							</tr>
 						</thead>
 						<tbody>
 							<?php if (!empty($stock_rows)): ?>
+								<?php
+									$placeholder_img = base_url('assets/template/img/placeholder-image.png');
+								?>
 								<?php foreach ($stock_rows as $i => $row): ?>
-									<?php $is_low = ((float)$row['qty_available'] <= (float)$low_stock_threshold); ?>
-									<tr class="<?php echo $is_low ? 'table-warning' : ''; ?>">
+									<?php
+										$qty_val = (float)$row['qty_available'];
+										$is_out = ($qty_val <= 0);
+										$is_low = (!$is_out && $qty_val <= (float)$low_stock_threshold);
+										$img_url = $placeholder_img;
+										if (!empty($row['image_path'])) {
+											$img_path = trim((string)$row['image_path']);
+											$img_url = (strpos($img_path, 'http://') === 0 || strpos($img_path, 'https://') === 0)
+												? $img_path
+												: (rtrim(get_vendor_domain_url(), '/') . '/' . ltrim($img_path, '/'));
+										}
+										$meta_parts = array();
+										$type_name = trim((string)$row['uniform_type_name']);
+										$board_name = trim((string)$row['board_name']);
+										$grade_name = trim((string)$row['grade_name']);
+										if ($type_name !== '' && $type_name !== '-') { $meta_parts[] = $type_name; }
+										if ($board_name !== '' && $board_name !== '-') { $meta_parts[] = $board_name; }
+										if ($grade_name !== '' && $grade_name !== '-') { $meta_parts[] = $grade_name; }
+									?>
+									<tr>
 										<td>
-											<?php if (!empty($row['image_path'])): ?>
-												<?php
-													$img_path = trim((string)$row['image_path']);
-													$img_url = (strpos($img_path, 'http://') === 0 || strpos($img_path, 'https://') === 0) ? $img_path : (rtrim(get_vendor_domain_url(), '/') . '/' . ltrim($img_path, '/'));
-												?>
-												<img src="<?php echo htmlspecialchars($img_url); ?>" alt="Item" style="width:40px;height:40px;object-fit:cover;border-radius:4px;">
+											<img
+												src="<?php echo htmlspecialchars($img_url); ?>"
+												alt="<?php echo htmlspecialchars((string)$row['product_name']); ?>"
+												class="stock-thumb"
+												onerror="this.onerror=null;this.src='<?php echo htmlspecialchars($placeholder_img); ?>';">
+										</td>
+										<td class="stock-col-product">
+											<?php echo htmlspecialchars((string)$row['product_name']); ?>
+											<?php if (!empty($meta_parts)): ?>
+												<span class="stock-product-meta"><?php echo htmlspecialchars(implode(' · ', $meta_parts)); ?></span>
+											<?php endif; ?>
+										</td>
+										<?php if ($has_uniform_feature): ?>
+											<td><?php echo htmlspecialchars((string)$row['variation_key']); ?></td>
+											<td><?php echo htmlspecialchars((string)$row['gender']); ?></td>
+											<td class="stock-col-school">
+												<?php echo htmlspecialchars((string)$row['school_name']); ?>
+												<?php if (!empty($row['branch_name'])): ?>
+													<div><small class="text-muted"><?php echo htmlspecialchars((string)$row['branch_name']); ?></small></div>
+												<?php endif; ?>
+											</td>
+										<?php endif; ?>
+										<td>
+											<?php if ($is_out): ?>
+												<span class="stock-oos-badge">Out of Stock</span>
 											<?php else: ?>
-												<span class="text-muted">-</span>
+												<strong><?php echo (int)round($qty_val); ?></strong>
+												<?php if ($is_low): ?>
+													<span class="stock-low-badge">Low</span>
+												<?php endif; ?>
 											<?php endif; ?>
 										</td>
-										<td class="stock-col-product"><?php echo htmlspecialchars((string)$row['product_name']); ?></td>
-										<td><?php echo htmlspecialchars((string)$row['uniform_type_name']); ?></td>
-										<td><?php echo htmlspecialchars((string)$row['variation_key']); ?></td>
-										<td><?php echo htmlspecialchars((string)$row['gender']); ?></td>
-										<td class="stock-col-school">
-											<?php echo htmlspecialchars((string)$row['school_name']); ?>
-											<?php if (!empty($row['branch_name'])): ?>
-												<div><small class="text-muted"><?php echo htmlspecialchars((string)$row['branch_name']); ?></small></div>
-											<?php endif; ?>
-										</td>
-										<td><?php echo htmlspecialchars((string)$row['board_name']); ?></td>
-										<td><?php echo htmlspecialchars((string)$row['grade_name']); ?></td>
-										<td><strong><?php echo (int)round((float)$row['qty_available']); ?></strong></td>
 										<td>
 											<?php if (!empty($row['last_stock_update'])): ?>
-												<?php echo date('d-m-Y h:i:s A', strtotime($row['last_stock_update'])); ?>
+												<?php echo date('d-m-Y h:i A', strtotime($row['last_stock_update'])); ?>
 											<?php else: ?>
-												<span class="text-muted">Never</span>
+												<span class="text-muted">-</span>
 											<?php endif; ?>
 										</td>
 										<td>
@@ -175,31 +335,28 @@
 														'current_qty' => (int)round((float)$row['qty_available'])
 													));
 												?>
-												<a href="<?php echo base_url('products/stock_management/update?' . $stock_update_qs); ?>" class="btn btn-sm btn-outline-primary">
-													Stock
+												<a href="<?php echo base_url('products/stock_management/update?' . $stock_update_qs); ?>" class="btn btn-sm btn-primary">
+													Adjust Stock
 												</a>
-												<button
-													type="button"
-													class="btn btn-sm btn-outline-secondary history-btn"
-													data-item-type="<?php echo htmlspecialchars((string)$row['item_type']); ?>"
-													data-item-ref-id="<?php echo (int)$row['item_ref_id']; ?>"
-													data-variation-key="<?php echo htmlspecialchars((string)$row['variation_key']); ?>"
-													data-product-name="<?php echo htmlspecialchars((string)$row['product_name']); ?>"
-													data-uniform-type="<?php echo htmlspecialchars((string)$row['uniform_type_name']); ?>"
-													data-gender="<?php echo htmlspecialchars((string)$row['gender']); ?>"
-													data-school="<?php echo htmlspecialchars((string)$row['school_name']); ?>"
-													data-branch="<?php echo htmlspecialchars((string)$row['branch_name']); ?>"
-													data-board="<?php echo htmlspecialchars((string)$row['board_name']); ?>"
-													data-grade="<?php echo htmlspecialchars((string)$row['grade_name']); ?>">
+												<?php
+													$stock_history_qs = http_build_query(array(
+														'item_type' => (string)$row['item_type'],
+														'item_ref_id' => (int)$row['item_ref_id'],
+														'variation_key' => (string)$row['variation_key'],
+														'school_id' => isset($row['school_id']) ? (int)$row['school_id'] : 0,
+														'branch_id' => isset($row['branch_id']) ? (int)$row['branch_id'] : 0
+													));
+												?>
+												<a href="<?php echo base_url('products/stock_management/history?' . $stock_history_qs); ?>" class="btn btn-sm btn-outline-secondary">
 													History
-												</button>
+												</a>
 											</div>
 										</td>
 									</tr>
 								<?php endforeach; ?>
 							<?php else: ?>
 								<tr>
-									<td colspan="12" class="text-center text-muted py-3">No product rows found for stock management.</td>
+									<td colspan="<?php echo (int)$stock_colspan; ?>" class="text-center text-muted py-3">No product rows found for stock management.</td>
 								</tr>
 							<?php endif; ?>
 						</tbody>
@@ -209,7 +366,7 @@
 		</div>
 
 	<?php if (!empty($total_pages) && $total_pages > 1): ?>
-	<div class="d-flex justify-content-end mt-3">
+	<div class="d-flex justify-content-end mt-2 mb-1">
 		<nav>
 			<ul class="pagination pagination-sm mb-0">
 				<?php
@@ -264,6 +421,7 @@
 	<?php endif; ?>
 
 <?php endif; ?>
+</div>
 <!-- Out of Stock Message Modal -->
 <div class="modal fade" id="outOfStockMsgModal" tabindex="-1" aria-labelledby="outOfStockMsgModalLabel" aria-hidden="true">
 	<div class="modal-dialog modal-dialog-centered">
@@ -292,202 +450,8 @@
 	</div>
 </div>
 
-<div class="modal fade" id="stockHistoryModal" tabindex="-1" aria-hidden="true">
-	<div class="modal-dialog modal-xl modal-dialog-scrollable">
-		<div class="modal-content">
-			<div class="modal-header">
-				<h5 class="modal-title">Stock History</h5>
-				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-			</div>
-			<div class="modal-body">
-				<div class="mb-2">
-					<strong id="historyProductTitle"></strong>
-					<div class="small text-muted">Opening: <span id="historyOpeningQty">0</span> | Current: <span id="historyCurrentQty">0</span></div>
-				</div>
-				<div class="row g-2 mb-2 align-items-end">
-					<div class="col-md-3">
-						<label class="form-label mb-1">Filter</label>
-						<select class="form-select form-select-sm" id="historyDirection">
-							<option value="ALL">All</option>
-							<option value="IN">Stock In</option>
-							<option value="OUT">Stock Out</option>
-						</select>
-					</div>
-				</div>
-				<div class="table-responsive mb-2">
-					<table class="table table-sm table-bordered mb-0">
-						<tbody>
-							<tr>
-								<th style="width: 140px;">Product Name</th><td id="historyMetaProduct">-</td>
-								<th style="width: 140px;">Uniform Type</th><td id="historyMetaUniformType">-</td>
-							</tr>
-							<tr>
-								<th>Size</th><td id="historyMetaSize">-</td>
-								<th>Gender</th><td id="historyMetaGender">-</td>
-							</tr>
-							<tr>
-								<th>School</th><td id="historyMetaSchool">-</td>
-								<th>Board</th><td id="historyMetaBoard">-</td>
-							</tr>
-							<tr>
-								<th>Grade</th><td id="historyMetaGrade">-</td>
-								<th></th><td></td>
-							</tr>
-						</tbody>
-					</table>
-				</div>
-				<div class="table-responsive">
-					<table class="table table-sm table-bordered mb-0">
-						<thead>
-							<tr>
-								<th>Date</th>
-								<th>IN/OUT</th>
-								<th>Source</th>
-								<th>Qty</th>
-								<th>Before</th>
-								<th>After</th>
-								<th>Remarks</th>
-							</tr>
-						</thead>
-						<tbody id="historyTableBody">
-							<tr><td colspan="7" class="text-center text-muted">Loading...</td></tr>
-						</tbody>
-					</table>
-				</div>
-				<div class="d-flex justify-content-end mt-2">
-					<nav>
-						<ul class="pagination pagination-sm mb-0" id="historyPagination"></ul>
-					</nav>
-				</div>
-			</div>
-		</div>
-	</div>
-</div>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-	var historyModalEl = document.getElementById('stockHistoryModal');
-	var historyModal = historyModalEl ? new bootstrap.Modal(historyModalEl) : null;
-	var historyItemContext = null;
-
-	function loadItemHistory(page) {
-		if (!historyItemContext) return;
-		var itemType = historyItemContext.itemType;
-		var itemRefId = historyItemContext.itemRefId;
-		var variationKey = historyItemContext.variationKey;
-		var productName = historyItemContext.productName;
-		var uniformType = historyItemContext.uniformType;
-		var gender = historyItemContext.gender;
-		var school = historyItemContext.school;
-		var branch = historyItemContext.branch;
-		var board = historyItemContext.board;
-		var grade = historyItemContext.grade;
-
-		document.getElementById('historyProductTitle').textContent = productName + ' (' + variationKey + ')';
-		document.getElementById('historyMetaProduct').textContent = productName || '-';
-		document.getElementById('historyMetaUniformType').textContent = uniformType || '-';
-		document.getElementById('historyMetaSize').textContent = variationKey || '-';
-		document.getElementById('historyMetaGender').textContent = gender || '-';
-		document.getElementById('historyMetaSchool').textContent = school ? (branch ? (school + ' (' + branch + ')') : school) : '-';
-		document.getElementById('historyMetaBoard').textContent = board || '-';
-		document.getElementById('historyMetaGrade').textContent = grade || '-';
-		document.getElementById('historyOpeningQty').textContent = '0';
-		document.getElementById('historyCurrentQty').textContent = '0';
-		document.getElementById('historyTableBody').innerHTML = '<tr><td colspan="7" class="text-center text-muted">Loading...</td></tr>';
-		document.getElementById('historyPagination').innerHTML = '';
-
-		var url = '<?php echo base_url('products/stock_management/item_history'); ?>' +
-			'?item_type=' + encodeURIComponent(itemType) +
-			'&item_ref_id=' + encodeURIComponent(itemRefId) +
-			'&variation_key=' + encodeURIComponent(variationKey) +
-			'&direction=' + encodeURIComponent((document.getElementById('historyDirection') || {}).value || 'ALL') +
-			'&page=' + encodeURIComponent(page || 1);
-
-		fetch(url)
-			.then(function(r) { return r.json(); })
-			.then(function(data) {
-				if (!data || data.status !== 'success') {
-					document.getElementById('historyTableBody').innerHTML = '<tr><td colspan="7" class="text-center text-danger">Failed to load history</td></tr>';
-					return;
-				}
-				document.getElementById('historyOpeningQty').textContent = Math.round(Number(data.opening_qty || 0));
-				document.getElementById('historyCurrentQty').textContent = Math.round(Number(data.current_qty || 0));
-				if (!data.history || data.history.length === 0) {
-					document.getElementById('historyTableBody').innerHTML = '<tr><td colspan="7" class="text-center text-muted">No history found for this item</td></tr>';
-				} else {
-					var html = '';
-					data.history.forEach(function(row) {
-						html += '<tr>' +
-							'<td>' + (row.created_at || '-') + '</td>' +
-							'<td><span class="badge ' + (row.direction === 'IN' ? 'bg-success' : 'bg-danger') + '">' + row.direction + '</span></td>' +
-							'<td>' + (row.source || '-') + '</td>' +
-							'<td>' + Math.round(Number(row.qty_delta || 0)) + '</td>' +
-							'<td>' + Math.round(Number(row.qty_before || 0)) + '</td>' +
-							'<td>' + Math.round(Number(row.qty_after || 0)) + '</td>' +
-							'<td>' + (row.remarks || '-') + '</td>' +
-							'</tr>';
-					});
-					document.getElementById('historyTableBody').innerHTML = html;
-				}
-
-				var pWrap = document.getElementById('historyPagination');
-				var cp = Number(data.current_page || 1);
-				var tp = Number(data.total_pages || 1);
-				var pHtml = '';
-				if (tp > 1) {
-					if (cp > 1) {
-						pHtml += '<li class="page-item"><a class="page-link history-page-link" href="#" data-page="' + (cp - 1) + '">Prev</a></li>';
-					}
-					var start = Math.max(1, cp - 2);
-					var end = Math.min(tp, cp + 2);
-					for (var p = start; p <= end; p++) {
-						pHtml += '<li class="page-item ' + (p === cp ? 'active' : '') + '"><a class="page-link history-page-link" href="#" data-page="' + p + '">' + p + '</a></li>';
-					}
-					if (cp < tp) {
-						pHtml += '<li class="page-item"><a class="page-link history-page-link" href="#" data-page="' + (cp + 1) + '">Next</a></li>';
-					}
-				}
-				pWrap.innerHTML = pHtml;
-				document.querySelectorAll('.history-page-link').forEach(function(link) {
-					link.addEventListener('click', function(e) {
-						e.preventDefault();
-						var targetPage = Number(link.getAttribute('data-page') || 1);
-						loadItemHistory(targetPage);
-					});
-				});
-			})
-			.catch(function() {
-				document.getElementById('historyTableBody').innerHTML = '<tr><td colspan="7" class="text-center text-danger">Failed to load history</td></tr>';
-			});
-	}
-
-	document.querySelectorAll('.history-btn').forEach(function(btn) {
-		btn.addEventListener('click', function() {
-			if (!historyModal) return;
-			historyItemContext = {
-				itemType: btn.getAttribute('data-item-type') || '',
-				itemRefId: btn.getAttribute('data-item-ref-id') || '',
-				variationKey: btn.getAttribute('data-variation-key') || 'default',
-				productName: btn.getAttribute('data-product-name') || '',
-				uniformType: btn.getAttribute('data-uniform-type') || '',
-				gender: btn.getAttribute('data-gender') || '',
-				school: btn.getAttribute('data-school') || '',
-				branch: btn.getAttribute('data-branch') || '',
-				board: btn.getAttribute('data-board') || '',
-				grade: btn.getAttribute('data-grade') || ''
-			};
-			var dirSel = document.getElementById('historyDirection');
-			if (dirSel) dirSel.value = 'ALL';
-			loadItemHistory(1);
-			historyModal.show();
-		});
-	});
-
-	var historyDirectionEl = document.getElementById('historyDirection');
-	if (historyDirectionEl) {
-		historyDirectionEl.addEventListener('change', function() {
-			loadItemHistory(1);
-		});
-	}
 	var outOfStockMsgModalEl = document.getElementById('outOfStockMsgModal');
 	var outOfStockMsgModal = outOfStockMsgModalEl ? new bootstrap.Modal(outOfStockMsgModalEl) : null;
 	var outOfStockTextarea = document.getElementById('out_of_stock_msg');

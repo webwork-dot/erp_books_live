@@ -141,6 +141,11 @@ class Products extends Vendor_base
 		$data['has_textbook_feature'] = (bool)$this->checkFeatureAccess('textbook');
 		$data['has_notebook_feature'] = (bool)$this->checkFeatureAccess('notebooks');
 		$data['has_stationery_feature'] = (bool)$this->checkFeatureAccess('stationery');
+		$data['has_uniform_feature'] = (bool)(
+			$this->checkFeatureAccess('uniforms')
+			|| $this->checkFeatureAccess('uniform')
+			|| $this->checkFeatureAccess('cloths')
+		);
 		$data['show_book_stock_filters'] = ($data['has_textbook_feature'] || $data['has_notebook_feature']);
 		$data['show_stationery_stock_filters'] = $data['has_stationery_feature'];
 
@@ -271,7 +276,7 @@ class Products extends Vendor_base
 			return;
 		}
 
-		$data['title'] = 'Update Stock - ' . $this->current_vendor['name'];
+		$data['title'] = 'Adjust Stock - ' . $this->current_vendor['name'];
 		$data['current_vendor'] = $this->current_vendor;
 		$data['vendor_domain'] = $this->getVendorDomainForUrl();
 		$data['schools'] = $this->db->table_exists('erp_schools') ? $this->db->select('id,school_name')->from('erp_schools')->where('vendor_id', (int)$this->current_vendor['id'])->order_by('school_name','ASC')->get()->result_array() : array();
@@ -280,6 +285,11 @@ class Products extends Vendor_base
 		$data['has_textbook_feature'] = (bool)$this->checkFeatureAccess('textbook');
 		$data['has_notebook_feature'] = (bool)$this->checkFeatureAccess('notebooks');
 		$data['has_stationery_feature'] = (bool)$this->checkFeatureAccess('stationery');
+		$data['has_uniform_feature'] = (bool)(
+			$this->checkFeatureAccess('uniforms')
+			|| $this->checkFeatureAccess('uniform')
+			|| $this->checkFeatureAccess('cloths')
+		);
 		$data['show_book_stock_filters'] = ($data['has_textbook_feature'] || $data['has_notebook_feature']);
 		$data['show_stationery_stock_filters'] = $data['has_stationery_feature'];
 
@@ -337,7 +347,7 @@ class Products extends Vendor_base
 			array('label' => 'Dashboard', 'url' => base_url($this->config->item('base_url') . '/dashboard')),
 			array('label' => 'Products', 'url' => '#'),
 			array('label' => 'Stock Management', 'url' => base_url('products/stock_management')),
-			array('label' => 'Update Stock', 'active' => true)
+			array('label' => 'Adjust Stock', 'active' => true)
 		);
 
 		$data['content'] = $this->load->view('vendor/products/stock_management_update', $data, TRUE);
@@ -764,6 +774,781 @@ class Products extends Vendor_base
 		));
 	}
 
+	/**
+	 * Stock History page (ledger + last sale/purchase + performance)
+	 */
+	public function stock_management_history()
+	{
+		if (!$this->checkFeatureAccess('stock_management')) {
+			$this->session->set_flashdata('error', 'Stock Management feature is not enabled for this vendor.');
+			redirect('dashboard');
+			return;
+		}
+
+		$item_type = trim((string)$this->input->get('item_type', TRUE));
+		$item_ref_id = (int)$this->input->get('item_ref_id', TRUE);
+		$variation_key = trim((string)$this->input->get('variation_key', TRUE));
+		$school_id = (int)$this->input->get('school_id', TRUE);
+		$branch_id = (int)$this->input->get('branch_id', TRUE);
+		$direction = strtoupper(trim((string)$this->input->get('direction', TRUE)));
+		$ref_type = strtolower(trim((string)$this->input->get('ref_type', TRUE)));
+		$date_from = trim((string)$this->input->get('date_from', TRUE));
+		$date_to = trim((string)$this->input->get('date_to', TRUE));
+		$page = (int)$this->input->get('page', TRUE);
+		if ($page < 1) {
+			$page = 1;
+		}
+		$per_page = 25;
+		if ($variation_key === '') {
+			$variation_key = 'default';
+		}
+		if (!in_array($direction, array('IN', 'OUT'), TRUE)) {
+			$direction = 'ALL';
+		}
+		if ($item_type === '' || $item_ref_id <= 0) {
+			$this->session->set_flashdata('error', 'Invalid stock item.');
+			redirect('products/stock_management');
+			return;
+		}
+
+		$location_id = $this->getMainAdminStockLocationId();
+		$item = $this->resolveStockHistoryItem($item_type, $item_ref_id, $variation_key, $school_id, $branch_id, $location_id);
+		if (empty($item)) {
+			$this->session->set_flashdata('error', 'Stock item not found.');
+			redirect('products/stock_management');
+			return;
+		}
+
+		$baseQ = function () use ($location_id, $item_type, $item_ref_id, $variation_key, $direction, $ref_type, $date_from, $date_to) {
+			$q = $this->db
+				->from('inventory_stock_movements')
+				->where('location_id', (int)$location_id)
+				->where('item_type', $item_type)
+				->where('item_ref_id', $item_ref_id)
+				->where('variation_key', $variation_key);
+			if ($direction === 'IN') {
+				$q->where('qty_delta >=', 0);
+			} elseif ($direction === 'OUT') {
+				$q->where('qty_delta <', 0);
+			}
+			if ($ref_type !== '' && $ref_type !== 'all') {
+				$q->like('movement_type', $ref_type);
+			}
+			if ($date_from !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_from)) {
+				$q->where('created_at >=', $date_from . ' 00:00:00');
+			}
+			if ($date_to !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_to)) {
+				$q->where('created_at <=', $date_to . ' 23:59:59');
+			}
+			return $q;
+		};
+
+		$total_rows = (int)$baseQ()->count_all_results();
+		$total_pages = max(1, (int)ceil($total_rows / $per_page));
+		if ($page > $total_pages) {
+			$page = $total_pages;
+		}
+		$offset = ($page - 1) * $per_page;
+
+		$rows = $baseQ()
+			->select('id,movement_type,external_ref,order_id,qty_delta,qty_before,qty_after,actor_type,actor_id,remarks,created_at')
+			->order_by('created_at', 'DESC')
+			->order_by('id', 'DESC')
+			->limit($per_page, $offset)
+			->get()
+			->result_array();
+
+		$totals_row = $this->db
+			->select('SUM(CASE WHEN qty_delta > 0 THEN qty_delta ELSE 0 END) AS total_in, SUM(CASE WHEN qty_delta < 0 THEN ABS(qty_delta) ELSE 0 END) AS total_out', FALSE)
+			->from('inventory_stock_movements')
+			->where('location_id', (int)$location_id)
+			->where('item_type', $item_type)
+			->where('item_ref_id', $item_ref_id)
+			->where('variation_key', $variation_key)
+			->get()
+			->row_array();
+
+		$pr_nos = array();
+		$po_nos = array();
+		foreach ($rows as $r) {
+			$parsed = $this->parseStockMovementReference((string)$r['external_ref'], (string)$r['remarks'], (int)$r['order_id']);
+			if (!empty($parsed['pr_no'])) {
+				$pr_nos[] = $parsed['pr_no'];
+			}
+			if (!empty($parsed['po_no'])) {
+				$po_nos[] = $parsed['po_no'];
+			}
+		}
+		$pr_id_map = array();
+		$po_id_map = array();
+		if (!empty($pr_nos) && $this->db->table_exists('erp_purchase_receipts')) {
+			$pr_rows = $this->db
+				->select('id,pr_no')
+				->from('erp_purchase_receipts')
+				->where('vendor_id', (int)$this->current_vendor['id'])
+				->where_in('pr_no', array_values(array_unique($pr_nos)))
+				->get()
+				->result_array();
+			foreach ($pr_rows as $pr) {
+				$pr_id_map[(string)$pr['pr_no']] = (int)$pr['id'];
+			}
+		}
+		if (!empty($po_nos) && $this->db->table_exists('erp_purchase_orders')) {
+			$po_rows = $this->db
+				->select('id,po_no')
+				->from('erp_purchase_orders')
+				->where('vendor_id', (int)$this->current_vendor['id'])
+				->where_in('po_no', array_values(array_unique($po_nos)))
+				->get()
+				->result_array();
+			foreach ($po_rows as $po) {
+				$po_id_map[(string)$po['po_no']] = (int)$po['id'];
+			}
+		}
+
+		$history = array();
+		$sr = $offset + 1;
+		foreach ($rows as $r) {
+			$delta = (float)$r['qty_delta'];
+			$mtype = (string)$r['movement_type'];
+			$ref = $this->parseStockMovementReference((string)$r['external_ref'], (string)$r['remarks'], (int)$r['order_id']);
+			$ref_url = '';
+			if (!empty($ref['pr_no']) && isset($pr_id_map[$ref['pr_no']])) {
+				$ref_url = base_url('purchase-in/receipts/view/' . (int)$pr_id_map[$ref['pr_no']]);
+			} elseif (!empty($ref['po_no']) && isset($po_id_map[$ref['po_no']])) {
+				$ref_url = base_url('purchase-in/orders/view/' . (int)$po_id_map[$ref['po_no']]);
+			} elseif (!empty($ref['order_unique_id'])) {
+				$ref_url = base_url('orders/view/' . rawurlencode($ref['order_unique_id']));
+			} elseif (!empty($ref['order_id'])) {
+				$ref_url = base_url('orders/view/' . (int)$ref['order_id']);
+			}
+			$actor_type = strtolower(trim((string)$r['actor_type']));
+			$actor_label = '-';
+			if ($actor_type === 'vendor_admin' || $actor_type === 'admin') {
+				$actor_label = 'Admin';
+			} elseif ($actor_type === 'pos_agent') {
+				$actor_label = 'POS';
+			} elseif ($actor_type !== '') {
+				$actor_label = ucwords(str_replace('_', ' ', $actor_type));
+			}
+			$history[] = array(
+				'sr' => $sr++,
+				'created_at' => !empty($r['created_at']) ? date('d M Y, h:i A', strtotime($r['created_at'])) : '-',
+				'direction' => $delta >= 0 ? 'IN' : 'OUT',
+				'qty' => abs($delta),
+				'qty_before' => isset($r['qty_before']) ? (float)$r['qty_before'] : 0.0,
+				'qty_after' => isset($r['qty_after']) ? (float)$r['qty_after'] : 0.0,
+				'source' => $this->resolveMovementSource($mtype),
+				'movement_type' => $mtype,
+				'reference' => $ref['label'],
+				'reference_url' => $ref_url,
+				'remarks' => (string)$r['remarks'],
+				'actor' => $actor_label,
+				'order_id' => (int)$r['order_id']
+			);
+		}
+
+		$metrics = $this->buildStockHistoryMetrics($item_type, $item_ref_id, $item);
+
+		$data['title'] = 'Stock History - ' . $this->current_vendor['name'];
+		$data['current_vendor'] = $this->current_vendor;
+		$data['vendor_domain'] = $this->getVendorDomainForUrl();
+		$data['item'] = $item;
+		$data['history'] = $history;
+		$data['opening_qty'] = $item['opening_qty'];
+		$data['current_qty'] = $item['current_qty'];
+		$data['total_in'] = !empty($totals_row['total_in']) ? (float)$totals_row['total_in'] : 0.0;
+		$data['total_out'] = !empty($totals_row['total_out']) ? (float)$totals_row['total_out'] : 0.0;
+		$data['last_purchase'] = $metrics['last_purchase'];
+		$data['last_sale'] = $metrics['last_sale'];
+		$data['performance'] = $metrics['performance'];
+		$data['filters'] = array(
+			'item_type' => $item_type,
+			'item_ref_id' => $item_ref_id,
+			'variation_key' => $variation_key,
+			'school_id' => $school_id,
+			'branch_id' => $branch_id,
+			'direction' => $direction,
+			'ref_type' => $ref_type !== '' ? $ref_type : 'all',
+			'date_from' => $date_from,
+			'date_to' => $date_to,
+			'page' => $page
+		);
+		$data['current_page'] = $page;
+		$data['total_pages'] = $total_pages;
+		$data['total_rows'] = $total_rows;
+		$data['has_uniform_feature'] = (bool)(
+			$this->checkFeatureAccess('uniforms')
+			|| $this->checkFeatureAccess('uniform')
+			|| $this->checkFeatureAccess('cloths')
+		);
+		$data['breadcrumb'] = array(
+			array('label' => 'Dashboard', 'url' => base_url($this->config->item('base_url') . '/dashboard')),
+			array('label' => 'Products', 'url' => '#'),
+			array('label' => 'Stock Management', 'url' => base_url('products/stock_management')),
+			array('label' => 'Stock History', 'active' => true)
+		);
+		$data['content'] = $this->load->view('vendor/products/stock_management_history', $data, TRUE);
+		$this->load->view('vendor/layouts/index_template', $data);
+	}
+
+	/**
+	 * Stock Ledger — accordion product list with opening/closing + period history
+	 */
+	public function stock_management_ledger()
+	{
+		if (!$this->checkFeatureAccess('stock_management')) {
+			$this->session->set_flashdata('error', 'Stock Management feature is not enabled for this vendor.');
+			redirect('dashboard');
+			return;
+		}
+		if (!$this->db->table_exists('inventory_stock_snapshot') || !$this->db->table_exists('inventory_stock_movements')) {
+			$this->session->set_flashdata('error', 'Stock tables are not ready.');
+			redirect('products/stock_management');
+			return;
+		}
+
+		$search_q = trim((string)$this->input->get('q', TRUE));
+		$date_from = trim((string)$this->input->get('date_from', TRUE));
+		$date_to = trim((string)$this->input->get('date_to', TRUE));
+		if ($date_from !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_from)) {
+			$date_from = '';
+		}
+		if ($date_to !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_to)) {
+			$date_to = '';
+		}
+		$dates_applied = ($date_from !== '' || $date_to !== '');
+		$page = (int)$this->input->get('page', TRUE);
+		if ($page < 1) {
+			$page = 1;
+		}
+		$per_page = 40;
+
+		$location_id = $this->getMainAdminStockLocationId();
+		$catalog = $this->buildStockCatalogRows($location_id);
+		$filtered = array();
+		foreach ($catalog as $row) {
+			if ($search_q !== '') {
+				$hay = strtolower(
+					(string)$row['product_name'] . ' ' .
+					(string)$row['uniform_type_name'] . ' ' .
+					(string)$row['variation_key'] . ' ' .
+					(string)$row['school_name'] . ' ' .
+					(string)$row['board_name'] . ' ' .
+					(string)$row['grade_name'] . ' ' .
+					(string)$row['item_ref_id']
+				);
+				$terms = array_filter(explode(' ', strtolower($search_q)));
+				$ok = true;
+				foreach ($terms as $t) {
+					if (strpos($hay, $t) === FALSE) {
+						$ok = false;
+						break;
+					}
+				}
+				if (!$ok) {
+					continue;
+				}
+			}
+			$filtered[] = $row;
+		}
+
+		$total_rows = count($filtered);
+		$total_pages = max(1, (int)ceil($total_rows / $per_page));
+		if ($page > $total_pages) {
+			$page = $total_pages;
+		}
+		$slice = array_slice($filtered, ($page - 1) * $per_page, $per_page);
+
+		$ledger_items = array();
+		foreach ($slice as $row) {
+			$bal = $this->computeStockPeriodBalance(
+				$location_id,
+				(string)$row['item_type'],
+				(int)$row['item_ref_id'],
+				(string)$row['variation_key'],
+				isset($row['school_id']) ? (int)$row['school_id'] : 0,
+				isset($row['branch_id']) ? (int)$row['branch_id'] : 0,
+				$date_from,
+				$date_to,
+				(float)$row['qty_available']
+			);
+			$meta = array();
+			$type_name = trim((string)$row['uniform_type_name']);
+			$board_name = trim((string)$row['board_name']);
+			$grade_name = trim((string)$row['grade_name']);
+			if ($type_name !== '' && $type_name !== '-') {
+				$meta[] = $type_name;
+			}
+			if ($board_name !== '' && $board_name !== '-') {
+				$meta[] = $board_name;
+			}
+			if ($grade_name !== '' && $grade_name !== '-') {
+				$meta[] = $grade_name;
+			}
+			if (!empty($row['variation_key']) && $row['variation_key'] !== 'default') {
+				$meta[] = 'Size ' . $row['variation_key'];
+			}
+			$ledger_items[] = array(
+				'item_type' => (string)$row['item_type'],
+				'item_ref_id' => (int)$row['item_ref_id'],
+				'variation_key' => (string)$row['variation_key'],
+				'school_id' => isset($row['school_id']) ? (int)$row['school_id'] : 0,
+				'branch_id' => isset($row['branch_id']) ? (int)$row['branch_id'] : 0,
+				'product_name' => (string)$row['product_name'],
+				'meta' => implode(' · ', $meta),
+				'opening_qty' => $bal['opening_qty'],
+				'closing_qty' => $bal['closing_qty'],
+				'total_in' => $bal['total_in'],
+				'total_out' => $bal['total_out'],
+				'movement_count' => $bal['movement_count']
+			);
+		}
+
+		$data['title'] = 'Stock Ledger - ' . $this->current_vendor['name'];
+		$data['current_vendor'] = $this->current_vendor;
+		$data['vendor_domain'] = $this->getVendorDomainForUrl();
+		$data['ledger_items'] = $ledger_items;
+		$data['search_q'] = $search_q;
+		$data['date_from'] = $date_from;
+		$data['date_to'] = $date_to;
+		$data['dates_applied'] = $dates_applied;
+		$data['current_page'] = $page;
+		$data['total_pages'] = $total_pages;
+		$data['total_rows'] = $total_rows;
+		$data['breadcrumb'] = array(
+			array('label' => 'Dashboard', 'url' => base_url($this->config->item('base_url') . '/dashboard')),
+			array('label' => 'Products', 'url' => '#'),
+			array('label' => 'Stock Management', 'url' => base_url('products/stock_management')),
+			array('label' => 'Stock Ledger', 'active' => true)
+		);
+		$data['content'] = $this->load->view('vendor/products/stock_management_ledger', $data, TRUE);
+		$this->load->view('vendor/layouts/index_template', $data);
+	}
+
+	/**
+	 * AJAX: period history for one ledger accordion item
+	 */
+	public function stock_management_ledger_item()
+	{
+		if (!$this->checkFeatureAccess('stock_management')) {
+			echo json_encode(array('status' => 'error', 'message' => 'Forbidden'));
+			return;
+		}
+		$item_type = trim((string)$this->input->get('item_type', TRUE));
+		$item_ref_id = (int)$this->input->get('item_ref_id', TRUE);
+		$variation_key = trim((string)$this->input->get('variation_key', TRUE));
+		$school_id = (int)$this->input->get('school_id', TRUE);
+		$branch_id = (int)$this->input->get('branch_id', TRUE);
+		$date_from = trim((string)$this->input->get('date_from', TRUE));
+		$date_to = trim((string)$this->input->get('date_to', TRUE));
+		if ($variation_key === '') {
+			$variation_key = 'default';
+		}
+		if ($date_from !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_from)) {
+			$date_from = '';
+		}
+		if ($date_to !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_to)) {
+			$date_to = '';
+		}
+		if ($item_type === '' || $item_ref_id <= 0) {
+			echo json_encode(array('status' => 'error', 'message' => 'Invalid item'));
+			return;
+		}
+
+		$location_id = $this->getMainAdminStockLocationId();
+		$bal = $this->computeStockPeriodBalance(
+			$location_id,
+			$item_type,
+			$item_ref_id,
+			$variation_key,
+			$school_id,
+			$branch_id,
+			$date_from,
+			$date_to,
+			null
+		);
+
+		$q = $this->db
+			->select('id,movement_type,external_ref,order_id,qty_delta,qty_before,qty_after,actor_type,remarks,created_at')
+			->from('inventory_stock_movements')
+			->where('location_id', (int)$location_id)
+			->where('item_type', $item_type)
+			->where('item_ref_id', $item_ref_id)
+			->where('variation_key', $variation_key);
+		if ($date_from !== '') {
+			$q->where('created_at >=', $date_from . ' 00:00:00');
+		}
+		if ($date_to !== '') {
+			$q->where('created_at <=', $date_to . ' 23:59:59');
+		}
+		$rows = $q->order_by('created_at', 'DESC')->order_by('id', 'DESC')->limit(500)->get()->result_array();
+
+		$pr_nos = array();
+		foreach ($rows as $r) {
+			$parsed = $this->parseStockMovementReference((string)$r['external_ref'], (string)$r['remarks'], (int)$r['order_id']);
+			if (!empty($parsed['pr_no'])) {
+				$pr_nos[] = $parsed['pr_no'];
+			}
+		}
+		$pr_id_map = array();
+		if (!empty($pr_nos) && $this->db->table_exists('erp_purchase_receipts')) {
+			foreach ($this->db->select('id,pr_no')->from('erp_purchase_receipts')
+				->where('vendor_id', (int)$this->current_vendor['id'])
+				->where_in('pr_no', array_values(array_unique($pr_nos)))
+				->get()->result_array() as $pr) {
+				$pr_id_map[(string)$pr['pr_no']] = (int)$pr['id'];
+			}
+		}
+
+		$history = array();
+		$sr = 1;
+		foreach ($rows as $r) {
+			$delta = (float)$r['qty_delta'];
+			$ref = $this->parseStockMovementReference((string)$r['external_ref'], (string)$r['remarks'], (int)$r['order_id']);
+			$ref_url = '';
+			if (!empty($ref['pr_no']) && isset($pr_id_map[$ref['pr_no']])) {
+				$ref_url = base_url('purchase-in/receipts/view/' . (int)$pr_id_map[$ref['pr_no']]);
+			} elseif (!empty($ref['order_unique_id'])) {
+				$ref_url = base_url('orders/view/' . rawurlencode($ref['order_unique_id']));
+			}
+			$history[] = array(
+				'sr' => $sr++,
+				'created_at' => !empty($r['created_at']) ? date('d M Y, h:i A', strtotime($r['created_at'])) : '-',
+				'direction' => $delta >= 0 ? 'IN' : 'OUT',
+				'qty' => abs($delta),
+				'qty_before' => (float)$r['qty_before'],
+				'qty_after' => (float)$r['qty_after'],
+				'source' => $this->resolveMovementSource((string)$r['movement_type']),
+				'reference' => $ref['label'],
+				'reference_url' => $ref_url,
+				'remarks' => (string)$r['remarks']
+			);
+		}
+
+		echo json_encode(array(
+			'status' => 'success',
+			'opening_qty' => $bal['opening_qty'],
+			'closing_qty' => $bal['closing_qty'],
+			'total_in' => $bal['total_in'],
+			'total_out' => $bal['total_out'],
+			'history' => $history
+		));
+	}
+
+	/**
+	 * Export all ledger summary rows (respects search + date filters)
+	 */
+	public function stock_management_ledger_export()
+	{
+		if (!$this->checkFeatureAccess('stock_management')) {
+			show_error('Forbidden', 403);
+			return;
+		}
+		$search_q = trim((string)$this->input->get('q', TRUE));
+		$date_from = trim((string)$this->input->get('date_from', TRUE));
+		$date_to = trim((string)$this->input->get('date_to', TRUE));
+		if ($date_from !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_from)) {
+			$date_from = '';
+		}
+		if ($date_to !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_to)) {
+			$date_to = '';
+		}
+
+		$location_id = $this->getMainAdminStockLocationId();
+		$catalog = $this->buildStockCatalogRows($location_id);
+		$filename = 'stock_ledger_' . date('Ymd_His') . '.csv';
+		header('Content-Type: text/csv; charset=utf-8');
+		header('Content-Disposition: attachment; filename="' . $filename . '"');
+		$out = fopen('php://output', 'w');
+		fputcsv($out, array('Product', 'Type / Meta', 'Size', 'Opening', 'Closing', 'IN', 'OUT', 'From', 'To'));
+
+		foreach ($catalog as $row) {
+			if ($search_q !== '') {
+				$hay = strtolower(
+					(string)$row['product_name'] . ' ' .
+					(string)$row['uniform_type_name'] . ' ' .
+					(string)$row['variation_key'] . ' ' .
+					(string)$row['school_name'] . ' ' .
+					(string)$row['board_name'] . ' ' .
+					(string)$row['grade_name'] . ' ' .
+					(string)$row['item_ref_id']
+				);
+				$terms = array_filter(explode(' ', strtolower($search_q)));
+				$ok = true;
+				foreach ($terms as $t) {
+					if (strpos($hay, $t) === FALSE) {
+						$ok = false;
+						break;
+					}
+				}
+				if (!$ok) {
+					continue;
+				}
+			}
+			$bal = $this->computeStockPeriodBalance(
+				$location_id,
+				(string)$row['item_type'],
+				(int)$row['item_ref_id'],
+				(string)$row['variation_key'],
+				isset($row['school_id']) ? (int)$row['school_id'] : 0,
+				isset($row['branch_id']) ? (int)$row['branch_id'] : 0,
+				$date_from,
+				$date_to,
+				(float)$row['qty_available']
+			);
+			$meta = array();
+			foreach (array('uniform_type_name', 'board_name', 'grade_name') as $mk) {
+				$v = trim((string)$row[$mk]);
+				if ($v !== '' && $v !== '-') {
+					$meta[] = $v;
+				}
+			}
+			fputcsv($out, array(
+				(string)$row['product_name'],
+				implode(' · ', $meta),
+				(string)$row['variation_key'],
+				(int)round($bal['opening_qty']),
+				(int)round($bal['closing_qty']),
+				(int)round($bal['total_in']),
+				(int)round($bal['total_out']),
+				$date_from !== '' ? $date_from : 'overall',
+				$date_to !== '' ? $date_to : 'overall'
+			));
+		}
+		fclose($out);
+		exit;
+	}
+
+	/**
+	 * Export one product's period movements
+	 */
+	public function stock_management_ledger_export_item()
+	{
+		if (!$this->checkFeatureAccess('stock_management')) {
+			show_error('Forbidden', 403);
+			return;
+		}
+		$item_type = trim((string)$this->input->get('item_type', TRUE));
+		$item_ref_id = (int)$this->input->get('item_ref_id', TRUE);
+		$variation_key = trim((string)$this->input->get('variation_key', TRUE));
+		$date_from = trim((string)$this->input->get('date_from', TRUE));
+		$date_to = trim((string)$this->input->get('date_to', TRUE));
+		$product_name = trim((string)$this->input->get('product_name', TRUE));
+		if ($variation_key === '') {
+			$variation_key = 'default';
+		}
+		if ($date_from !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_from)) {
+			$date_from = '';
+		}
+		if ($date_to !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_to)) {
+			$date_to = '';
+		}
+		if ($item_type === '' || $item_ref_id <= 0) {
+			show_error('Invalid item', 400);
+			return;
+		}
+
+		$location_id = $this->getMainAdminStockLocationId();
+		$bal = $this->computeStockPeriodBalance(
+			$location_id,
+			$item_type,
+			$item_ref_id,
+			$variation_key,
+			(int)$this->input->get('school_id', TRUE),
+			(int)$this->input->get('branch_id', TRUE),
+			$date_from,
+			$date_to,
+			null
+		);
+
+		$q = $this->db
+			->select('movement_type,external_ref,qty_delta,qty_before,qty_after,remarks,created_at')
+			->from('inventory_stock_movements')
+			->where('location_id', (int)$location_id)
+			->where('item_type', $item_type)
+			->where('item_ref_id', $item_ref_id)
+			->where('variation_key', $variation_key);
+		if ($date_from !== '') {
+			$q->where('created_at >=', $date_from . ' 00:00:00');
+		}
+		if ($date_to !== '') {
+			$q->where('created_at <=', $date_to . ' 23:59:59');
+		}
+		$rows = $q->order_by('created_at', 'ASC')->order_by('id', 'ASC')->get()->result_array();
+
+		$safe = preg_replace('/[^a-zA-Z0-9_\-]+/', '_', $product_name !== '' ? $product_name : ('item_' . $item_ref_id));
+		$filename = 'stock_ledger_' . $safe . '_' . date('Ymd_His') . '.csv';
+		header('Content-Type: text/csv; charset=utf-8');
+		header('Content-Disposition: attachment; filename="' . $filename . '"');
+		$out = fopen('php://output', 'w');
+		fputcsv($out, array('Product', $product_name !== '' ? $product_name : ('#' . $item_ref_id)));
+		fputcsv($out, array('Opening', (int)round($bal['opening_qty']), 'Closing', (int)round($bal['closing_qty']), 'IN', (int)round($bal['total_in']), 'OUT', (int)round($bal['total_out'])));
+		fputcsv($out, array('From', $date_from !== '' ? $date_from : 'overall', 'To', $date_to !== '' ? $date_to : 'overall'));
+		fputcsv($out, array());
+		fputcsv($out, array('Date', 'Type', 'Qty', 'Before', 'After', 'Reference', 'Source', 'Remarks'));
+		foreach ($rows as $r) {
+			$delta = (float)$r['qty_delta'];
+			$ref = $this->parseStockMovementReference((string)$r['external_ref'], (string)$r['remarks'], 0);
+			fputcsv($out, array(
+				!empty($r['created_at']) ? date('d-m-Y h:i A', strtotime($r['created_at'])) : '',
+				$delta >= 0 ? 'IN' : 'OUT',
+				(int)round(abs($delta)),
+				(int)round((float)$r['qty_before']),
+				(int)round((float)$r['qty_after']),
+				$ref['label'],
+				$this->resolveMovementSource((string)$r['movement_type']),
+				(string)$r['remarks']
+			));
+		}
+		fclose($out);
+		exit;
+	}
+
+	/**
+	 * Opening / closing for a stock SKU, optionally scoped to a date range.
+	 * Opening = stock available at start of date_from (carry-forward).
+	 * Closing = stock available at end of date_to.
+	 * IN/OUT = all movements inside the selected dates.
+	 */
+	private function computeStockPeriodBalance($location_id, $item_type, $item_ref_id, $variation_key, $school_id, $branch_id, $date_from, $date_to, $fallback_current = null)
+	{
+		$opening = 0.0;
+		$closing = 0.0;
+		$total_in = 0.0;
+		$total_out = 0.0;
+		$movement_count = 0;
+		$dates_applied = ($date_from !== '' || $date_to !== '');
+
+		$applyItem = function () use ($location_id, $item_type, $item_ref_id, $variation_key) {
+			$this->db
+				->where('location_id', (int)$location_id)
+				->where('item_type', $item_type)
+				->where('item_ref_id', (int)$item_ref_id)
+				->where('variation_key', $variation_key);
+		};
+
+		// Last qty_after at or before a datetime boundary
+		$qtyAsOf = function ($beforeExclusive, $beforeInclusive) use ($applyItem) {
+			$applyItem();
+			$q = $this->db->select('qty_after')->from('inventory_stock_movements');
+			if ($beforeExclusive !== null) {
+				$q->where('created_at <', $beforeExclusive);
+			}
+			if ($beforeInclusive !== null) {
+				$q->where('created_at <=', $beforeInclusive);
+			}
+			$row = $q->order_by('created_at', 'DESC')->order_by('id', 'DESC')->limit(1)->get()->row_array();
+			return !empty($row) ? (float)$row['qty_after'] : null;
+		};
+
+		if ($dates_applied) {
+			// Opening = stock on hand at the start of From date
+			if ($date_from !== '') {
+				$as_open = $qtyAsOf($date_from . ' 00:00:00', null);
+				$opening = ($as_open !== null) ? $as_open : 0.0;
+			} else {
+				$opening = 0.0;
+			}
+
+			// Period IN / OUT
+			$applyItem();
+			$periodQ = $this->db
+				->select('qty_delta')
+				->from('inventory_stock_movements');
+			if ($date_from !== '') {
+				$periodQ->where('created_at >=', $date_from . ' 00:00:00');
+			}
+			if ($date_to !== '') {
+				$periodQ->where('created_at <=', $date_to . ' 23:59:59');
+			}
+			$period_rows = $periodQ->get()->result_array();
+			$movement_count = count($period_rows);
+			foreach ($period_rows as $pr) {
+				$d = (float)$pr['qty_delta'];
+				if ($d >= 0) {
+					$total_in += $d;
+				} else {
+					$total_out += abs($d);
+				}
+			}
+
+			// Closing = stock on hand at the end of To date (or latest if To is empty)
+			if ($date_to !== '') {
+				$as_close = $qtyAsOf(null, $date_to . ' 23:59:59');
+				$closing = ($as_close !== null) ? $as_close : $opening;
+			} else {
+				// From set, To empty → closing is current on-hand
+				if ($fallback_current !== null) {
+					$closing = (float)$fallback_current;
+				} else {
+					$as_close = $qtyAsOf(null, null);
+					$closing = ($as_close !== null) ? $as_close : $opening;
+				}
+			}
+		} else {
+			// No date filter: opening = start of history, closing = current stock
+			$applyItem();
+			$first = $this->db
+				->select('qty_before,qty_after,movement_type')
+				->from('inventory_stock_movements')
+				->order_by('created_at', 'ASC')
+				->order_by('id', 'ASC')
+				->limit(1)
+				->get()
+				->row_array();
+			$opening_delta = 0.0;
+			if (!empty($first)) {
+				$ft = strtolower((string)$first['movement_type']);
+				if (strpos($ft, 'opening') !== FALSE) {
+					$opening = (float)$first['qty_after'];
+					$opening_delta = max(0.0, (float)$first['qty_after'] - (float)$first['qty_before']);
+				} else {
+					$opening = (float)$first['qty_before'];
+				}
+			}
+
+			$applyItem();
+			$agg = $this->db
+				->select('SUM(CASE WHEN qty_delta > 0 THEN qty_delta ELSE 0 END) AS total_in, SUM(CASE WHEN qty_delta < 0 THEN ABS(qty_delta) ELSE 0 END) AS total_out, COUNT(*) AS cnt', FALSE)
+				->from('inventory_stock_movements')
+				->get()
+				->row_array();
+			$total_in = !empty($agg['total_in']) ? (float)$agg['total_in'] : 0.0;
+			$total_out = !empty($agg['total_out']) ? (float)$agg['total_out'] : 0.0;
+			$movement_count = !empty($agg['cnt']) ? (int)$agg['cnt'] : 0;
+			if ($opening_delta > 0) {
+				$total_in = max(0.0, $total_in - $opening_delta);
+			}
+
+			if ($fallback_current !== null) {
+				$closing = (float)$fallback_current;
+			} else {
+				$as_close = $qtyAsOf(null, null);
+				if ($as_close !== null) {
+					$closing = $as_close;
+				} else {
+					$applyItem();
+					$snap = $this->db
+						->select('qty_available')
+						->from('inventory_stock_snapshot')
+						->limit(1)
+						->get()
+						->row_array();
+					$closing = !empty($snap['qty_available']) ? (float)$snap['qty_available'] : 0.0;
+				}
+			}
+		}
+
+		return array(
+			'opening_qty' => $opening,
+			'closing_qty' => $closing,
+			'total_in' => $total_in,
+			'total_out' => $total_out,
+			'movement_count' => $movement_count
+		);
+	}
+
 	public function stock_management_search_items()
 	{
 		if (!$this->checkFeatureAccess('stock_management')) {
@@ -1080,19 +1865,402 @@ class Products extends Vendor_base
 		if (strpos($t, 'import') !== FALSE) {
 			return 'import';
 		}
+		if (strpos($t, 'purchase') !== FALSE || strpos($t, 'receipt') !== FALSE || strpos($t, 'pr:') !== FALSE) {
+			return 'purchase';
+		}
 		if (strpos($t, 'order') !== FALSE) {
 			return 'order';
 		}
-		if (strpos($t, 'cancel') !== FALSE) {
+		if (strpos($t, 'cancel') !== FALSE || strpos($t, 'reversal') !== FALSE) {
 			return 'cancel';
 		}
 		if (strpos($t, 'pos') !== FALSE) {
 			return 'pos';
 		}
-		if (strpos($t, 'manual') !== FALSE) {
-			return 'manual';
+		if (strpos($t, 'manual') !== FALSE || strpos($t, 'adjust') !== FALSE) {
+			return 'adjustment';
 		}
 		return 'other';
+	}
+
+	/**
+	 * Clean stock movement external_ref into a short label + ids for linking.
+	 * e.g. PR:PR-0004/26-27:512:1795613318.2504 -> PR-0004/26-27
+	 */
+	private function parseStockMovementReference($external_ref, $remarks = '', $order_id = 0)
+	{
+		$external_ref = trim((string)$external_ref);
+		$remarks = trim((string)$remarks);
+		$out = array(
+			'label' => '-',
+			'pr_no' => '',
+			'po_no' => '',
+			'order_unique_id' => '',
+			'order_id' => (int)$order_id
+		);
+
+		if ($external_ref !== '') {
+			if (preg_match('/^PR:(PR-[^:]+)/i', $external_ref, $m)) {
+				$out['pr_no'] = $m[1];
+				$out['label'] = $m[1];
+				return $out;
+			}
+			if (preg_match('/\b(PR-\d+\/[\d\-]+)\b/i', $external_ref, $m)) {
+				$out['pr_no'] = $m[1];
+				$out['label'] = $m[1];
+				return $out;
+			}
+			if (preg_match('/^PO:(PO-[^:]+)/i', $external_ref, $m)) {
+				$out['po_no'] = $m[1];
+				$out['label'] = $m[1];
+				return $out;
+			}
+			if (preg_match('/\b(PO-\d+\/[\d\-]+)\b/i', $external_ref, $m)) {
+				$out['po_no'] = $m[1];
+				$out['label'] = $m[1];
+				return $out;
+			}
+			if (preg_match('/^(manual_adjust(?:_bulk)?:)([^:]+)/i', $external_ref, $m)) {
+				$out['label'] = 'Manual ' . ucfirst(strtolower($m[2]));
+				return $out;
+			}
+			if (preg_match('/^pos_sale_out:([^:]+)/i', $external_ref, $m)) {
+				$out['label'] = $m[1];
+				$out['order_unique_id'] = $m[1];
+				return $out;
+			}
+			if (preg_match('/^opening/i', $external_ref)) {
+				$out['label'] = 'Opening Stock';
+				return $out;
+			}
+			if (preg_match('/^import/i', $external_ref)) {
+				$out['label'] = 'Import';
+				return $out;
+			}
+			// Fallback: first 2 colon segments if looks technical
+			$parts = explode(':', $external_ref);
+			if (count($parts) >= 2 && strlen($parts[1]) > 0) {
+				$out['label'] = $parts[1];
+				return $out;
+			}
+			$out['label'] = $external_ref;
+			return $out;
+		}
+
+		if ($remarks !== '') {
+			if (preg_match('/\b(PR-\d+\/[\d\-]+)\b/i', $remarks, $m)) {
+				$out['pr_no'] = $m[1];
+				$out['label'] = $m[1];
+				return $out;
+			}
+			if (preg_match('/\b(PO-\d+\/[\d\-]+)\b/i', $remarks, $m)) {
+				$out['po_no'] = $m[1];
+				$out['label'] = $m[1];
+				return $out;
+			}
+			$out['label'] = $remarks;
+			return $out;
+		}
+
+		if ($order_id > 0) {
+			$out['label'] = 'Order #' . (int)$order_id;
+		}
+		return $out;
+	}
+
+	private function resolveStockHistoryItem($item_type, $item_ref_id, $variation_key, $school_id, $branch_id, $location_id)
+	{
+		$item_type = strtolower(trim((string)$item_type));
+		$item_ref_id = (int)$item_ref_id;
+		$variation_key = $variation_key !== '' ? $variation_key : 'default';
+		$product_name = '-';
+		$type_name = '-';
+		$gender = '-';
+		$school_name = '-';
+		$branch_name = '-';
+		$board_name = '-';
+		$grade_name = '-';
+		$image_path = '';
+		$erp_product_id = 0;
+		$cost_price = 0.0;
+		$selling_price = 0.0;
+		$legacy_id = 0;
+
+		if ($item_type === 'uniform' && $this->db->table_exists('erp_uniforms')) {
+			$row = $this->db
+				->select('u.id,u.product_name,u.gender,ut.name AS type_name,sch.school_name,br.branch_name,bo.board_name,ui.image_path')
+				->from('erp_uniforms u')
+				->join('erp_uniform_types ut', 'ut.id = u.uniform_type_id', 'left')
+				->join('erp_schools sch', 'sch.id = u.school_id', 'left')
+				->join('erp_school_branches br', 'br.id = u.branch_id', 'left')
+				->join('erp_school_boards bo', 'bo.id = u.board_id', 'left')
+				->join('erp_uniform_images ui', 'ui.uniform_id = u.id AND ui.is_main = 1', 'left')
+				->where('u.id', $item_ref_id)
+				->where('u.vendor_id', (int)$this->current_vendor['id'])
+				->limit(1)
+				->get()
+				->row_array();
+			if (empty($row)) {
+				return NULL;
+			}
+			$product_name = (string)$row['product_name'];
+			$type_name = !empty($row['type_name']) ? (string)$row['type_name'] : 'Uniform';
+			$gender = !empty($row['gender']) ? (string)$row['gender'] : '-';
+			$school_name = !empty($row['school_name']) ? (string)$row['school_name'] : '-';
+			$branch_name = !empty($row['branch_name']) ? (string)$row['branch_name'] : '-';
+			$board_name = !empty($row['board_name']) ? (string)$row['board_name'] : '-';
+			$image_path = !empty($row['image_path']) ? (string)$row['image_path'] : '';
+			if ($this->db->table_exists('erp_uniform_size_prices') && $variation_key !== 'default') {
+				$price_row = $this->db
+					->select('usp.selling_price,s.name AS size_name')
+					->from('erp_uniform_size_prices usp')
+					->join('erp_sizes s', 's.id = usp.size_id', 'left')
+					->where('usp.uniform_id', $item_ref_id)
+					->where('s.name', $variation_key)
+					->limit(1)
+					->get()
+					->row_array();
+				if (!empty($price_row['selling_price'])) {
+					$selling_price = (float)$price_row['selling_price'];
+				}
+			}
+		} elseif ($this->db->table_exists('erp_products')) {
+			$select = 'id,product_name,type,legacy_id,legacy_table';
+			if ($this->db->field_exists('cost_price', 'erp_products')) {
+				$select .= ',cost_price';
+			}
+			if ($this->db->field_exists('selling_price', 'erp_products')) {
+				$select .= ',selling_price';
+			} elseif ($this->db->field_exists('product_mrp', 'erp_products')) {
+				$select .= ',product_mrp';
+			}
+			$row = $this->db
+				->select($select)
+				->from('erp_products')
+				->where('id', $item_ref_id)
+				->where('vendor_id', (int)$this->current_vendor['id'])
+				->where('is_deleted', 0)
+				->limit(1)
+				->get()
+				->row_array();
+			if (empty($row)) {
+				return NULL;
+			}
+			$erp_product_id = (int)$row['id'];
+			$legacy_id = (int)$row['legacy_id'];
+			$product_name = (string)$row['product_name'];
+			$type_name = !empty($row['type']) ? ucfirst((string)$row['type']) : 'Product';
+			$cost_price = isset($row['cost_price']) ? (float)$row['cost_price'] : 0.0;
+			if (isset($row['selling_price'])) {
+				$selling_price = (float)$row['selling_price'];
+			} elseif (isset($row['product_mrp'])) {
+				$selling_price = (float)$row['product_mrp'];
+			}
+			if ($this->db->table_exists('erp_product_images')) {
+				$img = $this->db
+					->select('image_path')
+					->from('erp_product_images')
+					->where('product_id', $erp_product_id)
+					->where('vendor_id', (int)$this->current_vendor['id'])
+					->order_by('is_main', 'DESC')
+					->limit(1)
+					->get()
+					->row_array();
+				if (!empty($img['image_path'])) {
+					$image_path = (string)$img['image_path'];
+				}
+			}
+		} else {
+			return NULL;
+		}
+
+		$opening_qty = 0.0;
+		$current_qty = 0.0;
+		$first_row = $this->db
+			->select('movement_type,qty_before,qty_after')
+			->from('inventory_stock_movements')
+			->where('location_id', (int)$location_id)
+			->where('item_type', $item_type)
+			->where('item_ref_id', $item_ref_id)
+			->where('variation_key', $variation_key)
+			->order_by('created_at', 'ASC')
+			->order_by('id', 'ASC')
+			->limit(1)
+			->get()
+			->row_array();
+		$last_row = $this->db
+			->select('qty_after')
+			->from('inventory_stock_movements')
+			->where('location_id', (int)$location_id)
+			->where('item_type', $item_type)
+			->where('item_ref_id', $item_ref_id)
+			->where('variation_key', $variation_key)
+			->order_by('created_at', 'DESC')
+			->order_by('id', 'DESC')
+			->limit(1)
+			->get()
+			->row_array();
+		if (!empty($first_row)) {
+			$first_type = strtolower((string)$first_row['movement_type']);
+			$opening_qty = ($first_type === 'opening_stock')
+				? (float)$first_row['qty_after']
+				: (float)$first_row['qty_before'];
+		}
+		if (!empty($last_row)) {
+			$current_qty = (float)$last_row['qty_after'];
+		} else {
+			$snap = $this->db
+				->select('qty_available')
+				->from('inventory_stock_snapshot')
+				->where('location_id', (int)$location_id)
+				->where('item_type', $item_type)
+				->where('item_ref_id', $item_ref_id)
+				->where('variation_key', $variation_key)
+				->limit(1)
+				->get()
+				->row_array();
+			$current_qty = !empty($snap['qty_available']) ? (float)$snap['qty_available'] : 0.0;
+		}
+
+		return array(
+			'item_type' => $item_type,
+			'item_ref_id' => $item_ref_id,
+			'variation_key' => $variation_key,
+			'school_id' => (int)$school_id,
+			'branch_id' => (int)$branch_id,
+			'product_name' => $product_name,
+			'type_name' => $type_name,
+			'gender' => $gender,
+			'school_name' => $school_name,
+			'branch_name' => $branch_name,
+			'board_name' => $board_name,
+			'grade_name' => $grade_name,
+			'image_path' => $image_path,
+			'erp_product_id' => $erp_product_id,
+			'legacy_id' => $legacy_id,
+			'cost_price' => $cost_price,
+			'selling_price' => $selling_price,
+			'opening_qty' => $opening_qty,
+			'current_qty' => $current_qty
+		);
+	}
+
+	private function buildStockHistoryMetrics($item_type, $item_ref_id, $item)
+	{
+		$last_purchase = array('vendor_name' => '-', 'rate' => null, 'date' => '-', 'po_no' => '');
+		$last_sale = array('customer_name' => '-', 'price' => null, 'date' => '-', 'order_no' => '');
+		$performance = array(
+			'avg_profit' => null,
+			'margin_pct' => null,
+			'avg_acquisition' => null,
+			'avg_selling' => null
+		);
+
+		$erp_product_id = !empty($item['erp_product_id']) ? (int)$item['erp_product_id'] : 0;
+		$legacy_id = !empty($item['legacy_id']) ? (int)$item['legacy_id'] : 0;
+		$avg_buy = !empty($item['cost_price']) ? (float)$item['cost_price'] : 0.0;
+		$avg_sell = !empty($item['selling_price']) ? (float)$item['selling_price'] : 0.0;
+
+		if ($erp_product_id > 0 && $this->db->table_exists('erp_purchase_order_items') && $this->db->table_exists('erp_purchase_orders')) {
+			$this->load->model('Purchase_in_model');
+			$purchases = $this->Purchase_in_model->get_product_purchase_history((int)$this->current_vendor['id'], $erp_product_id, 20);
+			if (!empty($purchases)) {
+				$lp = $purchases[0];
+				$po_id = 0;
+				$po_no = !empty($lp['po_no']) ? (string)$lp['po_no'] : '';
+				if ($po_no !== '') {
+					$po_row = $this->db->select('id')->from('erp_purchase_orders')
+						->where('vendor_id', (int)$this->current_vendor['id'])
+						->where('po_no', $po_no)
+						->limit(1)->get()->row_array();
+					if (!empty($po_row['id'])) {
+						$po_id = (int)$po_row['id'];
+					}
+				}
+				$last_purchase = array(
+					'vendor_name' => !empty($lp['vendor_name']) ? (string)$lp['vendor_name'] : '-',
+					'rate' => isset($lp['rate']) ? (float)$lp['rate'] : null,
+					'date' => !empty($lp['po_date']) ? date('d M Y', strtotime($lp['po_date'])) : (!empty($lp['created_at']) ? date('d M Y', strtotime($lp['created_at'])) : '-'),
+					'po_no' => $po_no,
+					'po_id' => $po_id,
+					'po_url' => $po_id > 0 ? base_url('purchase-in/orders/view/' . $po_id) : ''
+				);
+				$sum = 0.0;
+				$cnt = 0;
+				foreach ($purchases as $p) {
+					if ((float)$p['rate'] > 0) {
+						$sum += (float)$p['rate'];
+						$cnt++;
+					}
+				}
+				if ($cnt > 0) {
+					$avg_buy = $sum / $cnt;
+				}
+			}
+		}
+
+		if ($this->db->table_exists('tbl_order_items') && $this->db->table_exists('tbl_order_details')) {
+			$ids = array();
+			if ($erp_product_id > 0) {
+				$ids[] = $erp_product_id;
+			}
+			if ($legacy_id > 0) {
+				$ids[] = $legacy_id;
+			}
+			if ($item_type === 'uniform') {
+				$ids[] = (int)$item_ref_id;
+			}
+			$ids = array_values(array_unique(array_filter($ids)));
+			if (!empty($ids)) {
+				$sale = $this->db
+					->select('oi.product_price, oi.product_qty, od.user_name, od.order_unique_id, od.order_date')
+					->from('tbl_order_items oi')
+					->join('tbl_order_details od', 'od.id = oi.order_id', 'inner')
+					->where_in('oi.product_id', $ids)
+					->order_by('od.order_date', 'DESC')
+					->order_by('oi.id', 'DESC')
+					->limit(20)
+					->get()
+					->result_array();
+				if (!empty($sale)) {
+					$ls = $sale[0];
+					$order_no = !empty($ls['order_unique_id']) ? (string)$ls['order_unique_id'] : '';
+					$last_sale = array(
+						'customer_name' => !empty($ls['user_name']) ? (string)$ls['user_name'] : '-',
+						'price' => isset($ls['product_price']) ? (float)$ls['product_price'] : null,
+						'date' => !empty($ls['order_date']) ? date('d M Y', strtotime($ls['order_date'])) : '-',
+						'order_no' => $order_no,
+						'order_url' => $order_no !== '' ? base_url('orders/view/' . rawurlencode($order_no)) : ''
+					);
+					$sum = 0.0;
+					$cnt = 0;
+					foreach ($sale as $s) {
+						if ((float)$s['product_price'] > 0) {
+							$sum += (float)$s['product_price'];
+							$cnt++;
+						}
+					}
+					if ($cnt > 0) {
+						$avg_sell = $sum / $cnt;
+					}
+				}
+			}
+		}
+
+		if ($avg_buy > 0 || $avg_sell > 0) {
+			$performance['avg_acquisition'] = $avg_buy > 0 ? $avg_buy : null;
+			$performance['avg_selling'] = $avg_sell > 0 ? $avg_sell : null;
+			if ($avg_buy > 0 && $avg_sell > 0) {
+				$performance['avg_profit'] = $avg_sell - $avg_buy;
+				$performance['margin_pct'] = ($avg_sell > 0) ? (($avg_sell - $avg_buy) / $avg_sell) * 100.0 : null;
+			}
+		}
+
+		return array(
+			'last_purchase' => $last_purchase,
+			'last_sale' => $last_sale,
+			'performance' => $performance
+		);
 	}
 
 	private function buildStockCatalogRows($location_id)

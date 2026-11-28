@@ -539,14 +539,17 @@
 				</div>
 
 				<div class="d-flex justify-content-between align-items-center mb-1">
-					<small class="text-muted" id="poPickCount">Type to search · ↑↓ Enter to pick</small>
-					<small class="text-muted">F2 from product cell opens this</small>
+					<small class="text-muted" id="poPickCount">Type to search · check multiple · Add Selected</small>
+					<small class="text-muted">Space toggle · Enter add selected</small>
 				</div>
-				<div class="table-responsive border rounded" style="max-height:460px;">
+				<div class="table-responsive border rounded" style="max-height:420px;">
 					<table class="table table-sm table-hover mb-0">
 						<thead class="table-light sticky-top">
 							<tr>
-								<th style="width:42px">#</th>
+								<th style="width:36px" class="text-center">
+									<input type="checkbox" class="form-check-input m-0" id="poPickSelectAll" title="Select all">
+								</th>
+								<th style="width:36px">#</th>
 								<th>Product</th>
 								<th style="width:95px">Type</th>
 								<th style="width:110px">SKU / Code</th>
@@ -556,10 +559,17 @@
 							</tr>
 						</thead>
 						<tbody id="poPickBody">
-							<tr><td colspan="7" class="text-center text-muted py-4">Start typing to find products</td></tr>
+							<tr><td colspan="8" class="text-center text-muted py-4">Start typing to find products</td></tr>
 						</tbody>
 					</table>
 				</div>
+			</div>
+			<div class="modal-footer py-2">
+				<small class="text-muted me-auto" id="poPickSelectedCount">0 selected</small>
+				<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+				<button type="button" class="btn btn-primary btn-sm" id="poPickAddSelected" disabled>
+					<i class="isax isax-add me-1"></i>Add Selected
+				</button>
 			</div>
 		</div>
 	</div>
@@ -1125,7 +1135,7 @@
 					el.innerHTML =
 						'<div><div class="name">'+esc(p.product_name)+'</div>'+
 						'<div class="meta">'+esc(p.category||'')+(p.sku ? ' · '+esc(p.sku) : '')+(p.product_code ? ' · '+esc(p.product_code) : '')+(p.hsn ? ' · HSN '+esc(p.hsn) : '')+(p.cost_price ? ' · CP ₹'+num(p.cost_price) : '')+'</div></div>'+
-						'<div class="stock '+(stock>0?'in':'out')+'">'+(stock>0?('Stock '+stock):'Out')+'</div>';
+						'<div class="stock '+(stock>0?'in':'out')+'">'+(stock>0?('Instock '+stock):'Out of stock')+'</div>';
 					el.addEventListener('mousedown', function(ev){ ev.preventDefault(); });
 					el.addEventListener('click', function(){
 						applyProduct(tr, p, false);
@@ -1179,18 +1189,86 @@
 		rows[pickIndex].scrollIntoView({ block: 'nearest' });
 	}
 
-	function selectPickRow(){
-		if (pickIndex < 0 || !pickRows[pickIndex] || !pickForRow) return;
-		applyProduct(pickForRow, pickRows[pickIndex], false);
+	function updatePickSelectedUi(){
+		var boxes = document.querySelectorAll('#poPickBody .po-pick-check:checked');
+		var n = boxes.length;
+		var countEl = document.getElementById('poPickSelectedCount');
+		var btn = document.getElementById('poPickAddSelected');
+		if (countEl) countEl.textContent = n + ' selected';
+		if (btn) {
+			btn.disabled = n === 0;
+			btn.innerHTML = '<i class="isax isax-add me-1"></i>Add Selected' + (n ? ' ('+n+')' : '');
+		}
+		var all = document.getElementById('poPickSelectAll');
+		var allBoxes = document.querySelectorAll('#poPickBody .po-pick-check');
+		if (all) {
+			all.checked = allBoxes.length > 0 && n === allBoxes.length;
+			all.indeterminate = n > 0 && n < allBoxes.length;
+		}
+	}
+
+	function getCheckedPickProducts(){
+		var selected = [];
+		Array.prototype.forEach.call(document.querySelectorAll('#poPickBody .po-pick-check:checked'), function(cb){
+			var idx = parseInt(cb.getAttribute('data-idx'), 10);
+			if (pickRows[idx]) selected.push(pickRows[idx]);
+		});
+		return selected;
+	}
+
+	function rowIsEmpty(tr){
+		if (!tr) return true;
+		var id = tr.querySelector('.prod-id');
+		var name = tr.querySelector('.prod-name');
+		var search = tr.querySelector('.prod-search');
+		return !(id && id.value) && !(name && name.value) && !(search && (search.value||'').trim());
+	}
+
+	function applyProductsToPo(products){
+		if (!products || !products.length || !pickForRow) return;
+		var target = pickForRow;
+		var firstTr = null;
+		products.forEach(function(p, i){
+			var tr;
+			if (i === 0 && rowIsEmpty(target)) {
+				tr = target;
+			} else {
+				tr = addRow();
+			}
+			applyProduct(tr, p, false);
+			if (!firstTr) firstTr = tr;
+		});
 		recalc();
 		bootstrap.Modal.getInstance(document.getElementById('poProductModal')).hide();
-		setTimeout(function(){ focusField(pickForRow.querySelector('.qty')); }, 150);
+		setTimeout(function(){
+			if (firstTr) focusField(firstTr.querySelector('.qty'));
+		}, 150);
+	}
+
+	function selectPickRow(){
+		var checked = getCheckedPickProducts();
+		if (checked.length) {
+			applyProductsToPo(checked);
+			return;
+		}
+		if (pickIndex < 0 || !pickRows[pickIndex] || !pickForRow) return;
+		applyProductsToPo([pickRows[pickIndex]]);
+	}
+
+	function togglePickCheckbox(idx){
+		var cb = document.querySelector('#poPickBody .po-pick-check[data-idx="'+idx+'"]');
+		if (!cb) return;
+		cb.checked = !cb.checked;
+		updatePickSelectedUi();
 	}
 
 	function runProductPickerSearch(){
 		var q = document.getElementById('poPickSearch').value || '';
 		var inStock = document.getElementById('poPickInStock').checked;
-		document.getElementById('poPickBody').innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">Searching…</td></tr>';
+		document.getElementById('poPickBody').innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">Searching…</td></tr>';
+		var all = document.getElementById('poPickSelectAll');
+		if (all) { all.checked = false; all.indeterminate = false; }
+		updatePickSelectedUi();
 		fetchProducts(q, pickType, 80).then(function(res){
 			var items = res.products || [];
 			if (inStock) {
@@ -1204,40 +1282,55 @@
 			pickRows = items;
 			pickIndex = -1;
 			document.getElementById('poPickCount').textContent = items.length
-				? (items.length + ' product' + (items.length === 1 ? '' : 's') + (q ? ' for “'+q+'”' : ''))
+				? (items.length + ' product' + (items.length === 1 ? '' : 's') + (q ? ' for “'+q+'”' : '') + ' · tick to multi-select')
 				: 'No products found';
 			var body = document.getElementById('poPickBody');
 			if (!items.length) {
-				body.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">No products found. Try fewer / different words.</td></tr>';
+				body.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">No products found. Try fewer / different words.</td></tr>';
+				updatePickSelectedUi();
 				return;
 			}
 			body.innerHTML = items.map(function(p, i){
 				var stock = Number(p.stock)||0;
 				return '<tr class="po-pick-row" data-idx="'+i+'">'+
+					'<td class="text-center"><input type="checkbox" class="form-check-input m-0 po-pick-check" data-idx="'+i+'"></td>'+
 					'<td>'+(i+1)+'</td>'+
 					'<td><div class="fw-semibold">'+esc(p.product_name)+'</div>'+(p.hsn ? '<small class="text-muted">HSN '+esc(p.hsn)+'</small>' : '')+'</td>'+
 					'<td>'+esc(p.category||p.product_type||'-')+'</td>'+
 					'<td><small>'+esc(p.sku||'-')+(p.product_code ? '<br>'+esc(p.product_code) : '')+'</small></td>'+
 					'<td class="text-end '+(stock>0?'text-success fw-semibold':'text-danger')+'">'+stock+'</td>'+
 					'<td class="text-end">'+(p.cost_price ? num(p.cost_price) : '-')+'</td>'+
-					'<td><button type="button" class="btn btn-sm btn-primary py-0 px-2 use-prod">Use</button></td>'+
+					'<td><button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 use-prod">Use</button></td>'+
 				'</tr>';
 			}).join('');
 			Array.prototype.forEach.call(body.querySelectorAll('.po-pick-row'), function(row){
 				row.addEventListener('click', function(e){
-					pickIndex = parseInt(row.getAttribute('data-idx'), 10);
+					var idx = parseInt(row.getAttribute('data-idx'), 10);
+					pickIndex = idx;
+					highlightPick(idx);
 					if (e.target && e.target.classList.contains('use-prod')) {
-						selectPickRow();
-					} else {
-						highlightPick(pickIndex);
+						e.preventDefault();
+						applyProductsToPo([pickRows[idx]]);
+						return;
 					}
+					if (e.target && (e.target.classList.contains('po-pick-check') || e.target.type === 'checkbox')) {
+						updatePickSelectedUi();
+						return;
+					}
+					togglePickCheckbox(idx);
 				});
-				row.addEventListener('dblclick', function(){
+				row.addEventListener('dblclick', function(e){
+					if (e.target && e.target.type === 'checkbox') return;
 					pickIndex = parseInt(row.getAttribute('data-idx'), 10);
-					selectPickRow();
+					applyProductsToPo([pickRows[pickIndex]]);
 				});
 			});
+			Array.prototype.forEach.call(body.querySelectorAll('.po-pick-check'), function(cb){
+				cb.addEventListener('click', function(e){ e.stopPropagation(); });
+				cb.addEventListener('change', updatePickSelectedUi);
+			});
 			highlightPick(0);
+			updatePickSelectedUi();
 		});
 	}
 
@@ -1272,7 +1365,20 @@
 	document.getElementById('poPickSearch').addEventListener('keydown', function(e){
 		if (e.key === 'ArrowDown') { e.preventDefault(); highlightPick(pickIndex < 0 ? 0 : pickIndex + 1); }
 		else if (e.key === 'ArrowUp') { e.preventDefault(); highlightPick(pickIndex < 0 ? 0 : pickIndex - 1); }
+		else if (e.key === ' ') {
+			if (pickIndex >= 0) { e.preventDefault(); togglePickCheckbox(pickIndex); }
+		}
 		else if (e.key === 'Enter') { e.preventDefault(); selectPickRow(); }
+	});
+	document.getElementById('poPickSelectAll').addEventListener('change', function(){
+		var on = this.checked;
+		Array.prototype.forEach.call(document.querySelectorAll('#poPickBody .po-pick-check'), function(cb){ cb.checked = on; });
+		updatePickSelectedUi();
+	});
+	document.getElementById('poPickAddSelected').addEventListener('click', function(){
+		var selected = getCheckedPickProducts();
+		if (!selected.length) return;
+		applyProductsToPo(selected);
 	});
 
 	function clearProduct(tr){

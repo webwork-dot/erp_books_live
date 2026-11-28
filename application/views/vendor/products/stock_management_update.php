@@ -1,6 +1,7 @@
 <?php
 	$show_book_stock_filters = !empty($show_book_stock_filters);
 	$show_stationery_stock_filters = !empty($show_stationery_stock_filters);
+	$has_uniform_feature = !empty($has_uniform_feature);
 	$textbook_publishers = isset($textbook_publishers) ? $textbook_publishers : array();
 	$textbook_grades = isset($textbook_grades) ? $textbook_grades : array();
 	$textbook_ages = isset($textbook_ages) ? $textbook_ages : array();
@@ -10,66 +11,81 @@
 	$schools = isset($schools) ? $schools : array();
 	$boards = isset($boards) ? $boards : array();
 	$prefill_item = isset($prefill_item) && is_array($prefill_item) ? $prefill_item : null;
+	$adjust_colspan = $has_uniform_feature ? 9 : 7;
 ?>
 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
 	<div>
-		<h6 class="mb-0">Update Stock</h6>
+		<h6 class="mb-0">Adjust Stock</h6>
 		<small class="text-muted">Search products, set quantity, then save</small>
 	</div>
-	<a href="<?php echo base_url('products/stock_management'); ?>" class="btn btn-outline-secondary btn-sm">Back</a>
+	<a href="<?php echo base_url('products/stock_management'); ?>" class="btn btn-outline-secondary btn-sm py-0 px-2">Back</a>
 </div>
 
 <style>
 .stock-update-page .sa-panel {
 	background: #fff;
-	border: 1px solid #e6ebf2;
-	border-radius: 8px;
-	padding: 0.7rem 0.85rem;
-	margin-bottom: 0.7rem;
+	border: 1px solid #d8e0ea;
+	border-radius: 6px;
+	padding: 0.4rem 0.55rem;
+	margin-bottom: 0.5rem;
 }
 .stock-update-page .sa-panel-title {
-	font-size: 0.7rem;
+	font-size: 0.65rem;
 	font-weight: 650;
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
 	color: #64748b;
-	margin-bottom: 0.45rem;
-}
-.stock-update-page .sa-section {
-	margin-top: 0.55rem;
-	padding-top: 0.55rem;
-	border-top: 1px solid #eef2f7;
+	margin-bottom: 0.25rem;
 }
 .stock-update-page .sa-label {
 	display: block;
-	font-size: 0.7rem;
+	font-size: 0.68rem;
 	font-weight: 600;
 	color: #475569;
-	margin-bottom: 0.15rem;
+	margin-bottom: 0.05rem;
+	line-height: 1.15;
 }
 .stock-update-page .sa-panel .form-control,
 .stock-update-page .sa-panel .form-select {
 	border-color: #d8e0ea;
-	min-height: 32px;
-	padding-top: 0.2rem;
-	padding-bottom: 0.2rem;
-	font-size: 0.8125rem;
+	height: 30px;
+	min-height: 30px;
+	padding: 0.15rem 0.45rem;
+	font-size: 0.78rem;
+	line-height: 1.2;
 }
 .stock-update-page .sa-panel .form-control:focus,
 .stock-update-page .sa-panel .form-select:focus {
 	border-color: #94a3b8;
-	box-shadow: 0 0 0 0.15rem rgba(100, 116, 139, 0.12);
+	box-shadow: 0 0 0 0.12rem rgba(100, 116, 139, 0.12);
+}
+.stock-update-page .sa-search-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 0.35rem 0.45rem;
+}
+.stock-update-page .sa-search-field {
+	flex: 1 1 220px;
+	min-width: 0;
+	position: relative;
 }
 .stock-update-page #adjustSearchBtn {
-	min-height: 32px;
+	height: 30px;
+	min-height: 30px;
+	padding: 0 0.75rem;
+	font-size: 0.75rem;
 	font-weight: 600;
-	padding-top: 0.25rem;
-	padding-bottom: 0.25rem;
+	line-height: 1;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
 }
 .stock-update-page .sa-filters-accordion {
-	margin-top: 0.55rem;
-	border: 1px solid #eef2f7;
-	border-radius: 8px;
+	margin-top: 0.35rem;
+	border: 1px solid #e2e8f0;
+	border-radius: 6px;
 	overflow: hidden;
 }
 .stock-update-page .sa-filters-accordion .accordion-item {
@@ -77,8 +93,8 @@
 	background: transparent;
 }
 .stock-update-page .sa-filters-accordion .accordion-button {
-	padding: 0.55rem 0.75rem;
-	font-size: 0.8rem;
+	padding: 0.35rem 0.55rem;
+	font-size: 0.75rem;
 	font-weight: 650;
 	color: #334155;
 	background: #f8fafc;
@@ -94,17 +110,43 @@
 	border-color: transparent;
 }
 .stock-update-page .sa-filters-accordion .accordion-button::after {
-	width: 0.85rem;
-	height: 0.85rem;
-	background-size: 0.85rem;
+	width: 0.75rem;
+	height: 0.75rem;
+	background-size: 0.75rem;
 }
 .stock-update-page .sa-filters-accordion .accordion-body {
-	padding: 0.65rem 0.75rem 0.75rem;
+	padding: 0.4rem 0.5rem 0.45rem;
 	background: #fff;
 	border-top: 1px solid #eef2f7;
 }
+.stock-update-page .sa-filters-row {
+	display: flex;
+	flex-wrap: nowrap;
+	align-items: flex-end;
+	gap: 0.3rem 0.35rem;
+	overflow-x: auto;
+	padding-bottom: 0.1rem;
+}
+.stock-update-page .sa-filters-row .sf-field {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	flex: 1 1 0;
+}
+.stock-update-page .sa-filters-row .sf-field select {
+	min-width: 90px;
+}
+.stock-update-page .sa-filters-row .sf-school { min-width: 110px; }
+.stock-update-page .sa-filters-row .sf-pub { min-width: 110px; }
+.stock-update-page .sa-filters-row .sf-board { min-width: 90px; }
+.stock-update-page .sa-filters-row .sf-gat { min-width: 95px; }
+.stock-update-page .sa-filters-row .sf-grade,
+.stock-update-page .sa-filters-row .sf-age { min-width: 95px; }
+.stock-update-page .sa-filters-row .sf-cat,
+.stock-update-page .sa-filters-row .sf-brand,
+.stock-update-page .sa-filters-row .sf-colour { min-width: 100px; }
 .stock-update-page #adjustSuggestions {
-	border-radius: 8px;
+	border-radius: 6px;
 	overflow: hidden;
 	border: 1px solid #d8e0ea;
 	margin-top: 2px;
@@ -112,8 +154,8 @@
 .stock-update-page #adjustSuggestions .list-group-item {
 	border: 0;
 	border-bottom: 1px solid #eef2f7;
-	padding: 0.4rem 0.65rem;
-	font-size: 0.8rem;
+	padding: 0.3rem 0.5rem;
+	font-size: 0.75rem;
 }
 .stock-update-page #adjustSuggestions .list-group-item:last-child {
 	border-bottom: 0;
@@ -123,11 +165,11 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.5rem;
-	margin-bottom: 0.45rem;
+	margin-bottom: 0.3rem;
 }
 .stock-update-page .sa-selected-head h6 {
 	margin: 0;
-	font-size: 0.85rem;
+	font-size: 0.8rem;
 	font-weight: 650;
 	color: #0f172a;
 }
@@ -135,79 +177,97 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	min-width: 1.35rem;
-	height: 1.35rem;
-	padding: 0 0.35rem;
+	min-width: 1.2rem;
+	height: 1.2rem;
+	padding: 0 0.3rem;
 	border-radius: 999px;
 	background: #e8eef8;
 	color: #1e3a8a;
-	font-size: 0.7rem;
+	font-size: 0.65rem;
 	font-weight: 700;
 }
 .stock-update-page .sa-table-wrap {
-	border: 1px solid #e6ebf2;
-	border-radius: 8px;
+	border: 1px solid #d8e0ea;
+	border-radius: 6px;
 	overflow: auto;
 	background: #fff;
-	max-height: min(52vh, 420px);
+	max-height: min(58vh, 480px);
 }
 .stock-update-page .sa-table-wrap .table {
-	min-width: 920px;
+	min-width: <?php echo $has_uniform_feature ? '780' : '640'; ?>px;
 	margin-bottom: 0;
+	border-collapse: collapse;
 }
 .stock-update-page .sa-table-wrap thead th {
 	position: sticky;
 	top: 0;
 	z-index: 1;
-	background: #f1f5f9;
-	color: #334155;
-	font-size: 0.68rem;
-	font-weight: 700;
+	background: var(--vendor-sidebar-bg, var(--vendor-primary, #1e293b)) !important;
+	color: #fff !important;
+	font-size: 0.65rem;
+	font-weight: 650;
 	text-transform: uppercase;
-	letter-spacing: 0.02em;
-	border-bottom-width: 1px;
+	letter-spacing: 0.03em;
+	border-color: #c5d0de !important;
 	white-space: nowrap;
-	padding: 0.4rem 0.5rem;
+	padding: 0.28rem 0.4rem !important;
 }
 .stock-update-page .sa-table-wrap td {
 	vertical-align: middle;
-	font-size: 0.8rem;
-	padding: 0.35rem 0.5rem;
+	font-size: 0.75rem;
+	padding: 0.25rem 0.4rem !important;
+	border-color: #c5d0de !important;
+	white-space: nowrap;
+}
+.stock-update-page .sa-product-cell {
+	white-space: normal !important;
+	min-width: 140px;
+	max-width: 220px;
+	line-height: 1.2;
+}
+.stock-update-page .sa-product-meta {
+	display: block;
+	font-size: 0.65rem;
+	color: #64748b;
+	line-height: 1.25;
+	margin-top: 0.1rem;
 }
 .stock-update-page .sa-empty {
-	padding: 1.25rem 0.75rem;
+	padding: 0.9rem 0.6rem;
 	text-align: center;
 	color: #94a3b8;
-	font-size: 0.8125rem;
+	font-size: 0.78rem;
 }
 .stock-update-page .sa-empty strong {
 	display: block;
 	color: #64748b;
-	margin-bottom: 0.15rem;
+	margin-bottom: 0.1rem;
 }
 .stock-update-page .qty-col {
-	min-width: 70px;
-	width: 70px;
+	min-width: 64px;
+	width: 64px;
 }
 .stock-update-page .qty-input {
-	min-width: 60px;
-	width: 60px;
+	min-width: 56px;
+	width: 56px;
 }
 .stock-update-page .sa-actions {
 	display: flex;
 	justify-content: flex-end;
-	gap: 0.45rem;
+	gap: 0.35rem;
 	flex-wrap: wrap;
-	margin-top: 0.65rem;
+	margin-top: 0.45rem;
 }
 .stock-update-page .sa-actions .btn {
-	min-width: 100px;
+	min-width: 90px;
 	font-weight: 600;
+	padding: 0.2rem 0.65rem;
+	font-size: 0.75rem;
 }
 .stock-update-page .alert {
-	padding: 0.45rem 0.75rem;
-	margin-bottom: 0.7rem;
-	font-size: 0.85rem;
+	padding: 0.35rem 0.6rem;
+	margin-bottom: 0.5rem;
+	font-size: 0.8rem;
 }
 </style>
 
@@ -224,29 +284,26 @@
 
 		<div class="sa-panel">
 			<div class="sa-panel-title">Find products</div>
-			<div class="row g-2 align-items-end">
-				<div class="col-lg-10 col-md-9 position-relative">
+			<div class="sa-search-row">
+				<div class="sa-search-field">
 					<label class="sa-label" for="adjustSearchQ">Search</label>
 					<input type="text" class="form-control form-control-sm" id="adjustSearchQ" placeholder="Product name, size, school..." autocomplete="off">
-					<div id="adjustSuggestions" class="list-group position-absolute w-100 shadow-sm" style="z-index:1056; display:none; max-height:220px; overflow:auto;"></div>
+					<div id="adjustSuggestions" class="list-group position-absolute w-100 shadow-sm" style="z-index:1056; display:none; max-height:200px; overflow:auto;"></div>
 				</div>
-				<div class="col-lg-2 col-md-3 d-grid">
-					<label class="sa-label d-none d-md-block">&nbsp;</label>
-					<button type="button" class="btn btn-primary btn-sm" id="adjustSearchBtn">Search</button>
-				</div>
+				<button type="button" class="btn btn-primary btn-sm" id="adjustSearchBtn">Search</button>
 			</div>
 
 			<div class="accordion sa-filters-accordion" id="adjustFilterAccordion">
 				<div class="accordion-item">
 					<h2 class="accordion-header" id="adjustHeadingFilters">
 						<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#adjustCollapseFilters" aria-expanded="false" aria-controls="adjustCollapseFilters">
-							<i class="isax isax-filter me-2"></i> Additional Filters
+							<i class="isax isax-filter me-1"></i> Additional Filters
 						</button>
 					</h2>
 					<div id="adjustCollapseFilters" class="accordion-collapse collapse" aria-labelledby="adjustHeadingFilters" data-bs-parent="#adjustFilterAccordion">
 						<div class="accordion-body">
-							<div class="row g-2">
-								<div class="col-lg-4 col-md-6">
+							<div class="sa-filters-row">
+								<div class="sf-field sf-school">
 									<label class="sa-label" for="adjustSearchSchool">School</label>
 									<select id="adjustSearchSchool" class="form-select form-select-sm">
 										<option value="">All Schools</option>
@@ -255,13 +312,8 @@
 										<?php endforeach; ?>
 									</select>
 								</div>
-							</div>
-
-							<?php if ($show_book_stock_filters): ?>
-							<div class="sa-section">
-								<div class="sa-panel-title">Textbook / Notebook</div>
-								<div class="row g-2">
-									<div class="col-lg-3 col-md-6">
+								<?php if ($show_book_stock_filters): ?>
+									<div class="sf-field sf-pub">
 										<label class="sa-label" for="adjustSearchPublisher">Publisher</label>
 										<select id="adjustSearchPublisher" class="form-select form-select-sm">
 											<option value="">All Publishers</option>
@@ -270,7 +322,7 @@
 											<?php endforeach; ?>
 										</select>
 									</div>
-									<div class="col-lg-3 col-md-6">
+									<div class="sf-field sf-board">
 										<label class="sa-label" for="adjustSearchBoard">Board</label>
 										<select id="adjustSearchBoard" class="form-select form-select-sm">
 											<option value="">All Boards</option>
@@ -279,7 +331,7 @@
 											<?php endforeach; ?>
 										</select>
 									</div>
-									<div class="col-lg-3 col-md-6">
+									<div class="sf-field sf-gat">
 										<label class="sa-label" for="adjustSearchGradeAgeType">Grade / Age</label>
 										<select id="adjustSearchGradeAgeType" class="form-select form-select-sm">
 											<option value="">Select type</option>
@@ -287,7 +339,7 @@
 											<option value="age">Age</option>
 										</select>
 									</div>
-									<div class="col-lg-3 col-md-6" id="adjustGradeWrap">
+									<div class="sf-field sf-grade" id="adjustGradeWrap">
 										<label class="sa-label" for="adjustSearchGrade">Grade</label>
 										<select id="adjustSearchGrade" class="form-select form-select-sm">
 											<option value="">All Grades</option>
@@ -296,7 +348,7 @@
 											<?php endforeach; ?>
 										</select>
 									</div>
-									<div class="col-lg-3 col-md-6" id="adjustAgeWrap" style="display:none;">
+									<div class="sf-field sf-age" id="adjustAgeWrap" style="display:none;">
 										<label class="sa-label" for="adjustSearchAge">Age</label>
 										<select id="adjustSearchAge" class="form-select form-select-sm">
 											<option value="">All Ages</option>
@@ -305,15 +357,9 @@
 											<?php endforeach; ?>
 										</select>
 									</div>
-								</div>
-							</div>
-							<?php endif; ?>
-
-							<?php if ($show_stationery_stock_filters): ?>
-							<div class="sa-section">
-								<div class="sa-panel-title">Stationery</div>
-								<div class="row g-2">
-									<div class="col-lg-4 col-md-4">
+								<?php endif; ?>
+								<?php if ($show_stationery_stock_filters): ?>
+									<div class="sf-field sf-cat">
 										<label class="sa-label" for="adjustSearchCategory">Category</label>
 										<select id="adjustSearchCategory" class="form-select form-select-sm">
 											<option value="">All Categories</option>
@@ -322,7 +368,7 @@
 											<?php endforeach; ?>
 										</select>
 									</div>
-									<div class="col-lg-4 col-md-4">
+									<div class="sf-field sf-brand">
 										<label class="sa-label" for="adjustSearchBrand">Brand</label>
 										<select id="adjustSearchBrand" class="form-select form-select-sm">
 											<option value="">All Brands</option>
@@ -331,7 +377,7 @@
 											<?php endforeach; ?>
 										</select>
 									</div>
-									<div class="col-lg-4 col-md-4">
+									<div class="sf-field sf-colour">
 										<label class="sa-label" for="adjustSearchColour">Colour</label>
 										<select id="adjustSearchColour" class="form-select form-select-sm">
 											<option value="">All Colours</option>
@@ -340,9 +386,8 @@
 											<?php endforeach; ?>
 										</select>
 									</div>
-								</div>
+								<?php endif; ?>
 							</div>
-							<?php endif; ?>
 						</div>
 					</div>
 				</div>
@@ -355,15 +400,14 @@
 				<span class="sa-count" id="adjustSelectedCount">0</span>
 			</div>
 			<div class="sa-table-wrap">
-				<table class="table table-sm table-hover align-middle mb-0">
+				<table class="table table-sm table-bordered align-middle mb-0">
 					<thead>
 						<tr>
 							<th>Product</th>
-							<th>Type</th>
-							<th>Size</th>
-							<th>School</th>
-							<th>Board</th>
-							<th>Grade</th>
+							<?php if ($has_uniform_feature): ?>
+								<th>Size</th>
+								<th>School</th>
+							<?php endif; ?>
 							<th>Current</th>
 							<th>Action</th>
 							<th class="qty-col">Qty</th>
@@ -373,7 +417,7 @@
 					</thead>
 					<tbody id="adjustSelectedBody">
 						<tr>
-							<td colspan="11">
+							<td colspan="<?php echo (int)$adjust_colspan; ?>">
 								<div class="sa-empty">
 									<strong>No products selected</strong>
 									<span>Use search or filters above to add items</span>
@@ -386,7 +430,7 @@
 
 			<div class="sa-actions">
 				<a href="<?php echo base_url('products/stock_management'); ?>" class="btn btn-outline-secondary btn-sm">Cancel</a>
-				<button type="submit" class="btn btn-primary btn-sm" id="adjustSubmitBtn">Update Stock</button>
+				<button type="submit" class="btn btn-primary btn-sm" id="adjustSubmitBtn">Adjust Stock</button>
 			</div>
 		</div>
 	</form>
@@ -396,9 +440,23 @@
 document.addEventListener('DOMContentLoaded', function() {
 	var selectedAdjustItems = [];
 	var prefillItem = <?php echo json_encode($prefill_item); ?>;
+	var hasUniformFeature = <?php echo $has_uniform_feature ? 'true' : 'false'; ?>;
+	var adjustColspan = <?php echo (int)$adjust_colspan; ?>;
 
 	function itemKey(item) {
 		return (item.item_type || '') + '|' + (item.item_ref_id || '') + '|' + (item.variation_key || 'default');
+	}
+
+	function productMetaHtml(item) {
+		var parts = [];
+		var typeName = String(item.uniform_type_name || '').trim();
+		var boardName = String(item.board_name || '').trim();
+		var gradeName = String(item.grade_name || '').trim();
+		if (typeName && typeName !== '-') parts.push(typeName);
+		if (boardName && boardName !== '-') parts.push(boardName);
+		if (gradeName && gradeName !== '-') parts.push(gradeName);
+		if (!parts.length) return '';
+		return '<span class="sa-product-meta">' + parts.join(' · ') + '</span>';
 	}
 
 	function renderSelectedAdjustItems() {
@@ -407,7 +465,7 @@ document.addEventListener('DOMContentLoaded', function() {
 		var countEl = document.getElementById('adjustSelectedCount');
 		if (countEl) countEl.textContent = String(selectedAdjustItems.length);
 		if (!selectedAdjustItems.length) {
-			body.innerHTML = '<tr><td colspan="11"><div class="sa-empty"><strong>No products selected</strong><span>Use search or filters above to add items</span></div></td></tr>';
+			body.innerHTML = '<tr><td colspan="' + adjustColspan + '"><div class="sa-empty"><strong>No products selected</strong><span>Use search or filters above to add items</span></div></td></tr>';
 			hiddenWrap.innerHTML = '';
 			return;
 		}
@@ -417,17 +475,16 @@ document.addEventListener('DOMContentLoaded', function() {
 			var schoolText = item.school_name || '-';
 			if (item.branch_name) schoolText += ' (' + item.branch_name + ')';
 			html += '<tr>' +
-				'<td>' + (item.product_name || '-') + '</td>' +
-				'<td>' + (item.uniform_type_name || '-') + '</td>' +
-				'<td>' + (item.variation_key || '-') + '</td>' +
-				'<td>' + schoolText + '</td>' +
-				'<td>' + (item.board_name || '-') + '</td>' +
-				'<td>' + (item.grade_name || '-') + '</td>' +
-				'<td>' + Math.round(Number(item.qty_available || 0)) + '</td>' +
+				'<td class="sa-product-cell">' + (item.product_name || '-') + productMetaHtml(item) + '</td>';
+			if (hasUniformFeature) {
+				html += '<td>' + (item.variation_key || '-') + '</td>' +
+					'<td>' + schoolText + '</td>';
+			}
+			html += '<td>' + Math.round(Number(item.qty_available || 0)) + '</td>' +
 				'<td><select class="form-select form-select-sm adj-op" data-idx="' + idx + '"><option value="add"' + (item.operation === 'add' ? ' selected' : '') + '>Add</option><option value="subtract"' + (item.operation === 'subtract' ? ' selected' : '') + '>Subtract</option></select></td>' +
 				'<td class="qty-col"><input type="number" min="1" step="1" class="form-control form-control-sm adj-qty qty-input" data-idx="' + idx + '" value="' + (item.qty || 1) + '"></td>' +
 				'<td><input type="text" class="form-control form-control-sm adj-remark" data-idx="' + idx + '" value="' + (item.remarks || '') + '" placeholder="Optional"></td>' +
-				'<td><button type="button" class="btn btn-sm btn-outline-danger adj-remove" data-idx="' + idx + '" title="Remove">&times;</button></td>' +
+				'<td><button type="button" class="btn btn-sm btn-outline-danger adj-remove py-0 px-1" data-idx="' + idx + '" title="Remove">&times;</button></td>' +
 				'</tr>';
 			hidden += '<input type="hidden" name="adjustments[' + idx + '][item_type]" value="' + (item.item_type || '') + '">' +
 				'<input type="hidden" name="adjustments[' + idx + '][item_ref_id]" value="' + (item.item_ref_id || '') + '">' +
