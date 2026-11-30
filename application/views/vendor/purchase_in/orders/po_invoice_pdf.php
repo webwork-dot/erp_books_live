@@ -36,6 +36,17 @@
 	$declaration = !empty($site['po_declaration']) ? (string)$site['po_declaration'] : '';
 	$sign_src = !empty($signature_src) ? $signature_src : '';
 	$words = function_exists('rupees_word') ? rupees_word($grand) : ('Rs. ' . $fmt($grand) . ' Only');
+	$rich = function($html) {
+		$html = trim((string)$html);
+		if ($html === '') {
+			return '-';
+		}
+		$allowed = '<p><br><br/><strong><b><em><i><u><ul><ol><li><span>';
+		if (strip_tags($html) === $html) {
+			return nl2br(htmlspecialchars($html));
+		}
+		return strip_tags($html, $allowed);
+	};
 
 	// Tax rate breakdown from lines
 	$tax_groups = array();
@@ -244,7 +255,7 @@ table { border-collapse: collapse; width: 100%; }
 		</td>
 		<td width="50%" style="padding:6px; vertical-align:top;">
 			<div class="section-title">Declaration</div>
-			<div class="small" style="min-height:40px; padding:4px;"><?php echo $declaration !== '' ? nl2br(htmlspecialchars($declaration)) : '-'; ?></div>
+			<div class="small" style="min-height:40px; padding:4px;"><?php echo $rich($declaration); ?></div>
 		</td>
 	</tr>
 </table>
@@ -253,7 +264,7 @@ table { border-collapse: collapse; width: 100%; }
 	<tr>
 		<td width="34%">
 			<div class="section-title">Terms &amp; Conditions</div>
-			<div class="small" style="min-height:70px; padding-top:4px;"><?php echo $terms !== '' ? nl2br(htmlspecialchars($terms)) : '-'; ?></div>
+			<div class="small" style="min-height:70px; padding-top:4px;"><?php echo $rich($terms); ?></div>
 		</td>
 		<td width="33%">
 			<div class="section-title">Bank Details</div>

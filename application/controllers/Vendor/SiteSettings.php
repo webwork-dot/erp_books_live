@@ -180,8 +180,9 @@ class SiteSettings extends Vendor_base
 				);
 				$purchase_in_ok = (bool)$this->Purchase_in_model->save_settings($vendor_id, $payload);
 			}
-			$settings_data['po_terms'] = trim((string)$this->input->post('po_terms', TRUE));
-			$settings_data['po_declaration'] = trim((string)$this->input->post('po_declaration', TRUE));
+			// Keep rich-text HTML from CKEditor (same pattern as product descriptions)
+			$settings_data['po_terms'] = trim((string)$this->input->post('po_terms'));
+			$settings_data['po_declaration'] = trim((string)$this->input->post('po_declaration'));
 			$sig_uploaded = $this->_handle_po_signature_upload();
 			if ($sig_uploaded) {
 				$settings_data['po_signature_path'] = $sig_uploaded;
