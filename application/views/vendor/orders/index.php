@@ -402,6 +402,14 @@
                         <?php if ($order_status == 'all' || $order_status == ''): ?>
                         <!-- No other action buttons for "All Orders" view -->
                         <?php elseif ($order_status == 'pending'): ?>
+                           <?php if (!empty($stock_deduct_mode) && $stock_deduct_mode === 'manual'): ?>
+                              <select name="warehouse_id" id="stock_deduct_warehouse_id" class="form-select form-select-sm" style="width:auto;min-width:180px;" required>
+                                 <option value="">Deduct from warehouse…</option>
+                                 <?php if (!empty($stock_warehouses)): foreach ($stock_warehouses as $wh): ?>
+                                    <option value="<?php echo (int)$wh['id']; ?>"><?php echo htmlspecialchars((string)$wh['warehouse_name']); ?></option>
+                                 <?php endforeach; endif; ?>
+                              </select>
+                           <?php endif; ?>
                            <button type="button" id="btn_bulk_self_delivery" class="btn btn-outline-primary waves-effect waves-light btn-md mb-0" disabled>
                               <i class="fa fa-truck me-1"></i> Self Delivery (<span class="total_orders">0</span>)
                            </button>
@@ -1369,6 +1377,12 @@ $(document).ready(function(){
         var orderIds = getSelectedOrders();
         if(orderIds.length === 0) return;
 
+        var warehouseId = $('#stock_deduct_warehouse_id').length ? ($('#stock_deduct_warehouse_id').val() || '') : '';
+        if ($('#stock_deduct_warehouse_id').length && !warehouseId) {
+            Swal.fire('Warehouse required', 'Select a warehouse to deduct stock before processing.', 'warning');
+            return;
+        }
+
         Swal.fire({
             title: 'Are you sure?',
             text: "Assign Self Delivery to " + orderIds.length + " order(s)?",
@@ -1385,7 +1399,8 @@ $(document).ready(function(){
                 dataType: 'json',
                 data: {
                     order_ids: orderIds,
-                    courier: 'manual'
+                    courier: 'manual',
+                    warehouse_id: warehouseId
                 }
             }).done(function(res){
 
@@ -1665,6 +1680,12 @@ $(document).ready(function(){
             return;
         }
 
+        var warehouseId = $('#stock_deduct_warehouse_id').length ? ($('#stock_deduct_warehouse_id').val() || '') : '';
+        if ($('#stock_deduct_warehouse_id').length && !warehouseId) {
+            Swal.fire('Warehouse required', 'Select a warehouse to deduct stock before processing.', 'warning');
+            return;
+        }
+
         var data = {
             order_ids: orderIds,
             third_party_provider: provider,
@@ -1672,7 +1693,8 @@ $(document).ready(function(){
             length: $('#pkgLength').val(),
             breadth: $('#pkgBreadth').val(),
             height: $('#pkgHeight').val(),
-            weight: weight
+            weight: weight,
+            warehouse_id: warehouseId
         };
 
         if(provider.toLowerCase() === 'velocity'){

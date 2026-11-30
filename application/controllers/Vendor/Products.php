@@ -211,7 +211,8 @@ class Products extends Vendor_base
 		if ($data['tables_ready'])
 		{
 			$location_id = $this->getMainAdminStockLocationId();
-			$all_stock_rows = $this->buildStockCatalogRows($location_id);
+			// TOTAL QTY = overall stock across all locations (admin + warehouses)
+			$all_stock_rows = $this->applyTotalStockQtyToCatalogRows($this->buildStockCatalogRows($location_id));
 			$filtered_rows = array();
 			foreach ($all_stock_rows as $row)
 			{
@@ -405,7 +406,7 @@ class Products extends Vendor_base
 		}
 
 		$location_id = $this->getMainAdminStockLocationId();
-		$rows = $this->buildStockCatalogRows($location_id);
+		$rows = $this->applyTotalStockQtyToCatalogRows($this->buildStockCatalogRows($location_id));
 
 		$filename = 'stock_management_' . date('Ymd_His') . '.csv';
 		header('Content-Type: text/csv; charset=utf-8');

@@ -317,6 +317,7 @@
 								$pi_orders_active = strpos($current_uri, 'purchase-in/orders') !== false ? 'active' : '';
 								$pi_receipts_active = strpos($current_uri, 'purchase-in/receipts') !== false ? 'active' : '';
 								$pi_logs_active = strpos($current_uri, 'purchase-in/logs') !== false ? 'active' : '';
+								$pi_settings_active = strpos($current_uri, 'purchase-in/settings') !== false ? 'active' : '';
 							?>
 							<li class="menu-title"><span>Purchase In</span></li>
 							<li>
@@ -349,6 +350,11 @@
 									<li>
 										<a href="<?php echo base_url('purchase-in/logs'); ?>" class="<?php echo $pi_logs_active; ?>">
 											<i class="isax isax-clock"></i><span>Activity Logs</span>
+										</a>
+									</li>
+									<li>
+										<a href="<?php echo base_url('purchase-in/settings'); ?>" class="<?php echo $pi_settings_active; ?>">
+											<i class="isax isax-setting-2"></i><span>Settings</span>
 										</a>
 									</li>
 								</ul>

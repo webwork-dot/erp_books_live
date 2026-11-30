@@ -214,3 +214,14 @@ CREATE TABLE IF NOT EXISTS `erp_purchase_receipt_items` (
 -- ALTER TABLE `erp_purchase_receipts` ADD COLUMN `transport_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00 AFTER `transport_percent`;
 -- ALTER TABLE `erp_purchase_receipts` ADD COLUMN `items_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00 AFTER `transport_amount`;
 -- ALTER TABLE `erp_purchase_receipts` ADD COLUMN `grand_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00 AFTER `items_total`;
+
+CREATE TABLE IF NOT EXISTS `erp_purchase_settings` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `vendor_id` INT UNSIGNED NOT NULL,
+  `stock_deduct_mode` VARCHAR(20) NOT NULL DEFAULT 'automatic',
+  `auto_deduct_strategy` VARCHAR(40) NOT NULL DEFAULT 'highest_stock',
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_vendor_settings` (`vendor_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
