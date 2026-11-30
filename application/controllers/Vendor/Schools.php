@@ -41,6 +41,9 @@ class Schools extends Vendor_base
 	 */
 	public function index()
 	{
+		// Ensure delivery option columns exist (home / store)
+		$this->School_model->ensureDeliveryOptionColumns();
+
 		// Get filters
 		$filters = array();
 		if ($this->input->get('status')) {
@@ -1345,6 +1348,76 @@ class Schools extends Vendor_base
 
 		header('Content-Type: application/json');
 		echo json_encode($response);
+	}
+
+	/**
+	 * Save delivery options modal (school / home / store) — AJAX
+	 *
+	 * @return	void
+	 */
+	public function save_delivery_options()
+	{
+		$school_id = (int) $this->input->post('school_id');
+		$flags = array(
+			'deliver_at_school' => (int) $this->input->post('deliver_at_school'),
+			'deliver_at_home' => (int) $this->input->post('deliver_at_home'),
+			'deliver_at_store' => (int) $this->input->post('deliver_at_store')
+		);
+
+		// School / Home mutual exclusivity (store may combine with either)
+		if (!empty($flags['deliver_at_school']) && !empty($flags['deliver_at_home'])) {
+			$flags['deliver_at_home'] = 0;
+		}
+
+		if ($school_id <= 0) {
+			$response = array(
+				'status' => 'error',
+				'message' => 'School ID is required.'
+			);
+		} else {
+			try {
+				$result = $this->School_model->updateDeliveryOptions($school_id, $flags, $this->current_vendor['id']);
+				if ($result['status'] === 'success') {
+					$sync_flags = isset($result['data']) && is_array($result['data']) ? $result['data'] : $flags;
+					$this->load->model('Branch_model');
+					$this->Branch_model->updateDeliveryOptionsForSchoolBranches($school_id, $sync_flags, $this->current_vendor['id']);
+				}
+				$response = $result;
+			} catch (Exception $e) {
+				$response = array(
+					'status' => 'error',
+					'message' => 'Save failed: ' . $e->getMessage()
+				);
+			}
+		}
+
+		header('Content-Type: application/json');
+		echo json_encode($response);
+	}
+
+	/**
+	 * Return vendor Profile store address for delivery-options modal preview.
+	 *
+	 * @return	void
+	 */
+	public function get_store_address_preview()
+	{
+		$address = '';
+		$pincode = '';
+		if ($this->db->table_exists('erp_clients')) {
+			$row = $this->db->select('address, pincode')->from('erp_clients')->limit(1)->get()->row_array();
+			if (!empty($row)) {
+				$address = isset($row['address']) ? trim((string) $row['address']) : '';
+				$pincode = isset($row['pincode']) ? trim((string) $row['pincode']) : '';
+			}
+		}
+
+		header('Content-Type: application/json');
+		echo json_encode(array(
+			'status' => 'success',
+			'address' => $address,
+			'pincode' => $pincode
+		));
 	}
 
 	/**

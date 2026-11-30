@@ -434,5 +434,54 @@ class Branch_model extends CI_Model
 			);
 		}
 	}
+
+	/**
+	 * Sync delivery options to all branches of a school.
+	 *
+	 * @param	int		$school_id
+	 * @param	array	$flags	deliver_at_school, deliver_at_home, deliver_at_store
+	 * @param	int|null	$vendor_id
+	 * @return	array
+	 */
+	public function updateDeliveryOptionsForSchoolBranches($school_id, $flags, $vendor_id = NULL)
+	{
+		if (!$this->db->table_exists('erp_school_branches'))
+		{
+			return array(
+				'status' => 'success',
+				'message' => 'No branches table; skipped.',
+				'affected_rows' => 0
+			);
+		}
+
+		$deliver_at_school = !empty($flags['deliver_at_school']) ? 1 : 0;
+		$deliver_at_home = !empty($flags['deliver_at_home']) ? 1 : 0;
+		$deliver_at_store = !empty($flags['deliver_at_store']) ? 1 : 0;
+		if ($deliver_at_school === 1 && $deliver_at_home === 1)
+		{
+			$deliver_at_home = 0;
+		}
+
+		// Always write all three — School_model::ensureDeliveryOptionColumns() runs before this
+		$update_data = array(
+			'deliver_at_school' => $deliver_at_school,
+			'deliver_at_home' => $deliver_at_home,
+			'deliver_at_store' => $deliver_at_store
+		);
+
+		$this->db->where('school_id', (int) $school_id);
+		if ($vendor_id !== NULL)
+		{
+			$this->db->where('vendor_id', $vendor_id);
+		}
+
+		// No matching branches is OK — still success for school-level save
+		@$this->db->update('erp_school_branches', $update_data);
+		return array(
+			'status' => 'success',
+			'message' => 'Branch delivery options synced.',
+			'affected_rows' => $this->db->affected_rows()
+		);
+	}
 }
 
