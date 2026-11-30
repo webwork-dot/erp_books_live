@@ -18,7 +18,10 @@
 }
 </style>
 
-<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+<div class="d-flex align-items-center gap-2 mb-3">
+	<a href="<?php echo base_url('purchase-in/receipts'); ?>" class="page-back-btn" title="Back" aria-label="Back">
+		<i class="isax isax-arrow-left-2"></i>
+	</a>
 	<div>
 		<h6 class="mb-0">Purchase Receipt <?php echo htmlspecialchars((string)$item['pr_no']); ?></h6>
 		<small class="text-muted">
@@ -27,7 +30,6 @@
 			· <?php echo !empty($item['received_date']) ? date('d-m-Y', strtotime($item['received_date'])) : '-'; ?>
 		</small>
 	</div>
-	<a href="<?php echo base_url('purchase-in/receipts'); ?>" class="btn btn-outline-secondary btn-sm"><i class="isax isax-arrow-left me-1"></i>Back</a>
 </div>
 
 <div class="row g-3 mb-3">

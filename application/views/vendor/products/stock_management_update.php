@@ -13,15 +13,37 @@
 	$prefill_item = isset($prefill_item) && is_array($prefill_item) ? $prefill_item : null;
 	$adjust_colspan = $has_uniform_feature ? 9 : 7;
 ?>
-<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+<div class="d-flex align-items-center gap-2 mb-2">
+	<a href="<?php echo base_url('products/stock_management'); ?>" class="stock-back-btn" title="Back" aria-label="Back">
+		<i class="isax isax-arrow-left-2"></i>
+	</a>
 	<div>
 		<h6 class="mb-0">Adjust Stock</h6>
 		<small class="text-muted">Search products, set quantity, then save</small>
 	</div>
-	<a href="<?php echo base_url('products/stock_management'); ?>" class="btn btn-outline-secondary btn-sm py-0 px-2">Back</a>
 </div>
 
 <style>
+.stock-back-btn {
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	border: 1px solid #cbd5e1;
+	background: #fff;
+	color: #334155;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	text-decoration: none;
+	flex-shrink: 0;
+	line-height: 1;
+	font-size: 0.95rem;
+}
+.stock-back-btn:hover {
+	background: #f8fafc;
+	color: #0f172a;
+	border-color: #94a3b8;
+}
 .stock-update-page .sa-panel {
 	background: #fff;
 	border: 1px solid #d8e0ea;

@@ -267,6 +267,17 @@
 												</li>
 											<?php endif; ?>
 										<?php endif; ?>
+										<?php
+										// Stock Transfer sits under Stock Management when Purchase In is enabled
+										$feat_slug_lc = strtolower(trim((string)$feature['slug']));
+										if ($purchase_in_feature_enabled && ($feat_slug_lc === 'stock_management' || $feat_slug_lc === 'stock-management')):
+										?>
+											<li>
+												<a href="<?php echo base_url('products/stock_transfer'); ?>" class="<?php echo (strpos($current_uri, 'products/stock_transfer') !== false) ? 'active' : ''; ?>">
+													<i class="isax isax-arrow-swap-horizontal"></i><span>Stock Transfer</span>
+												</a>
+											</li>
+										<?php endif; ?>
 									<?php endforeach; ?>
 									<?php endif; ?>
 								</ul>

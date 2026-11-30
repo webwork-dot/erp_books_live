@@ -25,12 +25,14 @@
 .pi-form textarea.form-control { min-height: 70px; }
 </style>
 
-<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+<div class="d-flex align-items-center gap-2 mb-3">
+	<a href="<?php echo base_url('purchase-in/warehouses'); ?>" class="page-back-btn" title="Back" aria-label="Back">
+		<i class="isax isax-arrow-left-2"></i>
+	</a>
 	<div>
 		<h6 class="mb-0"><?php echo $is_edit ? 'Edit Warehouse' : 'Add Warehouse'; ?></h6>
 		<small class="text-muted">Warehouse Information</small>
 	</div>
-	<a href="<?php echo base_url('purchase-in/warehouses'); ?>" class="btn btn-outline-secondary btn-sm"><i class="isax isax-arrow-left me-1"></i>Back</a>
 </div>
 
 <?php echo form_open($action, array('class' => 'pi-form', 'autocomplete' => 'off')); ?>

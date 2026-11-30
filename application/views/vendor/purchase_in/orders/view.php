@@ -58,16 +58,18 @@
 </style>
 <?php $po_status = strtolower((string)($item['status'] ?? 'pending')); ?>
 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-	<div>
-		<h6 class="mb-0">Purchase Order <?php echo htmlspecialchars((string)$item['po_no']); ?></h6>
-		<small class="text-muted">Date <?php echo !empty($item['po_date']) ? date('d-m-Y', strtotime($item['po_date'])) : '-'; ?> · Status <span class="text-capitalize"><?php echo htmlspecialchars((string)$item['status']); ?></span></small>
+	<div class="d-flex align-items-center gap-2">
+		<a href="<?php echo base_url('purchase-in/orders'); ?>" class="page-back-btn" title="Back" aria-label="Back">
+			<i class="isax isax-arrow-left-2"></i>
+		</a>
+		<div>
+			<h6 class="mb-0">Purchase Order <?php echo htmlspecialchars((string)$item['po_no']); ?></h6>
+			<small class="text-muted">Date <?php echo !empty($item['po_date']) ? date('d-m-Y', strtotime($item['po_date'])) : '-'; ?> · Status <span class="text-capitalize"><?php echo htmlspecialchars((string)$item['status']); ?></span></small>
+		</div>
 	</div>
-	<div class="d-flex gap-2">
-		<?php if ($po_status !== 'received'): ?>
-			<a href="<?php echo base_url('purchase-in/orders?receive=' . (int)$item['id']); ?>" class="btn btn-success btn-sm"><i class="isax isax-box-tick me-1"></i>Receive Delivery</a>
-		<?php endif; ?>
-		<a href="<?php echo base_url('purchase-in/orders'); ?>" class="btn btn-outline-secondary btn-sm"><i class="isax isax-arrow-left me-1"></i>Back</a>
-	</div>
+	<?php if ($po_status !== 'received'): ?>
+		<a href="<?php echo base_url('purchase-in/orders?receive=' . (int)$item['id']); ?>" class="btn btn-success btn-sm"><i class="isax isax-box-tick me-1"></i>Receive Delivery</a>
+	<?php endif; ?>
 </div>
 
 <div class="row g-3 mb-3">

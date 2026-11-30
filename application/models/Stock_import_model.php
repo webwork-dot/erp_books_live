@@ -6,17 +6,19 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
 /**
- * Stock import Excel template + parse (name-based, like Update Stock filters).
+ * Stock import Excel template + parse.
+ * Template lists all vendor products with system_count + physical_count.
+ * Empty physical_count = leave stock unchanged.
  */
 class Stock_import_model extends CI_Model
 {
-	const TEMPLATE_DATA_ROWS = 500;
-
 	const HEADERS = array(
-		'product_name*',
-		'type*',
+		'product_name',
+		'type',
 		'publisher',
 		'board',
 		'grade_age_type',
@@ -25,7 +27,15 @@ class Stock_import_model extends CI_Model
 		'category',
 		'brand',
 		'colour',
-		'qty*'
+		'size',
+		'school',
+		'item_type',
+		'item_ref_id',
+		'variation_key',
+		'school_id',
+		'branch_id',
+		'system_count',
+		'physical_count'
 	);
 
 	public function __construct()
@@ -50,9 +60,10 @@ class Stock_import_model extends CI_Model
 	/**
 	 * @param	int		$vendor_id
 	 * @param	array	$features	has_textbook, has_notebook, has_stationery
+	 * @param	array	$catalog_rows	from buildStockCatalogRows()
 	 * @return	Spreadsheet
 	 */
-	public function buildTemplate($vendor_id, array $features)
+	public function buildTemplate($vendor_id, array $features, array $catalog_rows = array())
 	{
 		$this->bootstrapSpreadsheet();
 		$spreadsheet = new Spreadsheet();
@@ -60,26 +71,100 @@ class Stock_import_model extends CI_Model
 		$sheet->setTitle('Stock');
 
 		$this->writeHeaderRow($sheet, self::HEADERS);
-		$sheet->fromArray(array(
-			'Sample Product Name',
-			$this->defaultSampleType($features),
-			'',
-			'',
-			'',
-			'',
-			'',
-			'',
-			'',
-			'',
-			'10'
-		), NULL, 'A2');
 
-		$type_options = $this->typeOptions($features);
-		$refs = $this->addReferenceSheets($spreadsheet, (int)$vendor_id, $features, $type_options);
-		$this->applyDropdowns($sheet, $refs, $type_options);
+		$dataRows = array();
+		foreach ($catalog_rows as $row) {
+			$ptype = strtolower((string)(isset($row['product_type']) ? $row['product_type'] : ''));
+			$type_label = !empty($row['uniform_type_name']) ? (string)$row['uniform_type_name'] : ucfirst($ptype);
+			$grade_age = strtolower((string)(isset($row['grade_age_type']) ? $row['grade_age_type'] : ''));
+			$grade_name = (string)(isset($row['grade_name']) ? $row['grade_name'] : '');
+			if ($grade_name === '-') {
+				$grade_name = '';
+			}
+			$grade_val = ($grade_age === 'grade') ? $grade_name : '';
+			$age_val = ($grade_age === 'age') ? $grade_name : '';
+			$size_val = '';
+			if (strtolower((string)$row['item_type']) === 'uniform') {
+				$vk = (string)(isset($row['variation_key']) ? $row['variation_key'] : '');
+				$size_val = ($vk !== '' && strtolower($vk) !== 'default') ? $vk : '';
+			}
+			$school_name = (string)(isset($row['school_name']) ? $row['school_name'] : '');
+			if ($school_name === '-') {
+				$school_name = '';
+			}
 
-		foreach (range(1, count(self::HEADERS)) as $i) {
+			$system_qty = (int)round(isset($row['qty_available']) ? (float)$row['qty_available'] : 0);
+			if ($system_qty < 0) {
+				$system_qty = 0;
+			}
+			$dataRows[] = array(
+				(string)$row['product_name'],
+				$type_label,
+				(string)(isset($row['publisher_name']) ? $row['publisher_name'] : ''),
+				(isset($row['board_name']) && $row['board_name'] !== '-' ? (string)$row['board_name'] : ''),
+				$grade_age !== '' ? ucfirst($grade_age) : '',
+				$grade_val,
+				$age_val,
+				(string)(isset($row['category_name']) ? $row['category_name'] : ''),
+				(string)(isset($row['brand_name']) ? $row['brand_name'] : ''),
+				(string)(isset($row['colour_name']) ? $row['colour_name'] : ''),
+				$size_val,
+				$school_name,
+				(string)$row['item_type'],
+				(int)$row['item_ref_id'],
+				!empty($row['variation_key']) ? (string)$row['variation_key'] : 'default',
+				isset($row['school_id']) ? (int)$row['school_id'] : 0,
+				isset($row['branch_id']) ? (int)$row['branch_id'] : 0,
+				$system_qty,
+				'' // physical_count blank — fill only rows to update
+			);
+		}
+
+		if (!empty($dataRows)) {
+			// strictNullComparison=true so 0 stock is written as 0 (not blank; 0 == null in PHP)
+			$sheet->fromArray($dataRows, NULL, 'A2', TRUE);
+		}
+
+		$headerCount = count(self::HEADERS);
+		$lastCol = Coordinate::stringFromColumnIndex($headerCount);
+		$lastDataRow = max(2, count($dataRows) + 1);
+
+		// system_count column (read-only hint)
+		$cols = $this->headerColumnMap(self::HEADERS);
+		$systemCol = $cols['system_count'];
+		$physicalCol = $cols['physical_count'];
+		$sheet->getStyle($systemCol . '2:' . $systemCol . $lastDataRow)->getFill()
+			->setFillType(Fill::FILL_SOLID)
+			->getStartColor()->setRGB('F1F5F9');
+		$sheet->getStyle($physicalCol . '2:' . $physicalCol . $lastDataRow)->getFill()
+			->setFillType(Fill::FILL_SOLID)
+			->getStartColor()->setRGB('FEF9C3');
+		$sheet->getStyle($systemCol . '2:' . $physicalCol . $lastDataRow)
+			->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER);
+
+		// Instructions sheet
+		$info = $spreadsheet->createSheet();
+		$info->setTitle('Instructions');
+		$info->setCellValue('A1', 'How to use');
+		$info->getStyle('A1')->getFont()->setBold(TRUE);
+		$info->setCellValue('A3', '1. Stock sheet lists all active products for this vendor.');
+		$info->setCellValue('A4', '2. system_count = current stock in the system (do not change).');
+		$info->setCellValue('A5', '3. Enter physical_count only for products you counted.');
+		$info->setCellValue('A6', '4. Leave physical_count empty to keep system stock unchanged.');
+		$info->setCellValue('A7', '5. Example: system 11, physical 18 → stock becomes 18. physical 7 → stock becomes 7.');
+		$info->setCellValue('A8', '6. physical_count 0 is valid and will set stock to 0.');
+		$info->setCellValue('A9', '7. Do not change item_type / item_ref_id / variation_key / school_id / branch_id.');
+		$info->getColumnDimension('A')->setWidth(90);
+
+		foreach (range(1, $headerCount) as $i) {
 			$sheet->getColumnDimension(Coordinate::stringFromColumnIndex($i))->setAutoSize(TRUE);
+		}
+
+		// Hide technical id columns (still present for matching)
+		foreach (array('item_type', 'item_ref_id', 'variation_key', 'school_id', 'branch_id') as $hiddenKey) {
+			if (isset($cols[$hiddenKey])) {
+				$sheet->getColumnDimension($cols[$hiddenKey])->setVisible(FALSE);
+			}
 		}
 
 		$spreadsheet->setActiveSheetIndex(0);
@@ -114,7 +199,10 @@ class Stock_import_model extends CI_Model
 	{
 		$this->bootstrapSpreadsheet();
 		$spreadsheet = IOFactory::load($tmp_path);
-		$sheet = $spreadsheet->getSheet(0);
+		$sheet = $spreadsheet->getSheetByName('Stock');
+		if (!$sheet) {
+			$sheet = $spreadsheet->getSheet(0);
+		}
 		$highestRow = (int)$sheet->getHighestDataRow();
 		$highestCol = $sheet->getHighestDataColumn();
 		if ($highestRow < 2) {
@@ -123,8 +211,11 @@ class Stock_import_model extends CI_Model
 
 		$headerRow = $sheet->rangeToArray('A1:' . $highestCol . '1', NULL, TRUE, FALSE)[0];
 		$headerMap = $this->buildHeaderMap($headerRow);
-		if (!isset($headerMap['product_name']) || !isset($headerMap['type']) || !isset($headerMap['qty'])) {
-			throw new RuntimeException('Template must include product_name, type and qty columns.');
+		if (!isset($headerMap['physical_count']) && !isset($headerMap['qty'])) {
+			throw new RuntimeException('Template must include a physical_count column (or legacy qty). Download a fresh template.');
+		}
+		if (!isset($headerMap['physical_count']) && isset($headerMap['qty'])) {
+			$headerMap['physical_count'] = $headerMap['qty'];
 		}
 
 		$rows = array();
@@ -133,7 +224,12 @@ class Stock_import_model extends CI_Model
 			$data = array();
 			$hasValue = FALSE;
 			foreach ($headerMap as $key => $colIndex) {
-				$value = isset($lineValues[$colIndex]) ? trim((string)$lineValues[$colIndex]) : '';
+				$raw = isset($lineValues[$colIndex]) ? $lineValues[$colIndex] : NULL;
+				if ($raw === NULL) {
+					$value = '';
+				} else {
+					$value = trim((string)$raw);
+				}
 				$data[$key] = $value;
 				if ($value !== '') {
 					$hasValue = TRUE;
@@ -156,10 +252,44 @@ class Stock_import_model extends CI_Model
 	public function matchCatalogRow(array $importRow, array $catalogRows, &$error)
 	{
 		$error = '';
+
+		// Prefer exact key match from template IDs
+		$item_type = strtolower(trim((string)(isset($importRow['item_type']) ? $importRow['item_type'] : '')));
+		$item_ref_id = (int)(isset($importRow['item_ref_id']) ? $importRow['item_ref_id'] : 0);
+		if ($item_type !== '' && $item_ref_id > 0) {
+			$variation_key = trim((string)(isset($importRow['variation_key']) ? $importRow['variation_key'] : ''));
+			if ($variation_key === '') {
+				$variation_key = 'default';
+			}
+			$school_id = (int)(isset($importRow['school_id']) ? $importRow['school_id'] : 0);
+			$branch_id = (int)(isset($importRow['branch_id']) ? $importRow['branch_id'] : 0);
+			foreach ($catalogRows as $row) {
+				if (strtolower((string)$row['item_type']) !== $item_type) {
+					continue;
+				}
+				if ((int)$row['item_ref_id'] !== $item_ref_id) {
+					continue;
+				}
+				$row_vk = !empty($row['variation_key']) ? (string)$row['variation_key'] : 'default';
+				if (strcasecmp($row_vk, $variation_key) !== 0) {
+					continue;
+				}
+				if ((int)(isset($row['school_id']) ? $row['school_id'] : 0) !== $school_id) {
+					continue;
+				}
+				if ((int)(isset($row['branch_id']) ? $row['branch_id'] : 0) !== $branch_id) {
+					continue;
+				}
+				return $row;
+			}
+			$error = 'No product matched item_ref_id ' . $item_ref_id . ' (' . $item_type . '). Re-download the template.';
+			return NULL;
+		}
+
 		$product_name = strtolower(trim((string)(isset($importRow['product_name']) ? $importRow['product_name'] : '')));
 		$type = $this->normalizeType(isset($importRow['type']) ? $importRow['type'] : '');
 		if ($product_name === '' || $type === '') {
-			$error = 'Product name and type are required.';
+			$error = 'Product name and type are required (or include item_type + item_ref_id).';
 			return NULL;
 		}
 
@@ -171,6 +301,7 @@ class Stock_import_model extends CI_Model
 		$category = strtolower(trim((string)(isset($importRow['category']) ? $importRow['category'] : '')));
 		$brand = strtolower(trim((string)(isset($importRow['brand']) ? $importRow['brand'] : '')));
 		$colour = strtolower(trim((string)(isset($importRow['colour']) ? $importRow['colour'] : '')));
+		$size = strtolower(trim((string)(isset($importRow['size']) ? $importRow['size'] : '')));
 
 		$matches = array();
 		foreach ($catalogRows as $row) {
@@ -180,7 +311,6 @@ class Stock_import_model extends CI_Model
 				continue;
 			}
 			if ($row_type !== $type) {
-				// uniform_type_name fallback e.g. "Textbook"
 				$ut = strtolower(trim((string)(isset($row['uniform_type_name']) ? $row['uniform_type_name'] : '')));
 				if ($ut !== $type) {
 					continue;
@@ -221,6 +351,12 @@ class Stock_import_model extends CI_Model
 			if ($colour !== '' && strtolower(trim((string)(isset($row['colour_name']) ? $row['colour_name'] : ''))) !== $colour) {
 				continue;
 			}
+			if ($size !== '') {
+				$vk = strtolower(trim((string)(isset($row['variation_key']) ? $row['variation_key'] : '')));
+				if ($vk !== $size) {
+					continue;
+				}
+			}
 			$matches[] = $row;
 		}
 
@@ -229,7 +365,7 @@ class Stock_import_model extends CI_Model
 			return NULL;
 		}
 		if (count($matches) > 1) {
-			$error = 'Multiple products matched "' . (isset($importRow['product_name']) ? $importRow['product_name'] : '') . '". Add publisher/board/grade/category filters.';
+			$error = 'Multiple products matched "' . (isset($importRow['product_name']) ? $importRow['product_name'] : '') . '". Re-download the template and keep ID columns.';
 			return NULL;
 		}
 		return $matches[0];
@@ -248,12 +384,6 @@ class Stock_import_model extends CI_Model
 			$opts[] = 'Stationery';
 		}
 		return $opts;
-	}
-
-	protected function defaultSampleType(array $features)
-	{
-		$opts = $this->typeOptions($features);
-		return !empty($opts) ? $opts[0] : 'Textbook';
 	}
 
 	protected function normalizeType($type)
@@ -288,75 +418,6 @@ class Stock_import_model extends CI_Model
 		$sheet->getStyle('A1:' . Coordinate::stringFromColumnIndex(count($headers)) . '1')->getFont()->setBold(TRUE);
 	}
 
-	protected function addReferenceSheets(Spreadsheet $spreadsheet, $vendor_id, array $features, array $type_options)
-	{
-		$refs = array();
-		$refs['Types'] = $this->addNameSheet($spreadsheet, 'Types', $type_options);
-
-		$show_books = !empty($features['has_textbook']) || !empty($features['has_notebook']);
-		if ($show_books) {
-			$refs['Publishers'] = $this->addNameSheet($spreadsheet, 'Publishers', $this->fetchNames('erp_textbook_publishers', $vendor_id));
-			$boards = array();
-			if ($this->db->table_exists('erp_school_boards')) {
-				$this->db->select('board_name AS name');
-				$this->db->from('erp_school_boards');
-				$this->db->where('(vendor_id IS NULL OR vendor_id = ' . (int)$vendor_id . ')', NULL, FALSE);
-				$this->db->order_by('board_name', 'ASC');
-				$boards = array_column($this->db->get()->result_array(), 'name');
-			}
-			$refs['Boards'] = $this->addNameSheet($spreadsheet, 'Boards', $boards);
-			$refs['Grades'] = $this->addNameSheet($spreadsheet, 'Grades', $this->fetchNames('erp_textbook_grades', $vendor_id));
-			$refs['Ages'] = $this->addNameSheet($spreadsheet, 'Ages', $this->fetchNames('erp_textbook_ages', $vendor_id));
-			$refs['GradeAgeType'] = $this->addNameSheet($spreadsheet, 'GradeAgeType', array('Grade', 'Age'));
-		}
-
-		if (!empty($features['has_stationery'])) {
-			$refs['Categories'] = $this->addNameSheet($spreadsheet, 'Categories', $this->fetchNames('erp_stationery_categories', $vendor_id));
-			$refs['Brands'] = $this->addNameSheet($spreadsheet, 'Brands', $this->fetchNames('erp_stationery_brands', $vendor_id));
-			$refs['Colours'] = $this->addNameSheet($spreadsheet, 'Colours', $this->fetchNames('erp_stationery_colours', $vendor_id));
-		}
-
-		return $refs;
-	}
-
-	protected function fetchNames($table, $vendor_id)
-	{
-		if (!$this->db->table_exists($table)) {
-			return array();
-		}
-		$this->db->select('name');
-		$this->db->from($table);
-		$this->db->where('vendor_id', (int)$vendor_id);
-		if ($this->db->field_exists('status', $table)) {
-			$this->db->where('status', 'active');
-		}
-		$this->db->order_by('name', 'ASC');
-		return array_column($this->db->get()->result_array(), 'name');
-	}
-
-	protected function addNameSheet(Spreadsheet $spreadsheet, $title, array $names)
-	{
-		$sheet = $spreadsheet->createSheet();
-		$sheet->setTitle($title);
-		$sheet->setCellValue('A1', 'name');
-		$row = 2;
-		if (empty($names)) {
-			$sheet->setCellValue('A2', '(none configured)');
-			return array('title' => $title, 'last_row' => 2);
-		}
-		foreach ($names as $name) {
-			$sheet->setCellValue('A' . $row, $name);
-			$row++;
-		}
-		return array('title' => $title, 'last_row' => $row - 1);
-	}
-
-	protected function sheetListFormula(array $ref)
-	{
-		$title = str_replace("'", "''", $ref['title']);
-		return "'" . $title . "'!\$A\$2:\$A\$" . (int)$ref['last_row'];
-	}
-
 	protected function headerColumnMap(array $headers)
 	{
 		$map = array();
@@ -365,66 +426,6 @@ class Stock_import_model extends CI_Model
 			$map[$key] = Coordinate::stringFromColumnIndex($i + 1);
 		}
 		return $map;
-	}
-
-	protected function applyDropdowns($sheet, array $refs, array $type_options)
-	{
-		$cols = $this->headerColumnMap(self::HEADERS);
-		$endRow = self::TEMPLATE_DATA_ROWS + 1;
-
-		if (isset($refs['Types'])) {
-			$this->applyListValidation($sheet, $cols['type'], 2, $endRow, $this->sheetListFormula($refs['Types']), TRUE, 'Type', 'Select Textbook / Notebook / Stationery based on your access.');
-		}
-		if (isset($refs['Publishers'])) {
-			$this->applyListValidation($sheet, $cols['publisher'], 2, $endRow, $this->sheetListFormula($refs['Publishers']), FALSE, 'Publisher', 'For Textbook / Notebook.');
-		}
-		if (isset($refs['Boards'])) {
-			$this->applyListValidation($sheet, $cols['board'], 2, $endRow, $this->sheetListFormula($refs['Boards']), FALSE, 'Board', 'For Textbook.');
-		}
-		if (isset($refs['GradeAgeType'])) {
-			$this->applyListValidation($sheet, $cols['grade_age_type'], 2, $endRow, $this->sheetListFormula($refs['GradeAgeType']), FALSE, 'Grade / Age', 'Select Grade or Age.');
-		}
-		if (isset($refs['Grades'])) {
-			$this->applyListValidation($sheet, $cols['grade'], 2, $endRow, $this->sheetListFormula($refs['Grades']), FALSE, 'Grade', 'When Grade/Age type is Grade.');
-		}
-		if (isset($refs['Ages'])) {
-			$this->applyListValidation($sheet, $cols['age'], 2, $endRow, $this->sheetListFormula($refs['Ages']), FALSE, 'Age', 'When Grade/Age type is Age.');
-		}
-		if (isset($refs['Categories'])) {
-			$this->applyListValidation($sheet, $cols['category'], 2, $endRow, $this->sheetListFormula($refs['Categories']), FALSE, 'Category', 'For Stationery.');
-		}
-		if (isset($refs['Brands'])) {
-			$this->applyListValidation($sheet, $cols['brand'], 2, $endRow, $this->sheetListFormula($refs['Brands']), FALSE, 'Brand', 'For Stationery.');
-		}
-		if (isset($refs['Colours'])) {
-			$this->applyListValidation($sheet, $cols['colour'], 2, $endRow, $this->sheetListFormula($refs['Colours']), FALSE, 'Colour', 'For Stationery.');
-		}
-	}
-
-	protected function applyListValidation($sheet, $column, $startRow, $endRow, $formula, $strict, $promptTitle = '', $prompt = '')
-	{
-		if ($column === '' || $formula === '') {
-			return;
-		}
-		$template = new DataValidation();
-		$template->setType(DataValidation::TYPE_LIST);
-		$template->setErrorStyle($strict ? DataValidation::STYLE_STOP : DataValidation::STYLE_INFORMATION);
-		$template->setAllowBlank(TRUE);
-		$template->setShowDropDown(TRUE);
-		$template->setShowInputMessage(TRUE);
-		$template->setShowErrorMessage($strict);
-		$template->setFormula1($formula);
-		if ($promptTitle !== '') {
-			$template->setPromptTitle($promptTitle);
-		}
-		if ($prompt !== '') {
-			$template->setPrompt($prompt);
-		}
-		if ($strict) {
-			$template->setErrorTitle('Invalid value');
-			$template->setError('Please choose a value from the dropdown list.');
-		}
-		$sheet->setDataValidation($column . $startRow . ':' . $column . $endRow, $template);
 	}
 
 	protected function buildHeaderMap(array $headerRow)
@@ -438,18 +439,26 @@ class Stock_import_model extends CI_Model
 			if ($key === '') {
 				continue;
 			}
-			// aliases
 			if ($key === 'product' || $key === 'name') {
 				$key = 'product_name';
 			}
 			if ($key === 'qty' || $key === 'quantity' || $key === 'stock' || $key === 'opening_qty') {
 				$key = 'qty';
 			}
+			if ($key === 'system' || $key === 'system_qty' || $key === 'system_stock' || $key === 'current_stock') {
+				$key = 'system_count';
+			}
+			if ($key === 'physical' || $key === 'physical_qty' || $key === 'physical_stock' || $key === 'counted_qty' || $key === 'count') {
+				$key = 'physical_count';
+			}
 			if ($key === 'grade_age' || $key === 'select_grade_age') {
 				$key = 'grade_age_type';
 			}
 			if ($key === 'color') {
 				$key = 'colour';
+			}
+			if ($key === 'ref_id' || $key === 'product_id') {
+				$key = 'item_ref_id';
 			}
 			$map[$key] = $i;
 		}

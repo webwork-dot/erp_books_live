@@ -1,8 +1,13 @@
 <div class="stock-page">
 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-	<div>
-		<h6 class="mb-0">Stock Management</h6>
-		<small class="text-muted">Uniforms / books stock by size</small>
+	<div class="d-flex align-items-center gap-2">
+		<a href="<?php echo base_url('dashboard'); ?>" class="page-back-btn" title="Back" aria-label="Back">
+			<i class="isax isax-arrow-left-2"></i>
+		</a>
+		<div>
+			<h6 class="mb-0">Stock Management</h6>
+			<small class="text-muted">Uniforms / books stock by size</small>
+		</div>
 	</div>
 	<div class="d-flex gap-1 flex-wrap">
 		<button type="button" class="btn btn-outline-info btn-sm py-0 px-2" id="openOutOfStockMsgBtn">Out of Stock Msg</button>
@@ -154,7 +159,6 @@
 .stock-page .stock-filters .sf-search { flex: 1 1 160px; max-width: 240px; }
 .stock-page .stock-filters .sf-school { flex: 1 1 130px; max-width: 180px; }
 .stock-page .stock-filters .sf-board { flex: 0 1 90px; max-width: 110px; }
-.stock-page .stock-filters .sf-low { flex: 0 0 68px; }
 .stock-page .stock-filters .sf-stock { flex: 0 1 100px; max-width: 120px; }
 .stock-page .stock-filters .sf-actions {
 	display: flex;
@@ -227,6 +231,9 @@
 				<div class="sf-actions">
 					<button type="submit" class="btn btn-sm btn-primary">Apply</button>
 					<a href="<?php echo base_url('products/stock_management'); ?>" class="btn btn-sm btn-outline-secondary">Reset</a>
+					<?php if (!empty($show_bookset_predictions)): ?>
+						<button type="button" class="btn btn-sm btn-outline-primary" id="openBooksetPredictBtn">Bookset Predictions</button>
+					<?php endif; ?>
 				</div>
 			</div>
 			</form>
@@ -269,12 +276,39 @@
 												: (rtrim(get_vendor_domain_url(), '/') . '/' . ltrim($img_path, '/'));
 										}
 										$meta_parts = array();
-										$type_name = trim((string)$row['uniform_type_name']);
-										$board_name = trim((string)$row['board_name']);
-										$grade_name = trim((string)$row['grade_name']);
-										if ($type_name !== '' && $type_name !== '-') { $meta_parts[] = $type_name; }
-										if ($board_name !== '' && $board_name !== '-') { $meta_parts[] = $board_name; }
-										if ($grade_name !== '' && $grade_name !== '-') { $meta_parts[] = $grade_name; }
+										$product_type = strtolower((string)(isset($row['product_type']) ? $row['product_type'] : ''));
+										$candidates = array(isset($row['uniform_type_name']) ? $row['uniform_type_name'] : '');
+										if ($product_type === 'textbook') {
+											$candidates[] = isset($row['publisher_name']) ? $row['publisher_name'] : '';
+											$candidates[] = isset($row['board_name']) ? $row['board_name'] : '';
+											$candidates[] = isset($row['grade_name']) ? $row['grade_name'] : '';
+										} elseif ($product_type === 'notebook') {
+											$nb_brand = isset($row['brand_name']) ? trim((string)$row['brand_name']) : '';
+											if ($nb_brand === '' && !empty($row['publisher_name'])) {
+												$nb_brand = (string)$row['publisher_name'];
+											}
+											$candidates[] = $nb_brand;
+										} elseif ($product_type === 'stationery') {
+											$candidates[] = isset($row['category_name']) ? $row['category_name'] : '';
+											$candidates[] = isset($row['brand_name']) ? $row['brand_name'] : '';
+											$candidates[] = isset($row['colour_name']) ? $row['colour_name'] : '';
+										} else {
+											$candidates[] = isset($row['publisher_name']) ? $row['publisher_name'] : '';
+											$candidates[] = isset($row['board_name']) ? $row['board_name'] : '';
+											$candidates[] = isset($row['grade_name']) ? $row['grade_name'] : '';
+											$candidates[] = isset($row['category_name']) ? $row['category_name'] : '';
+											$candidates[] = isset($row['brand_name']) ? $row['brand_name'] : '';
+											$candidates[] = isset($row['colour_name']) ? $row['colour_name'] : '';
+										}
+										foreach ($candidates as $cand) {
+											$cand = trim((string)$cand);
+											if ($cand === '' || $cand === '-') {
+												continue;
+											}
+											if (!in_array($cand, $meta_parts, TRUE)) {
+												$meta_parts[] = $cand;
+											}
+										}
 									?>
 									<tr>
 										<td>
@@ -422,6 +456,132 @@
 
 <?php endif; ?>
 </div>
+<?php if (!empty($show_bookset_predictions)): ?>
+<!-- Bookset Predictions Modal -->
+<style>
+#booksetPredictModal .modal-dialog { max-width: 960px; }
+#booksetPredictModal .modal-header { padding: 0.45rem 0.75rem; }
+#booksetPredictModal .modal-title { font-size: 0.95rem; }
+#booksetPredictModal .modal-body { padding: 0.55rem 0.75rem; }
+#booksetPredictModal .modal-footer { padding: 0.35rem 0.75rem; }
+#booksetPredictModal .bp-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 0.35rem 0.45rem;
+	margin-bottom: 0.45rem;
+}
+#booksetPredictModal .bp-field { flex: 1 1 120px; min-width: 110px; max-width: 180px; }
+#booksetPredictModal .bp-field label {
+	display: block;
+	font-size: 0.68rem;
+	font-weight: 600;
+	margin-bottom: 0.05rem;
+	line-height: 1.1;
+	color: #5b6472;
+}
+#booksetPredictModal .bp-field .form-select {
+	height: 28px;
+	min-height: 28px;
+	padding: 0.1rem 0.4rem;
+	font-size: 0.76rem;
+}
+#booksetPredictModal .bp-actions { flex: 0 0 auto; padding-bottom: 1px; }
+#booksetPredictModal .bp-actions .btn { height: 28px; padding: 0 0.65rem; font-size: 0.76rem; }
+#booksetPredictModal #booksetPredictStatus {
+	font-size: 0.72rem;
+	margin-bottom: 0.35rem;
+	line-height: 1.25;
+}
+#booksetPredictModal .table { font-size: 0.76rem; }
+#booksetPredictModal .table th,
+#booksetPredictModal .table td {
+	padding: 0.28rem 0.4rem;
+	vertical-align: middle;
+	white-space: nowrap;
+}
+#booksetPredictModal .table th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.02em; }
+#booksetPredictModal .badge { font-size: 0.7rem; font-weight: 600; }
+</style>
+<div class="modal fade" id="booksetPredictModal" tabindex="-1" aria-labelledby="booksetPredictModalLabel" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title mb-0 font-weight-bold" id="booksetPredictModalLabel">Bookset Predictions</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+			</div>
+			<div class="modal-body">
+				<div class="bp-filters">
+					<div class="bp-field">
+						<label for="booksetPredictWarehouse">Warehouse</label>
+						<select id="booksetPredictWarehouse" class="form-select form-select-sm">
+							<option value="0">All Warehouses</option>
+							<?php foreach ((!empty($prediction_warehouses) ? $prediction_warehouses : array()) as $pw): ?>
+								<option value="<?php echo (int)$pw['id']; ?>"><?php echo htmlspecialchars((string)$pw['name']); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+					<div class="bp-field">
+						<label for="booksetPredictSchool">School</label>
+						<select id="booksetPredictSchool" class="form-select form-select-sm">
+							<option value="0">All Schools</option>
+							<?php foreach ((!empty($schools) ? $schools : array()) as $s): ?>
+								<option value="<?php echo (int)$s['id']; ?>"><?php echo htmlspecialchars((string)$s['school_name']); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+					<div class="bp-field">
+						<label for="booksetPredictBoard">Board</label>
+						<select id="booksetPredictBoard" class="form-select form-select-sm">
+							<option value="0">All Boards</option>
+							<?php foreach ((!empty($boards) ? $boards : array()) as $b): ?>
+								<option value="<?php echo (int)$b['id']; ?>"><?php echo htmlspecialchars((string)$b['board_name']); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+					<div class="bp-field">
+						<label for="booksetPredictGrade">Grade</label>
+						<select id="booksetPredictGrade" class="form-select form-select-sm">
+							<option value="0">All Grades</option>
+							<?php foreach ((!empty($prediction_grades) ? $prediction_grades : array()) as $g): ?>
+								<option value="<?php echo (int)$g['id']; ?>"><?php echo htmlspecialchars((string)$g['name']); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+					<div class="bp-actions">
+						<button type="button" class="btn btn-sm btn-primary" id="booksetPredictRefreshBtn">Predict</button>
+					</div>
+				</div>
+				<div id="booksetPredictStatus" class="text-muted">Complete sets makeable from warehouse stock (Bookset with Product only).</div>
+				<div class="table-responsive">
+					<table class="table table-sm table-bordered mb-0" id="booksetPredictTable">
+						<thead>
+							<tr>
+								<th>Bookset</th>
+								<th>School</th>
+								<th>Board</th>
+								<th>Grade</th>
+								<th class="text-center">Pkgs</th>
+								<th class="text-center">Items</th>
+								<th class="text-center">Can Make</th>
+							</tr>
+						</thead>
+						<tbody id="booksetPredictBody">
+							<tr>
+								<td colspan="7" class="text-center text-muted py-2">Click Predict to load.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-secondary btn-sm py-0 px-2" data-bs-dismiss="modal">Close</button>
+			</div>
+		</div>
+	</div>
+</div>
+<?php endif; ?>
+
 <!-- Out of Stock Message Modal -->
 <div class="modal fade" id="outOfStockMsgModal" tabindex="-1" aria-labelledby="outOfStockMsgModalLabel" aria-hidden="true">
 	<div class="modal-dialog modal-dialog-centered">
@@ -576,5 +736,116 @@ document.addEventListener('DOMContentLoaded', function() {
 				});
 		});
 	}
+
+	// Bookset Predictions
+	var predictModalEl = document.getElementById('booksetPredictModal');
+	var predictModal = predictModalEl ? new bootstrap.Modal(predictModalEl) : null;
+	var predictOpenBtn = document.getElementById('openBooksetPredictBtn');
+	var predictWarehouse = document.getElementById('booksetPredictWarehouse');
+	var predictSchool = document.getElementById('booksetPredictSchool');
+	var predictBoard = document.getElementById('booksetPredictBoard');
+	var predictGrade = document.getElementById('booksetPredictGrade');
+	var predictRefreshBtn = document.getElementById('booksetPredictRefreshBtn');
+	var predictStatus = document.getElementById('booksetPredictStatus');
+	var predictBody = document.getElementById('booksetPredictBody');
+	var predictUrl = '<?php echo base_url('products/stock_management/bookset_predictions'); ?>';
+
+	function escapeHtml(str) {
+		var d = document.createElement('div');
+		d.appendChild(document.createTextNode(str == null ? '' : String(str)));
+		return d.innerHTML;
+	}
+
+	function canMakeBadge(n) {
+		var cls = 'badge bg-danger';
+		if (n > 10) cls = 'badge bg-success';
+		else if (n > 0) cls = 'badge bg-warning text-dark';
+		return '<span class="' + cls + '">' + n + '</span>';
+	}
+
+	function renderPredictions(rows, warehouseName) {
+		if (!predictBody) return;
+		if (!rows || !rows.length) {
+			predictBody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-2">No matching Bookset-with-Product sets.</td></tr>';
+			if (predictStatus) {
+				predictStatus.textContent = 'No results for ' + (warehouseName || 'selected filters') + '.';
+			}
+			return;
+		}
+		var html = '';
+		rows.forEach(function(r) {
+			html += '<tr>'
+				+ '<td>' + escapeHtml(r.bookset_name) + '</td>'
+				+ '<td>' + escapeHtml(r.school_name) + '</td>'
+				+ '<td>' + escapeHtml(r.board_name) + '</td>'
+				+ '<td>' + escapeHtml(r.grade_name) + '</td>'
+				+ '<td class="text-center">' + (r.package_count || 0) + '</td>'
+				+ '<td class="text-center">' + (r.product_count || 0) + '</td>'
+				+ '<td class="text-center">' + canMakeBadge(parseInt(r.can_make, 10) || 0) + '</td>'
+				+ '</tr>';
+		});
+		predictBody.innerHTML = html;
+		if (predictStatus) {
+			predictStatus.textContent = rows.length + ' bookset(s) · ' + (warehouseName || 'All Warehouses')
+				+ ' · Can Make = complete sets from stock.';
+		}
+	}
+
+	function loadBooksetPredictions() {
+		if (!predictRefreshBtn) return;
+		var wid = predictWarehouse ? (parseInt(predictWarehouse.value, 10) || 0) : 0;
+		var sid = predictSchool ? (parseInt(predictSchool.value, 10) || 0) : 0;
+		var bid = predictBoard ? (parseInt(predictBoard.value, 10) || 0) : 0;
+		var gid = predictGrade ? (parseInt(predictGrade.value, 10) || 0) : 0;
+
+		var original = predictRefreshBtn.innerHTML;
+		predictRefreshBtn.disabled = true;
+		predictRefreshBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
+		if (predictStatus) predictStatus.textContent = 'Calculating…';
+
+		var qs = 'warehouse_id=' + encodeURIComponent(wid)
+			+ '&school_id=' + encodeURIComponent(sid)
+			+ '&board_id=' + encodeURIComponent(bid)
+			+ '&grade_id=' + encodeURIComponent(gid);
+
+		fetch(predictUrl + '?' + qs)
+			.then(function(r) { return r.json(); })
+			.then(function(data) {
+				if (!data || data.status !== 'success') {
+					if (predictStatus) predictStatus.textContent = (data && data.message) ? data.message : 'Failed to load predictions.';
+					if (predictBody) {
+						predictBody.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-2">Failed to load.</td></tr>';
+					}
+					return;
+				}
+				renderPredictions(data.predictions || [], data.warehouse_name || '');
+			})
+			.catch(function(e) {
+				console.error('Bookset predictions error:', e);
+				if (predictStatus) predictStatus.textContent = 'Failed to fetch predictions.';
+				if (predictBody) {
+					predictBody.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-2">Request failed.</td></tr>';
+				}
+			})
+			.finally(function() {
+				predictRefreshBtn.disabled = false;
+				predictRefreshBtn.innerHTML = original;
+			});
+	}
+
+	if (predictOpenBtn && predictModal) {
+		predictOpenBtn.addEventListener('click', function() {
+			predictModal.show();
+			loadBooksetPredictions();
+		});
+	}
+	if (predictRefreshBtn) {
+		predictRefreshBtn.addEventListener('click', loadBooksetPredictions);
+	}
+	[predictWarehouse, predictSchool, predictBoard, predictGrade].forEach(function(el) {
+		if (el) {
+			el.addEventListener('change', loadBooksetPredictions);
+		}
+	});
 });
 </script>

@@ -7,17 +7,41 @@
 	if ($has_notebook) $type_labels[] = 'Notebook';
 	if ($has_stationery) $type_labels[] = 'Stationery';
 ?>
+<style>
+.stock-back-btn {
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	border: 1px solid #cbd5e1;
+	background: #fff;
+	color: #334155;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	text-decoration: none;
+	flex-shrink: 0;
+	line-height: 1;
+	font-size: 0.95rem;
+}
+.stock-back-btn:hover {
+	background: #f8fafc;
+	color: #0f172a;
+	border-color: #94a3b8;
+}
+</style>
 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-	<div>
-		<h6 class="mb-0">Import Stock</h6>
-		<small class="text-muted">First import for each product is saved as opening stock</small>
-	</div>
-	<div class="d-flex gap-2">
-		<a href="<?php echo base_url('products/stock_management/import/template'); ?>" class="btn btn-outline-primary btn-sm">
-			<i class="isax isax-document-download me-1"></i>Download Excel Template
+	<div class="d-flex align-items-center gap-2">
+		<a href="<?php echo base_url('products/stock_management'); ?>" class="stock-back-btn" title="Back" aria-label="Back">
+			<i class="isax isax-arrow-left-2"></i>
 		</a>
-		<a href="<?php echo base_url('products/stock_management'); ?>" class="btn btn-outline-secondary btn-sm">Back</a>
+		<div>
+			<h6 class="mb-0">Import Stock</h6>
+			<small class="text-muted">Physical count updates system stock; empty physical count is left unchanged</small>
+		</div>
 	</div>
+	<a href="<?php echo base_url('products/stock_management/import/template'); ?>" class="btn btn-outline-primary btn-sm">
+		<i class="isax isax-document-download me-1"></i>Download Excel Template
+	</a>
 </div>
 
 <?php if ($this->session->flashdata('success')): ?>
@@ -39,7 +63,7 @@
 					<div class="mb-3">
 						<label class="form-label">Excel file (.xlsx) <span class="text-danger">*</span></label>
 						<input type="file" name="import_file" class="form-control form-control-sm" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
-						<small class="text-muted">Use the template. Fill <strong>qty</strong> for rows to import. Leave qty blank to skip.</small>
+						<small class="text-muted">Fill <strong>physical_count</strong> only for counted products. Leave blank to keep current stock.</small>
 					</div>
 					<button type="submit" class="btn btn-primary btn-sm">
 						<i class="isax isax-import me-1"></i>Import Stock
@@ -51,21 +75,20 @@
 	<div class="col-lg-5">
 		<div class="card">
 			<div class="card-body">
-				<h6 class="mb-3">Template columns (same as Update Stock)</h6>
+				<h6 class="mb-3">How it works</h6>
 				<ul class="mb-2 ps-3 small">
-					<li class="mb-1"><strong>product_name*</strong>, <strong>type*</strong>, <strong>qty*</strong></li>
-					<?php if ($has_textbook || $has_notebook): ?>
-						<li class="mb-1">Textbook / Notebook: publisher, board, grade_age_type, grade, age</li>
-					<?php endif; ?>
-					<?php if ($has_stationery): ?>
-						<li class="mb-1">Stationery: category, brand, colour</li>
-					<?php endif; ?>
+					<li class="mb-1">Template includes <strong>all active products</strong> for this vendor.</li>
+					<li class="mb-1"><strong>system_count</strong> = current stock in the system (informational).</li>
+					<li class="mb-1"><strong>physical_count</strong> = what you counted; this becomes the new stock.</li>
+					<li class="mb-1">Example: system 11 + physical 18 → stock set to <strong>18</strong>.</li>
+					<li class="mb-1">Example: physical 7 → stock set to <strong>7</strong>.</li>
+					<li class="mb-1">Empty physical_count → <strong>no change</strong> (not treated as 0).</li>
+					<li class="mb-1">physical_count <strong>0</strong> is valid and sets stock to 0.</li>
 				</ul>
 				<ul class="mb-0 ps-3 small">
-					<li class="mb-1">Type dropdown: <?php echo !empty($type_labels) ? htmlspecialchars(implode(', ', $type_labels)) : 'none (enable catalog features)'; ?></li>
-					<li class="mb-1">Dropdown lists use names (no IDs).</li>
-					<li class="mb-1">No stock history → <strong>Opening Stock</strong>.</li>
-					<li>Existing history → import adjustment.</li>
+					<li class="mb-1">Product types: <?php echo !empty($type_labels) ? htmlspecialchars(implode(', ', $type_labels)) : 'catalog features'; ?> + Uniforms (if enabled).</li>
+					<li class="mb-1">No stock history → saved as <strong>Opening Stock</strong>.</li>
+					<li>Existing history → physical count adjustment.</li>
 				</ul>
 			</div>
 		</div>

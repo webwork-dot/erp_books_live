@@ -9,23 +9,44 @@
 	$total_rows = isset($total_rows) ? (int)$total_rows : 0;
 ?>
 <div class="stock-ledger-page">
-	<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+	<div class="d-flex align-items-center gap-2 mb-2">
+		<a href="<?php echo base_url('products/stock_management'); ?>" class="stock-back-btn" title="Back" aria-label="Back">
+			<i class="isax isax-arrow-left-2"></i>
+		</a>
 		<div>
 			<h6 class="mb-0">Stock Ledger</h6>
 			<small class="text-muted">
 				<?php if ($dates_applied): ?>
-					Period balances
-					<?php if ($date_from !== ''): ?>from <?php echo htmlspecialchars(date('d M Y', strtotime($date_from))); ?><?php endif; ?>
-					<?php if ($date_to !== ''): ?> to <?php echo htmlspecialchars(date('d M Y', strtotime($date_to))); ?><?php endif; ?>
+					Period balances from <?php echo htmlspecialchars(date('d M Y', strtotime($date_from))); ?>
+					to <?php echo htmlspecialchars(date('d M Y', strtotime($date_to))); ?>
 				<?php else: ?>
-					Overall opening &amp; closing — apply dates to scope a period
+					Select From &amp; To dates, then Apply to load the ledger
 				<?php endif; ?>
 			</small>
 		</div>
-		<a href="<?php echo base_url('products/stock_management'); ?>" class="btn btn-sm py-0 px-2 sl-btn-back">&larr; Back</a>
 	</div>
 
 	<style>
+	.stock-back-btn {
+		width: 32px;
+		height: 32px;
+		border-radius: 50%;
+		border: 1px solid #cbd5e1;
+		background: #fff;
+		color: #334155;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		text-decoration: none;
+		flex-shrink: 0;
+		line-height: 1;
+		font-size: 0.95rem;
+	}
+	.stock-back-btn:hover {
+		background: #f8fafc;
+		color: #0f172a;
+		border-color: #94a3b8;
+	}
 	.stock-ledger-page .sl-card {
 		background: #fff;
 		border: 1px solid #d8e0ea;
@@ -310,18 +331,18 @@
 	</style>
 
 	<div class="sl-card">
-		<form method="get" action="<?php echo base_url('products/stock_management/ledger'); ?>" class="sl-filters">
+		<form method="get" action="<?php echo base_url('products/stock_management/ledger'); ?>" class="sl-filters" id="stockLedgerFilterForm">
+			<div class="sf">
+				<label>From <span class="text-danger">*</span></label>
+				<input type="date" name="date_from" id="ledgerDateFrom" class="form-control form-control-sm" value="<?php echo htmlspecialchars($date_from); ?>" required>
+			</div>
+			<div class="sf">
+				<label>To <span class="text-danger">*</span></label>
+				<input type="date" name="date_to" id="ledgerDateTo" class="form-control form-control-sm" value="<?php echo htmlspecialchars($date_to); ?>" required>
+			</div>
 			<div class="sf sf-search">
 				<label>Search</label>
-				<input type="text" name="q" class="form-control form-control-sm" value="<?php echo htmlspecialchars($search_q); ?>" placeholder="Product, type, size, id...">
-			</div>
-			<div class="sf">
-				<label>From</label>
-				<input type="date" name="date_from" class="form-control form-control-sm" value="<?php echo htmlspecialchars($date_from); ?>">
-			</div>
-			<div class="sf">
-				<label>To</label>
-				<input type="date" name="date_to" class="form-control form-control-sm" value="<?php echo htmlspecialchars($date_to); ?>">
+				<input type="text" name="q" class="form-control form-control-sm" value="<?php echo htmlspecialchars($search_q); ?>" placeholder="Product, type, size, id..." <?php echo $dates_applied ? '' : 'disabled'; ?>>
 			</div>
 			<div class="sf-actions">
 				<button type="submit" class="btn btn-sm btn-primary">Apply</button>
@@ -330,10 +351,16 @@
 		</form>
 	</div>
 
+	<?php if (!$dates_applied): ?>
+		<div class="sl-card">
+			<div class="sl-empty">
+				Select <strong>From</strong> and <strong>To</strong> dates above, then click <strong>Apply</strong> to load stock ledger.
+			</div>
+		</div>
+	<?php else: ?>
 	<div class="sl-count-row">
 		<div class="sl-count mb-0">
-			<?php echo (int)$total_rows; ?> product<?php echo $total_rows === 1 ? '' : 's'; ?>
-			<?php if ($dates_applied): ?> · period balances<?php else: ?> · overall balances<?php endif; ?>
+			<?php echo (int)$total_rows; ?> product<?php echo $total_rows === 1 ? '' : 's'; ?> · period balances
 		</div>
 		<a href="<?php echo base_url('products/stock_management/ledger/export?' . http_build_query(array(
 			'q' => $search_q,
@@ -446,13 +473,28 @@
 		</nav>
 	</div>
 	<?php endif; ?>
+	<?php endif; ?>
 </div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
 	var dateFrom = <?php echo json_encode($date_from); ?>;
 	var dateTo = <?php echo json_encode($date_to); ?>;
+	var datesApplied = <?php echo $dates_applied ? 'true' : 'false'; ?>;
 	var itemUrl = <?php echo json_encode(base_url('products/stock_management/ledger_item')); ?>;
+	var form = document.getElementById('stockLedgerFilterForm');
+	var fromInput = document.getElementById('ledgerDateFrom');
+	var toInput = document.getElementById('ledgerDateTo');
+
+	if (form && fromInput && toInput) {
+		form.addEventListener('submit', function(e) {
+			if (!fromInput.value || !toInput.value) {
+				e.preventDefault();
+				alert('Please select both From and To dates.');
+				return false;
+			}
+		});
+	}
 
 	function esc(s) {
 		var d = document.createElement('div');
@@ -490,35 +532,37 @@ document.addEventListener('DOMContentLoaded', function() {
 		wrap.innerHTML = html;
 	}
 
-	document.querySelectorAll('#stockLedgerAcc .accordion-collapse').forEach(function(panel) {
-		panel.addEventListener('show.bs.collapse', function() {
-			var btn = document.querySelector('[data-bs-target="#' + panel.id + '"]');
-			if (!btn || btn.getAttribute('data-loaded') === '1') return;
-			var detail = panel.querySelector('.sl-detail');
-			if (!detail) return;
-			detail.innerHTML = '<div class="sl-loading">Loading movements…</div>';
-			var url = itemUrl +
-				'?item_type=' + encodeURIComponent(btn.getAttribute('data-item-type') || '') +
-				'&item_ref_id=' + encodeURIComponent(btn.getAttribute('data-item-ref-id') || '') +
-				'&variation_key=' + encodeURIComponent(btn.getAttribute('data-variation-key') || 'default') +
-				'&school_id=' + encodeURIComponent(btn.getAttribute('data-school-id') || '0') +
-				'&branch_id=' + encodeURIComponent(btn.getAttribute('data-branch-id') || '0') +
-				'&date_from=' + encodeURIComponent(dateFrom || '') +
-				'&date_to=' + encodeURIComponent(dateTo || '');
-			fetch(url)
-				.then(function(r) { return r.json(); })
-				.then(function(data) {
-					if (!data || data.status !== 'success') {
+	if (datesApplied) {
+		document.querySelectorAll('#stockLedgerAcc .accordion-collapse').forEach(function(panel) {
+			panel.addEventListener('show.bs.collapse', function() {
+				var btn = document.querySelector('[data-bs-target="#' + panel.id + '"]');
+				if (!btn || btn.getAttribute('data-loaded') === '1') return;
+				var detail = panel.querySelector('.sl-detail');
+				if (!detail) return;
+				detail.innerHTML = '<div class="sl-loading">Loading movements…</div>';
+				var url = itemUrl +
+					'?item_type=' + encodeURIComponent(btn.getAttribute('data-item-type') || '') +
+					'&item_ref_id=' + encodeURIComponent(btn.getAttribute('data-item-ref-id') || '') +
+					'&variation_key=' + encodeURIComponent(btn.getAttribute('data-variation-key') || 'default') +
+					'&school_id=' + encodeURIComponent(btn.getAttribute('data-school-id') || '0') +
+					'&branch_id=' + encodeURIComponent(btn.getAttribute('data-branch-id') || '0') +
+					'&date_from=' + encodeURIComponent(dateFrom || '') +
+					'&date_to=' + encodeURIComponent(dateTo || '');
+				fetch(url)
+					.then(function(r) { return r.json(); })
+					.then(function(data) {
+						if (!data || data.status !== 'success') {
+							detail.innerHTML = '<div class="sl-loading text-danger">Failed to load</div>';
+							return;
+						}
+						btn.setAttribute('data-loaded', '1');
+						renderHistory(detail, data);
+					})
+					.catch(function() {
 						detail.innerHTML = '<div class="sl-loading text-danger">Failed to load</div>';
-						return;
-					}
-					btn.setAttribute('data-loaded', '1');
-					renderHistory(detail, data);
-				})
-				.catch(function() {
-					detail.innerHTML = '<div class="sl-loading text-danger">Failed to load</div>';
-				});
+					});
+			});
 		});
-	});
+	}
 });
 </script>

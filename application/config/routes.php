@@ -456,6 +456,10 @@ $route['products/stock_management/ledger/export'] = 'Vendor/products/stock_manag
 $route['products/stock_management/ledger/export_item'] = 'Vendor/products/stock_management_ledger_export_item';
 $route['products/stock_management/get_out_of_stock_msg'] = 'Vendor/products/get_out_of_stock_msg';
 $route['products/stock_management/update_out_of_stock_msg'] = 'Vendor/products/update_out_of_stock_msg';
+$route['products/stock_transfer'] = 'Vendor/products/stock_transfer';
+$route['products/stock_transfer/search'] = 'Vendor/products/stock_transfer_search';
+$route['products/stock_transfer/save'] = 'Vendor/products/stock_transfer_save';
+$route['products/stock_management/bookset_predictions'] = 'Vendor/products/stock_management_bookset_predictions';
 
 // Variation management routes
 $route['products/variations'] = 'Vendor/products/variations';

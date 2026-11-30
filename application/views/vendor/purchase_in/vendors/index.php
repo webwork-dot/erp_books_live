@@ -1,7 +1,12 @@
 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-	<div>
-		<h6 class="mb-0">Vendors</h6>
-		<small class="text-muted">Purchase In suppliers</small>
+	<div class="d-flex align-items-center gap-2">
+		<a href="<?php echo base_url('dashboard'); ?>" class="page-back-btn" title="Back" aria-label="Back">
+			<i class="isax isax-arrow-left-2"></i>
+		</a>
+		<div>
+			<h6 class="mb-0">Vendors</h6>
+			<small class="text-muted">Purchase In suppliers</small>
+		</div>
 	</div>
 	<a href="<?php echo base_url('purchase-in/vendors/add'); ?>" class="btn btn-primary btn-sm">
 		<i class="isax isax-add me-1"></i>Add Vendor

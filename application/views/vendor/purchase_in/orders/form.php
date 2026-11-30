@@ -223,14 +223,16 @@
 .po-prod-wrap.has-value .btn-clear-prod { display: inline-flex; }
 </style>
 
-<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+<div class="d-flex align-items-center gap-2 mb-2">
+	<a href="<?php echo base_url('purchase-in/orders'); ?>" class="page-back-btn" title="Back" aria-label="Back">
+		<i class="isax isax-arrow-left-2"></i>
+	</a>
 	<div>
 		<h6 class="mb-0">New Purchase Order</h6>
 		<div class="po-shortcuts mt-1">
 			<kbd>Enter</kbd> next · <kbd>↑</kbd><kbd>↓</kbd> products · <kbd>F2</kbd> browse · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>Ctrl</kbd>+<kbd>I</kbd> add · <kbd>Ctrl</kbd>+<kbd>D</kbd> delete · <kbd>Ctrl</kbd>+<kbd>H</kbd> history
 		</div>
 	</div>
-	<a href="<?php echo base_url('purchase-in/orders'); ?>" class="btn btn-outline-secondary btn-sm"><i class="isax isax-arrow-left me-1"></i>Back</a>
 </div>
 
 <div class="po-form" id="poForm">
