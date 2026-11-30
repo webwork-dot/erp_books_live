@@ -281,11 +281,11 @@ class Purchase_in_model extends CI_Model
 
 	protected function ensurePurchaseOrderInvoiceColumns()
 	{
-		if (!$this->db->table_exists('erp_purchase_orders')) {
-			return;
-		}
-		if (!$this->db->field_exists('invoice_pdf_path', 'erp_purchase_orders')) {
+		if ($this->db->table_exists('erp_purchase_orders') && !$this->db->field_exists('invoice_pdf_path', 'erp_purchase_orders')) {
 			$this->db->query("ALTER TABLE `erp_purchase_orders` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL AFTER `status`");
+		}
+		if ($this->db->table_exists('erp_purchase_receipts') && !$this->db->field_exists('invoice_pdf_path', 'erp_purchase_receipts')) {
+			$this->db->query("ALTER TABLE `erp_purchase_receipts` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL AFTER `status`");
 		}
 	}
 
@@ -1309,9 +1309,11 @@ class Purchase_in_model extends CI_Model
 		if (!$row) {
 			return NULL;
 		}
-		$this->db->from('erp_purchase_receipt_items');
-		$this->db->where('receipt_id', (int)$row['id']);
-		$this->db->order_by('id', 'ASC');
+		$this->db->select('ri.*, poi.hsn, poi.gst_percent, poi.discount, poi.taxable_amount AS po_taxable_amount, poi.gst_amount AS po_gst_amount, poi.basic_amount AS po_basic_amount');
+		$this->db->from('erp_purchase_receipt_items ri');
+		$this->db->join('erp_purchase_order_items poi', 'poi.id = ri.po_item_id', 'left');
+		$this->db->where('ri.receipt_id', (int)$row['id']);
+		$this->db->order_by('ri.id', 'ASC');
 		$row['items'] = $this->db->get()->result_array();
 		$row = $this->normalize_receipt_totals($row, TRUE);
 		return $row;

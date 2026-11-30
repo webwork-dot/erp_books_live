@@ -1538,6 +1538,12 @@ class Tenant_model extends CI_Model
 			);
 		}
 
+		if ($connection->table_exists('erp_purchase_receipts')) {
+			$alters['erp_purchase_receipts'] = array(
+				'invoice_pdf_path' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL AFTER `status`"
+			);
+		}
+
 		if ($connection->table_exists('vendor_site_settings')) {
 			$alters['vendor_site_settings'] = array(
 				'po_terms' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_terms` TEXT DEFAULT NULL",

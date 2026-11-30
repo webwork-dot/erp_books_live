@@ -425,6 +425,7 @@ $route['purchase-in/product-history'] = 'Vendor/purchase_in/product_history';
 $route['purchase-in/logs'] = 'Vendor/purchase_in/activity_logs';
 $route['purchase-in/receipts'] = 'Vendor/purchase_in/purchase_receipts';
 $route['purchase-in/receipts/view/(:num)'] = 'Vendor/purchase_in/purchase_receipts_view/$1';
+$route['purchase-in/receipts/pdf/(:num)'] = 'Vendor/purchase_in/purchase_receipts_pdf/$1';
 $route['purchase-in/orders/receive-data/(:num)'] = 'Vendor/purchase_in/receive_delivery_data/$1';
 $route['purchase-in/orders/receive-save'] = 'Vendor/purchase_in/receive_delivery_save';
 $route['purchase-in/settings'] = 'Vendor/purchase_in/settings';

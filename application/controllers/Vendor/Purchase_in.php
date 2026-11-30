@@ -1258,12 +1258,18 @@ class Purchase_in extends Vendor_base
 			return;
 		}
 
+		$pdf_path = $this->generate_pr_invoice_pdf((int)$receipt_id, FALSE);
+		if ($pdf_path) {
+			$this->db->where('id', (int)$receipt_id)->update('erp_purchase_receipts', array('invoice_pdf_path' => $pdf_path));
+		}
+
 		$po_after = $this->Purchase_in_model->get_purchase_order($po_id, $this->ownerId());
 		$this->piLog('purchase_receipt', (int)$receipt_id, $header['pr_no'], 'create', 'Purchase receipt created', array(
 			'po_no' => $po['po_no'],
 			'invoice_no' => $invoice_no,
 			'lines' => count($receipt_items),
-			'po_status' => $po_after ? $po_after['status'] : NULL
+			'po_status' => $po_after ? $po_after['status'] : NULL,
+			'invoice_pdf' => $pdf_path ? $pdf_path : NULL
 		));
 
 		echo json_encode(array(
@@ -1272,8 +1278,128 @@ class Purchase_in extends Vendor_base
 			'receipt_id' => $receipt_id,
 			'pr_no' => $header['pr_no'],
 			'po_status' => $po_after ? $po_after['status'] : 'pending',
+			'invoice_pdf' => $pdf_path ? base_url($pdf_path) : NULL,
 			'redirect' => base_url('purchase-in/receipts/view/' . $receipt_id)
 		));
+	}
+
+	/**
+	 * Download / regenerate Purchase Receipt invoice PDF.
+	 */
+	public function purchase_receipts_pdf($receipt_id = 0)
+	{
+		$receipt_id = (int)$receipt_id;
+		$path = $this->generate_pr_invoice_pdf($receipt_id, TRUE);
+		if (!$path) {
+			show_error('Unable to generate purchase receipt invoice.', 500);
+			return;
+		}
+		$abs = FCPATH . ltrim($path, '/');
+		if (!is_file($abs)) {
+			show_error('Invoice file missing.', 404);
+			return;
+		}
+		$pr = $this->Purchase_in_model->get_purchase_receipt($receipt_id, $this->ownerId());
+		$filename = 'PR_' . preg_replace('/[^A-Za-z0-9_\-]/', '_', (string)($pr['pr_no'] ?? $receipt_id)) . '.pdf';
+		header('Content-Type: application/pdf');
+		header('Content-Disposition: inline; filename="' . $filename . '"');
+		header('Content-Length: ' . filesize($abs));
+		readfile($abs);
+		exit;
+	}
+
+	/**
+	 * Build Dompdf Purchase Receipt invoice.
+	 *
+	 * @param int  $receipt_id
+	 * @param bool $force_regen
+	 * @return string|false Relative path under FCPATH
+	 */
+	private function generate_pr_invoice_pdf($receipt_id, $force_regen = FALSE)
+	{
+		$receipt_id = (int)$receipt_id;
+		if ($receipt_id <= 0) {
+			return FALSE;
+		}
+		$pr = $this->Purchase_in_model->get_purchase_receipt($receipt_id, $this->ownerId());
+		if (!$pr) {
+			return FALSE;
+		}
+
+		$dir = FCPATH . 'uploads/purchase_receipts/';
+		if (!is_dir($dir)) {
+			@mkdir($dir, 0755, TRUE);
+		}
+		$safe_no = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string)$pr['pr_no']);
+		$rel = 'uploads/purchase_receipts/' . $safe_no . '.pdf';
+		$abs = FCPATH . $rel;
+
+		if (!$force_regen && is_file($abs) && !empty($pr['invoice_pdf_path'])) {
+			return $pr['invoice_pdf_path'];
+		}
+
+		$company = $this->Purchase_in_model->get_company((int)$pr['company_id'], $this->ownerId());
+		$warehouse = $this->Purchase_in_model->get_warehouse((int)$pr['warehouse_id'], $this->ownerId());
+		$supplier = $this->Purchase_in_model->get_vendor((int)$pr['purchase_vendor_id'], $this->ownerId());
+		$items = !empty($pr['items']) ? $pr['items'] : array();
+
+		$company = $this->enrichPartyLocationNames($company);
+		$warehouse = $this->enrichPartyLocationNames($warehouse);
+		$supplier = $this->enrichPartyLocationNames($supplier);
+
+		$this->load->model('Vendor_site_settings_model');
+		$site = $this->Vendor_site_settings_model->get_settings($this->ownerId());
+		if (!$site) {
+			$site = array();
+		}
+
+		$signature_src = '';
+		if (!empty($site['po_signature_path'])) {
+			$sig_rel = ltrim((string)$site['po_signature_path'], '/');
+			$sig_abs = FCPATH . $sig_rel;
+			if (is_file($sig_abs)) {
+				$bin = @file_get_contents($sig_abs);
+				$info = @getimagesize($sig_abs);
+				$mime = ($info && !empty($info['mime'])) ? $info['mime'] : 'image/png';
+				if ($bin !== false) {
+					$signature_src = 'data:' . $mime . ';base64,' . base64_encode($bin);
+				}
+			}
+		}
+
+		$this->load->helper('common');
+		$html = $this->load->view('vendor/purchase_in/receipts/pr_invoice_pdf', array(
+			'pr' => $pr,
+			'company' => $company ? $company : array(),
+			'warehouse' => $warehouse ? $warehouse : array(),
+			'supplier' => $supplier ? $supplier : array(),
+			'items' => $items ? $items : array(),
+			'site' => $site,
+			'signature_src' => $signature_src
+		), TRUE);
+
+		try {
+			$this->load->library('pdf');
+			$this->pdf->set_paper('A4', 'portrait');
+			if (method_exists($this->pdf, 'set_option')) {
+				$this->pdf->set_option('isHtml5ParserEnabled', TRUE);
+				$this->pdf->set_option('isRemoteEnabled', TRUE);
+			}
+			$this->pdf->load_html($html);
+			$this->pdf->render();
+			$output = $this->pdf->output();
+			if ($output === '' || $output === NULL) {
+				return FALSE;
+			}
+			if (@file_put_contents($abs, $output) === FALSE) {
+				return FALSE;
+			}
+			$this->db->where('id', $receipt_id)->update('erp_purchase_receipts', array('invoice_pdf_path' => $rel));
+			return $rel;
+		} catch (Exception $e) {
+			log_message('error', 'PR invoice PDF failed: ' . $e->getMessage());
+			return FALSE;
+		}
 	}
 
 	/* ===================== Settings ===================== */
