@@ -5506,6 +5506,117 @@ class Orders extends Vendor_base
 	}
 
 	/**
+	 * Resolve school/branch delivery address for an order (bookset, uniform, deliver-at-school).
+	 * Prefer tbl_order_items.school_id / branch_id; fall back to erp_uniforms via product_id.
+	 *
+	 * @param	int	$order_id
+	 * @return	array	place_name, address, city, state, pincode — empty array if none
+	 */
+	private function _resolve_order_school_branch_address($order_id)
+	{
+		$order_id = (int) $order_id;
+		if ($order_id <= 0 || !$this->db->table_exists('tbl_order_items')) {
+			return array();
+		}
+
+		$items = $this->db->select('branch_id, school_id, product_id, order_type')
+			->from('tbl_order_items')
+			->where('order_id', $order_id)
+			->order_by('id', 'ASC')
+			->get()
+			->result();
+
+		$branch_id = 0;
+		$school_id = 0;
+		foreach ($items as $oi) {
+			if ($branch_id <= 0 && !empty($oi->branch_id)) {
+				$branch_id = (int) $oi->branch_id;
+			}
+			if ($school_id <= 0 && !empty($oi->school_id)) {
+				$school_id = (int) $oi->school_id;
+			}
+			if ($branch_id > 0 && $school_id > 0) {
+				break;
+			}
+		}
+
+		// Uniform orders: school/branch often live on erp_uniforms, not order items
+		if ($branch_id <= 0 && $school_id <= 0 && $this->db->table_exists('erp_uniforms')) {
+			foreach ($items as $oi) {
+				$product_id = isset($oi->product_id) ? (int) $oi->product_id : 0;
+				if ($product_id <= 0) {
+					continue;
+				}
+				$u = $this->db->select('school_id, branch_id')
+					->from('erp_uniforms')
+					->where('id', $product_id)
+					->limit(1)
+					->get()
+					->row();
+				if (!$u) {
+					continue;
+				}
+				if ($branch_id <= 0 && !empty($u->branch_id)) {
+					$branch_id = (int) $u->branch_id;
+				}
+				if ($school_id <= 0 && !empty($u->school_id)) {
+					$school_id = (int) $u->school_id;
+				}
+				if ($branch_id > 0 || $school_id > 0) {
+					break;
+				}
+			}
+		}
+
+		if ($branch_id > 0 && $this->db->table_exists('erp_school_branches')) {
+			$br = $this->db->select('sb.branch_name, sb.address, sb.pincode, s.school_name, c.name as city_name, st.name as state_name')
+				->from('erp_school_branches sb')
+				->join('erp_schools s', 's.id = sb.school_id', 'left')
+				->join('cities c', 'c.id = sb.city_id', 'left')
+				->join('states st', 'st.id = sb.state_id', 'left')
+				->where('sb.id', $branch_id)
+				->limit(1)
+				->get()
+				->row_array();
+			if (!empty($br)) {
+				$place = trim((string) ($br['branch_name'] ?? ''));
+				if (!empty($br['school_name'])) {
+					$place = $place !== '' ? ($place . ' (' . $br['school_name'] . ')') : $br['school_name'];
+				}
+				return array(
+					'place_name' => $place,
+					'address' => isset($br['address']) ? trim((string) $br['address']) : '',
+					'city' => isset($br['city_name']) ? $br['city_name'] : '',
+					'state' => isset($br['state_name']) ? $br['state_name'] : '',
+					'pincode' => isset($br['pincode']) ? $br['pincode'] : '',
+				);
+			}
+		}
+
+		if ($school_id > 0 && $this->db->table_exists('erp_schools')) {
+			$sch = $this->db->select('s.school_name, s.address, s.pincode, c.name as city_name, st.name as state_name')
+				->from('erp_schools s')
+				->join('cities c', 'c.id = s.city_id', 'left')
+				->join('states st', 'st.id = s.state_id', 'left')
+				->where('s.id', $school_id)
+				->limit(1)
+				->get()
+				->row_array();
+			if (!empty($sch)) {
+				return array(
+					'place_name' => isset($sch['school_name']) ? $sch['school_name'] : '',
+					'address' => isset($sch['address']) ? trim((string) $sch['address']) : '',
+					'city' => isset($sch['city_name']) ? $sch['city_name'] : '',
+					'state' => isset($sch['state_name']) ? $sch['state_name'] : '',
+					'pincode' => isset($sch['pincode']) ? $sch['pincode'] : '',
+				);
+			}
+		}
+
+		return array();
+	}
+
+	/**
 	 * Download invoice for an order
 	 *
 	 * @param	string	$order_no	Order unique ID
@@ -5560,40 +5671,32 @@ class Orders extends Vendor_base
 			$shipping = $address_query->row_array();
 		}
 
-		// Check for deliver at school fallback - if true, use school address
-		$is_deliver_at_school = (isset($order->is_deliver_at_school) && (int) $order->is_deliver_at_school === 1);
-		if ($is_deliver_at_school) {
-			$this->db->select("s.school_name,CASE WHEN u.branch_id IS NOT NULL AND u.branch_id != 0 THEN sb.address  ELSE s.address END as address, CASE WHEN u.branch_id IS NOT NULL AND u.branch_id != 0 THEN sb.pincode ELSE s.pincode END as pincode, CASE WHEN u.branch_id IS NOT NULL AND u.branch_id != 0 THEN c2.name ELSE c1.name END as city_name,CASE 
-        WHEN u.branch_id IS NOT NULL AND u.branch_id != 0 THEN st2.name ELSE st1.name  END as state_name", FALSE); // 🚨 VERY IMPORTANT
-
-			$this->db->from('tbl_order_items oi');
-
-			$this->db->join('erp_uniforms u', 'u.id = oi.product_id', 'left');
-			$this->db->join('erp_schools s', 's.id = u.school_id', 'left');
-			$this->db->join('erp_school_branches sb', 'sb.id = u.branch_id', 'left');
-
-			// safer joins
-			$this->db->join('cities c1', 'c1.id = s.city_id', 'left');
-			$this->db->join('cities c2', 'c2.id = sb.city_id', 'left');
-
-			$this->db->join('states st1', 'st1.id = s.state_id', 'left');
-			$this->db->join('states st2', 'st2.id = sb.state_id', 'left');
-
-			$this->db->where('oi.order_id', (int)$order_id);
-			$this->db->limit(1);
-
-			$school_q = $this->db->get();
-
-
-			if ($school_q->num_rows() > 0) {
-				$sch = $school_q->row_array();
-				$shipping['name'] = $order->user_name . ' (' . $sch['school_name'] . ')';
-				$shipping['address'] = $sch['address'];
-				$shipping['city'] = !empty($sch['city_name']) ? $sch['city_name'] : '';
-				$shipping['state'] = !empty($sch['state_name']) ? $sch['state_name'] : '';
+		// Deliver-at-school / empty address: resolve school or branch from order items
+		// (booksets store school_id on tbl_order_items; uniforms may use erp_uniforms)
+		$is_deliver_at_school = (
+			(isset($order_row['is_deliver_at_school']) && (int) $order_row['is_deliver_at_school'] === 1)
+			|| (isset($order->is_deliver_at_school) && (int) $order->is_deliver_at_school === 1)
+		);
+		$shipping_addr_empty = empty($shipping['address']) && empty($shipping['city']) && empty($shipping['state']) && empty($shipping['pincode']);
+		if ($is_deliver_at_school || $shipping_addr_empty) {
+			$sch = $this->_resolve_order_school_branch_address($order_id);
+			if (!empty($sch)) {
+				$place_name = !empty($sch['place_name']) ? $sch['place_name'] : '';
+				$shipping['name'] = trim((string) $order->user_name) . (!empty($place_name) ? ' (' . $place_name . ')' : '');
+				$shipping['address'] = !empty($sch['address']) ? $sch['address'] : '';
+				if (!empty($place_name) && (empty($shipping['address']) || stripos($shipping['address'], $place_name) === false)) {
+					$shipping['address'] = trim($place_name . (!empty($shipping['address']) ? ', ' . $shipping['address'] : ''));
+				}
+				$shipping['city'] = !empty($sch['city']) ? $sch['city'] : '';
+				$shipping['state'] = !empty($sch['state']) ? $sch['state'] : '';
 				$shipping['pincode'] = !empty($sch['pincode']) ? $sch['pincode'] : '';
 				$shipping['country'] = 'India';
-				$shipping['mobile_no'] = !empty($order->user_phone) ? $order->user_phone : '';
+				if (empty($shipping['mobile_no']) && !empty($order->user_phone)) {
+					$shipping['mobile_no'] = $order->user_phone;
+				}
+				if (empty($shipping['email']) && !empty($order->user_email)) {
+					$shipping['email'] = $order->user_email;
+				}
 			}
 		}
 
@@ -5797,28 +5900,27 @@ class Orders extends Vendor_base
 			$shipping = $address_query->row_array();
 		}
 
-		// Check for deliver at school fallback - if true, use school address
-		$is_deliver_at_school = (isset($order_row['is_deliver_at_school']) && (int)$order_row['is_deliver_at_school'] === 1);
-		if ($is_deliver_at_school) {
-			$this->db->select('s.school_name, s.address, s.pincode, c.name as city_name, st.name as state_name');
-			$this->db->from('tbl_order_items oi');
-			$this->db->join('erp_schools s', 's.id = oi.school_id', 'left');
-			$this->db->join('cities c', 'c.id = s.city_id', 'left');
-			$this->db->join('states st', 'st.id = s.state_id', 'left');
-			$this->db->where('oi.order_id', (int)$order_id);
-			$this->db->where('oi.school_id IS NOT NULL');
-			$this->db->limit(1);
-			$school_q = $this->db->get();
-
-			if ($school_q->num_rows() > 0) {
-				$sch = $school_q->row_array();
-				$shipping['name'] = $order->user_name . ' (' . $sch['school_name'] . ')';
-				$shipping['address'] = $sch['address'];
-				$shipping['city'] = !empty($sch['city_name']) ? $sch['city_name'] : '';
-				$shipping['state'] = !empty($sch['state_name']) ? $sch['state_name'] : '';
+		$is_deliver_at_school = (isset($order_row['is_deliver_at_school']) && (int) $order_row['is_deliver_at_school'] === 1);
+		$shipping_addr_empty = empty($shipping['address']) && empty($shipping['city']) && empty($shipping['state']) && empty($shipping['pincode']);
+		if ($is_deliver_at_school || $shipping_addr_empty) {
+			$sch = $this->_resolve_order_school_branch_address($order_id);
+			if (!empty($sch)) {
+				$place_name = !empty($sch['place_name']) ? $sch['place_name'] : '';
+				$shipping['name'] = trim((string) $order->user_name) . (!empty($place_name) ? ' (' . $place_name . ')' : '');
+				$shipping['address'] = !empty($sch['address']) ? $sch['address'] : '';
+				if (!empty($place_name) && (empty($shipping['address']) || stripos($shipping['address'], $place_name) === false)) {
+					$shipping['address'] = trim($place_name . (!empty($shipping['address']) ? ', ' . $shipping['address'] : ''));
+				}
+				$shipping['city'] = !empty($sch['city']) ? $sch['city'] : '';
+				$shipping['state'] = !empty($sch['state']) ? $sch['state'] : '';
 				$shipping['pincode'] = !empty($sch['pincode']) ? $sch['pincode'] : '';
 				$shipping['country'] = 'India';
-				$shipping['mobile_no'] = !empty($order->user_phone) ? $order->user_phone : '';
+				if (empty($shipping['mobile_no']) && !empty($order->user_phone)) {
+					$shipping['mobile_no'] = $order->user_phone;
+				}
+				if (empty($shipping['email']) && !empty($order->user_email)) {
+					$shipping['email'] = $order->user_email;
+				}
 			}
 		}
 
