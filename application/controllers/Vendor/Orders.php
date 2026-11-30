@@ -30,6 +30,32 @@ class Orders extends Vendor_base
 		$this->load->model('Uniform_model');
 		$this->load->model('Pdf_model');
 		$this->load->model('Courier_model');
+		$this->load->model('Purchase_in_model');
+		$this->load->model('Inventory_stock_model');
+	}
+
+	/**
+	 * Apply inventory deduction for website orders based on Purchase In settings.
+	 * automatic: highest-stock location (also safety-net if not deducted at checkout)
+	 * manual: require warehouse_id from order list / order view
+	 * @return array {ok:bool, message:string, mode:string}
+	 */
+	private function applyOrderStockDeduction($order_id, $warehouse_id = 0)
+	{
+		$order_id = (int)$order_id;
+		$settings = $this->Purchase_in_model->get_settings((int)$this->current_vendor['id']);
+		$mode = isset($settings['stock_deduct_mode']) ? $settings['stock_deduct_mode'] : 'automatic';
+		$actor = array(
+			'actor_type' => 'vendor_admin',
+			'actor_id' => (int)$this->current_vendor['id']
+		);
+		if ($mode === 'manual') {
+			$result = $this->Inventory_stock_model->deductOrderItems($order_id, 'manual', (int)$warehouse_id, $actor);
+		} else {
+			$result = $this->Inventory_stock_model->deductOrderItems($order_id, 'automatic', 0, $actor);
+		}
+		$result['mode'] = $mode;
+		return $result;
 	}
 
 	private function buildOrderVarsFromRow(array $row, $order_id)
@@ -510,6 +536,12 @@ class Orders extends Vendor_base
 		// Get schools and grades for filter dropdowns
 		$page_data['schools'] = $this->get_schools_for_filter();
 		$page_data['grades'] = $this->get_grades_for_filter();
+
+		$pi_settings = $this->Purchase_in_model->get_settings((int)$this->current_vendor['id']);
+		$page_data['stock_deduct_mode'] = isset($pi_settings['stock_deduct_mode']) ? $pi_settings['stock_deduct_mode'] : 'automatic';
+		$page_data['stock_warehouses'] = ($page_data['stock_deduct_mode'] === 'manual')
+			? $this->Purchase_in_model->get_warehouses((int)$this->current_vendor['id'])
+			: array();
 
 		// Load content view
 		$data['title'] = 'Orders - ' . $this->current_vendor['name'];
@@ -1846,6 +1878,7 @@ class Orders extends Vendor_base
 	{
 
 		$order_ids = $this->input->post('order_id');
+		$warehouse_id = (int)$this->input->post('warehouse_id');
 
 		if (empty($order_ids) || !is_array($order_ids)) {
 			$this->session->set_flashdata('error', 'No orders selected.');
@@ -1853,9 +1886,19 @@ class Orders extends Vendor_base
 			return;
 		}
 
+		$pi_settings = $this->Purchase_in_model->get_settings((int)$this->current_vendor['id']);
+		if (isset($pi_settings['stock_deduct_mode']) && $pi_settings['stock_deduct_mode'] === 'manual' && $warehouse_id <= 0) {
+			echo json_encode([
+				'status' => '400',
+				'message' => 'Select a warehouse to deduct stock before moving to processing.',
+			]);
+			return;
+		}
+
 		// Update orders status from 1 (pending) to 2 (processing) and set processing_date
 		$processing_date = date("Y-m-d H:i:s");
 		$updated_count = 0;
+		$updated_ids = array();
 
 		foreach ($order_ids as $order_id) {
 			// Verify order belongs to vendor (check through order items)
@@ -1867,6 +1910,15 @@ class Orders extends Vendor_base
 			)->row();
 
 			if ($order_check) {
+				$stock = $this->applyOrderStockDeduction((int)$order_id, $warehouse_id);
+				if (empty($stock['ok'])) {
+					echo json_encode([
+						'status' => '400',
+						'message' => 'Order #' . (int)$order_id . ': ' . (isset($stock['message']) ? $stock['message'] : 'Stock deduction failed'),
+					]);
+					return;
+				}
+
 				$update_data = array(
 					'order_status' => '2',
 					'processing_date' => $processing_date
@@ -1881,13 +1933,14 @@ class Orders extends Vendor_base
 
 				if ($this->db->affected_rows() > 0) {
 					$updated_count++;
+					$updated_ids[] = (int)$order_id;
 				}
 			}
 		}
 
 		if ($updated_count > 0) {
 			// Send notifications for order_processed (after successful status update)
-			$this->sendOrderEventNotifications('order_processed', $order_ids);
+			$this->sendOrderEventNotifications('order_processed', $updated_ids);
 
 			$this->session->set_flashdata('success', $updated_count . ' order(s) moved to processing successfully.');
 
@@ -2203,6 +2256,25 @@ class Orders extends Vendor_base
 			return;
 		}
 
+		$warehouse_id = (int)$this->input->post('warehouse_id');
+		$pi_settings = $this->Purchase_in_model->get_settings((int)$this->current_vendor['id']);
+		if (isset($pi_settings['stock_deduct_mode']) && $pi_settings['stock_deduct_mode'] === 'manual' && $warehouse_id <= 0) {
+			echo json_encode([
+				'status' => '400',
+				'message' => 'Select a warehouse to deduct stock before moving to processing.',
+			]);
+			return;
+		}
+
+		$stock = $this->applyOrderStockDeduction((int)$order_id, $warehouse_id);
+		if (empty($stock['ok'])) {
+			echo json_encode([
+				'status' => '400',
+				'message' => isset($stock['message']) ? $stock['message'] : 'Stock deduction failed',
+			]);
+			return;
+		}
+
 		// Update order status
 		$processing_date = date("Y-m-d H:i:s");
 		$update_data = array(
@@ -2382,6 +2454,7 @@ class Orders extends Vendor_base
 
 		$order_ids = $this->input->post('order_ids');
 		$courier = $this->input->post('courier');
+		$warehouse_id = (int)$this->input->post('warehouse_id');
 
 		if (empty($order_ids) || !is_array($order_ids) || empty($courier)) {
 			echo json_encode([
@@ -2395,6 +2468,15 @@ class Orders extends Vendor_base
 			echo json_encode([
 				'status' => '400',
 				'message' => 'Invalid courier type.',
+			]);
+			return;
+		}
+
+		$pi_settings = $this->Purchase_in_model->get_settings((int)$this->current_vendor['id']);
+		if (isset($pi_settings['stock_deduct_mode']) && $pi_settings['stock_deduct_mode'] === 'manual' && $warehouse_id <= 0) {
+			echo json_encode([
+				'status' => '400',
+				'message' => 'Select a warehouse to deduct stock before processing orders.',
 			]);
 			return;
 		}
@@ -2444,6 +2526,15 @@ class Orders extends Vendor_base
 		$processing_date = date("Y-m-d H:i:s");
 
 		foreach ($order_ids as $order_id) {
+			$stock = $this->applyOrderStockDeduction((int)$order_id, $warehouse_id);
+			if (empty($stock['ok'])) {
+				$this->db->trans_rollback();
+				echo json_encode([
+					'status' => '400',
+					'message' => 'Order #' . (int)$order_id . ': ' . (isset($stock['message']) ? $stock['message'] : 'Stock deduction failed'),
+				]);
+				return;
+			}
 
 			$this->db->where('id', $order_id);
 			$this->db->update('tbl_order_details', [
@@ -2508,6 +2599,7 @@ class Orders extends Vendor_base
 		$from_time = $this->input->post('from_Time', true);
 		$to_time = $this->input->post('to_Time', true);
 		$pickup_address_id = $this->input->post('pickup_address_id', true);
+		$warehouse_id = (int)$this->input->post('warehouse_id');
 
 		// ===============================
 		// BASIC VALIDATION
@@ -2515,6 +2607,11 @@ class Orders extends Vendor_base
 
 		if (empty($order_ids) || !is_array($order_ids) || empty($third_party_provider)) {
 			$response('400', 'Order IDs and provider are required.');
+		}
+
+		$pi_settings = $this->Purchase_in_model->get_settings((int)$this->current_vendor['id']);
+		if (isset($pi_settings['stock_deduct_mode']) && $pi_settings['stock_deduct_mode'] === 'manual' && $warehouse_id <= 0) {
+			$response('400', 'Select a warehouse to deduct stock before processing orders.');
 		}
 
 		if ($length <= 0 || $breadth <= 0 || $height <= 0 || $weight <= 0) {
@@ -3051,6 +3148,13 @@ class Orders extends Vendor_base
 					}
 				}
 
+
+				$stock = $this->applyOrderStockDeduction((int)$order_id, $warehouse_id);
+				if (empty($stock['ok'])) {
+					$this->db->trans_rollback();
+					$failed_orders[$order_unique_id] = isset($stock['message']) ? $stock['message'] : 'Stock deduction failed';
+					continue;
+				}
 
 				$this->db->where('id', $order_id)
 					->update('tbl_order_details', [

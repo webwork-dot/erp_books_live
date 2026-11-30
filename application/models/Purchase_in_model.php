@@ -215,6 +215,17 @@ class Purchase_in_model extends CI_Model
 				KEY `idx_receipt_id` (`receipt_id`),
 				KEY `idx_po_item_id` (`po_item_id`),
 				KEY `idx_product_id` (`product_id`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
+
+			"CREATE TABLE IF NOT EXISTS `erp_purchase_settings` (
+				`id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+				`vendor_id` INT UNSIGNED NOT NULL,
+				`stock_deduct_mode` VARCHAR(20) NOT NULL DEFAULT 'automatic',
+				`auto_deduct_strategy` VARCHAR(40) NOT NULL DEFAULT 'highest_stock',
+				`created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+				`updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+				PRIMARY KEY (`id`),
+				UNIQUE KEY `uniq_vendor_settings` (`vendor_id`)
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;"
 		);
 
@@ -225,6 +236,74 @@ class Purchase_in_model extends CI_Model
 		$this->ensureReceiptExtraColumns();
 		$this->ensureProductCostPriceColumns();
 		return TRUE;
+	}
+
+	/**
+	 * Stock deduction settings for website orders.
+	 * automatic + highest_stock = deduct from location with most stock on order place.
+	 * manual = vendor picks warehouse when moving order to processing.
+	 */
+	public function get_settings($owner_vendor_id)
+	{
+		$owner_vendor_id = (int)$owner_vendor_id;
+		$defaults = array(
+			'vendor_id' => $owner_vendor_id,
+			'stock_deduct_mode' => 'automatic',
+			'auto_deduct_strategy' => 'highest_stock'
+		);
+		if ($owner_vendor_id <= 0 || !$this->db->table_exists('erp_purchase_settings')) {
+			return $defaults;
+		}
+		$row = $this->db->from('erp_purchase_settings')
+			->where('vendor_id', $owner_vendor_id)
+			->limit(1)
+			->get()
+			->row_array();
+		if (empty($row)) {
+			return $defaults;
+		}
+		$mode = strtolower(trim((string)$row['stock_deduct_mode']));
+		if ($mode !== 'manual' && $mode !== 'automatic') {
+			$mode = 'automatic';
+		}
+		$strategy = strtolower(trim((string)$row['auto_deduct_strategy']));
+		if ($strategy === '') {
+			$strategy = 'highest_stock';
+		}
+		return array(
+			'vendor_id' => $owner_vendor_id,
+			'stock_deduct_mode' => $mode,
+			'auto_deduct_strategy' => $strategy
+		);
+	}
+
+	public function save_settings($owner_vendor_id, $data)
+	{
+		$owner_vendor_id = (int)$owner_vendor_id;
+		if ($owner_vendor_id <= 0 || !$this->db->table_exists('erp_purchase_settings')) {
+			return FALSE;
+		}
+		$mode = strtolower(trim((string)(isset($data['stock_deduct_mode']) ? $data['stock_deduct_mode'] : 'automatic')));
+		if ($mode !== 'manual') {
+			$mode = 'automatic';
+		}
+		$strategy = strtolower(trim((string)(isset($data['auto_deduct_strategy']) ? $data['auto_deduct_strategy'] : 'highest_stock')));
+		if ($strategy === '') {
+			$strategy = 'highest_stock';
+		}
+		$payload = array(
+			'stock_deduct_mode' => $mode,
+			'auto_deduct_strategy' => $strategy
+		);
+		$existing = $this->db->select('id')->from('erp_purchase_settings')
+			->where('vendor_id', $owner_vendor_id)->limit(1)->get()->row_array();
+		if (!empty($existing['id'])) {
+			$this->db->where('id', (int)$existing['id'])->update('erp_purchase_settings', $payload);
+			return TRUE;
+		}
+		$payload['vendor_id'] = $owner_vendor_id;
+		$this->db->insert('erp_purchase_settings', $payload);
+		return (int)$this->db->insert_id() > 0;
 	}
 
 	protected function ensureProductCostPriceColumns()
