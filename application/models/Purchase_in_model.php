@@ -282,11 +282,13 @@ class Purchase_in_model extends CI_Model
 	protected function ensurePurchaseOrderInvoiceColumns()
 	{
 		if ($this->db->table_exists('erp_purchase_orders') && !$this->db->field_exists('invoice_pdf_path', 'erp_purchase_orders')) {
-			$this->db->query("ALTER TABLE `erp_purchase_orders` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL AFTER `status`");
+			try {
+				$this->db->query("ALTER TABLE `erp_purchase_orders` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL");
+			} catch (Exception $e) {
+				log_message('error', 'ensurePurchaseOrderInvoiceColumns: ' . $e->getMessage());
+			}
 		}
-		if ($this->db->table_exists('erp_purchase_receipts') && !$this->db->field_exists('invoice_pdf_path', 'erp_purchase_receipts')) {
-			$this->db->query("ALTER TABLE `erp_purchase_receipts` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL AFTER `status`");
-		}
+		// Receipt invoice_pdf_path is handled in ensureReceiptExtraColumns()
 	}
 
 	/**
@@ -368,15 +370,25 @@ class Purchase_in_model extends CI_Model
 		if (!$this->db->table_exists('erp_purchase_receipts')) {
 			return;
 		}
+		// No AFTER clauses — live DBs may have older schemas missing received_date/status.
 		$cols = array(
-			'transport_percent' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `transport_percent` DECIMAL(10,2) NOT NULL DEFAULT 0.00 AFTER `received_date`",
-			'transport_amount' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `transport_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00 AFTER `transport_percent`",
-			'items_total' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `items_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00 AFTER `transport_amount`",
-			'grand_total' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `grand_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00 AFTER `items_total`"
+			'received_date' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `received_date` DATE NULL DEFAULT NULL",
+			'invoice_no' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `invoice_no` VARCHAR(100) DEFAULT NULL",
+			'transport_percent' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `transport_percent` DECIMAL(10,2) NOT NULL DEFAULT 0.00",
+			'transport_amount' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `transport_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'items_total' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `items_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'grand_total' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `grand_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'notes' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `notes` TEXT DEFAULT NULL",
+			'status' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'posted'",
+			'invoice_pdf_path' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL"
 		);
 		foreach ($cols as $col => $sql) {
-			if (!$this->db->field_exists($col, 'erp_purchase_receipts')) {
-				$this->db->query($sql);
+			try {
+				if (!$this->db->field_exists($col, 'erp_purchase_receipts')) {
+					$this->db->query($sql);
+				}
+			} catch (Exception $e) {
+				log_message('error', 'ensureReceiptExtraColumns ' . $col . ': ' . $e->getMessage());
 			}
 		}
 	}
