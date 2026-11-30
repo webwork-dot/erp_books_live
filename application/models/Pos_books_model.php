@@ -29,6 +29,15 @@ class Pos_books_model extends CI_Model
 				$after = $this->db->field_exists('order_type', 'tbl_order_details') ? ' AFTER `order_type`' : '';
 				$this->db->query("ALTER TABLE `tbl_order_details` ADD COLUMN `source` VARCHAR(20) NOT NULL DEFAULT 'web' COMMENT 'web=website, pos=POS counter, app=mobile'" . $after);
 			}
+			// Who marked delivery (POS Delivery + pay now / counter handoff)
+			if (!$this->db->field_exists('delivered_by_user_id', 'tbl_order_details')) {
+				$after = $this->db->field_exists('delivery_date', 'tbl_order_details') ? ' AFTER `delivery_date`' : '';
+				$this->db->query("ALTER TABLE `tbl_order_details` ADD COLUMN `delivered_by_user_id` INT UNSIGNED NULL DEFAULT NULL COMMENT 'Staff user id who marked delivered'" . $after);
+			}
+			if (!$this->db->field_exists('delivered_by_name', 'tbl_order_details')) {
+				$after = $this->db->field_exists('delivered_by_user_id', 'tbl_order_details') ? ' AFTER `delivered_by_user_id`' : '';
+				$this->db->query("ALTER TABLE `tbl_order_details` ADD COLUMN `delivered_by_name` VARCHAR(150) NULL DEFAULT NULL COMMENT 'Staff name who marked delivered'" . $after);
+			}
 		}
 
 		if (!$this->db->table_exists('erp_pos_activity_log')) {
@@ -1196,11 +1205,102 @@ class Pos_books_model extends CI_Model
 		return $row ? (int)$row['id'] : 0;
 	}
 
-	public function list_sales($limit = 100, $offset = 0)
+	/**
+	 * Apply shared POS sales list filters to the active query builder.
+	 */
+	protected function apply_sales_filters($filters = array())
 	{
-		if (!$this->db->table_exists('tbl_order_details')) {
-			return array();
+		$filters = is_array($filters) ? $filters : array();
+		$search = isset($filters['search']) ? trim((string)$filters['search']) : '';
+		$sale_type = isset($filters['sale_type']) ? strtolower(trim((string)$filters['sale_type'])) : '';
+		$payment_status = isset($filters['payment_status']) ? strtolower(trim((string)$filters['payment_status'])) : '';
+		$payment_method = isset($filters['payment_method']) ? strtolower(trim((string)$filters['payment_method'])) : '';
+		$delivery_status = isset($filters['delivery_status']) ? strtolower(trim((string)$filters['delivery_status'])) : '';
+		$delivery_where = isset($filters['delivery_where']) ? strtolower(trim((string)$filters['delivery_where'])) : '';
+		$date_from = isset($filters['date_from']) ? trim((string)$filters['date_from']) : '';
+		$date_to = isset($filters['date_to']) ? trim((string)$filters['date_to']) : '';
+
+		if ($search !== '') {
+			$this->db->group_start();
+			$this->db->like('order_unique_id', $search);
+			$this->db->or_like('user_name', $search);
+			$this->db->or_like('user_phone', $search);
+			if ($this->db->field_exists('pos_sale_ref', 'tbl_order_details')) {
+				$this->db->or_like('pos_sale_ref', $search);
+			}
+			$this->db->group_end();
 		}
+
+		if ($sale_type === 'order_only') {
+			$this->db->like('remark', 'order only');
+		} elseif ($sale_type === 'order_pay') {
+			$this->db->like('remark', 'deliver later');
+		} elseif ($sale_type === 'order_deliver_pay') {
+			$this->db->like('remark', 'order + deliver');
+		} elseif ($sale_type === 'counter') {
+			$this->db->where(
+				"(remark IS NULL OR remark = '' OR (remark NOT LIKE '%order only%' AND remark NOT LIKE '%deliver later%' AND remark NOT LIKE '%order + deliver%'))",
+				NULL,
+				FALSE
+			);
+		}
+
+		if ($payment_status !== '') {
+			$this->db->where('LOWER(IFNULL(payment_status, \'\')) = ' . $this->db->escape($payment_status), NULL, FALSE);
+		}
+		if ($payment_method !== '') {
+			$this->db->where('LOWER(IFNULL(payment_method, \'\')) = ' . $this->db->escape($payment_method), NULL, FALSE);
+		}
+
+		// order_status: 1 pending, 2 processing, 3 out for delivery, 4 delivered, 5 cancelled, 6 ready
+		$status_map = array(
+			'pending' => array(1),
+			'processing' => array(2),
+			'ready' => array(6),
+			'out_for_delivery' => array(3),
+			'delivered' => array(4),
+			'cancelled' => array(5)
+		);
+		if ($delivery_status !== '' && isset($status_map[$delivery_status])) {
+			$this->db->where_in('order_status', $status_map[$delivery_status]);
+		}
+
+		if ($delivery_where !== '') {
+			$parts = array();
+			if ($delivery_where === 'school') {
+				if ($this->db->field_exists('delivery_type', 'tbl_order_details')) {
+					$parts[] = "delivery_type = 'school'";
+				}
+				if ($this->db->field_exists('is_deliver_at_school', 'tbl_order_details')) {
+					$parts[] = 'is_deliver_at_school = 1';
+				}
+				$parts[] = "remark LIKE '%delivery=school%'";
+			} elseif ($delivery_where === 'store') {
+				if ($this->db->field_exists('delivery_type', 'tbl_order_details')) {
+					$parts[] = "delivery_type = 'pickup'";
+				}
+				$parts[] = "remark LIKE '%delivery=store%'";
+			} elseif ($delivery_where === 'home') {
+				if ($this->db->field_exists('delivery_type', 'tbl_order_details')) {
+					$parts[] = "delivery_type = 'delivery'";
+				}
+				$parts[] = "remark LIKE '%delivery=home%'";
+			}
+			if (!empty($parts)) {
+				$this->db->where('(' . implode(' OR ', $parts) . ')', NULL, FALSE);
+			}
+		}
+
+		if ($date_from !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_from)) {
+			$this->db->where('DATE(order_date) >=', $date_from);
+		}
+		if ($date_to !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_to)) {
+			$this->db->where('DATE(order_date) <=', $date_to);
+		}
+	}
+
+	protected function sales_base_query()
+	{
 		$this->db->from('tbl_order_details');
 		$this->db->where('source', 'pos');
 		$this->db->where("(type_order IS NULL OR type_order <> 'uniform')", NULL, FALSE);
@@ -1210,6 +1310,25 @@ class Pos_books_model extends CI_Model
 			$this->db->or_where_in('type_order', array('pos_books', 'bookset', 'individual', 'textbook', 'notebook', 'stationery'));
 			$this->db->group_end();
 		}
+	}
+
+	public function count_sales($filters = array())
+	{
+		if (!$this->db->table_exists('tbl_order_details')) {
+			return 0;
+		}
+		$this->sales_base_query();
+		$this->apply_sales_filters($filters);
+		return (int)$this->db->count_all_results();
+	}
+
+	public function list_sales($limit = 100, $offset = 0, $filters = array())
+	{
+		if (!$this->db->table_exists('tbl_order_details')) {
+			return array();
+		}
+		$this->sales_base_query();
+		$this->apply_sales_filters($filters);
 		$this->db->order_by('id', 'DESC');
 		$this->db->limit((int)$limit, (int)$offset);
 		return $this->db->get()->result_array();
@@ -1515,6 +1634,15 @@ class Pos_books_model extends CI_Model
 		if (!in_array($payment_method, $allowed_pay, TRUE)) {
 			$payment_method = 'cash';
 		}
+		$payment_channel = isset($payload['payment_channel']) ? strtolower(trim((string)$payload['payment_channel'])) : '';
+		$payment_info = (isset($payload['payment_info']) && is_array($payload['payment_info'])) ? $payload['payment_info'] : array();
+		if ($sale_mode !== 'order_only' && $payment_channel === 'online') {
+			return array('status' => 'error', 'message' => 'Online payment is not available yet. Choose Mark Payment.');
+		}
+		if ($sale_mode !== 'order_only' && $payment_channel !== 'mark') {
+			// Default older clients to mark-payment when tender is present
+			$payment_channel = 'mark';
+		}
 
 		$student = (isset($payload['student']) && is_array($payload['student'])) ? $payload['student'] : array();
 		$shipping = (isset($payload['shipping']) && is_array($payload['shipping'])) ? $payload['shipping'] : array();
@@ -1526,18 +1654,33 @@ class Pos_books_model extends CI_Model
 
 		$customer_phone = $this->normalize_phone($customer_phone);
 
+		$needs_student_delivery = ($sale_mode === 'order_only' || $sale_mode === 'order_deliver_pay');
+		$cart_has_bookset = false;
+		$payload_items = isset($payload['items']) && is_array($payload['items']) ? $payload['items'] : array();
+		foreach ($payload_items as $pi) {
+			if (!is_array($pi)) continue;
+			$lt = isset($pi['line_type']) ? strtolower(trim((string)$pi['line_type'])) : '';
+			if ($lt === 'bookset_package' || $lt === 'bookset') {
+				$cart_has_bookset = true;
+				break;
+			}
+		}
 		if ($sale_mode === 'order_only') {
 			$payment_method = 'pending';
+		}
+		if ($needs_student_delivery) {
 			if ($customer_name === '' || strcasecmp($customer_name, 'Walk-in Customer') === 0) {
 				return array('status' => 'error', 'message' => 'Customer name is required.');
 			}
 			if (strlen($customer_phone) < 10) {
 				return array('status' => 'error', 'message' => 'Valid customer phone is required.');
 			}
-			if ($stu_first === '' || $stu_last === '') {
-				return array('status' => 'error', 'message' => 'Student first name and last name are required.');
+			if ($cart_has_bookset && ($stu_first === '' || $stu_last === '')) {
+				return array('status' => 'error', 'message' => 'Student first name and last name are required for bookset orders.');
 			}
-			if (!in_array($delivery_mode, array('school', 'store', 'home'), TRUE)) {
+			if ($sale_mode === 'order_deliver_pay') {
+				$delivery_mode = 'store';
+			} elseif (!in_array($delivery_mode, array('school', 'store', 'home'), TRUE)) {
 				return array('status' => 'error', 'message' => 'Select delivery: at school, at store, or at home.');
 			}
 			if ($delivery_mode === 'home') {
@@ -1570,13 +1713,16 @@ class Pos_books_model extends CI_Model
 		$order_user_id = !empty($customer_account['user_id']) ? (int)$customer_account['user_id'] : 0;
 		$customer_email = !empty($customer_account['email']) ? (string)$customer_account['email'] : '';
 
+		$discount_type = isset($payload['discount_type']) ? strtolower(trim((string)$payload['discount_type'])) : 'amount';
+		$discount_value = isset($payload['discount_value']) ? max(0, (float)$payload['discount_value']) : 0;
 		$cart_discount = isset($payload['discount_amt']) ? max(0, (float)$payload['discount_amt']) : 0;
 		$items = isset($payload['items']) && is_array($payload['items']) ? $payload['items'] : array();
 		// Deduct inventory whenever payment is collected (allow negative stock).
 		$deduct_stock_now = ($sale_mode === 'order_deliver_pay' || $sale_mode === 'order_pay');
 		$mark_paid = ($sale_mode !== 'order_only');
-		$mark_delivered = ($sale_mode === 'order_deliver_pay');
-		$is_deliver_at_school = ($sale_mode === 'order_only' && $delivery_mode === 'school') ? 1 : 0;
+		// Store pickup with pay-now = completed at counter; school/home stay pending delivery
+		$mark_delivered = ($sale_mode === 'order_deliver_pay' && ($delivery_mode === '' || $delivery_mode === 'store'));
+		$is_deliver_at_school = ($needs_student_delivery && $delivery_mode === 'school') ? 1 : 0;
 
 		if ($sale_ref === '') {
 			$sale_ref = 'POSB' . date('ymdHis') . mt_rand(100, 999);
@@ -1800,7 +1946,7 @@ class Pos_books_model extends CI_Model
 		$check_location_id = $sell_from_all ? 0 : $location_id;
 
 		$delivery_charge = 0.0;
-		if ($sale_mode === 'order_only' && $delivery_mode === 'home') {
+		if ($needs_student_delivery && $delivery_mode === 'home') {
 			$delivery_charge = isset($payload['delivery_charge']) ? max(0, (float)$payload['delivery_charge']) : 0.0;
 			if ($delivery_charge <= 0) {
 				try {
@@ -1814,6 +1960,13 @@ class Pos_books_model extends CI_Model
 				}
 			}
 		}
+		if ($discount_type === 'percent') {
+			$pct = min(100, $discount_value > 0 ? $discount_value : 0);
+			$cart_discount = round($subtotal * ($pct / 100), 2);
+		} elseif ($discount_value > 0 && $cart_discount <= 0) {
+			$cart_discount = $discount_value;
+		}
+		$cart_discount = min($subtotal, max(0, $cart_discount));
 		$payable = max(0, $subtotal - $cart_discount + $delivery_charge);
 		$type_order = ($has_bookset && $has_product) ? 'pos_books' : ($has_bookset ? 'bookset' : 'pos_books');
 		$gst_total = 0.0;
@@ -1834,15 +1987,46 @@ class Pos_books_model extends CI_Model
 		$payment_status = $mark_paid ? 'success' : 'pending';
 		$payment_amount = $mark_paid ? $payable : 0;
 		$remark_map = array(
-			'order_deliver_pay' => 'POS for Books: order + deliver + payment',
+			'order_deliver_pay' => 'POS for Books: order + deliver + payment · delivery=' . ($delivery_mode !== '' ? $delivery_mode : 'store'),
 			'order_only' => 'POS for Books: order only · delivery=' . $delivery_mode . ' · payment pending',
 			'order_pay' => 'POS for Books: order + payment (deliver later)'
 		);
 		$status_title_map = array(
-			'order_deliver_pay' => 'Delivered',
+			'order_deliver_pay' => $mark_delivered ? 'Delivered' : 'Pending',
 			'order_only' => 'Pending',
 			'order_pay' => 'Pending'
 		);
+
+		$pay_ref = isset($payment_info['reference']) ? trim((string)$payment_info['reference']) : '';
+		$pay_notes = isset($payment_info['notes']) ? trim((string)$payment_info['notes']) : '';
+		$pay_amt_received = isset($payment_info['amount_received']) ? (float)$payment_info['amount_received'] : 0;
+		$remark_base = isset($remark_map[$sale_mode]) ? $remark_map[$sale_mode] : 'POS for Books sale';
+		if ($mark_paid && $payment_channel === 'mark') {
+			$remark_base .= ' · marked ' . $payment_method;
+			if ($pay_ref !== '') {
+				$remark_base .= ' · ref=' . $pay_ref;
+			}
+			if ($pay_notes !== '') {
+				$remark_base .= ' · ' . $pay_notes;
+			}
+		}
+		$delivered_at = $mark_delivered ? date('Y-m-d H:i:s') : '';
+		$delivered_by_name = $actor_name !== '' ? $actor_name : 'Vendor';
+		$delivered_by_user_id = $actor_id > 0 ? $actor_id : $owner_vendor_id;
+		if ($mark_delivered) {
+			$remark_base .= ' · delivered by ' . $delivered_by_name . ' (user #' . $delivered_by_user_id . ') at ' . $delivered_at;
+		}
+		$payment_response_json = '';
+		if ($mark_paid && $payment_channel === 'mark') {
+			$payment_response_json = json_encode(array(
+				'channel' => 'mark',
+				'tender' => $payment_method,
+				'amount_received' => $pay_amt_received > 0 ? $pay_amt_received : $payable,
+				'reference' => $pay_ref,
+				'notes' => $pay_notes,
+				'recorded_at' => date('Y-m-d H:i:s')
+			));
+		}
 
 		$this->db->trans_begin();
 
@@ -1858,7 +2042,9 @@ class Pos_books_model extends CI_Model
 			'order_type' => 'online', // enum-safe; POS marked via source
 			'type_order' => $type_order,
 			'order_date' => date('Y-m-d H:i:s'),
-			'delivery_date' => $mark_delivered ? date('Y-m-d H:i:s') : NULL,
+			'delivery_date' => $mark_delivered ? $delivered_at : NULL,
+			'delivered_by_user_id' => $mark_delivered ? $delivered_by_user_id : NULL,
+			'delivered_by_name' => $mark_delivered ? $delivered_by_name : NULL,
 			'source' => 'pos',
 			'checkout_type' => 'guest_checkout',
 			'total_amt' => $subtotal,
@@ -1872,7 +2058,7 @@ class Pos_books_model extends CI_Model
 			'order_address' => 0,
 			'currency_code' => 'INR',
 			'currency' => '₹',
-			'remark' => isset($remark_map[$sale_mode]) ? $remark_map[$sale_mode] : 'POS for Books sale',
+			'remark' => $remark_base,
 			'coupon_id' => 0,
 			'delivery_charge' => (string)$delivery_charge,
 			'freight_charges_excl' => $delivery_charge > 0 ? $delivery_charge : 0,
@@ -1894,20 +2080,26 @@ class Pos_books_model extends CI_Model
 			'is_reselling' => 0,
 			'margin' => 0
 		);
-		if ($this->db->field_exists('delivery_type', 'tbl_order_details')) {
-			if ($sale_mode === 'order_only' && $delivery_mode === 'store') {
+		if ($this->db->field_exists('delivery_type', 'tbl_order_details') && $needs_student_delivery) {
+			if ($delivery_mode === 'store') {
 				$order_row['delivery_type'] = 'pickup';
-			} elseif ($sale_mode === 'order_only' && $delivery_mode === 'home') {
+			} elseif ($delivery_mode === 'home') {
 				$order_row['delivery_type'] = 'delivery';
-			} elseif ($sale_mode === 'order_only' && $delivery_mode === 'school') {
+			} elseif ($delivery_mode === 'school') {
 				$order_row['delivery_type'] = 'school';
 			}
 		}
 		if ($this->db->field_exists('pos_sale_ref', 'tbl_order_details')) {
 			$order_row['pos_sale_ref'] = $sale_ref;
 		}
+		if ($payment_response_json !== '' && $this->db->field_exists('payment_response', 'tbl_order_details')) {
+			$order_row['payment_response'] = $payment_response_json;
+		}
+		if ($pay_ref !== '' && $this->db->field_exists('payment_id', 'tbl_order_details')) {
+			$order_row['payment_id'] = substr($pay_ref, 0, 30);
+		}
 		if (!$mark_delivered) {
-			unset($order_row['delivery_date']);
+			unset($order_row['delivery_date'], $order_row['delivered_by_user_id'], $order_row['delivered_by_name']);
 		}
 		// Drop keys that do not exist on this tenant schema
 		foreach (array_keys($order_row) as $col) {
@@ -1939,7 +2131,7 @@ class Pos_books_model extends CI_Model
 			$addr_mobile = $customer_phone !== '' ? $customer_phone : NULL;
 			$addr_type = 'billing';
 
-			if ($sale_mode === 'order_only') {
+			if ($needs_student_delivery) {
 				if ($delivery_mode === 'home') {
 					$addr_name = trim((string)$shipping['name']);
 					$addr_mobile = trim((string)$shipping['mobile_no']);
@@ -1960,7 +2152,7 @@ class Pos_books_model extends CI_Model
 			}
 
 			$cust_address_id = 0;
-			if ($sale_mode === 'order_only' && $delivery_mode === 'home' && !empty($shipping['address_id'])) {
+			if ($needs_student_delivery && $delivery_mode === 'home' && !empty($shipping['address_id'])) {
 				$cust_address_id = (int)$shipping['address_id'];
 				if ($cust_address_id > 0 && $this->db->table_exists('address') && $order_user_id > 0) {
 					$owned = $this->db->where('id', $cust_address_id)->where('user_id', $order_user_id)->get('address')->row_array();
@@ -2016,19 +2208,29 @@ class Pos_books_model extends CI_Model
 		$line_no = 0;
 		foreach ($normalized as $line) {
 			$line_no++;
+			$is_bookset = ($line['line_type'] === 'bookset_package');
+			$excl_price = isset($line['excl_price']) ? (float)$line['excl_price'] : (float)$line['unit_price'];
+			$excl_price_total = isset($line['excl_price_total']) ? (float)$line['excl_price_total'] : (float)$line['line_total'];
+			$discounted_price_total = isset($line['discounted_price_total']) ? (float)$line['discounted_price_total'] : (float)$line['line_total'];
+			$gst_amt = isset($line['gst_amt']) ? (float)$line['gst_amt'] : 0;
 			$item_row = array(
 				'order_id' => $order_id,
 				'user_id' => $order_user_id,
-				'product_id' => $line['line_type'] === 'product' ? (int)$line['product_id'] : (int)$line['bookset_id'],
+				'product_id' => $is_bookset ? (int)$line['bookset_id'] : (int)$line['product_id'],
 				'product_title' => substr((string)$line['name'], 0, 100),
 				'product_qty' => (int)$line['qty'],
 				'product_price' => (float)$line['unit_price'],
 				'product_mrp' => (float)$line['mrp'],
 				'total_price' => (float)$line['line_total'],
-				'excl_price' => (float)$line['unit_price'],
-				'excl_price_total' => (float)$line['line_total'],
-				'discounted_price_total' => (float)$line['line_total'],
+				'excl_price' => $excl_price,
+				'excl_price_total' => $excl_price_total,
+				'discounted_price_total' => $discounted_price_total,
 				'discount_amt' => (float)$line['discount'],
+				'product_gst' => isset($line['gst']) ? (float)$line['gst'] : 0,
+				'total_gst_amt' => $gst_amt,
+				'hsn' => isset($line['hsn']) ? (string)$line['hsn'] : '',
+				'product_sku' => isset($line['sku']) ? (string)$line['sku'] : '',
+				'weight' => isset($line['weight']) ? (float)$line['weight'] : 0,
 				'refund_amt' => 0,
 				'pro_order_status' => $order_status,
 				'is_variation' => 0,
@@ -2037,13 +2239,31 @@ class Pos_books_model extends CI_Model
 				'emb_qty' => 0,
 				'emb_price' => 0,
 				'del_price' => 0,
-				'order_type' => $line['line_type'] === 'bookset_package' ? 'bookset' : (string)$line['product_type'],
+				'order_type' => $is_bookset ? 'bookset' : (string)$line['product_type'],
 				'school_id' => !empty($line['school_id']) ? (int)$line['school_id'] : NULL
 			);
-			if ($line['line_type'] === 'bookset_package' && $this->db->field_exists('package_id', 'tbl_order_items')) {
-				$item_row['package_id'] = (string)$line['package_id'];
+			if ($is_bookset) {
+				$item_row['category'] = 'Bookset';
+				$item_row['category_id'] = 0;
+				if ($this->db->field_exists('package_id', 'tbl_order_items')) {
+					$item_row['package_id'] = (string)$line['package_id'];
+				}
+				if ($this->db->field_exists('grade_id', 'tbl_order_items') && !empty($line['grade_id'])) {
+					$item_row['grade_id'] = (int)$line['grade_id'];
+				}
+				if ($this->db->field_exists('board_id', 'tbl_order_items') && !empty($line['board_id'])) {
+					$item_row['board_id'] = (int)$line['board_id'];
+				}
+				if ($this->db->field_exists('bookset_packages_json', 'tbl_order_items') && !empty($line['bookset_packages_json'])) {
+					$item_row['bookset_packages_json'] = $line['bookset_packages_json'];
+				}
+				if (empty($item_row['product_sku'])) {
+					$item_row['product_sku'] = 'BOOKSET-' . (int)$line['bookset_id'];
+				}
+			} else {
+				$item_row['category'] = ucfirst((string)$line['product_type']);
 			}
-			if ($sale_mode === 'order_only') {
+			if ($needs_student_delivery) {
 				if ($this->db->field_exists('f_name', 'tbl_order_items')) {
 					$item_row['f_name'] = $stu_first;
 				}
@@ -2067,9 +2287,9 @@ class Pos_books_model extends CI_Model
 			$this->db->insert('tbl_order_items', $item_row);
 			$order_item_id = (int)$this->db->insert_id();
 
-			if ($line['line_type'] === 'bookset_package' && $this->db->table_exists('tbl_order_bookset_products') && !empty($line['components'])) {
+			if ($is_bookset && $this->db->table_exists('tbl_order_bookset_products') && !empty($line['components'])) {
 				foreach ($line['components'] as $c) {
-					$this->db->insert('tbl_order_bookset_products', array(
+					$bp_row = array(
 						'order_id' => $order_id,
 						'order_item_id' => $order_item_id,
 						'package_id' => (int)$line['package_id'],
@@ -2080,8 +2300,18 @@ class Pos_books_model extends CI_Model
 						'product_name' => (string)$c['display_name'],
 						'quantity' => (int)$c['quantity'],
 						'unit_price' => (float)$c['unit_price'],
-						'total_price' => (float)$c['total_price']
-					));
+						'total_price' => (float)$c['total_price'],
+						'product_sku' => isset($c['sku']) ? (string)$c['sku'] : NULL,
+						'product_isbn' => isset($c['isbn']) ? (string)$c['isbn'] : NULL,
+						'weight' => isset($c['weight']) ? (float)$c['weight'] : 0,
+						'created_at' => date('Y-m-d H:i:s')
+					);
+					foreach (array_keys($bp_row) as $col) {
+						if (!$this->db->field_exists($col, 'tbl_order_bookset_products')) {
+							unset($bp_row[$col]);
+						}
+					}
+					$this->db->insert('tbl_order_bookset_products', $bp_row);
 				}
 			}
 
@@ -2117,13 +2347,32 @@ class Pos_books_model extends CI_Model
 
 		if ($this->db->table_exists('tbl_order_status')) {
 			$status_title = isset($status_title_map[$sale_mode]) ? $status_title_map[$sale_mode] : 'Pending';
+			$checkout_when = date('Y-m-d H:i:s');
+			$checkout_ip = isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '';
+			$deliver_human = ($delivery_mode === 'school') ? 'At school' : (($delivery_mode === 'home') ? 'At home' : (($delivery_mode === 'store') ? 'At store' : '—'));
+			$status_desc = (isset($remark_map[$sale_mode]) ? $remark_map[$sale_mode] : 'POS for Books sale')
+				. ' · Who: ' . ($actor_name !== '' ? $actor_name : ('user#' . $actor_id))
+				. ' · When: ' . $checkout_when
+				. ' · From: POS Counter' . ($checkout_ip !== '' ? (' (' . $checkout_ip . ')') : '')
+				. ($needs_student_delivery ? (' · Delivery: ' . $deliver_human) : '')
+				. ($delivery_charge > 0 ? (' · Shipping: ₹' . number_format($delivery_charge, 2)) : '')
+				. ($mark_paid ? (' · Payment: ' . strtoupper((string)$payment_method) . ' · Amount: ₹' . number_format($payable, 2)) : ' · Payment: Pending');
+			if ($mark_delivered) {
+				$status_title = '4';
+				$status_desc = 'Order delivered'
+					. ' · Who: ' . $delivered_by_name . ' (user #' . $delivered_by_user_id . ')'
+					. ' · When: ' . $delivered_at
+					. ' · From: POS Counter' . ($checkout_ip !== '' ? (' (' . $checkout_ip . ')') : '')
+					. ' · Delivery: ' . $deliver_human
+					. ' · Payment: ' . strtoupper((string)$payment_method);
+			}
 			$status_row = array(
 				'order_id' => $order_id,
 				'user_id' => $order_user_id,
 				'product_id' => 0,
 				'status_title' => $status_title,
-				'status_desc' => isset($remark_map[$sale_mode]) ? $remark_map[$sale_mode] : 'POS for Books sale',
-				'created_at' => date('Y-m-d H:i:s')
+				'status_desc' => $status_desc,
+				'created_at' => $mark_delivered ? $delivered_at : $checkout_when
 			);
 			if (!$this->db->field_exists('status_title', 'tbl_order_status')) {
 				unset($status_row['status_title'], $status_row['status_desc'], $status_row['product_id']);
@@ -2178,6 +2427,10 @@ class Pos_books_model extends CI_Model
 			'order_status' => $order_status,
 			'delivery_mode' => $delivery_mode,
 			'is_deliver_at_school' => $is_deliver_at_school,
+			'delivered' => $mark_delivered ? 1 : 0,
+			'delivered_at' => $mark_delivered ? $delivered_at : null,
+			'delivered_by_user_id' => $mark_delivered ? $delivered_by_user_id : null,
+			'delivered_by_name' => $mark_delivered ? $delivered_by_name : null,
 			'customer_user_id' => $order_user_id,
 			'customer_created' => !empty($customer_account['created']) ? 1 : 0,
 			'student' => array(
@@ -2359,5 +2612,367 @@ class Pos_books_model extends CI_Model
 		}
 		$this->db->insert('inventory_stock_movements', $movement);
 		return TRUE;
+	}
+
+	/**
+	 * Load an unpaid/pending order for POS collect-payment UI.
+	 * $ref can be numeric order id or order_unique_id.
+	 */
+	public function get_pending_for_payment($ref)
+	{
+		$ref = trim((string)$ref);
+		if ($ref === '' || !$this->db->table_exists('tbl_order_details')) {
+			return NULL;
+		}
+		$this->db->from('tbl_order_details');
+		if (ctype_digit($ref)) {
+			$this->db->where('id', (int)$ref);
+		} else {
+			$this->db->where('order_unique_id', $ref);
+		}
+		$order = $this->db->limit(1)->get()->row_array();
+		if (empty($order)) {
+			return NULL;
+		}
+		$ps = strtolower(trim((string)(isset($order['payment_status']) ? $order['payment_status'] : '')));
+		$pm = strtolower(trim((string)(isset($order['payment_method']) ? $order['payment_method'] : '')));
+		if ($ps === 'success' || $ps === 'cod' || $ps === 'payment_at_school' || $ps === 'payment_at_scho') {
+			return array('status' => 'error', 'message' => 'This order is already paid.', 'order' => $order);
+		}
+		if ($ps !== 'pending' && $ps !== 'failed' && $pm !== 'pending') {
+			return array('status' => 'error', 'message' => 'This order is not awaiting payment.', 'order' => $order);
+		}
+
+		$detail = NULL;
+		if (isset($order['source']) && strtolower((string)$order['source']) === 'pos') {
+			$detail = $this->get_sale((int)$order['id']);
+		}
+		if (empty($detail)) {
+			$items = array();
+			if ($this->db->table_exists('tbl_order_items')) {
+				$items = $this->db->where('order_id', (int)$order['id'])->get('tbl_order_items')->result_array();
+			}
+			$bookset_products = array();
+			if ($this->db->table_exists('tbl_order_bookset_products')) {
+				$bookset_products = $this->db->where('order_id', (int)$order['id'])->get('tbl_order_bookset_products')->result_array();
+			}
+			$address = NULL;
+			if ($this->db->table_exists('tbl_order_address') && !empty($order['order_address'])) {
+				$address = $this->db->where('id', (int)$order['order_address'])->get('tbl_order_address')->row_array();
+			}
+			$detail = array(
+				'order' => $order,
+				'items' => $items,
+				'bookset_products' => $bookset_products,
+				'address' => $address
+			);
+		}
+
+		$delivery_mode = '';
+		if ($this->db->field_exists('delivery_type', 'tbl_order_details')) {
+			$dt = strtolower(trim((string)(isset($order['delivery_type']) ? $order['delivery_type'] : '')));
+			if ($dt === 'pickup') $delivery_mode = 'store';
+			elseif ($dt === 'school') $delivery_mode = 'school';
+			elseif ($dt === 'delivery') $delivery_mode = 'home';
+		}
+		if ($delivery_mode === '' && !empty($order['is_deliver_at_school'])) {
+			$delivery_mode = 'school';
+		}
+		if ($delivery_mode === '' && !empty($order['remark']) && preg_match('/delivery=(school|store|home)/i', (string)$order['remark'], $m)) {
+			$delivery_mode = strtolower($m[1]);
+		}
+		if ($delivery_mode === '') {
+			$delivery_mode = 'store';
+		}
+
+		$student = array('f_name' => '', 's_name' => '', 'dob' => '', 'roll_no' => '');
+		if (!empty($detail['items'])) {
+			$first = $detail['items'][0];
+			$student['f_name'] = isset($first['f_name']) ? (string)$first['f_name'] : '';
+			$student['s_name'] = isset($first['s_name']) ? (string)$first['s_name'] : '';
+			$student['dob'] = isset($first['dob']) ? (string)$first['dob'] : '';
+			$student['roll_no'] = isset($first['roll_number']) ? (string)$first['roll_number'] : (isset($first['roll_no']) ? (string)$first['roll_no'] : '');
+		}
+
+		return array(
+			'status' => 'success',
+			'order' => $detail['order'],
+			'items' => $detail['items'],
+			'bookset_products' => isset($detail['bookset_products']) ? $detail['bookset_products'] : array(),
+			'address' => $detail['address'],
+			'delivery_mode' => $delivery_mode,
+			'student' => $student
+		);
+	}
+
+	/**
+	 * Mark pending payment as collected (cash/card/upi/other) and optionally change delivery.
+	 */
+	public function mark_payment($owner_vendor_id, $actor_id, $payload)
+	{
+		$owner_vendor_id = (int)$owner_vendor_id;
+		$actor_id = (int)$actor_id;
+		$actor_name = isset($payload['actor_name']) ? trim((string)$payload['actor_name']) : '';
+		$ref = '';
+		if (!empty($payload['order_unique_id'])) {
+			$ref = trim((string)$payload['order_unique_id']);
+		} elseif (!empty($payload['order_id'])) {
+			$ref = (string)(int)$payload['order_id'];
+		}
+		$pending = $this->get_pending_for_payment($ref);
+		if (empty($pending) || (isset($pending['status']) && $pending['status'] === 'error')) {
+			return array(
+				'status' => 'error',
+				'message' => !empty($pending['message']) ? $pending['message'] : 'Order not found or not awaiting payment.'
+			);
+		}
+		$order = $pending['order'];
+		$order_id = (int)$order['id'];
+		$order_unique_id = (string)$order['order_unique_id'];
+		$old_delivery = isset($pending['delivery_mode']) ? $pending['delivery_mode'] : '';
+
+		$payment_method = isset($payload['payment_method']) ? strtolower(trim((string)$payload['payment_method'])) : 'cash';
+		$allowed_pay = array('cash', 'upi', 'card', 'other');
+		if (!in_array($payment_method, $allowed_pay, TRUE)) {
+			$payment_method = 'cash';
+		}
+		$payment_info = (isset($payload['payment_info']) && is_array($payload['payment_info'])) ? $payload['payment_info'] : array();
+		$pay_ref = isset($payment_info['reference']) ? trim((string)$payment_info['reference']) : '';
+		$pay_notes = isset($payment_info['notes']) ? trim((string)$payment_info['notes']) : '';
+		$pay_amt_received = isset($payment_info['amount_received']) ? (float)$payment_info['amount_received'] : 0;
+
+		$delivery_mode = isset($payload['delivery_mode']) ? strtolower(trim((string)$payload['delivery_mode'])) : $old_delivery;
+		if (!in_array($delivery_mode, array('school', 'store', 'home'), TRUE)) {
+			$delivery_mode = $old_delivery !== '' ? $old_delivery : 'store';
+		}
+		$shipping = (isset($payload['shipping']) && is_array($payload['shipping'])) ? $payload['shipping'] : array();
+
+		$payable = isset($order['payable_amt']) ? (float)$order['payable_amt'] : 0;
+		$old_delivery_charge = isset($order['delivery_charge']) ? (float)$order['delivery_charge'] : 0;
+		$delivery_charge = $old_delivery_charge;
+		if ($delivery_mode === 'home') {
+			$delivery_charge = isset($payload['delivery_charge']) ? max(0, (float)$payload['delivery_charge']) : 0;
+			if ($delivery_charge <= 0) {
+				try {
+					$this->load->model('Vendor_site_settings_model');
+					$site = $this->Vendor_site_settings_model->get_settings($owner_vendor_id);
+					if (is_array($site) && isset($site['shipping_charge'])) {
+						$delivery_charge = max(0, (float)$site['shipping_charge']);
+					}
+				} catch (Exception $e) {
+					$delivery_charge = 0;
+				}
+			}
+			$need = array('name', 'mobile_no', 'pincode', 'state', 'city', 'address');
+			foreach ($need as $k) {
+				if (!isset($shipping[$k]) || trim((string)$shipping[$k]) === '') {
+					// Allow existing address if already on file
+					$existing = isset($pending['address']) && is_array($pending['address']) ? $pending['address'] : array();
+					$map = array(
+						'name' => 'name', 'mobile_no' => 'mobile_no', 'pincode' => 'pincode',
+						'state' => 'state', 'city' => 'city', 'address' => 'address'
+					);
+					$ek = $map[$k];
+					if (empty($existing[$ek])) {
+						return array('status' => 'error', 'message' => 'Complete the shipping address for home delivery.');
+					}
+					$shipping[$k] = $existing[$ek];
+				}
+			}
+		} else {
+			$delivery_charge = 0;
+		}
+
+		// Recalculate payable when delivery charge changes
+		$base_payable = $payable - $old_delivery_charge;
+		if ($base_payable < 0) {
+			$base_payable = isset($order['total_amt']) ? max(0, (float)$order['total_amt'] - (float)(isset($order['discount_amt']) ? $order['discount_amt'] : 0)) : $payable;
+		}
+		$new_payable = max(0, $base_payable + $delivery_charge);
+		if ($pay_amt_received <= 0) {
+			$pay_amt_received = $new_payable;
+		}
+
+		$payment_response_json = json_encode(array(
+			'channel' => 'mark',
+			'tender' => $payment_method,
+			'amount_received' => $pay_amt_received,
+			'reference' => $pay_ref,
+			'notes' => $pay_notes,
+			'delivery_mode' => $delivery_mode,
+			'delivery_mode_before' => $old_delivery,
+			'marked_by' => $actor_name,
+			'marked_by_id' => $actor_id,
+			'recorded_at' => date('Y-m-d H:i:s')
+		));
+
+		$update = array(
+			'payment_status' => 'success',
+			'payment_method' => $payment_method,
+			'payment_amount' => $pay_amt_received,
+			'payable_amt' => $new_payable,
+			'new_payable_amt' => $new_payable,
+			'delivery_charge' => (string)$delivery_charge,
+			'is_payment_required' => 0,
+			'is_deliver_at_school' => ($delivery_mode === 'school') ? 1 : 0
+		);
+		if ($this->db->field_exists('freight_charges_excl', 'tbl_order_details')) {
+			$update['freight_charges_excl'] = $delivery_charge > 0 ? $delivery_charge : 0;
+		}
+		if ($this->db->field_exists('delivery_type', 'tbl_order_details')) {
+			if ($delivery_mode === 'store') $update['delivery_type'] = 'pickup';
+			elseif ($delivery_mode === 'home') $update['delivery_type'] = 'delivery';
+			elseif ($delivery_mode === 'school') $update['delivery_type'] = 'school';
+		}
+		if ($this->db->field_exists('payment_response', 'tbl_order_details')) {
+			$update['payment_response'] = $payment_response_json;
+		}
+		if ($pay_ref !== '' && $this->db->field_exists('payment_id', 'tbl_order_details')) {
+			$update['payment_id'] = substr($pay_ref, 0, 30);
+		}
+		$remark = isset($order['remark']) ? (string)$order['remark'] : '';
+		$remark .= ' · payment marked by ' . ($actor_name !== '' ? $actor_name : ('user#' . $actor_id)) . ' at ' . date('Y-m-d H:i:s');
+		if ($old_delivery !== '' && $old_delivery !== $delivery_mode) {
+			$remark .= ' · delivery changed ' . $old_delivery . '→' . $delivery_mode;
+		}
+		$update['remark'] = $remark;
+
+		foreach (array_keys($update) as $col) {
+			if (!$this->db->field_exists($col, 'tbl_order_details')) {
+				unset($update[$col]);
+			}
+		}
+
+		$this->db->trans_begin();
+		$this->db->where('id', $order_id)->update('tbl_order_details', $update);
+
+		if ($delivery_mode === 'home' && $this->db->table_exists('tbl_order_address')) {
+			$addr_row = array(
+				'order_id' => $order_id,
+				'order_unique_id' => $order_unique_id,
+				'name' => trim((string)$shipping['name']),
+				'mobile_no' => trim((string)$shipping['mobile_no']),
+				'address' => trim((string)$shipping['address']),
+				'city' => trim((string)$shipping['city']),
+				'state' => trim((string)$shipping['state']),
+				'pincode' => trim((string)$shipping['pincode']),
+				'landmark' => isset($shipping['landmark']) ? trim((string)$shipping['landmark']) : '',
+				'alter_mobile_no' => isset($shipping['alter_mobile_no']) ? trim((string)$shipping['alter_mobile_no']) : '',
+				'country' => 'India',
+				'address_type' => 'shipping'
+			);
+			foreach (array_keys($addr_row) as $col) {
+				if ($col !== 'order_id' && !$this->db->field_exists($col, 'tbl_order_address')) {
+					unset($addr_row[$col]);
+				}
+			}
+			$existing_addr_id = !empty($order['order_address']) ? (int)$order['order_address'] : 0;
+			if ($existing_addr_id > 0) {
+				$this->db->where('id', $existing_addr_id)->update('tbl_order_address', $addr_row);
+			} else {
+				if ($this->db->field_exists('created_at', 'tbl_order_address')) {
+					$addr_row['created_at'] = date('Y-m-d H:i:s');
+				}
+				$this->db->insert('tbl_order_address', $addr_row);
+				$new_addr_id = (int)$this->db->insert_id();
+				if ($new_addr_id > 0) {
+					$this->db->where('id', $order_id)->update('tbl_order_details', array('order_address' => $new_addr_id));
+				}
+			}
+		}
+
+		$mark_when = date('Y-m-d H:i:s');
+		$mark_ip = isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '';
+		$mark_who = $actor_name !== '' ? $actor_name : ('user#' . $actor_id);
+		$deliver_label = function ($mode) {
+			$mode = strtolower(trim((string)$mode));
+			if ($mode === 'school') return 'At school';
+			if ($mode === 'home') return 'At home';
+			if ($mode === 'store') return 'At store';
+			return $mode !== '' ? $mode : '—';
+		};
+		$old_deliver_label = $deliver_label($old_delivery);
+		$new_deliver_label = $deliver_label($delivery_mode);
+		$delivery_changed = ($old_delivery !== '' && $old_delivery !== $delivery_mode);
+
+		if ($this->db->table_exists('tbl_order_status')) {
+			$pay_desc = 'Who: ' . $mark_who
+				. ' · When: ' . $mark_when
+				. ' · From: POS Counter' . ($mark_ip !== '' ? (' (' . $mark_ip . ')') : '')
+				. ' · Payment: ' . strtoupper($payment_method)
+				. ' · Amount: ₹' . number_format($pay_amt_received, 2)
+				. ($pay_ref !== '' ? (' · Ref: ' . $pay_ref) : '')
+				. ' · Delivery: ' . ($delivery_changed ? ($old_deliver_label . ' → ' . $new_deliver_label) : $new_deliver_label)
+				. ($delivery_charge > 0 ? (' · Shipping: ₹' . number_format($delivery_charge, 2)) : '')
+				. ' · Payable: ₹' . number_format($new_payable, 2)
+				. ($pay_notes !== '' ? (' · Notes: ' . $pay_notes) : '');
+			$this->db->insert('tbl_order_status', array(
+				'order_id' => $order_id,
+				'user_id' => isset($order['user_id']) ? (int)$order['user_id'] : 0,
+				'product_id' => 0,
+				'status_title' => 'Payment Marked',
+				'status_desc' => $pay_desc,
+				'created_at' => $mark_when
+			));
+
+			if ($delivery_changed) {
+				$this->db->insert('tbl_order_status', array(
+					'order_id' => $order_id,
+					'user_id' => isset($order['user_id']) ? (int)$order['user_id'] : 0,
+					'product_id' => 0,
+					'status_title' => 'Delivery Updated',
+					'status_desc' => 'Who: ' . $mark_who
+						. ' · When: ' . $mark_when
+						. ' · From: POS Counter' . ($mark_ip !== '' ? (' (' . $mark_ip . ')') : '')
+						. ' · Changed: ' . $old_deliver_label . ' → ' . $new_deliver_label
+						. ($delivery_mode === 'home'
+							? (' · Home delivery shipping ₹' . number_format($delivery_charge, 2) . ' applied')
+							: ' · Shipping charge removed'),
+					'created_at' => $mark_when
+				));
+			}
+		}
+
+		// Keep IP + delivery change in activity meta for timeline
+		$payload_meta_extra = array(
+			'ip_address' => $mark_ip,
+			'from' => 'POS Counter',
+			'when' => $mark_when,
+			'delivery_changed' => $delivery_changed ? 1 : 0,
+			'delivery_label' => $new_deliver_label,
+			'delivery_label_before' => $old_deliver_label
+		);
+
+		if ($this->db->trans_status() === FALSE) {
+			$this->db->trans_rollback();
+			return array('status' => 'error', 'message' => 'Failed to mark payment.');
+		}
+		$this->db->trans_commit();
+
+		$this->log_activity($owner_vendor_id, $actor_id, 'mark_payment', 'Marked payment for #' . $order_unique_id, array_merge(array(
+			'actor_name' => $actor_name,
+			'payment_method' => $payment_method,
+			'amount_received' => $pay_amt_received,
+			'reference' => $pay_ref,
+			'notes' => $pay_notes,
+			'delivery_mode' => $delivery_mode,
+			'delivery_mode_before' => $old_delivery,
+			'delivery_charge' => $delivery_charge,
+			'payable' => $new_payable,
+			'order_id' => $order_id,
+			'order_unique_id' => $order_unique_id
+		), isset($payload_meta_extra) && is_array($payload_meta_extra) ? $payload_meta_extra : array()), array('type' => 'pos_sale', 'id' => $order_id, 'label' => $order_unique_id));
+
+		return array(
+			'status' => 'success',
+			'message' => 'Payment marked successfully.',
+			'order_id' => $order_id,
+			'order_unique_id' => $order_unique_id,
+			'payment_method' => $payment_method,
+			'delivery_mode' => $delivery_mode,
+			'payable_amt' => $new_payable,
+			'marked_by' => $actor_name,
+			'marked_at' => $mark_when
+		);
 	}
 }

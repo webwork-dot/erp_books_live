@@ -1085,16 +1085,33 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           $has_courier_selected = ($courier == 'manual' && $erp_courier_id > 0);
           ?>
           <?php if ($order_data[0]->payment_status != 'success'): ?>
+            <?php
+            $view_order_source = isset($order_data[0]->source) ? strtolower(trim((string)$order_data[0]->source)) : '';
+            $view_pay_status = strtolower(trim((string)$order_data[0]->payment_status));
+            $view_pay_method = isset($order_data[0]->payment_method) ? strtolower(trim((string)$order_data[0]->payment_method)) : '';
+            $is_pos_pending = ($view_order_source === 'pos') && (
+              $view_pay_status === 'pending' || $view_pay_status === 'failed' || $view_pay_status === 'unpaid'
+              || $view_pay_method === 'pending'
+            );
+            ?>
             <div class="alert alert-danger border-0 mb-0">
               <i class="fa fa-exclamation-triangle me-2"></i>
               <strong>Payment Pending/Failed</strong><br>
               This order cannot be processed until payment is marked as success.
             </div>
+            <?php if ($is_pos_pending): ?>
+            <div class="d-grid mt-3">
+              <a class="btn btn-success btn-lg" href="<?php echo base_url('pos-books?collect=' . rawurlencode((string)$order_data[0]->order_unique_id)); ?>">
+                <i class="fa fa-cash-register me-2"></i> Mark Payment in POS
+              </a>
+            </div>
+            <?php else: ?>
             <div class="d-grid mt-3">
               <button class="btn btn-success btn-lg btn-mark-success-detail" data-id="<?php echo $order_data[0]->order_unique_id; ?>">
                 <i class="fa fa-check me-2"></i> Mark Payment as Success
               </button>
             </div>
+            <?php endif; ?>
           <?php else: ?>
 
 
@@ -1529,8 +1546,15 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
             <?php
           }
 
-          <?php
-          $view_delivery_mode = isset($delivery_mode) ? $delivery_mode : ((isset($is_deliver_at_school) && $is_deliver_at_school) ? 'school' : 'home');
+          $view_delivery_mode = 'home';
+          if (isset($delivery_mode) && is_string($delivery_mode) && $delivery_mode !== '') {
+            $view_delivery_mode = strtolower(trim($delivery_mode));
+          } elseif (!empty($is_deliver_at_school)) {
+            $view_delivery_mode = 'school';
+          }
+          if (!in_array($view_delivery_mode, array('home', 'school', 'store'), true)) {
+            $view_delivery_mode = 'home';
+          }
           ?>
 
           <?php if ($view_delivery_mode === 'store'): ?>
@@ -1812,220 +1836,53 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
       </div>
       <div class="modal-body">
         <?php
-        // Helper to map tbl_order_status.status_title to display name
-        $status_title_map = array(
-          '1' => 'New Order / Pending',
-          '2' => 'Processing',
-          '6' => 'Ready for Shipment',
-          '3' => 'Out for Delivery',
-          '4' => 'Delivered',
-          '5' => 'Cancelled',
-          '7' => 'Return'
-        );
-
-        // Build timeline from tbl_order_status (all data where order_id = tbl_order_details.id)
-        $timeline_items = array();
-
-        // 1. Order Placed - from tbl_order_details.order_date (initial state)
-        $timeline_items[] = array(
-          'status' => 'Order Placed',
-          'date' => $order_data[0]->order_date,
-          'completed' => true,
-          'notes' => ''
-        );
-
-        // 2. Add ALL entries from tbl_order_status (order_id = tbl_order_details.id)
-        if (!empty($additional_status)) {
-          foreach ($additional_status as $status) {
-            $display_status = isset($status_title_map[$status->status_title])
-              ? $status_title_map[$status->status_title]
-              : $status->status_title;
-            $timeline_items[] = array(
-              'status' => $display_status,
-              'date' => $status->created_at,
-              'completed' => true,
-              'notes' => isset($status->status_desc) ? $status->status_desc : ''
-            );
-          }
-        }
-
-        // 3. Add tbl_order_details entries that may not have tbl_order_status records
-// Courier Assigned - track_date (when erp_courier_id set)
-        if (!empty($order_data[0]->track_date) && !empty($order_data[0]->erp_courier_id)) {
-          $has_courier = false;
-          foreach ($timeline_items as $item) {
-            if (stripos($item['status'], 'Courier') !== false || stripos($item['status'], 'Shipper') !== false) {
-              $has_courier = true;
-              break;
-            }
-          }
-          if (!$has_courier) {
-            $timeline_items[] = array(
-              'status' => 'Courier Assigned',
-              'date' => $order_data[0]->track_date,
-              'completed' => true,
-              'notes' => 'Courier and tracking details added'
-            );
-          }
-        }
-        // Ready to Ship - ready_to_ship_time
-        if (!empty($order_data[0]->ready_to_ship_time)) {
-          $has_ready = false;
-          foreach ($timeline_items as $item) {
-            if (stripos($item['status'], 'Ready to Ship') !== false) {
-              $has_ready = true;
-              break;
-            }
-          }
-          if (!$has_ready) {
-            $timeline_items[] = array(
-              'status' => 'Ready to Ship',
-              'date' => $order_data[0]->ready_to_ship_time,
-              'completed' => true,
-              'notes' => 'Order marked as ready to ship'
-            );
-          }
-        }
-        // Shipping Label - fallback if no tbl_order_status entry
-        if (!empty($order_data[0]->shipping_label)) {
-          $has_label = false;
-          foreach ($timeline_items as $item) {
-            if (stripos($item['status'], 'Label') !== false || stripos($item['status'], 'label') !== false) {
-              $has_label = true;
-              break;
-            }
-          }
-          if (!$has_label) {
-            $timeline_items[] = array(
-              'status' => 'Shipping Label Generated',
-              'date' => !empty($order_data[0]->processing_date) ? $order_data[0]->processing_date : $order_data[0]->order_date,
-              'completed' => true,
-              'notes' => 'Shipping label has been generated'
-            );
-          }
-        }
-
-        // 7. Add entries from erp_order_status_history if available
-        if (!empty($status_history)) {
-          foreach ($status_history as $history) {
-            if ($history->status_type == 'order_status') {
-              $status_label = '';
-              switch ($history->new_status) {
-                case '1':
-                  $status_label = 'Pending';
-                  break;
-                case '2':
-                  $status_label = 'Processing';
-                  break;
-                case '6':
-                  $status_label = 'Ready for Shipment';
-                  break;
-                case '3':
-                  $status_label = 'Out for Delivery';
-                  break;
-                case '4':
-                  $status_label = 'Delivered';
-                  break;
-                case '5':
-                  $status_label = 'Cancelled';
-                  break;
-                case 'label_generated':
-                  $status_label = 'Shipping Label Generated';
-                  break;
-                case 'shipper_selected':
-                  $status_label = 'Shipper Selected';
-                  break;
-                case '7':
-                  $status_label = 'Return';
-                  break;
-                default:
-                  $status_label = ucfirst($history->new_status);
-              }
-
-              // Check if this status already exists in timeline
-              $exists = false;
-              foreach ($timeline_items as $item) {
-                if (
-                  stripos($item['status'], $status_label) !== false ||
-                  stripos($status_label, $item['status']) !== false
-                ) {
-                  // If exists, update notes if this one has more details
-                  if (!empty($history->notes) && empty($item['notes'])) {
-                    $item['notes'] = $history->notes;
-                  }
-                  $exists = true;
-                  break;
-                }
-              }
-
-              if (!$exists) {
-                $timeline_items[] = array(
-                  'status' => $status_label,
-                  'date' => $history->created_at,
-                  'completed' => true,
-                  'notes' => $history->notes
-                );
-              }
-            }
-          }
-        }
-
-        // Sort timeline by date
-        usort($timeline_items, function ($a, $b) {
-          return strtotime($a['date']) - strtotime($b['date']);
-        });
-
-        // Set timezone to IST for date display
         date_default_timezone_set('Asia/Kolkata');
-
-        // Display timeline
+        if (empty($timeline_items) || !is_array($timeline_items)) {
+          $timeline_items = array(
+            array(
+              'status' => 'Order Placed',
+              'date' => $order_data[0]->order_date,
+              'completed' => true,
+              'notes' => '',
+              'who' => '',
+              'from' => ''
+            )
+          );
+        }
         foreach ($timeline_items as $item) {
-          $class = $item['completed'] ? 'completed' : 'pending';
-          // Format date in IST timezone
+          $class = !empty($item['completed']) ? 'completed' : 'pending';
           $display_date = '';
           if (!empty($item['date']) && $item['date'] != '0000-00-00 00:00:00') {
             try {
-              // Assume the date is in server timezone, convert to IST
               $date_obj = new DateTime($item['date']);
               $date_obj->setTimezone(new DateTimeZone('Asia/Kolkata'));
               $display_date = $date_obj->format('D, M d, Y, h:i A');
             } catch (Exception $e) {
-              // Fallback to simple date formatting
               $display_date = date('D, M d, Y, h:i A', strtotime($item['date']));
             }
           } else {
-            $display_date = date('D, M d, Y, h:i A', strtotime($item['date']));
+            $display_date = !empty($item['date']) ? date('D, M d, Y, h:i A', strtotime($item['date'])) : '';
           }
+          $who = !empty($item['who']) ? $item['who'] : '';
+          $from = !empty($item['from']) ? $item['from'] : '';
+          $notes = !empty($item['notes']) ? $item['notes'] : '';
           ?>
           <div class="timeline-item <?= $class ?>">
             <div><b>✔ <?= htmlspecialchars($item['status']) ?></b></div>
-            <small class="text-muted"><?= $display_date ?></small>
-            <?php if (!empty($item['notes'])): ?>
-              <div class="mt-1"><small class="text-muted"><?= htmlspecialchars($item['notes']) ?></small></div>
-              <?php
-            endif; ?>
-          </div>
-          <?php
-        }
-
-        // If no timeline items, show at least order placed
-        if (empty($timeline_items)) {
-          $order_date_display = '';
-          if (!empty($order_data[0]->order_date) && $order_data[0]->order_date != '0000-00-00 00:00:00') {
-            try {
-              $date_obj = new DateTime($order_data[0]->order_date);
-              $date_obj->setTimezone(new DateTimeZone('Asia/Kolkata'));
-              $order_date_display = $date_obj->format('D, M d, Y, h:i A');
-            } catch (Exception $e) {
-              $order_date_display = date('D, M d, Y, h:i A', strtotime($order_data[0]->order_date));
-            }
-          } else {
-            $order_date_display = date('D, M d, Y, h:i A', strtotime($order_data[0]->order_date));
-          }
-          ?>
-          <div class="timeline-item completed">
-            <div><b>✔ Order Placed</b></div>
-            <small class="text-muted"><?= $order_date_display ?></small>
+            <small class="text-muted"><?= htmlspecialchars($display_date) ?></small>
+            <?php if ($who !== '' || $from !== ''): ?>
+              <div class="mt-1">
+                <?php if ($who !== ''): ?>
+                  <small class="d-block text-dark"><strong>Who:</strong> <?= htmlspecialchars($who) ?></small>
+                <?php endif; ?>
+                <?php if ($from !== ''): ?>
+                  <small class="d-block text-muted"><strong>From:</strong> <?= htmlspecialchars($from) ?></small>
+                <?php endif; ?>
+              </div>
+            <?php endif; ?>
+            <?php if ($notes !== ''): ?>
+              <div class="mt-1"><small class="text-muted"><?= htmlspecialchars($notes) ?></small></div>
+            <?php endif; ?>
           </div>
           <?php
         }

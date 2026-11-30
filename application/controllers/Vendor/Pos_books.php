@@ -126,8 +126,47 @@ class Pos_books extends Vendor_base
 
 	public function sales()
 	{
+		$filters = array(
+			'search' => trim((string)$this->input->get('search')),
+			'sale_type' => strtolower(trim((string)$this->input->get('sale_type'))),
+			'payment_status' => strtolower(trim((string)$this->input->get('payment_status'))),
+			'payment_method' => strtolower(trim((string)$this->input->get('payment_method'))),
+			'delivery_status' => strtolower(trim((string)$this->input->get('delivery_status'))),
+			'delivery_where' => strtolower(trim((string)$this->input->get('delivery_where'))),
+			'date_from' => trim((string)$this->input->get('date_from')),
+			'date_to' => trim((string)$this->input->get('date_to'))
+		);
+		$allowed_types = array('order_only', 'order_pay', 'order_deliver_pay', 'counter');
+		if (!in_array($filters['sale_type'], $allowed_types, TRUE)) {
+			$filters['sale_type'] = '';
+		}
+		$allowed_pay_status = array('pending', 'paid', 'unpaid', 'failed', 'cancelled', 'canceled', 'success', 'completed');
+		if (!in_array($filters['payment_status'], $allowed_pay_status, TRUE)) {
+			$filters['payment_status'] = '';
+		}
+		$allowed_pay_method = array('cash', 'upi', 'card', 'other', 'pending');
+		if (!in_array($filters['payment_method'], $allowed_pay_method, TRUE)) {
+			$filters['payment_method'] = '';
+		}
+		$allowed_delivery_status = array('pending', 'processing', 'ready', 'out_for_delivery', 'delivered', 'cancelled');
+		if (!in_array($filters['delivery_status'], $allowed_delivery_status, TRUE)) {
+			$filters['delivery_status'] = '';
+		}
+		$allowed_delivery_where = array('school', 'store', 'home');
+		if (!in_array($filters['delivery_where'], $allowed_delivery_where, TRUE)) {
+			$filters['delivery_where'] = '';
+		}
+		if ($filters['date_from'] !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $filters['date_from'])) {
+			$filters['date_from'] = '';
+		}
+		if ($filters['date_to'] !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $filters['date_to'])) {
+			$filters['date_to'] = '';
+		}
+
 		$data['title'] = 'POS Books Sales - ' . $this->current_vendor['name'];
-		$data['items'] = $this->Pos_books_model->list_sales(100, 0);
+		$data['filters'] = $filters;
+		$data['total_items'] = $this->Pos_books_model->count_sales($filters);
+		$data['items'] = $this->Pos_books_model->list_sales(100, 0, $filters);
 		$data['breadcrumb'] = array(
 			array('label' => 'POS for Books', 'url' => base_url('pos-books')),
 			array('label' => 'Sales', 'active' => TRUE)
@@ -271,6 +310,50 @@ class Pos_books extends Vendor_base
 			$payload['order_prefix'] = $this->Pos_books_model->get_order_unique_prefix($this->current_vendor);
 		}
 		$result = $this->Pos_books_model->checkout($this->ownerId(), $this->actorId(), $payload);
+		$code = (isset($result['status']) && $result['status'] === 'success') ? 200 : 400;
+		$this->json_out($result, $code);
+	}
+
+	/**
+	 * Load unpaid order for collect/mark payment UI.
+	 * GET ?order=KIR1641  or  ?order_id=1641
+	 */
+	public function pending_order()
+	{
+		$ref = trim((string)$this->input->get('order'));
+		if ($ref === '') {
+			$ref = trim((string)$this->input->get('order_id'));
+		}
+		$result = $this->Pos_books_model->get_pending_for_payment($ref);
+		if (empty($result)) {
+			$this->json_out(array('status' => 'error', 'message' => 'Order not found.'), 404);
+			return;
+		}
+		$code = (isset($result['status']) && $result['status'] === 'success') ? 200 : 400;
+		$this->json_out($result, $code);
+	}
+
+	/**
+	 * Mark pending payment as collected (shared by POS counter + orders/view).
+	 */
+	public function mark_payment()
+	{
+		if (strtoupper((string)$this->input->method(TRUE)) !== 'POST') {
+			$this->json_out(array('status' => 'error', 'message' => 'POST required.'), 405);
+			return;
+		}
+		$raw = $this->input->raw_input_stream;
+		$payload = json_decode($raw, TRUE);
+		if (!is_array($payload)) {
+			$payload = $this->input->post(NULL, TRUE);
+			if (!is_array($payload)) {
+				$payload = array();
+			}
+		}
+		if (!isset($payload['actor_name']) || trim((string)$payload['actor_name']) === '') {
+			$payload['actor_name'] = $this->actorName();
+		}
+		$result = $this->Pos_books_model->mark_payment($this->ownerId(), $this->actorId(), $payload);
 		$code = (isset($result['status']) && $result['status'] === 'success') ? 200 : 400;
 		$this->json_out($result, $code);
 	}

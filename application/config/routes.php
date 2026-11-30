@@ -394,6 +394,8 @@ $route['pos-books/cities'] = 'Vendor/pos_books/cities';
 $route['pos-books/customers'] = 'Vendor/pos_books/customers';
 $route['pos-books/customer-addresses'] = 'Vendor/pos_books/customer_addresses';
 $route['pos-books/checkout'] = 'Vendor/pos_books/checkout';
+$route['pos-books/pending-order'] = 'Vendor/pos_books/pending_order';
+$route['pos-books/mark-payment'] = 'Vendor/pos_books/mark_payment';
 
 // Purchase In routes
 $route['purchase-in/vendors'] = 'Vendor/purchase_in/vendors';

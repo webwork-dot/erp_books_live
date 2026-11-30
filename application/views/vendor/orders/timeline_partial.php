@@ -28,7 +28,7 @@ date_default_timezone_set('Asia/Kolkata');
 <div class="timeline-list-modal">
   <h6 class="mb-3"><?= htmlspecialchars($order_no) ?></h6>
   <?php
-  if (empty($timeline_items)) {
+  if (empty($timeline_items) || !is_array($timeline_items)) {
     $od = $order_data[0];
     $order_date_display = '';
     if (!empty($od->order_date) && $od->order_date != '0000-00-00 00:00:00') {
@@ -45,7 +45,7 @@ date_default_timezone_set('Asia/Kolkata');
     ?>
     <div class="timeline-item completed">
       <div><b>✔ Order Placed</b></div>
-      <small class="text-muted"><?= $order_date_display ?></small>
+      <small class="text-muted"><?= htmlspecialchars($order_date_display) ?></small>
     </div>
     <?php
   } else {
@@ -63,12 +63,25 @@ date_default_timezone_set('Asia/Kolkata');
       } else {
         $display_date = !empty($item['date']) ? date('D, M d, Y, h:i A', strtotime($item['date'])) : '';
       }
+      $who = !empty($item['who']) ? $item['who'] : '';
+      $from = !empty($item['from']) ? $item['from'] : '';
+      $notes = !empty($item['notes']) ? $item['notes'] : '';
       ?>
       <div class="timeline-item <?= $class ?>">
         <div><b>✔ <?= htmlspecialchars($item['status']) ?></b></div>
-        <small class="text-muted"><?= $display_date ?></small>
-        <?php if (!empty($item['notes'])): ?>
-        <div class="mt-1"><small class="text-muted"><?= htmlspecialchars($item['notes']) ?></small></div>
+        <small class="text-muted"><?= htmlspecialchars($display_date) ?></small>
+        <?php if ($who !== '' || $from !== ''): ?>
+          <div class="mt-1">
+            <?php if ($who !== ''): ?>
+              <small class="d-block text-dark"><strong>Who:</strong> <?= htmlspecialchars($who) ?></small>
+            <?php endif; ?>
+            <?php if ($from !== ''): ?>
+              <small class="d-block text-muted"><strong>From:</strong> <?= htmlspecialchars($from) ?></small>
+            <?php endif; ?>
+          </div>
+        <?php endif; ?>
+        <?php if ($notes !== ''): ?>
+          <div class="mt-1"><small class="text-muted"><?= htmlspecialchars($notes) ?></small></div>
         <?php endif; ?>
       </div>
       <?php

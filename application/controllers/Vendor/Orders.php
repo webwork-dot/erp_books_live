@@ -1633,6 +1633,9 @@ class Orders extends Vendor_base
 				->result();
 		}
 
+		$pos_activity = $this->_get_pos_activity_for_order($order_data[0]);
+		$timeline_items = $this->_build_timeline_items($order_data, $additional_status, $status_history, $pos_activity);
+
 		// Payment at School flag (is_deliver_at_school already set from tbl_order_details above)
 		$is_payment_at_school = ($order_data[0]->payment_method == 'payment_at_school' || $order_data[0]->payment_method == 'payment_at_scho');
 
@@ -1668,6 +1671,8 @@ class Orders extends Vendor_base
 		$data['has_school_branch'] = $has_school_branch;
 		$data['status_history'] = $status_history;
 		$data['additional_status'] = $additional_status;
+		$data['pos_activity'] = $pos_activity;
+		$data['timeline_items'] = $timeline_items;
 		$data['order_id'] = isset($order_data[0]->id) ? $order_data[0]->id : 0;
 
 		// Parse children_data JSON from order
@@ -1746,8 +1751,8 @@ class Orders extends Vendor_base
 				->order_by('created_at', 'ASC')->get()->result();
 		}
 
-		// Build timeline items (same logic as order view)
-		$timeline_items = $this->_build_timeline_items($order_data, $additional_status, $status_history);
+		$pos_activity = $this->_get_pos_activity_for_order($order_data[0]);
+		$timeline_items = $this->_build_timeline_items($order_data, $additional_status, $status_history, $pos_activity);
 
 		$data['order_data'] = $order_data;
 		$data['timeline_items'] = $timeline_items;
@@ -1757,14 +1762,74 @@ class Orders extends Vendor_base
 	}
 
 	/**
-	 * Build timeline items array from order data and status history
-	 *
-	 * @param	array	$order_data		Order data
-	 * @param	array	$additional_status	Additional status entries
-	 * @param	array	$status_history		Status history
-	 * @return	array	Timeline items
+	 * Load POS activity rows for an order (by entity id / unique id).
 	 */
-	private function _build_timeline_items($order_data, $additional_status, $status_history)
+	private function _get_pos_activity_for_order($order)
+	{
+		if (empty($order) || !$this->db->table_exists('erp_pos_activity_log')) {
+			return array();
+		}
+		$order_id = isset($order->id) ? (int)$order->id : 0;
+		$order_uid = isset($order->order_unique_id) ? trim((string)$order->order_unique_id) : '';
+		if ($order_id <= 0 && $order_uid === '') {
+			return array();
+		}
+		$this->db->from('erp_pos_activity_log');
+		$this->db->group_start();
+		if ($order_id > 0) {
+			$this->db->where('entity_id', $order_id);
+		}
+		if ($order_uid !== '') {
+			if ($order_id > 0) {
+				$this->db->or_where('entity_label', $order_uid);
+			} else {
+				$this->db->where('entity_label', $order_uid);
+			}
+		}
+		$this->db->group_end();
+		$this->db->order_by('created_at', 'ASC');
+		return $this->db->get()->result();
+	}
+
+	private function _timeline_delivery_label($mode)
+	{
+		$mode = strtolower(trim((string)$mode));
+		if ($mode === 'school' || $mode === 'pickup_school') return 'At school';
+		if ($mode === 'home' || $mode === 'delivery') return 'At home';
+		if ($mode === 'store' || $mode === 'pickup') return 'At store';
+		return $mode !== '' ? ucfirst($mode) : '';
+	}
+
+	private function _timeline_parse_who_when_from($notes)
+	{
+		$out = array('who' => '', 'when' => '', 'from' => '', 'details' => array());
+		$notes = trim((string)$notes);
+		if ($notes === '') {
+			return $out;
+		}
+		$parts = preg_split('/\s*·\s*/u', $notes);
+		$leftover = array();
+		foreach ($parts as $part) {
+			$part = trim($part);
+			if ($part === '') continue;
+			if (stripos($part, 'Who:') === 0) {
+				$out['who'] = trim(substr($part, 4));
+			} elseif (stripos($part, 'When:') === 0) {
+				$out['when'] = trim(substr($part, 5));
+			} elseif (stripos($part, 'From:') === 0) {
+				$out['from'] = trim(substr($part, 5));
+			} else {
+				$leftover[] = $part;
+			}
+		}
+		$out['details'] = $leftover;
+		return $out;
+	}
+
+	/**
+	 * Build timeline items array from order data, status history, and POS activity.
+	 */
+	private function _build_timeline_items($order_data, $additional_status, $status_history, $pos_activity = array())
 	{
 		$status_title_map = array(
 			'1' => 'New Order / Pending',
@@ -1773,25 +1838,77 @@ class Orders extends Vendor_base
 			'4' => 'Delivered',
 			'5' => 'Cancelled',
 			'6' => 'Ready for Shipment',
-			'7' => 'Return'
+			'7' => 'Return',
+			'Payment Marked' => 'Payment Marked',
+			'Delivery Updated' => 'Delivery Updated'
 		);
 
 		$timeline_items = array();
 		$od = $order_data[0];
 
-		$timeline_items[] = array('status' => 'Order Placed', 'date' => $od->order_date, 'completed' => true, 'notes' => '');
+		$placed_bits = array();
+		$source = isset($od->source) ? strtolower(trim((string)$od->source)) : '';
+		if ($source === 'pos') {
+			$placed_bits[] = 'Source: POS Counter';
+		} elseif ($source !== '') {
+			$placed_bits[] = 'Source: ' . ucfirst($source);
+		}
+		$pay_status = isset($od->payment_status) ? strtolower(trim((string)$od->payment_status)) : '';
+		$pay_method = isset($od->payment_method) ? trim((string)$od->payment_method) : '';
+		if ($pay_status !== '') {
+			$placed_bits[] = 'Payment: ' . ucfirst($pay_status) . ($pay_method !== '' && $pay_method !== 'pending' ? (' (' . strtoupper($pay_method) . ')') : '');
+		}
+		$delivery_mode = '';
+		if (isset($od->delivery_type)) {
+			$dt = strtolower(trim((string)$od->delivery_type));
+			if ($dt === 'pickup') $delivery_mode = 'store';
+			elseif ($dt === 'school') $delivery_mode = 'school';
+			elseif ($dt === 'delivery') $delivery_mode = 'home';
+		}
+		if ($delivery_mode === '' && !empty($od->is_deliver_at_school)) {
+			$delivery_mode = 'school';
+		}
+		if ($delivery_mode === '' && !empty($od->remark) && preg_match('/delivery=(school|store|home)/i', (string)$od->remark, $m)) {
+			$delivery_mode = strtolower($m[1]);
+		}
+		$deliver_label = $this->_timeline_delivery_label($delivery_mode);
+		if ($deliver_label !== '') {
+			$placed_bits[] = 'Delivery: ' . $deliver_label;
+		}
+		if (isset($od->delivery_charge) && (float)$od->delivery_charge > 0) {
+			$placed_bits[] = 'Shipping: ₹' . number_format((float)$od->delivery_charge, 2);
+		}
+		if (!empty($od->user_name)) {
+			$placed_bits[] = 'Customer: ' . $od->user_name;
+		}
+		$timeline_items[] = array(
+			'status' => 'Order Placed',
+			'date' => $od->order_date,
+			'completed' => true,
+			'notes' => implode(' · ', $placed_bits),
+			'who' => '',
+			'from' => $source === 'pos' ? 'POS Counter' : ($source !== '' ? ucfirst($source) : ''),
+			'meta' => array()
+		);
 
-		// Add ALL entries from tbl_order_status (order_id = tbl_order_details.id)
 		if (!empty($additional_status)) {
 			foreach ($additional_status as $status) {
-				$display_status = isset($status_title_map[$status->status_title])
-					? $status_title_map[$status->status_title]
-					: $status->status_title;
-				$timeline_items[] = array('status' => $display_status, 'date' => $status->created_at, 'completed' => true, 'notes' => isset($status->status_desc) ? $status->status_desc : '');
+				$title_key = isset($status->status_title) ? (string)$status->status_title : '';
+				$display_status = isset($status_title_map[$title_key]) ? $status_title_map[$title_key] : $title_key;
+				$notes = isset($status->status_desc) ? (string)$status->status_desc : '';
+				$parsed = $this->_timeline_parse_who_when_from($notes);
+				$timeline_items[] = array(
+					'status' => $display_status,
+					'date' => $status->created_at,
+					'completed' => true,
+					'notes' => $notes,
+					'who' => $parsed['who'],
+					'from' => $parsed['from'],
+					'meta' => $parsed['details']
+				);
 			}
 		}
 
-		// Add tbl_order_details entries that may not have tbl_order_status records
 		if (!empty($od->track_date) && !empty($od->erp_courier_id)) {
 			$has_courier = false;
 			foreach ($timeline_items as $item) {
@@ -1801,7 +1918,15 @@ class Orders extends Vendor_base
 				}
 			}
 			if (!$has_courier) {
-				$timeline_items[] = array('status' => 'Courier Assigned', 'date' => $od->track_date, 'completed' => true, 'notes' => 'Courier and tracking details added');
+				$timeline_items[] = array(
+					'status' => 'Courier Assigned',
+					'date' => $od->track_date,
+					'completed' => true,
+					'notes' => 'Courier and tracking details added',
+					'who' => '',
+					'from' => '',
+					'meta' => array()
+				);
 			}
 		}
 		if (!empty($od->ready_to_ship_time)) {
@@ -1813,7 +1938,15 @@ class Orders extends Vendor_base
 				}
 			}
 			if (!$has_ready) {
-				$timeline_items[] = array('status' => 'Ready to Ship', 'date' => $od->ready_to_ship_time, 'completed' => true, 'notes' => 'Order marked as ready to ship');
+				$timeline_items[] = array(
+					'status' => 'Ready to Ship',
+					'date' => $od->ready_to_ship_time,
+					'completed' => true,
+					'notes' => 'Order marked as ready to ship',
+					'who' => '',
+					'from' => '',
+					'meta' => array()
+				);
 			}
 		}
 		if (!empty($od->shipping_label)) {
@@ -1825,7 +1958,45 @@ class Orders extends Vendor_base
 				}
 			}
 			if (!$has_label) {
-				$timeline_items[] = array('status' => 'Shipping Label Generated', 'date' => !empty($od->processing_date) ? $od->processing_date : $od->order_date, 'completed' => true, 'notes' => 'Shipping label has been generated');
+				$timeline_items[] = array(
+					'status' => 'Shipping Label Generated',
+					'date' => !empty($od->processing_date) ? $od->processing_date : $od->order_date,
+					'completed' => true,
+					'notes' => 'Shipping label has been generated',
+					'who' => '',
+					'from' => '',
+					'meta' => array()
+				);
+			}
+		}
+
+		// Delivered fields on order (if status row missing)
+		if (!empty($od->delivery_date) && (string)$od->order_status === '4') {
+			$has_delivered = false;
+			foreach ($timeline_items as $item) {
+				if (stripos($item['status'], 'Delivered') !== false) {
+					$has_delivered = true;
+					break;
+				}
+			}
+			if (!$has_delivered) {
+				$del_bits = array();
+				if (!empty($od->delivered_by_name)) {
+					$del_bits[] = 'Who: ' . $od->delivered_by_name;
+				}
+				$del_bits[] = 'When: ' . $od->delivery_date;
+				if ($deliver_label !== '') {
+					$del_bits[] = 'Delivery: ' . $deliver_label;
+				}
+				$timeline_items[] = array(
+					'status' => 'Delivered',
+					'date' => $od->delivery_date,
+					'completed' => true,
+					'notes' => implode(' · ', $del_bits),
+					'who' => !empty($od->delivered_by_name) ? $od->delivered_by_name : '',
+					'from' => $source === 'pos' ? 'POS Counter' : '',
+					'meta' => array()
+				);
 			}
 		}
 
@@ -1871,11 +2042,147 @@ class Orders extends Vendor_base
 							break;
 						}
 					}
+					$hist_notes = isset($history->notes) ? (string)$history->notes : '';
+					$hist_who = isset($history->changed_by_name) ? (string)$history->changed_by_name : (isset($history->actor_name) ? (string)$history->actor_name : '');
 					if (!$exists) {
-						$timeline_items[] = array('status' => $status_label, 'date' => $history->created_at, 'completed' => true, 'notes' => isset($history->notes) ? $history->notes : '');
+						$timeline_items[] = array(
+							'status' => $status_label,
+							'date' => $history->created_at,
+							'completed' => true,
+							'notes' => $hist_notes,
+							'who' => $hist_who,
+							'from' => '',
+							'meta' => array()
+						);
 					}
 				}
 			}
+		}
+
+		// POS activity log — fill gaps / add audit detail when status rows lack who/from
+		if (!empty($pos_activity)) {
+			foreach ($pos_activity as $row) {
+				$action = isset($row->action) ? (string)$row->action : '';
+				$action_label = isset($row->action_label) ? (string)$row->action_label : $action;
+				$meta = array();
+				if (!empty($row->meta_json)) {
+					$decoded = json_decode($row->meta_json, true);
+					if (is_array($decoded)) {
+						$meta = $decoded;
+					}
+				}
+				$status = $action_label;
+				if ($action === 'mark_payment') {
+					$status = 'Payment Marked (POS)';
+				} elseif ($action === 'checkout_order_only') {
+					$status = 'POS Order Placed (payment pending)';
+				} elseif ($action === 'checkout_order_pay') {
+					$status = 'POS Order Paid';
+				} elseif ($action === 'checkout_order_deliver_pay') {
+					$status = 'POS Sale Completed';
+				} elseif (strpos($action, 'checkout_') === 0) {
+					$status = 'POS Checkout';
+				}
+
+				// Skip near-duplicates of status rows (same minute + similar title)
+				$dup = false;
+				$row_ts = !empty($row->created_at) ? strtotime($row->created_at) : 0;
+				foreach ($timeline_items as $item) {
+					$item_ts = !empty($item['date']) ? strtotime($item['date']) : 0;
+					$same_minute = ($row_ts > 0 && $item_ts > 0 && abs($row_ts - $item_ts) <= 90);
+					$similar = (stripos($item['status'], 'Payment Marked') !== false && stripos($status, 'Payment Marked') !== false)
+						|| (stripos($item['status'], 'Order Placed') !== false && stripos($status, 'Order Placed') !== false)
+						|| (stripos($item['status'], 'POS Sale') !== false && stripos($item['notes'], 'Who:') !== false && stripos($status, 'POS Sale') !== false);
+					if ($same_minute && $similar) {
+						// Enrich existing item if it lacks who/from
+						if (empty($item['who']) && !empty($row->actor_name)) {
+							// cannot mutate foreach copy meaningfully in PHP for outer array without ref
+						}
+						$dup = true;
+						break;
+					}
+				}
+				if ($dup) {
+					continue;
+				}
+
+				$bits = array();
+				$who = !empty($row->actor_name) ? (string)$row->actor_name : (isset($meta['actor_name']) ? (string)$meta['actor_name'] : '');
+				$from = !empty($meta['from']) ? (string)$meta['from'] : 'POS Counter';
+				$ip = !empty($row->ip_address) ? (string)$row->ip_address : (isset($meta['ip_address']) ? (string)$meta['ip_address'] : '');
+				if ($who !== '') $bits[] = 'Who: ' . $who;
+				if (!empty($row->created_at)) $bits[] = 'When: ' . $row->created_at;
+				if ($from !== '') $bits[] = 'From: ' . $from . ($ip !== '' ? (' (' . $ip . ')') : '');
+				if (!empty($meta['payment_method'])) $bits[] = 'Payment: ' . strtoupper((string)$meta['payment_method']);
+				if (isset($meta['amount_received']) && (float)$meta['amount_received'] > 0) {
+					$bits[] = 'Amount: ₹' . number_format((float)$meta['amount_received'], 2);
+				}
+				if (!empty($meta['reference'])) $bits[] = 'Ref: ' . $meta['reference'];
+				$d_before = isset($meta['delivery_mode_before']) ? $this->_timeline_delivery_label($meta['delivery_mode_before']) : '';
+				$d_after = isset($meta['delivery_mode']) ? $this->_timeline_delivery_label($meta['delivery_mode']) : (isset($meta['delivery_label']) ? (string)$meta['delivery_label'] : '');
+				if ($d_before !== '' && $d_after !== '' && $d_before !== $d_after) {
+					$bits[] = 'Delivery: ' . $d_before . ' → ' . $d_after;
+				} elseif ($d_after !== '') {
+					$bits[] = 'Delivery: ' . $d_after;
+				}
+				if (isset($meta['delivery_charge']) && (float)$meta['delivery_charge'] > 0) {
+					$bits[] = 'Shipping: ₹' . number_format((float)$meta['delivery_charge'], 2);
+				}
+				if (isset($meta['payable']) && (float)$meta['payable'] > 0) {
+					$bits[] = 'Payable: ₹' . number_format((float)$meta['payable'], 2);
+				}
+				if (!empty($meta['notes'])) $bits[] = 'Notes: ' . $meta['notes'];
+				if (!empty($meta['sale_mode'])) $bits[] = 'Mode: ' . $meta['sale_mode'];
+
+				$timeline_items[] = array(
+					'status' => $status,
+					'date' => $row->created_at,
+					'completed' => true,
+					'notes' => implode(' · ', $bits),
+					'who' => $who,
+					'from' => $from . ($ip !== '' ? (' (' . $ip . ')') : ''),
+					'meta' => $bits
+				);
+			}
+		}
+
+		// Enrich items that were marked duplicate-skipped: attach who/from onto matching status rows
+		if (!empty($pos_activity)) {
+			foreach ($timeline_items as &$item) {
+				if (!empty($item['who']) && !empty($item['from'])) {
+					continue;
+				}
+				$item_ts = !empty($item['date']) ? strtotime($item['date']) : 0;
+				foreach ($pos_activity as $row) {
+					$row_ts = !empty($row->created_at) ? strtotime($row->created_at) : 0;
+					if ($item_ts <= 0 || $row_ts <= 0 || abs($item_ts - $row_ts) > 120) {
+						continue;
+					}
+					$action = isset($row->action) ? (string)$row->action : '';
+					$matches = false;
+					if (stripos($item['status'], 'Payment Marked') !== false && $action === 'mark_payment') $matches = true;
+					if (stripos($item['status'], 'Order Placed') !== false && strpos($action, 'checkout_') === 0) $matches = true;
+					if (stripos($item['status'], 'Delivered') !== false && strpos($action, 'checkout_') === 0) $matches = true;
+					if (stripos($item['status'], 'Pending') !== false && strpos($action, 'checkout_') === 0) $matches = true;
+					if (!$matches) continue;
+					if (empty($item['who']) && !empty($row->actor_name)) {
+						$item['who'] = (string)$row->actor_name;
+					}
+					$ip = !empty($row->ip_address) ? (string)$row->ip_address : '';
+					if (empty($item['from'])) {
+						$item['from'] = 'POS Counter' . ($ip !== '' ? (' (' . $ip . ')') : '');
+					}
+					if (empty($item['notes']) || stripos($item['notes'], 'Who:') === false) {
+						$prefix = array();
+						if (!empty($item['who'])) $prefix[] = 'Who: ' . $item['who'];
+						if (!empty($item['date'])) $prefix[] = 'When: ' . $item['date'];
+						if (!empty($item['from'])) $prefix[] = 'From: ' . $item['from'];
+						$item['notes'] = trim(implode(' · ', $prefix) . (!empty($item['notes']) ? (' · ' . $item['notes']) : ''));
+					}
+					break;
+				}
+			}
+			unset($item);
 		}
 
 		usort($timeline_items, function ($a, $b) {

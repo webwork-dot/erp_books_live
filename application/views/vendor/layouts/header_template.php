@@ -316,6 +316,28 @@
 						<!-- /Search -->
 
 						<div class="d-flex align-items-center">
+							<?php
+							$header_pos_books_enabled = false;
+							if (isset($enabled_features) && is_array($enabled_features)) {
+								foreach ($enabled_features as $feature_row) {
+									$feature_slug = '';
+									if (isset($feature_row['slug'])) {
+										$feature_slug = strtolower(trim((string)$feature_row['slug']));
+									} elseif (isset($feature_row['feature_slug'])) {
+										$feature_slug = strtolower(trim((string)$feature_row['feature_slug']));
+									}
+									if ($feature_slug === 'pos-books' || $feature_slug === 'pos_books') {
+										$header_pos_books_enabled = true;
+										break;
+									}
+								}
+							}
+							?>
+							<?php if ($header_pos_books_enabled): ?>
+								<a href="<?php echo base_url('pos-books'); ?>" class="btn btn-primary btn-sm me-3" title="POS Counter">
+									<i class="isax isax-shop me-1"></i>POS Counter
+								</a>
+							<?php endif; ?>
 							<!-- User Dropdown -->
 							<div class="dropdown profile-dropdown">
 								<a href="javascript:void(0);" class="dropdown-toggle d-flex align-items-center" data-bs-toggle="dropdown" data-bs-auto-close="outside">
