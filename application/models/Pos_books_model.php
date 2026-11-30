@@ -213,17 +213,94 @@ class Pos_books_model extends CI_Model
 		return $out;
 	}
 
-	public function search_products($q, $location_id = 0, $limit = 40, $type = '')
+	/**
+	 * Batch stock breakdown for many products.
+	 * @return array product_id => [ ['location_id'=>, 'name'=>, 'location_type'=>, 'qty'=>], ... ]
+	 */
+	public function get_stock_map_for_products($product_ids, $locations = NULL)
+	{
+		$map = array();
+		$product_ids = array_values(array_unique(array_filter(array_map('intval', (array)$product_ids))));
+		if (empty($product_ids) || !$this->db->table_exists('inventory_stock_snapshot')) {
+			return $map;
+		}
+		if ($locations === NULL) {
+			$locations = $this->get_locations();
+		}
+		$loc_ids = array();
+		$loc_map = array();
+		foreach ((array)$locations as $loc) {
+			$lid = (int)$loc['id'];
+			if ($lid <= 0) {
+				continue;
+			}
+			$loc_ids[] = $lid;
+			$loc_map[$lid] = $loc;
+		}
+		if (empty($loc_ids)) {
+			return $map;
+		}
+
+		$rows = $this->db
+			->select('item_ref_id, location_id, SUM(qty_available) AS qty', FALSE)
+			->from('inventory_stock_snapshot')
+			->where('item_type', 'book')
+			->where_in('item_ref_id', $product_ids)
+			->where_in('location_id', $loc_ids)
+			->group_by(array('item_ref_id', 'location_id'))
+			->get()
+			->result_array();
+
+		$qty_lookup = array();
+		foreach ($rows as $r) {
+			$qty_lookup[(int)$r['item_ref_id']][(int)$r['location_id']] = (float)$r['qty'];
+		}
+
+		foreach ($product_ids as $pid) {
+			$stock_by = array();
+			foreach ($loc_ids as $lid) {
+				$stock_by[] = array(
+					'location_id' => $lid,
+					'name' => isset($loc_map[$lid]['name']) ? (string)$loc_map[$lid]['name'] : ('Location #' . $lid),
+					'location_type' => isset($loc_map[$lid]['location_type']) ? (string)$loc_map[$lid]['location_type'] : '',
+					'qty' => isset($qty_lookup[$pid][$lid]) ? (float)$qty_lookup[$pid][$lid] : 0.0
+				);
+			}
+			$map[$pid] = $stock_by;
+		}
+		return $map;
+	}
+
+	public function get_default_product_image_url()
+	{
+		return base_url('assets/template/img/pos-product-default.png');
+	}
+
+	public function search_products($q, $location_id = 0, $limit = 500, $type = '', $filters = array())
 	{
 		$q = trim((string)$q);
 		$location_id = (int)$location_id;
-		// Browse (empty query) can return more rows; search stays focused.
-		$limit = $q === '' ? max(1, min(80, (int)$limit)) : max(1, min(50, (int)$limit));
+		// Browse returns full catalog; typed search can still be large.
+		$limit = $q === '' ? max(1, min(2000, (int)$limit)) : max(1, min(500, (int)$limit));
 		$type = strtolower(trim((string)$type));
 		$allowed = array('textbook', 'notebook', 'stationery', 'individual');
 		if ($type !== '' && !in_array($type, $allowed, TRUE)) {
 			$type = '';
 		}
+		if (!is_array($filters)) {
+			$filters = array();
+		}
+
+		$publisher_id = isset($filters['publisher_id']) ? (int)$filters['publisher_id'] : 0;
+		$board_id = isset($filters['board_id']) ? (int)$filters['board_id'] : 0;
+		$grade_age_type = isset($filters['grade_age_type']) ? trim((string)$filters['grade_age_type']) : '';
+		$grade_id = isset($filters['grade_id']) ? (int)$filters['grade_id'] : 0;
+		$age_id = isset($filters['age_id']) ? (int)$filters['age_id'] : 0;
+		$category_id = isset($filters['category_id']) ? (int)$filters['category_id'] : 0;
+		$brand_id = isset($filters['brand_id']) ? (int)$filters['brand_id'] : 0;
+		$colour_id = isset($filters['colour_id']) ? (int)$filters['colour_id'] : 0;
+		$notebook_brand_id = isset($filters['notebook_brand_id']) ? (int)$filters['notebook_brand_id'] : 0;
+		$in_stock_only = !empty($filters['in_stock_only']);
 
 		if (!$this->db->table_exists('erp_products')) {
 			return array();
@@ -232,6 +309,7 @@ class Pos_books_model extends CI_Model
 		$locations = $this->get_locations();
 		$has_isbn = $this->db->field_exists('isbn', 'erp_products');
 		$has_code = $this->db->field_exists('product_code', 'erp_products');
+		$default_image = $this->get_default_product_image_url();
 
 		$select = 'p.id, p.product_name, p.type, p.sku, p.selling_price, p.product_mrp, p.gst, p.hsn';
 		if ($has_isbn) {
@@ -241,6 +319,15 @@ class Pos_books_model extends CI_Model
 			$select .= ', p.product_code';
 		}
 
+		$need_textbook = ($type === 'textbook')
+			|| $publisher_id > 0 || $board_id > 0 || $grade_id > 0 || $age_id > 0
+			|| $grade_age_type === 'grade' || $grade_age_type === 'age';
+		$need_notebook = ($type === 'notebook') || $notebook_brand_id > 0;
+		$need_stationery = ($type === 'stationery') || $category_id > 0 || $brand_id > 0 || $colour_id > 0;
+		$force_joins = $publisher_id || $board_id || $grade_id || $age_id
+			|| $notebook_brand_id || $category_id || $brand_id || $colour_id
+			|| $grade_age_type === 'grade' || $grade_age_type === 'age';
+
 		$this->db->select($select, FALSE);
 		$this->db->from('erp_products p');
 		$this->db->where('p.is_deleted', 0);
@@ -248,6 +335,59 @@ class Pos_books_model extends CI_Model
 		$this->db->where_in('p.type', $allowed);
 		if ($type !== '') {
 			$this->db->where('p.type', $type);
+		}
+
+		if ($need_textbook && $this->db->table_exists('erp_textbooks')) {
+			$tb_join = ($type === 'textbook' || $publisher_id || $board_id || $grade_id || $age_id || $grade_age_type !== '')
+				? 'inner' : 'left';
+			$this->db->join(
+				'erp_textbooks tb',
+				"tb.id = p.legacy_id AND p.legacy_table = 'erp_textbooks' AND p.type = 'textbook'",
+				$tb_join
+			);
+			if ($publisher_id > 0) {
+				$this->db->where('tb.publisher_id', $publisher_id);
+			}
+			if ($board_id > 0) {
+				$this->db->where('tb.board_id', $board_id);
+			}
+			if ($grade_age_type === 'grade' || $grade_age_type === 'age') {
+				$this->db->where('tb.grade_age_type', $grade_age_type);
+			}
+			if ($grade_id > 0 && $this->db->table_exists('erp_textbook_grade_mapping')) {
+				$this->db->join('erp_textbook_grade_mapping tgm', 'tgm.textbook_id = tb.id AND tgm.grade_id = ' . (int)$grade_id, 'inner');
+			}
+			if ($age_id > 0 && $this->db->table_exists('erp_textbook_age_mapping')) {
+				$this->db->join('erp_textbook_age_mapping tam', 'tam.textbook_id = tb.id AND tam.age_id = ' . (int)$age_id, 'inner');
+			}
+		}
+
+		if ($need_notebook && $this->db->table_exists('erp_notebooks')) {
+			$this->db->join(
+				'erp_notebooks nb',
+				"nb.id = p.legacy_id AND p.legacy_table = 'erp_notebooks' AND p.type = 'notebook'",
+				($type === 'notebook' || $notebook_brand_id > 0) ? 'inner' : 'left'
+			);
+			if ($notebook_brand_id > 0) {
+				$this->db->where('nb.brand_id', $notebook_brand_id);
+			}
+		}
+
+		if ($need_stationery && $this->db->table_exists('erp_stationery')) {
+			$this->db->join(
+				'erp_stationery st',
+				"st.id = p.legacy_id AND p.legacy_table = 'erp_stationery' AND p.type = 'stationery'",
+				($type === 'stationery' || $category_id || $brand_id || $colour_id) ? 'inner' : 'left'
+			);
+			if ($category_id > 0) {
+				$this->db->where('st.category_id', $category_id);
+			}
+			if ($brand_id > 0) {
+				$this->db->where('st.brand_id', $brand_id);
+			}
+			if ($colour_id > 0) {
+				$this->db->where('st.colour_id', $colour_id);
+			}
 		}
 
 		if ($q !== '') {
@@ -263,9 +403,19 @@ class Pos_books_model extends CI_Model
 			$this->db->group_end();
 		}
 
+		if ($force_joins) {
+			$this->db->group_by('p.id');
+		}
 		$this->db->order_by('p.product_name', 'ASC');
 		$this->db->limit($limit);
 		$rows = $this->db->get()->result_array();
+
+		$product_ids = array();
+		foreach ($rows as $r) {
+			$product_ids[] = (int)$r['id'];
+		}
+		$image_map = $this->get_main_image_map($product_ids);
+		$stock_map = $this->get_stock_map_for_products($product_ids, $locations);
 
 		$out = array();
 		$q_lower = strtolower($q);
@@ -282,7 +432,8 @@ class Pos_books_model extends CI_Model
 				strtolower($isbn) === $q_lower ||
 				strtolower($code) === $q_lower
 			));
-			$stock_by = $this->get_stock_by_location((int)$r['id'], $locations);
+			$pid = (int)$r['id'];
+			$stock_by = isset($stock_map[$pid]) ? $stock_map[$pid] : array();
 			$qty = 0.0;
 			if ($location_id > 0) {
 				foreach ($stock_by as $sb) {
@@ -296,8 +447,15 @@ class Pos_books_model extends CI_Model
 					$qty += (float)$sb['qty'];
 				}
 			}
+			if ($in_stock_only && $qty <= 0) {
+				continue;
+			}
+			$image_url = isset($image_map[$pid]) ? $image_map[$pid] : '';
+			if ($image_url === '') {
+				$image_url = $default_image;
+			}
 			$out[] = array(
-				'id' => (int)$r['id'],
+				'id' => $pid,
 				'line_type' => 'product',
 				'product_name' => (string)$r['product_name'],
 				'type' => (string)$r['type'],
@@ -310,6 +468,7 @@ class Pos_books_model extends CI_Model
 				'hsn' => isset($r['hsn']) ? (string)$r['hsn'] : '',
 				'qty_available' => $qty,
 				'stock_by_location' => $stock_by,
+				'image_url' => $image_url,
 				'exact_match' => $exact ? 1 : 0
 			);
 		}
@@ -318,16 +477,71 @@ class Pos_books_model extends CI_Model
 			if ($a['exact_match'] !== $b['exact_match']) {
 				return $b['exact_match'] - $a['exact_match'];
 			}
-			// Prefer items with stock when browsing
-			$aq = (float)$a['qty_available'];
-			$bq = (float)$b['qty_available'];
-			if ($aq !== $bq) {
-				return $bq <=> $aq;
-			}
 			return strcasecmp($a['product_name'], $b['product_name']);
 		});
 
 		return $out;
+	}
+
+	/**
+	 * Map product_id => absolute image URL (main image preferred).
+	 */
+	public function get_main_image_map($product_ids)
+	{
+		$map = array();
+		$product_ids = array_values(array_unique(array_filter(array_map('intval', (array)$product_ids))));
+		if (empty($product_ids) || !$this->db->table_exists('erp_product_images')) {
+			return $map;
+		}
+
+		$rows = $this->db
+			->select('product_id, image_path, is_main')
+			->from('erp_product_images')
+			->where_in('product_id', $product_ids)
+			->order_by('is_main', 'DESC')
+			->order_by('image_order', 'ASC')
+			->order_by('id', 'ASC')
+			->get()
+			->result_array();
+
+		foreach ($rows as $r) {
+			$pid = (int)$r['product_id'];
+			if (isset($map[$pid])) {
+				continue; // already have preferred (main) image
+			}
+			$url = $this->resolve_product_image_url(isset($r['image_path']) ? (string)$r['image_path'] : '');
+			if ($url !== '') {
+				$map[$pid] = $url;
+			}
+		}
+		return $map;
+	}
+
+	public function resolve_product_image_url($image_path)
+	{
+		$image_path = trim((string)$image_path);
+		if ($image_path === '') {
+			return '';
+		}
+		if (strpos($image_path, 'http://') === 0 || strpos($image_path, 'https://') === 0) {
+			return $image_path;
+		}
+
+		// Same resolution as product edit screens: vendor domain + stored path
+		if (function_exists('get_vendor_domain_url')) {
+			$base = rtrim((string)get_vendor_domain_url(), '/');
+			if ($base !== '') {
+				return $base . '/' . ltrim($image_path, '/');
+			}
+		}
+
+		if (strpos($image_path, 'assets/') === 0) {
+			return base_url($image_path);
+		}
+		if (strpos($image_path, 'uploads/') === 0) {
+			return base_url('assets/' . $image_path);
+		}
+		return base_url('assets/uploads/' . ltrim($image_path, '/'));
 	}
 
 	public function get_schools()

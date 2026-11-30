@@ -1,69 +1,96 @@
-<!-- Start Header -->
-<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
-	<div>
-		<h6>Manage Schools</h6>
-	</div>
-	<div>
-		<a href="<?php echo base_url('schools/add'); ?>" class="btn btn-primary">
-			<i class="isax isax-add me-1"></i>Add New School
-		</a>
-	</div>
-</div>
-<!-- End Header -->
+<?php
+ob_start();
+?>
+<a href="<?php echo base_url('schools/add'); ?>" class="btn btn-primary btn-sm">
+	<i class="isax isax-add me-1"></i>Add New School
+</a>
+<?php
+$schools_actions = ob_get_clean();
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'Manage Schools',
+	'subtitle' => 'Home · Schools · Manage Schools',
+	'back_url' => base_url('dashboard'),
+	'actions_html' => $schools_actions
+));
+?>
 
-<!-- Filters -->
-<div class="card mb-3">
-	<div class="card-body">
-		<?php echo form_open(base_url('schools'), array('method' => 'get')); ?>
-		<div class="row g-3">
-			<div class="col-md-4">
-				<label class="form-label">Search</label>
+<?php echo form_open(base_url('schools'), array('method' => 'get', 'class' => 'erp-filter-bar')); ?>
+	<div class="erp-filter-row">
+		<div class="erp-filter-field is-search">
+			<label class="erp-filter-label">Search</label>
+			<div class="erp-filter-search">
+				<i class="isax isax-search-normal-1"></i>
 				<input type="text" name="search" class="form-control" value="<?php echo isset($filters['search']) ? htmlspecialchars($filters['search']) : ''; ?>" placeholder="School name, board, email...">
 			</div>
-			<div class="col-md-3">
-				<label class="form-label">Status</label>
-				<select name="status" class="form-select">
-					<option value="">All Status</option>
-					<option value="active" <?php echo (isset($filters['status']) && $filters['status'] == 'active') ? 'selected' : ''; ?>>Active</option>
-					<option value="inactive" <?php echo (isset($filters['status']) && $filters['status'] == 'inactive') ? 'selected' : ''; ?>>Inactive</option>
-					<option value="suspended" <?php echo (isset($filters['status']) && $filters['status'] == 'suspended') ? 'selected' : ''; ?>>Suspended</option>
-				</select>
-			</div>
-			<div class="col-md-3 d-flex align-items-end">
-				<button type="submit" class="btn btn-primary me-2">
-					<i class="isax isax-search-normal me-1"></i>Filter
-				</button>
-				<a href="<?php echo base_url('schools'); ?>" class="btn btn-outline-secondary">
-					<i class="isax isax-refresh me-1"></i>Reset
-				</a>
-			</div>
 		</div>
-		<?php echo form_close(); ?>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Status</label>
+			<select name="status" class="form-select" onchange="this.form.submit()">
+				<option value="">All Status</option>
+				<option value="active" <?php echo (isset($filters['status']) && $filters['status'] == 'active') ? 'selected' : ''; ?>>Active</option>
+				<option value="inactive" <?php echo (isset($filters['status']) && $filters['status'] == 'inactive') ? 'selected' : ''; ?>>Inactive</option>
+				<option value="suspended" <?php echo (isset($filters['status']) && $filters['status'] == 'suspended') ? 'selected' : ''; ?>>Suspended</option>
+			</select>
+		</div>
+		<div class="erp-filter-actions">
+			<button type="submit" class="btn btn-primary btn-sm">Filter</button>
+			<a href="<?php echo base_url('schools'); ?>" class="erp-filter-reset">
+				<i class="isax isax-refresh"></i> Reset
+			</a>
+		</div>
 	</div>
-</div>
+<?php echo form_close(); ?>
 
-<!-- Schools List -->
-<div class="card">
-	<div class="card-body">
-		<?php if (!empty($schools)): ?>
-			<div class="mb-3">
-				<p class="text-muted mb-0">Total Schools: <strong><?php echo $total_schools; ?></strong></p>
-			</div>
-		<?php endif; ?>
+<div class="erp-table-card card">
+	<div class="erp-table-card-head">
+		<h6>Schools</h6>
+		<div class="erp-table-meta"><?php echo (int)$total_schools; ?> total</div>
+	</div>
+	<div class="card-body pt-0">
 		<div class="table-responsive">
-			<table class="table table-hover">
+			<table class="table table-hover align-middle erp-table">
 				<thead>
 					<tr>
 						<th>SR No.</th>
 						<th>School Image</th>
 						<th>School Name</th>
 						<th>Board</th>
-						<th>Order Block?</th>
-						<th>National Delivery Block?</th>
-						<th>Payment Required?</th>
-						<th>Deliver at School?</th>
-						<th>Private Bookset</th>
-						<th>Status</th>
+						<th>
+							Order Block?
+							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="When ON, new online orders for this school are blocked.">
+								<i class="isax isax-info-circle"></i>
+							</span>
+						</th>
+						<th>
+							National Delivery Block?
+							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="When ON, national / courier delivery is blocked for this school. Local or school delivery may still apply.">
+								<i class="isax isax-info-circle"></i>
+							</span>
+						</th>
+						<th>
+							Payment Required?
+							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="When ON, customers must complete payment before the order is accepted.">
+								<i class="isax isax-info-circle"></i>
+							</span>
+						</th>
+						<th>
+							Deliver at School?
+							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="When ON, orders can be delivered at the school. When OFF, delivery is only to the customer address.">
+								<i class="isax isax-info-circle"></i>
+							</span>
+						</th>
+						<th>
+							Private Bookset
+							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="When ON, this school's booksets are hidden from public listings. They remain reachable only via the school's unique / short URL.">
+								<i class="isax isax-info-circle"></i>
+							</span>
+						</th>
+						<th>
+							Status
+							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="Active schools appear in the system and can be used for orders. Inactive schools are disabled.">
+								<i class="isax isax-info-circle"></i>
+							</span>
+						</th>
 						<th>Created</th>
 						<th class="text-end">Actions</th>
 					</tr>
@@ -149,25 +176,48 @@
 								</td>
 								<td><?php echo date('d M Y', strtotime($school['created_at'])); ?></td>
 								<td class="text-end">
-									<button type="button" class="btn btn-sm btn-outline-success share-unique-url-btn"
-										data-school-id="<?php echo (int) $school['id']; ?>"
-										data-url="<?php echo htmlspecialchars(isset($school['unique_url']) ? $school['unique_url'] : ''); ?>"
-										data-school-name="<?php echo htmlspecialchars($school['school_name']); ?>"
-										data-bs-toggle="tooltip" title="Share Short URL">
-										<i class="isax isax-share"></i>
-									</button>
-									<button type="button" class="btn btn-sm btn-outline-warning qr-school-btn" data-school-id="<?php echo $school['id']; ?>" data-bs-toggle="tooltip" title="Download QR Codes">
-										<i class="isax isax-scan-barcode"></i>
-									</button>
-									<button type="button" class="btn btn-sm btn-outline-info view-school-btn" data-school-id="<?php echo $school['id']; ?>" data-bs-toggle="tooltip" title="View Details">
-										<i class="isax isax-eye"></i>
-									</button>
-									<a href="<?php echo base_url('schools/edit/' . $school['id']); ?>" class="btn btn-sm btn-outline-primary" data-bs-toggle="tooltip" title="Edit">
-										<i class="isax isax-edit"></i>
-									</a>
-									<a href="<?php echo base_url('schools/delete/' . $school['id']); ?>" class="btn btn-sm btn-outline-danger" data-bs-toggle="tooltip" title="Delete" onclick="return confirm('Are you sure you want to delete this school?');">
-										<i class="isax isax-trash"></i>
-									</a>
+									<div class="dropdown erp-row-actions d-inline-block">
+										<button type="button"
+											class="btn btn-sm erp-kebab-btn"
+											data-bs-toggle="dropdown"
+											data-bs-auto-close="true"
+											data-bs-popper-config='{"strategy":"fixed","modifiers":[{"name":"preventOverflow","options":{"boundary":"viewport","padding":8}},{"name":"flip","options":{"fallbackPlacements":["top-end","bottom-start","top-start"]}}]}'
+											aria-expanded="false"
+											title="Actions">
+											<span class="erp-kebab-dots" aria-hidden="true"></span>
+										</button>
+										<ul class="dropdown-menu dropdown-menu-end shadow-sm">
+											<li>
+												<button type="button" class="dropdown-item share-unique-url-btn"
+													data-school-id="<?php echo (int) $school['id']; ?>"
+													data-url="<?php echo htmlspecialchars(isset($school['unique_url']) ? $school['unique_url'] : ''); ?>"
+													data-school-name="<?php echo htmlspecialchars($school['school_name']); ?>">
+													<i class="isax isax-share me-2"></i>Share Short URL
+												</button>
+											</li>
+											<li>
+												<button type="button" class="dropdown-item qr-school-btn" data-school-id="<?php echo (int)$school['id']; ?>">
+													<i class="isax isax-scan-barcode me-2"></i>Download QR Codes
+												</button>
+											</li>
+											<li>
+												<button type="button" class="dropdown-item view-school-btn" data-school-id="<?php echo (int)$school['id']; ?>">
+													<i class="isax isax-eye me-2"></i>View Details
+												</button>
+											</li>
+											<li>
+												<a class="dropdown-item" href="<?php echo base_url('schools/edit/' . $school['id']); ?>">
+													<i class="isax isax-edit me-2"></i>Edit
+												</a>
+											</li>
+											<li><hr class="dropdown-divider"></li>
+											<li>
+												<a class="dropdown-item text-danger" href="<?php echo base_url('schools/delete/' . $school['id']); ?>" onclick="return confirm('Are you sure you want to delete this school?');">
+													<i class="isax isax-trash me-2"></i>Delete
+												</a>
+											</li>
+										</ul>
+									</div>
 								</td>
 							</tr>
 						<?php endforeach; ?>
@@ -184,17 +234,25 @@
 		</div>
 		
 		<?php if (!empty($schools)): ?>
-			<div class="mt-3 d-flex justify-content-between align-items-center">
+			<div class="erp-pager">
+				<div class="erp-pager-meta">
+					<?php
+					$per = isset($per_page) ? (int)$per_page : 10;
+					$from = (($current_page - 1) * $per) + 1;
+					$to = min((int)$total_schools, $current_page * $per);
+					echo 'Showing ' . $from . '–' . $to . ' of ' . (int)$total_schools;
+					?>
+				</div>
 				<?php if ($total_pages > 1): ?>
 					<nav aria-label="Page navigation">
-						<ul class="pagination pagination-sm mb-0">
+						<ul class="pagination mb-0">
 							<?php if ($current_page > 1): ?>
 								<li class="page-item">
-									<a class="page-link" href="<?php echo base_url('schools?' . http_build_query(array_merge($filters, array('page' => $current_page - 1)))); ?>">Previous</a>
+									<a class="page-link" href="<?php echo base_url('schools?' . http_build_query(array_merge($filters, array('page' => $current_page - 1)))); ?>" aria-label="Previous">&lsaquo;</a>
 								</li>
 							<?php else: ?>
 								<li class="page-item disabled">
-									<span class="page-link">Previous</span>
+									<span class="page-link">&lsaquo;</span>
 								</li>
 							<?php endif; ?>
 							
@@ -212,15 +270,17 @@
 							
 							<?php if ($current_page < $total_pages): ?>
 								<li class="page-item">
-									<a class="page-link" href="<?php echo base_url('schools?' . http_build_query(array_merge($filters, array('page' => $current_page + 1)))); ?>">Next</a>
+									<a class="page-link" href="<?php echo base_url('schools?' . http_build_query(array_merge($filters, array('page' => $current_page + 1)))); ?>" aria-label="Next">&rsaquo;</a>
 								</li>
 							<?php else: ?>
 								<li class="page-item disabled">
-									<span class="page-link">Next</span>
+									<span class="page-link">&rsaquo;</span>
 								</li>
 							<?php endif; ?>
 						</ul>
 					</nav>
+				<?php else: ?>
+					<div></div>
 				<?php endif; ?>
 			</div>
 		<?php endif; ?>

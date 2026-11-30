@@ -1,15 +1,18 @@
-<!-- Start Header -->
-<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
-	<div>
-		<h6>Manage Classes</h6>
-	</div>
-	<div>
-		<a href="<?php echo base_url('classes/add'); ?>" class="btn btn-primary">
-			<i class="isax isax-add me-1"></i>Add New Class
-		</a>
-	</div>
-</div>
-<!-- End Header -->
+<?php
+ob_start();
+?>
+<a href="<?php echo base_url('classes/add'); ?>" class="btn btn-primary">
+	<i class="isax isax-add me-1"></i>Add New Class
+</a>
+<?php
+$classes_actions = ob_get_clean();
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'Manage Classes',
+	'subtitle' => 'Home · Classes',
+	'back_url' => base_url('dashboard'),
+	'actions_html' => $classes_actions
+));
+?>
 
 <!-- Filters -->
 <div class="card mb-3">

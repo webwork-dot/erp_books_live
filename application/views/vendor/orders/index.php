@@ -166,140 +166,170 @@
    }
 </style>
 
-<div class="mobile_view home">
+<?php
+   $orders_page_title = 'All Orders';
+   if ($order_status == 'pending') $orders_page_title = 'New Order';
+   elseif ($order_status == 'processing') $orders_page_title = 'Processing';
+   elseif ($order_status == 'ready_for_shipment') $orders_page_title = 'Ready for Shipment';
+   elseif ($order_status == 'out_for_delivery') $orders_page_title = 'Out for Delivery';
+   elseif ($order_status == 'delivered') $orders_page_title = 'Delivered';
+   elseif ($order_status == 'return') $orders_page_title = 'Return';
+   elseif ($order_status == 'cancelled') $orders_page_title = 'Cancelled';
+   elseif ($order_status == 'failed_payment') $orders_page_title = 'Failed Payment';
+   elseif (!empty($order_status) && $order_status != 'all') $orders_page_title = ucfirst(str_replace('_', ' ', $order_status));
 
-   
+   $oc = isset($order_counts) && is_array($order_counts) ? $order_counts : array();
+   $kpi_pending = isset($oc['pending']) ? (int)$oc['pending'] : 0;
+   $kpi_processing = isset($oc['processing']) ? (int)$oc['processing'] : 0;
+   $kpi_ready = isset($oc['ready_for_shipment']) ? (int)$oc['ready_for_shipment'] : 0;
+   $kpi_out = isset($oc['out_for_delivery']) ? (int)$oc['out_for_delivery'] : 0;
+   $kpi_cancelled = isset($oc['cancelled']) ? (int)$oc['cancelled'] : 0;
+   $kpi_failed = isset($oc['failed_payment']) ? (int)$oc['failed_payment'] : 0;
+   $kpi_total = $kpi_pending + $kpi_processing + $kpi_ready + $kpi_out + (isset($oc['delivered']) ? (int)$oc['delivered'] : 0) + (isset($oc['return']) ? (int)$oc['return'] : 0) + $kpi_cancelled + $kpi_failed;
+
+   $orders_reset_url = base_url('orders/' . ($order_status ?: 'all'));
+   $filter_extra_active = 0;
+   if (!empty($filter_data['payment_method'])) $filter_extra_active++;
+   if (!empty($filter_data['delivery_type'])) $filter_extra_active++;
+   if (!empty($filter_data['pincode'])) $filter_extra_active++;
+?>
+<div class="erp-orders-shell mobile_view home">
+
    <link rel="stylesheet" href="<?php echo base_url() ?>assets/alertify/alertify.min.css" />
    <link rel="stylesheet" href="<?php echo base_url() ?>assets/alertify/default.min.css" />
    <script src="<?php echo base_url() ?>assets/alertify/alertify.min.js"></script>
    <link rel="stylesheet" href="<?php echo base_url(); ?>assets/dist/css/bootstrap-select.css">
    <script src="<?php echo base_url(); ?>assets/dist/js/bootstrap-select.js"></script>
 
-   <!-- Order Tabs -->
-   <div class="row">
-      <div class="col-12">
-         <ul class="nav nav-tabs brbm0" role="tablist">
-            <li class="nav-item">
-               <a class="nav-link tab-navigation <?php echo ($order_status == 'all' || $order_status == '') ? 'active' : ''; ?>" href="<?php echo base_url('orders'); ?>">
-                  All Orders
-               </a>
-            </li>
-            <li class="nav-item">
-               <a class="nav-link tab-navigation <?php echo ($order_status == 'pending') ? 'active' : ''; ?>" href="<?php echo base_url('orders/pending'); ?>">
-                  New Order <?php if(isset($order_counts['pending']) && $order_counts['pending'] > 0): ?><span class="badge bg-primary ms-1"><?php echo $order_counts['pending']; ?></span><?php endif; ?>
-               </a>
-            </li>
-            <li class="nav-item">
-               <a class="nav-link tab-navigation <?php echo ($order_status == 'processing') ? 'active' : ''; ?>" href="<?php echo base_url('orders/processing'); ?>">
-                  Processing <?php if(isset($order_counts['processing']) && $order_counts['processing'] > 0): ?><span class="badge bg-primary ms-1"><?php echo $order_counts['processing']; ?></span><?php endif; ?>
-               </a>
-            </li>
-            <li class="nav-item">
-               <a class="nav-link tab-navigation <?php echo ($order_status == 'ready_for_shipment') ? 'active' : ''; ?>" href="<?php echo base_url('orders/ready_for_shipment'); ?>">
-                  Ready for Shipment <?php if(isset($order_counts['ready_for_shipment']) && $order_counts['ready_for_shipment'] > 0): ?><span class="badge bg-primary ms-1"><?php echo $order_counts['ready_for_shipment']; ?></span><?php endif; ?>
-               </a>
-            </li>
-            <li class="nav-item">
-               <a class="nav-link tab-navigation <?php echo ($order_status == 'out_for_delivery') ? 'active' : ''; ?>" href="<?php echo base_url('orders/out_for_delivery'); ?>">
-                  Out for Delivery <?php if(isset($order_counts['out_for_delivery']) && $order_counts['out_for_delivery'] > 0): ?><span class="badge bg-primary ms-1"><?php echo $order_counts['out_for_delivery']; ?></span><?php endif; ?>
-               </a>
-            </li>
-            <li class="nav-item">
-               <a class="nav-link tab-navigation <?php echo ($order_status == 'delivered') ? 'active' : ''; ?>" href="<?php echo base_url('orders/delivered'); ?>">
-                  Delivered
-               </a>
-            </li>
-            <li class="nav-item">
-               <a class="nav-link tab-navigation <?php echo ($order_status == 'return') ? 'active' : ''; ?>" href="<?php echo base_url('orders/return'); ?>">
-                  Return
-               </a>
-            </li>
-            <li class="nav-item">
-               <a class="nav-link tab-navigation <?php echo ($order_status == 'cancelled') ? 'active' : ''; ?>" href="<?php echo base_url('orders/cancelled-orders'); ?>">
-                  Cancelled <?php if(isset($order_counts['cancelled']) && $order_counts['cancelled'] > 0): ?><span class="badge bg-primary ms-1"><?php echo $order_counts['cancelled']; ?></span><?php endif; ?>
-               </a>
-            </li>
-            <li class="nav-item">
-               <a class="nav-link tab-navigation <?php echo ($order_status == 'failed_payment') ? 'active' : ''; ?>" href="<?php echo base_url('orders/failed-payment'); ?>">
-                  Failed Payment <?php if(isset($order_counts['failed_payment']) && $order_counts['failed_payment'] > 0): ?><span class="badge bg-primary ms-1"><?php echo $order_counts['failed_payment']; ?></span><?php endif; ?>
-               </a>
-            </li>
-         </ul>
+   <?php
+   $this->load->view('vendor/layouts/partials/page_topbar', array(
+      'title' => $orders_page_title,
+      'subtitle' => 'Home · Orders · ' . $orders_page_title,
+      'back_url' => base_url('dashboard'),
+      'actions_html' => ''
+   ));
+   ?>
+
+   <div class="erp-kpi-row">
+      <div class="erp-kpi-card is-blue">
+         <div class="erp-kpi-label">Total pipeline</div>
+         <div class="erp-kpi-value"><?php echo number_format($kpi_total); ?></div>
+      </div>
+      <div class="erp-kpi-card is-purple">
+         <div class="erp-kpi-label">New Order</div>
+         <div class="erp-kpi-value"><?php echo number_format($kpi_pending); ?></div>
+      </div>
+      <div class="erp-kpi-card is-amber">
+         <div class="erp-kpi-label">Processing</div>
+         <div class="erp-kpi-value"><?php echo number_format($kpi_processing); ?></div>
+      </div>
+      <div class="erp-kpi-card is-green">
+         <div class="erp-kpi-label">Ready</div>
+         <div class="erp-kpi-value"><?php echo number_format($kpi_ready); ?></div>
+      </div>
+      <div class="erp-kpi-card is-teal">
+         <div class="erp-kpi-label">Out for Delivery</div>
+         <div class="erp-kpi-value"><?php echo number_format($kpi_out); ?></div>
+      </div>
+      <div class="erp-kpi-card is-red">
+         <div class="erp-kpi-label">Cancelled / Failed</div>
+         <div class="erp-kpi-value"><?php echo number_format($kpi_cancelled + $kpi_failed); ?></div>
       </div>
    </div>
 
-   <!-- Search Filter -->
-   <div class="row mb-3">
-      <div class="col-12">
-         <div class="card brtop0">
-            <div class="card-body">
-               <form method="get" action="<?php echo base_url('orders/' . $order_status); ?>" class="row">
-                  <input type="hidden" name="per_page" value="<?php echo isset($filter_data['per_page']) ? (int)$filter_data['per_page'] : 10; ?>">
-                  <div class="col-md-2">
-                     <label>Keywords</label>
-                     <input type="text" name="keywords" class="form-control" value="<?php echo isset($filter_data['keywords']) ? htmlspecialchars($filter_data['keywords']) : ''; ?>" placeholder="Order ID, User Name, Phone, Invoice Number...">
-                  </div>
-                  <div class="col-md-2">
-                     <label>School</label>
-                     <select name="school" class="form-control">
-                        <option value="">All Schools</option>
-                        <?php if(isset($schools) && !empty($schools)): ?>
-                           <?php foreach($schools as $school): ?>
-                              <option value="<?php echo $school['id']; ?>" <?php echo (isset($filter_data['school']) && $filter_data['school'] == $school['id']) ? 'selected' : ''; ?>>
-                                 <?php echo htmlspecialchars($school['name']); ?>
-                              </option>
-                           <?php endforeach; ?>
-                        <?php endif; ?>
-                     </select>
-                  </div>
-                  <div class="col-md-2">
-                     <label>Grade</label>
-                     <select name="grade" class="form-control">
-                        <option value="">All Grades</option>
-                        <?php if(isset($grades) && !empty($grades)): ?>
-                           <?php foreach($grades as $grade): ?>
-                              <option value="<?php echo $grade['id']; ?>" <?php echo (isset($filter_data['grade']) && $filter_data['grade'] == $grade['id']) ? 'selected' : ''; ?>>
-                                 <?php echo htmlspecialchars($grade['name']); ?>
-                              </option>
-                           <?php endforeach; ?>
-                        <?php endif; ?>
-                     </select>
-                  </div>
-                  <div class="col-md-2">
-                     <label>Payment Method</label>
-                     <select name="payment_method" class="form-control">
-                        <option value="">All Payment Methods</option>
-                        <option value="cod" <?php echo (isset($filter_data['payment_method']) && $filter_data['payment_method'] == 'cod') ? 'selected' : ''; ?>>Cash On Delivery</option>
-                        <option value="non_cod" <?php echo (isset($filter_data['payment_method']) && $filter_data['payment_method'] == 'non_cod') ? 'selected' : ''; ?>>
-                           Online / Non-COD
-                        </option>
-                        <option value="payment_at_school" <?php echo (isset($filter_data['payment_method']) && $filter_data['payment_method'] == 'payment_at_school') ? 'selected' : ''; ?>>Payment at School</option>
-                     </select>
-                  </div>
-                  <div class="col-md-2">
-                     <label>Delivery Type</label>
-                     <select name="delivery_type" class="form-control">
-                        <option value="">All</option>
-                        <option value="school" <?php echo (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] == 'school') ? 'selected' : ''; ?>>Deliver at School</option>
-                        <option value="address" <?php echo (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] == 'address') ? 'selected' : ''; ?>>Deliver at Address</option>
-                     </select>
-                  </div>
-                  <div class="col-md-2">
-                     <label>Pincode</label>
-                     <input type="text" name="pincode" class="form-control" value="<?php echo isset($filter_data['pincode']) ? htmlspecialchars($filter_data['pincode']) : ''; ?>" placeholder="Enter Pincode">
-                  </div>
-                  <div class="col-md-2">
-                     <label>&nbsp;</label>
-                     <div>
-                        <button type="submit" class="btn btn-primary btn-sm">Search</button>
-                        <a href="<?php echo base_url('orders/' . $order_status); ?>" class="btn btn-secondary btn-sm ms-1">Clear</a>
-                     </div>
-                  </div>
-               </form>
+   <div class="erp-tabs" role="tablist">
+      <a class="erp-tab <?php echo ($order_status == 'all' || $order_status == '') ? 'active' : ''; ?>" href="<?php echo base_url('orders'); ?>">All Orders</a>
+      <a class="erp-tab <?php echo ($order_status == 'pending') ? 'active' : ''; ?>" href="<?php echo base_url('orders/pending'); ?>">
+         New Order <?php if ($kpi_pending > 0): ?><span class="badge"><?php echo $kpi_pending; ?></span><?php endif; ?>
+      </a>
+      <a class="erp-tab <?php echo ($order_status == 'processing') ? 'active' : ''; ?>" href="<?php echo base_url('orders/processing'); ?>">
+         Processing <?php if ($kpi_processing > 0): ?><span class="badge"><?php echo $kpi_processing; ?></span><?php endif; ?>
+      </a>
+      <a class="erp-tab <?php echo ($order_status == 'ready_for_shipment') ? 'active' : ''; ?>" href="<?php echo base_url('orders/ready_for_shipment'); ?>">
+         Ready for Shipment <?php if ($kpi_ready > 0): ?><span class="badge"><?php echo $kpi_ready; ?></span><?php endif; ?>
+      </a>
+      <a class="erp-tab <?php echo ($order_status == 'out_for_delivery') ? 'active' : ''; ?>" href="<?php echo base_url('orders/out_for_delivery'); ?>">
+         Out for Delivery <?php if ($kpi_out > 0): ?><span class="badge"><?php echo $kpi_out; ?></span><?php endif; ?>
+      </a>
+      <a class="erp-tab <?php echo ($order_status == 'delivered') ? 'active' : ''; ?>" href="<?php echo base_url('orders/delivered'); ?>">Delivered</a>
+      <a class="erp-tab <?php echo ($order_status == 'return') ? 'active' : ''; ?>" href="<?php echo base_url('orders/return'); ?>">Return</a>
+      <a class="erp-tab <?php echo ($order_status == 'cancelled') ? 'active' : ''; ?>" href="<?php echo base_url('orders/cancelled-orders'); ?>">
+         Cancelled <?php if ($kpi_cancelled > 0): ?><span class="badge"><?php echo $kpi_cancelled; ?></span><?php endif; ?>
+      </a>
+      <a class="erp-tab <?php echo ($order_status == 'failed_payment') ? 'active' : ''; ?>" href="<?php echo base_url('orders/failed-payment'); ?>">
+         Failed Payment <?php if ($kpi_failed > 0): ?><span class="badge"><?php echo $kpi_failed; ?></span><?php endif; ?>
+      </a>
+   </div>
+
+   <form method="get" action="<?php echo base_url('orders/' . $order_status); ?>" class="erp-filter-bar <?php echo $filter_extra_active > 0 ? 'is-expanded' : ''; ?>">
+      <input type="hidden" name="per_page" value="<?php echo isset($filter_data['per_page']) ? (int)$filter_data['per_page'] : 10; ?>">
+      <div class="erp-filter-row">
+         <div class="erp-filter-field is-search">
+            <label class="erp-filter-label">Search</label>
+            <div class="erp-filter-search">
+               <i class="isax isax-search-normal-1"></i>
+               <input type="text" name="keywords" class="form-control" value="<?php echo isset($filter_data['keywords']) ? htmlspecialchars($filter_data['keywords']) : ''; ?>" placeholder="Order ID, name, phone, invoice...">
             </div>
          </div>
+         <div class="erp-filter-field">
+            <label class="erp-filter-label">School</label>
+            <select name="school" class="form-select">
+               <option value="">All Schools</option>
+               <?php if (!empty($schools)): foreach ($schools as $school): ?>
+                  <option value="<?php echo $school['id']; ?>" <?php echo (isset($filter_data['school']) && $filter_data['school'] == $school['id']) ? 'selected' : ''; ?>>
+                     <?php echo htmlspecialchars($school['name']); ?>
+                  </option>
+               <?php endforeach; endif; ?>
+            </select>
+         </div>
+         <div class="erp-filter-field">
+            <label class="erp-filter-label">Grade</label>
+            <select name="grade" class="form-select">
+               <option value="">All Grades</option>
+               <?php if (!empty($grades)): foreach ($grades as $grade): ?>
+                  <option value="<?php echo $grade['id']; ?>" <?php echo (isset($filter_data['grade']) && $filter_data['grade'] == $grade['id']) ? 'selected' : ''; ?>>
+                     <?php echo htmlspecialchars($grade['name']); ?>
+                  </option>
+               <?php endforeach; endif; ?>
+            </select>
+         </div>
+         <div class="erp-filter-actions">
+            <button type="button" class="erp-filter-more">
+               <i class="isax isax-filter"></i>
+               <span class="erp-filter-more-label"><?php echo $filter_extra_active > 0 ? 'Fewer filters' : 'More filters'; ?></span>
+               <span class="erp-filter-badge <?php echo $filter_extra_active ? '' : 'is-zero'; ?>"><?php echo $filter_extra_active ?: ''; ?></span>
+               <i class="isax isax-arrow-down-1 erp-filter-chevron"></i>
+            </button>
+            <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+            <a href="<?php echo htmlspecialchars($orders_reset_url); ?>" class="erp-filter-reset">
+               <i class="isax isax-refresh"></i> Reset
+            </a>
+         </div>
       </div>
-   </div>
+      <div class="erp-filter-extra">
+         <div class="erp-filter-field">
+            <label class="erp-filter-label">Payment Method</label>
+            <select name="payment_method" class="form-select">
+               <option value="">All Payment Methods</option>
+               <option value="cod" <?php echo (isset($filter_data['payment_method']) && $filter_data['payment_method'] == 'cod') ? 'selected' : ''; ?>>Cash On Delivery</option>
+               <option value="non_cod" <?php echo (isset($filter_data['payment_method']) && $filter_data['payment_method'] == 'non_cod') ? 'selected' : ''; ?>>Online / Non-COD</option>
+               <option value="payment_at_school" <?php echo (isset($filter_data['payment_method']) && $filter_data['payment_method'] == 'payment_at_school') ? 'selected' : ''; ?>>Payment at School</option>
+            </select>
+         </div>
+         <div class="erp-filter-field">
+            <label class="erp-filter-label">Delivery Type</label>
+            <select name="delivery_type" class="form-select">
+               <option value="">All</option>
+               <option value="school" <?php echo (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] == 'school') ? 'selected' : ''; ?>>Deliver at School</option>
+               <option value="address" <?php echo (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] == 'address') ? 'selected' : ''; ?>>Deliver at Address</option>
+            </select>
+         </div>
+         <div class="erp-filter-field">
+            <label class="erp-filter-label">Pincode</label>
+            <input type="text" name="pincode" class="form-control" value="<?php echo isset($filter_data['pincode']) ? htmlspecialchars($filter_data['pincode']) : ''; ?>" placeholder="Enter Pincode">
+         </div>
+      </div>
+   </form>
 
    <div class="row">
 	   <?php if ($order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery'): 
@@ -330,8 +360,7 @@
       <div class="col-12">
          <!-- <div class="card f-filter">
             <div class="card-body py-1 my-0"> -->
-               <div class="card mrg_bottom">
-                 
+               <div class="erp-table-card card mrg_bottom">
 
                   <?php if ($order_status == 'all' || $order_status == ''): ?>
                      <!-- No form for "All Orders" view -->
@@ -345,32 +374,13 @@
                      <?php echo form_open(base_url('orders/move_to_delivered'), ['id' => 'form_', 'class' => 'add-ajax-redirect-form', 'enctype' => 'multipart/form-data']); ?>
                   <?php endif; ?>
 
-                  <div class="col-md-12" style="margin-bottom: 15px;">
-                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <div class="d-block left">
-                           <div class="page_title" style="font-size: 20px;font-weight: 500;color:#000;">
-                              <?php 
-                              if ($order_status == 'all' || $order_status == '') {
-                                 echo 'All Orders';
-                              } elseif ($order_status == 'pending') {
-                                 echo 'New Order';
-                              } elseif ($order_status == 'processing') {
-                                 echo 'Processing';
-                              } elseif ($order_status == 'ready_for_shipment') {
-                                 echo 'Ready for Shipment';
-                              } elseif ($order_status == 'out_for_delivery') {
-                                 echo 'Out for Delivery';
-                              } elseif ($order_status == 'delivered') {
-                                 echo 'Delivered';
-                              } elseif ($order_status == 'return') {
-                                 echo 'Return';
-                              } else {
-                                 echo ucfirst($order_status);
-                              }
-                              $initial_header_count = ($order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery') ? (isset($count_3rd_party) ? $count_3rd_party : $total_count) : $total_count;
-                              ?> Orders (<span id="page_total_count"><?= $initial_header_count; ?></span>)
-                           </div>
-                        </div>
+                  <div class="col-md-12">
+                     <div class="erp-table-card-head">
+                        <?php
+                        $initial_header_count = ($order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery') ? (isset($count_3rd_party) ? $count_3rd_party : $total_count) : $total_count;
+                        ?>
+                        <h6 class="mb-0"><?php echo htmlspecialchars($orders_page_title); ?></h6>
+                        <div class="erp-table-meta">Orders (<span id="page_total_count"><?= $initial_header_count; ?></span>)</div>
 
                         <?php
                         $export_params = array_filter(array(
@@ -440,14 +450,13 @@
                   </div>
 
                   <div class="col-md-12 table-responsive">
-                     <table class="table table-striped table-bordered table-hover">
+                     <table class="table table-bordered table-hover align-middle erp-table">
                         <thead>
                            <tr>
                               <?php if ($order_status == 'all' || $order_status == 'pending' || $order_status == '' || $order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery'): ?>
-                                 <th class="flex-center center">
-                                    <div class="checkbox checkbox-primary">
-                                       <input type="checkbox" class="package_change" id="checkAll_order" value="1">
-                                       <label for="checkAll_order">&nbsp;</label>
+                                 <th class="erp-select-cell text-center" style="width:44px;">
+                                    <div class="form-check d-inline-flex justify-content-center m-0">
+                                       <input type="checkbox" class="form-check-input package_change" id="checkAll_order" value="1" title="Select all">
                                     </div>
                                  </th>
                               <?php endif; ?>
@@ -556,15 +565,19 @@
                                  $courier_type = isset($item['courier']) ? $item['courier'] : '';
                               ?>
                                  <tr class="item_holder" data-courier="<?php echo htmlspecialchars($courier_type); ?>" data-order-unique-id="<?php echo htmlspecialchars(isset($item['order_unique_id']) ? $item['order_unique_id'] : ''); ?>">
-                                    <?php if ($is_actionable): ?>
-                                       <td>
-                                          <div class="checkbox checkbox-primary">
-                                             <input type="checkbox" class="package_change order_id" id="order_<?php echo $item['id']; ?>" name="order_id[]" value="<?php echo $item['id']; ?>" onclick="getCount()">
-                                             <label for="order_<?php echo $item['id']; ?>">&nbsp;</label>
+                                    <?php if ($order_status == 'all' || $order_status == 'pending' || $order_status == '' || $order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery'): ?>
+                                       <td class="erp-select-cell text-center">
+                                          <div class="form-check d-inline-flex justify-content-center m-0">
+                                             <input type="checkbox"
+                                                class="form-check-input package_change order_id"
+                                                id="order_<?php echo (int)$item['id']; ?>"
+                                                name="order_id[]"
+                                                value="<?php echo (int)$item['id']; ?>"
+                                                onclick="getCount()"
+                                                <?php echo $is_actionable ? '' : 'disabled'; ?>
+                                                title="<?php echo $is_actionable ? 'Select order' : 'Not available for bulk action'; ?>">
                                           </div>
                                        </td>
-                                    <?php elseif ($order_status == 'all' || $order_status == ''): ?>
-                                       <td></td>
                                     <?php endif; ?>
                                     <td>
                                        <a href="<?php echo base_url('orders/view/' . $item['order_unique_id']); ?>" class="text-primary fw-bold" style="text-decoration: underline;"><?php echo $item['order_unique_id']; ?></a>
@@ -652,35 +665,33 @@
                                     </td>
                                  </tr>
                               <?php endforeach; 
-                           else: ?>
-                              <tr>
-                                 <td colspan="<?php
-                                    // Base columns (without checkbox/status): Order ID, User, Product, Address, School, Grade,
-                                    // Delivery, Date, Payment, Shipping Company, AWB, Invoice, Action = 13
-                                    $colspan = 15; // default when there is a checkbox (most views)
-                                    if ($order_status == 'all' || $order_status == '') {
-                                       // + Status column
-                                       $colspan = 17;
-                                    } elseif ($order_status == 'pending' || $order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery') {
-                                       $colspan = 16;
-                                    } else {
-                                       // No checkbox for delivered/return, so 14 (no status) or 15 (with status)
-                                       $colspan = 14;
-                                    }
-                                    echo $colspan;
-                                 ?>">
-                                    <p class="notf">
-                                       <?php
-                                       $has_filters = !empty($filter_data['keywords']) || !empty($filter_data['pincode']) || !empty($filter_data['school']) || !empty($filter_data['grade']) || !empty($filter_data['payment_method']);
-                                       if ($has_filters):
-                                       ?>
-                                          No orders found with the current filters. Please try changing your filter criteria.
-                                       <?php else: ?>
-                                          Data not found
-                                       <?php endif; ?>
-                                    </p>
+                           else:
+                              $colspan = 15;
+                              if ($order_status == 'all' || $order_status == '') {
+                                 $colspan = 17;
+                              } elseif ($order_status == 'pending' || $order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery') {
+                                 $colspan = 16;
+                              } else {
+                                 $colspan = 14;
+                              }
+                           ?>
+                              <tr class="erp-empty-message">
+                                 <td colspan="<?php echo (int)$colspan; ?>">
+                                    <?php
+                                    $has_filters = !empty($filter_data['keywords']) || !empty($filter_data['pincode']) || !empty($filter_data['school']) || !empty($filter_data['grade']) || !empty($filter_data['payment_method']) || !empty($filter_data['delivery_type']);
+                                    echo $has_filters
+                                       ? 'No orders found with the current filters. Please try changing your filter criteria.'
+                                       : 'Data not found';
+                                    ?>
                                  </td>
                               </tr>
+                              <?php for ($erp_empty_i = 1; $erp_empty_i < 8; $erp_empty_i++): ?>
+                                 <tr class="erp-empty-placeholder">
+                                    <?php for ($erp_empty_c = 0; $erp_empty_c < (int)$colspan; $erp_empty_c++): ?>
+                                       <td>&nbsp;</td>
+                                    <?php endfor; ?>
+                                 </tr>
+                              <?php endfor; ?>
                            <?php endif; ?>
                         </tbody>
                      </table>
@@ -739,14 +750,14 @@
                            $window_end = min($total_pages, $window_end);
                         ?>
                            <nav aria-label="Page navigation" class="d-flex justify-content-center flex-grow-1">
-                              <ul class="pagination pagination-sm mb-0 justify-content-center">
+                              <ul class="pagination mb-0 justify-content-center">
                                  <?php if ($current_page > 1): ?>
                                     <li class="page-item">
-                                       <a class="page-link" href="<?php echo base_url($pagination_base . '?' . http_build_query(array_merge($pg_link_filters, array('page' => $current_page - 1)))); ?>">&laquo; Prev</a>
+                                       <a class="page-link" href="<?php echo base_url($pagination_base . '?' . http_build_query(array_merge($pg_link_filters, array('page' => $current_page - 1)))); ?>" aria-label="Previous">&lsaquo;</a>
                                     </li>
                                  <?php else: ?>
                                     <li class="page-item disabled">
-                                       <span class="page-link">&laquo; Prev</span>
+                                       <span class="page-link">&lsaquo;</span>
                                     </li>
                                  <?php endif; ?>
 
@@ -786,11 +797,11 @@
 
                                  <?php if ($current_page < $total_pages): ?>
                                     <li class="page-item">
-                                       <a class="page-link" href="<?php echo base_url($pagination_base . '?' . http_build_query(array_merge($pg_link_filters, array('page' => $current_page + 1)))); ?>">Next &raquo;</a>
+                                       <a class="page-link" href="<?php echo base_url($pagination_base . '?' . http_build_query(array_merge($pg_link_filters, array('page' => $current_page + 1)))); ?>" aria-label="Next">&rsaquo;</a>
                                     </li>
                                  <?php else: ?>
                                     <li class="page-item disabled">
-                                       <span class="page-link">Next &raquo;</span>
+                                       <span class="page-link">&rsaquo;</span>
                                     </li>
                                  <?php endif; ?>
                               </ul>
@@ -1235,7 +1246,7 @@ $(document).ready(function(){
 
     $("#checkAll_order").on('change', function(){
         var isChecked = $(this).prop("checked");
-        $("tr.item_holder:visible input[name='order_id[]']").prop("checked", isChecked);
+        $("tr.item_holder:visible input[name='order_id[]']:not(:disabled)").prop("checked", isChecked);
         $("tr.item_holder:hidden input[name='order_id[]']").prop("checked", false);
         updateSelectedCount();
     });
@@ -1245,8 +1256,8 @@ $(document).ready(function(){
     });
 
     function updateSelectedCount(){
-        var count = $('tr.item_holder:visible input[name="order_id[]"]:checked').length;
-        var totalVisible = $('tr.item_holder:visible input[name="order_id[]"]').length;
+        var count = $('tr.item_holder:visible input[name="order_id[]"]:not(:disabled):checked').length;
+        var totalVisible = $('tr.item_holder:visible input[name="order_id[]"]:not(:disabled)').length;
         $(".total_orders").html(count);
 
         var enable = count > 0;

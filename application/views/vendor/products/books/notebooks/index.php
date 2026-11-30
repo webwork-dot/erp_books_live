@@ -1,123 +1,105 @@
-<!-- Start Breadcrumb -->
-<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
-	<div>
-		<h6>Manage Notebooks</h6>
-	</div>
-	<div class="d-flex gap-2">
-		<a href="<?php echo base_url('products/notebooks/import'); ?>" class="btn btn-outline-primary">
-			<i class="isax isax-import"></i> Bulk Import
-		</a>
-		<a href="<?php echo base_url('products/notebooks/add'); ?>" class="btn btn-primary">
-			<i class="isax isax-add"></i> Add New Notebook
-		</a>
-	</div>
+<?php
+ob_start();
+?>
+<div class="d-flex gap-2">
+	<a href="<?php echo base_url('products/notebooks/import'); ?>" class="btn btn-outline-primary">
+		<i class="isax isax-import"></i> Bulk Import
+	</a>
+	<a href="<?php echo base_url('products/notebooks/add'); ?>" class="btn btn-primary">
+		<i class="isax isax-add"></i> Add New Notebook
+	</a>
 </div>
-<!-- End Breadcrumb -->
+<?php
+$notebooks_actions = ob_get_clean();
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'Manage Notebooks',
+	'subtitle' => 'Home · Products · Notebooks',
+	'back_url' => base_url('dashboard'),
+	'actions_html' => $notebooks_actions
+));
+?>
 
-<!-- Filters -->
-<div class="card mb-3">
-	<div class="card-body">
-		<form method="get" action="<?php echo base_url('products/notebooks'); ?>">
-			<!-- Search on Top -->
-			<div class="row gx-3 mb-3">
-				<div class="col-lg-8 col-md-8">
-					<div class="mb-3">
-						<label class="form-label">Search</label>
-						<input type="text" name="search" class="form-control" value="<?php echo isset($filters['search']) ? htmlspecialchars($filters['search']) : ''; ?>" placeholder="Product Name, ISBN, SKU...">
-					</div>
-				</div>
-				<div class="col-lg-2 col-md-4">
-					<div class="mb-3">
-						<label class="form-label">Status</label>
-						<select name="status" class="select">
-							<option value="">All Status</option>
-							<option value="active" <?php echo (isset($filters['status']) && $filters['status'] == 'active') ? 'selected' : ''; ?>>Active</option>
-							<option value="inactive" <?php echo (isset($filters['status']) && $filters['status'] == 'inactive') ? 'selected' : ''; ?>>Inactive</option>
-						</select>
-					</div>
-				</div>
-				<div class="col-lg-2 col-md-4">
-					<div class="mb-3">
-						<label class="form-label">&nbsp;</label>
-						<div class="d-flex gap-2">
-							<button type="submit" class="btn btn-primary flex-fill">Filter</button>
-							<a href="<?php echo base_url('products/notebooks'); ?>" class="btn btn-outline-secondary">Clear</a>
-						</div>
-					</div>
-				</div>
+<?php
+$notebook_extra = 0;
+if (!empty($filters['brand_id'])) $notebook_extra++;
+if (!empty($filters['type_id'])) $notebook_extra++;
+if (!empty($filters['binding_type'])) $notebook_extra++;
+$notebook_reset = base_url('products/notebooks');
+?>
+<form method="get" action="<?php echo base_url('products/notebooks'); ?>" class="erp-filter-bar <?php echo $notebook_extra > 0 ? 'is-expanded' : ''; ?>">
+	<div class="erp-filter-row">
+		<div class="erp-filter-field is-search">
+			<label class="erp-filter-label">Search</label>
+			<div class="erp-filter-search">
+				<i class="isax isax-search-normal-1"></i>
+				<input type="text" name="search" class="form-control" value="<?php echo isset($filters['search']) ? htmlspecialchars($filters['search']) : ''; ?>" placeholder="Product Name, ISBN, SKU...">
 			</div>
-			
-			<!-- Accordion for Additional Filters -->
-			<div class="accordion" id="filterAccordion">
-				<div class="accordion-item">
-					<h2 class="accordion-header" id="headingFilters">
-						<button class="accordion-button <?php echo (isset($filters['brand_id']) || isset($filters['type_id']) || isset($filters['binding_type'])) ? '' : 'collapsed'; ?>" type="button" data-bs-toggle="collapse" data-bs-target="#collapseFilters" aria-expanded="<?php echo (isset($filters['brand_id']) || isset($filters['type_id']) || isset($filters['binding_type'])) ? 'true' : 'false'; ?>" aria-controls="collapseFilters">
-							<i class="isax isax-filter me-2"></i> Additional Filters
-						</button>
-					</h2>
-					<div id="collapseFilters" class="accordion-collapse collapse <?php echo (isset($filters['brand_id']) || isset($filters['type_id']) || isset($filters['binding_type'])) ? 'show' : ''; ?>" aria-labelledby="headingFilters" data-bs-parent="#filterAccordion">
-						<div class="accordion-body">
-							<div class="row gx-3">
-								<div class="col-lg-3 col-md-6">
-									<div class="mb-3">
-										<label class="form-label">Brand</label>
-										<select name="brand_id" class="select">
-											<option value="">All Brands</option>
-											<?php if (!empty($brands)): ?>
-												<?php foreach ($brands as $brand): ?>
-													<option value="<?php echo $brand['id']; ?>" <?php echo (isset($filters['brand_id']) && $filters['brand_id'] == $brand['id']) ? 'selected' : ''; ?>>
-														<?php echo htmlspecialchars($brand['name']); ?>
-													</option>
-												<?php endforeach; ?>
-											<?php endif; ?>
-										</select>
-									</div>
-								</div>
-								<div class="col-lg-3 col-md-6">
-									<div class="mb-3">
-										<label class="form-label">Type</label>
-										<select name="type_id" class="select">
-											<option value="">All Types</option>
-											<?php if (!empty($types)): ?>
-												<?php foreach ($types as $type): ?>
-													<option value="<?php echo $type['id']; ?>" <?php echo (isset($filters['type_id']) && $filters['type_id'] == $type['id']) ? 'selected' : ''; ?>>
-														<?php echo htmlspecialchars($type['name']); ?>
-													</option>
-												<?php endforeach; ?>
-											<?php endif; ?>
-										</select>
-									</div>
-								</div>
-								<div class="col-lg-3 col-md-6">
-									<div class="mb-3">
-										<label class="form-label">Binding Type</label>
-										<select name="binding_type" class="select">
-											<option value="">All Binding Types</option>
-											<option value="center_binding" <?php echo (isset($filters['binding_type']) && $filters['binding_type'] == 'center_binding') ? 'selected' : ''; ?>>Center Binding</option>
-											<option value="perfect_binding" <?php echo (isset($filters['binding_type']) && $filters['binding_type'] == 'perfect_binding') ? 'selected' : ''; ?>>Perfect Binding</option>
-											<option value="spiral_binding" <?php echo (isset($filters['binding_type']) && $filters['binding_type'] == 'spiral_binding') ? 'selected' : ''; ?>>Spiral Binding</option>
-										</select>
-									</div>
-								</div>
-							</div>
-						</div>
-					</div>
-				</div>
-			</div>
-		</form>
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Status</label>
+			<select name="status" class="form-select select">
+				<option value="">All Status</option>
+				<option value="active" <?php echo (isset($filters['status']) && $filters['status'] == 'active') ? 'selected' : ''; ?>>Active</option>
+				<option value="inactive" <?php echo (isset($filters['status']) && $filters['status'] == 'inactive') ? 'selected' : ''; ?>>Inactive</option>
+			</select>
+		</div>
+		<div class="erp-filter-actions">
+			<button type="button" class="erp-filter-more">
+				<i class="isax isax-filter"></i>
+				<span class="erp-filter-more-label"><?php echo $notebook_extra > 0 ? 'Fewer filters' : 'More filters'; ?></span>
+				<span class="erp-filter-badge <?php echo $notebook_extra ? '' : 'is-zero'; ?>"><?php echo $notebook_extra ?: ''; ?></span>
+				<i class="isax isax-arrow-down-1 erp-filter-chevron"></i>
+			</button>
+			<button type="submit" class="btn btn-primary btn-sm">Filter</button>
+			<a href="<?php echo htmlspecialchars($notebook_reset); ?>" class="erp-filter-reset">
+				<i class="isax isax-refresh"></i> Reset
+			</a>
+		</div>
 	</div>
-</div>
+	<div class="erp-filter-extra">
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Brand</label>
+			<select name="brand_id" class="form-select select">
+				<option value="">All Brands</option>
+				<?php if (!empty($brands)): foreach ($brands as $brand): ?>
+					<option value="<?php echo $brand['id']; ?>" <?php echo (isset($filters['brand_id']) && $filters['brand_id'] == $brand['id']) ? 'selected' : ''; ?>>
+						<?php echo htmlspecialchars($brand['name']); ?>
+					</option>
+				<?php endforeach; endif; ?>
+			</select>
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Type</label>
+			<select name="type_id" class="form-select select">
+				<option value="">All Types</option>
+				<?php if (!empty($types)): foreach ($types as $type): ?>
+					<option value="<?php echo $type['id']; ?>" <?php echo (isset($filters['type_id']) && $filters['type_id'] == $type['id']) ? 'selected' : ''; ?>>
+						<?php echo htmlspecialchars($type['name']); ?>
+					</option>
+				<?php endforeach; endif; ?>
+			</select>
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Binding Type</label>
+			<select name="binding_type" class="form-select select">
+				<option value="">All Binding Types</option>
+				<option value="center_binding" <?php echo (isset($filters['binding_type']) && $filters['binding_type'] == 'center_binding') ? 'selected' : ''; ?>>Center Binding</option>
+				<option value="perfect_binding" <?php echo (isset($filters['binding_type']) && $filters['binding_type'] == 'perfect_binding') ? 'selected' : ''; ?>>Perfect Binding</option>
+				<option value="spiral_binding" <?php echo (isset($filters['binding_type']) && $filters['binding_type'] == 'spiral_binding') ? 'selected' : ''; ?>>Spiral Binding</option>
+			</select>
+		</div>
+	</div>
+</form>
 
 <!-- Notebook List -->
-<div class="card">
-	<div class="card-body">
-		<?php if (!empty($notebooks)): ?>
-			<div class="mb-3">
-				<p class="text-muted mb-0">Total Notebooks: <strong><?php echo $total_notebooks; ?></strong></p>
-			</div>
-		<?php endif; ?>
+<div class="erp-table-card card">
+	<div class="erp-table-card-head">
+		<h6>Notebooks</h6>
+		<div class="erp-table-meta"><?php echo (int)$total_notebooks; ?> total</div>
+	</div>
+	<div class="card-body pt-0">
 		<div class="table-responsive">
-			<table class="table">
+			<table class="table erp-table">
 				<thead>
 					<tr>
 						<th>Image</th>
@@ -226,17 +208,17 @@
 		</div>
 		
 		<?php if (!empty($notebook_list)): ?>
-			<div class="mt-3 d-flex justify-content-between align-items-center">
+			<div class="erp-pager">
 				<?php if ($total_pages > 1): ?>
 					<nav aria-label="Page navigation">
-						<ul class="pagination pagination-sm mb-0">
+						<ul class="pagination mb-0">
 							<?php if ($current_page > 1): ?>
 								<li class="page-item">
-									<a class="page-link" href="<?php echo base_url('products/notebooks?' . http_build_query(array_merge($filters, array('page' => $current_page - 1)))); ?>">Previous</a>
+									<a class="page-link" href="<?php echo base_url('products/notebooks?' . http_build_query(array_merge($filters, array('page' => $current_page - 1)))); ?>" aria-label="Previous">&lsaquo;</a>
 								</li>
 							<?php else: ?>
 								<li class="page-item disabled">
-									<span class="page-link">Previous</span>
+									<span class="page-link">&lsaquo;</span>
 								</li>
 							<?php endif; ?>
 							
@@ -254,11 +236,11 @@
 							
 							<?php if ($current_page < $total_pages): ?>
 								<li class="page-item">
-									<a class="page-link" href="<?php echo base_url('products/notebooks?' . http_build_query(array_merge($filters, array('page' => $current_page + 1)))); ?>">Next</a>
+									<a class="page-link" href="<?php echo base_url('products/notebooks?' . http_build_query(array_merge($filters, array('page' => $current_page + 1)))); ?>" aria-label="Next">&rsaquo;</a>
 								</li>
 							<?php else: ?>
 								<li class="page-item disabled">
-									<span class="page-link">Next</span>
+									<span class="page-link">&rsaquo;</span>
 								</li>
 							<?php endif; ?>
 						</ul>

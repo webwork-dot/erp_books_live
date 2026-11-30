@@ -1,10 +1,10 @@
-<!-- Start Header -->
-<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
-	<div>
-		<h6>Manage Customers</h6>
-	</div>
-</div>
-<!-- End Header -->
+<?php
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'Manage Customers',
+	'subtitle' => 'Home · Customers',
+	'back_url' => base_url('dashboard')
+));
+?>
 
 <!-- Filters -->
 <div class="card mb-3">

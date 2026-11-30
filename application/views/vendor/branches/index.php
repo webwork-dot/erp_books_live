@@ -1,15 +1,18 @@
-<!-- Start Header -->
-<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
-	<div>
-		<h6>Manage School Branches</h6>
-	</div>
-	<div>
-		<a href="<?php echo base_url('branches/add'); ?>" class="btn btn-primary">
-			<i class="isax isax-add me-1"></i>Add New Branch
-		</a>
-	</div>
-</div>
-<!-- End Header -->
+<?php
+ob_start();
+?>
+<a href="<?php echo base_url('branches/add'); ?>" class="btn btn-primary">
+	<i class="isax isax-add me-1"></i>Add New Branch
+</a>
+<?php
+$branches_actions = ob_get_clean();
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'Manage School Branches',
+	'subtitle' => 'Home · Branches',
+	'back_url' => base_url('dashboard'),
+	'actions_html' => $branches_actions
+));
+?>
 
 <!-- Filters -->
 <div class="card mb-3">

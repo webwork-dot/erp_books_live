@@ -1,14 +1,10 @@
-<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-	<div class="d-flex align-items-center gap-2">
-		<a href="<?php echo base_url('dashboard'); ?>" class="page-back-btn" title="Back" aria-label="Back">
-			<i class="isax isax-arrow-left-2"></i>
-		</a>
-		<div>
-			<h6 class="mb-0">Activity Logs</h6>
-			<small class="text-muted">Purchase In trail from Vendor → Company → Warehouse → PO</small>
-		</div>
-	</div>
-</div>
+<?php
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'Activity Logs',
+	'subtitle' => 'Home · Purchase In · Logs',
+	'back_url' => base_url('dashboard')
+));
+?>
 
 <div class="card">
 	<div class="card-body">

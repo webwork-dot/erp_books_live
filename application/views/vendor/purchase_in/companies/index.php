@@ -1,17 +1,18 @@
-<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-	<div class="d-flex align-items-center gap-2">
-		<a href="<?php echo base_url('dashboard'); ?>" class="page-back-btn" title="Back" aria-label="Back">
-			<i class="isax isax-arrow-left-2"></i>
-		</a>
-		<div>
-			<h6 class="mb-0">Companies</h6>
-			<small class="text-muted">Purchase In companies</small>
-		</div>
-	</div>
-	<a href="<?php echo base_url('purchase-in/companies/add'); ?>" class="btn btn-primary btn-sm">
-		<i class="isax isax-add me-1"></i>Add Company
-	</a>
-</div>
+<?php
+ob_start();
+?>
+<a href="<?php echo base_url('purchase-in/companies/add'); ?>" class="btn btn-primary btn-sm">
+	<i class="isax isax-add me-1"></i>Add Company
+</a>
+<?php
+$companies_actions = ob_get_clean();
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'Companies',
+	'subtitle' => 'Home · Purchase In · Companies',
+	'back_url' => base_url('dashboard'),
+	'actions_html' => $companies_actions
+));
+?>
 
 <?php if ($this->session->flashdata('success')): ?>
 	<div class="alert alert-success py-2"><?php echo htmlspecialchars((string)$this->session->flashdata('success')); ?></div>

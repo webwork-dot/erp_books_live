@@ -1,14 +1,10 @@
-<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-	<div class="d-flex align-items-center gap-2">
-		<a href="<?php echo base_url('dashboard'); ?>" class="page-back-btn" title="Back" aria-label="Back">
-			<i class="isax isax-arrow-left-2"></i>
-		</a>
-		<div>
-			<h6 class="mb-0">Purchase Receipts</h6>
-			<small class="text-muted">Goods received against purchase orders</small>
-		</div>
-	</div>
-</div>
+<?php
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'Purchase Receipts',
+	'subtitle' => 'Home · Purchase In · Receipts',
+	'back_url' => base_url('dashboard')
+));
+?>
 
 <?php if ($this->session->flashdata('success')): ?>
 	<div class="alert alert-success py-2"><?php echo htmlspecialchars((string)$this->session->flashdata('success')); ?></div>

@@ -1,93 +1,90 @@
-<!-- Start Breadcrumb -->
-<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
-	<div>
-		<h6>Manage Individual Products</h6>
-	</div>
-	<div>
-		<a href="<?php echo base_url('products/individual-products/add'); ?>" class="btn btn-primary">
-			<i class="isax isax-add"></i> Add New Product
-		</a>
-	</div>
-</div>
-<!-- End Breadcrumb -->
+<?php
+ob_start();
+?>
+<a href="<?php echo base_url('products/individual-products/add'); ?>" class="btn btn-primary">
+	<i class="isax isax-add"></i> Add New Product
+</a>
+<?php
+$individual_products_actions = ob_get_clean();
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'Manage Individual Products',
+	'subtitle' => 'Home · Products · Individual Products',
+	'back_url' => base_url('dashboard'),
+	'actions_html' => $individual_products_actions
+));
+?>
 
-<!-- Filters -->
-<div class="card mb-3">
-	<div class="card-body">
-		<form method="get" action="<?php echo base_url('products/individual-products'); ?>">
-			<div class="row gx-3">
-				<div class="col-lg-4 col-md-6">
-					<div class="mb-3">
-						<label class="form-label">Search</label>
-						<input type="text" name="search" class="form-control" value="<?php echo (isset($filters) && isset($filters['search'])) ? htmlspecialchars($filters['search']) : ''; ?>" placeholder="Product Name, ISBN, SKU...">
-					</div>
-				</div>
-				<div class="col-lg-2 col-md-6">
-					<div class="mb-3">
-						<label class="form-label">Product Type</label>
-						<select name="product_type" class="select">
-							<option value="">All Types</option>
-							<option value="textbook" <?php echo (isset($filters) && isset($filters['product_type']) && $filters['product_type'] == 'textbook') ? 'selected' : ''; ?>>Textbook</option>
-							<option value="notebook" <?php echo (isset($filters) && isset($filters['product_type']) && $filters['product_type'] == 'notebook') ? 'selected' : ''; ?>>Notebook</option>
-							<option value="stationery" <?php echo (isset($filters) && isset($filters['product_type']) && $filters['product_type'] == 'stationery') ? 'selected' : ''; ?>>Stationery</option>
-							<option value="uniform" <?php echo (isset($filters) && isset($filters['product_type']) && $filters['product_type'] == 'uniform') ? 'selected' : ''; ?>>Uniform</option>
-							<option value="individual" <?php echo (isset($filters) && isset($filters['product_type']) && $filters['product_type'] == 'individual') ? 'selected' : ''; ?>>Individual Product</option>
-						</select>
-					</div>
-				</div>
-				<div class="col-lg-3 col-md-6">
-					<div class="mb-3">
-						<label class="form-label">Category</label>
-						<select name="category_id" class="select">
-							<option value="">All Categories</option>
-							<?php 
-							if (isset($categories) && !empty($categories)): 
-								foreach ($categories as $cat): 
-							?>
-								<option value="<?php echo $cat['id']; ?>" <?php echo (isset($filters) && isset($filters['category_id']) && $filters['category_id'] == $cat['id']) ? 'selected' : ''; ?>>
-									<?php echo htmlspecialchars($cat['name']); ?>
-								</option>
-							<?php 
-								endforeach; 
-							endif; 
-							?>
-						</select>
-					</div>
-				</div>
-				<div class="col-lg-3 col-md-6">
-					<div class="mb-3">
-						<label class="form-label">Status</label>
-						<select name="status" class="select">
-							<option value="">All Status</option>
-							<option value="active" <?php echo (isset($filters) && isset($filters['status']) && $filters['status'] == 'active') ? 'selected' : ''; ?>>Active</option>
-							<option value="inactive" <?php echo (isset($filters) && isset($filters['status']) && $filters['status'] == 'inactive') ? 'selected' : ''; ?>>Inactive</option>
-						</select>
-					</div>
-				</div>
-				<div class="col-lg-2 col-md-6">
-					<div class="mb-3">
-						<label class="form-label">&nbsp;</label>
-						<div class="d-flex gap-2">
-							<button type="submit" class="btn btn-primary flex-fill">Filter</button>
-							<a href="<?php echo base_url('products/individual-products'); ?>" class="btn btn-outline-secondary">Clear</a>
-						</div>
-					</div>
-				</div>
+<?php
+$individual_extra = 0;
+if (isset($filters) && !empty($filters['product_type'])) $individual_extra++;
+if (isset($filters) && !empty($filters['category_id'])) $individual_extra++;
+$individual_reset = base_url('products/individual-products');
+?>
+<form method="get" action="<?php echo base_url('products/individual-products'); ?>" class="erp-filter-bar <?php echo $individual_extra > 0 ? 'is-expanded' : ''; ?>">
+	<div class="erp-filter-row">
+		<div class="erp-filter-field is-search">
+			<label class="erp-filter-label">Search</label>
+			<div class="erp-filter-search">
+				<i class="isax isax-search-normal-1"></i>
+				<input type="text" name="search" class="form-control" value="<?php echo (isset($filters) && isset($filters['search'])) ? htmlspecialchars($filters['search']) : ''; ?>" placeholder="Product Name, ISBN, SKU...">
 			</div>
-		</form>
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Status</label>
+			<select name="status" class="form-select select">
+				<option value="">All Status</option>
+				<option value="active" <?php echo (isset($filters) && isset($filters['status']) && $filters['status'] == 'active') ? 'selected' : ''; ?>>Active</option>
+				<option value="inactive" <?php echo (isset($filters) && isset($filters['status']) && $filters['status'] == 'inactive') ? 'selected' : ''; ?>>Inactive</option>
+			</select>
+		</div>
+		<div class="erp-filter-actions">
+			<button type="button" class="erp-filter-more">
+				<i class="isax isax-filter"></i>
+				<span class="erp-filter-more-label"><?php echo $individual_extra > 0 ? 'Fewer filters' : 'More filters'; ?></span>
+				<span class="erp-filter-badge <?php echo $individual_extra ? '' : 'is-zero'; ?>"><?php echo $individual_extra ?: ''; ?></span>
+				<i class="isax isax-arrow-down-1 erp-filter-chevron"></i>
+			</button>
+			<button type="submit" class="btn btn-primary btn-sm">Filter</button>
+			<a href="<?php echo htmlspecialchars($individual_reset); ?>" class="erp-filter-reset">
+				<i class="isax isax-refresh"></i> Reset
+			</a>
+		</div>
 	</div>
-</div>
+	<div class="erp-filter-extra">
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Product Type</label>
+			<select name="product_type" class="form-select select">
+				<option value="">All Types</option>
+				<option value="textbook" <?php echo (isset($filters) && isset($filters['product_type']) && $filters['product_type'] == 'textbook') ? 'selected' : ''; ?>>Textbook</option>
+				<option value="notebook" <?php echo (isset($filters) && isset($filters['product_type']) && $filters['product_type'] == 'notebook') ? 'selected' : ''; ?>>Notebook</option>
+				<option value="stationery" <?php echo (isset($filters) && isset($filters['product_type']) && $filters['product_type'] == 'stationery') ? 'selected' : ''; ?>>Stationery</option>
+				<option value="uniform" <?php echo (isset($filters) && isset($filters['product_type']) && $filters['product_type'] == 'uniform') ? 'selected' : ''; ?>>Uniform</option>
+				<option value="individual" <?php echo (isset($filters) && isset($filters['product_type']) && $filters['product_type'] == 'individual') ? 'selected' : ''; ?>>Individual Product</option>
+			</select>
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Category</label>
+			<select name="category_id" class="form-select select">
+				<option value="">All Categories</option>
+				<?php if (isset($categories) && !empty($categories)): foreach ($categories as $cat): ?>
+					<option value="<?php echo $cat['id']; ?>" <?php echo (isset($filters) && isset($filters['category_id']) && $filters['category_id'] == $cat['id']) ? 'selected' : ''; ?>>
+						<?php echo htmlspecialchars($cat['name']); ?>
+					</option>
+				<?php endforeach; endif; ?>
+			</select>
+		</div>
+	</div>
+</form>
 
 <!-- Individual Products List -->
-<div class="card">
-    <div class="card-body">
-        <?php if (!empty($products)): ?>
-            <div class="mb-3">
-                <p class="text-muted mb-0">Total Individual Products: <strong><?php echo $total_products; ?></strong></p>
-            </div>
-        <?php endif; ?>
+<div class="erp-table-card card">
+	<div class="erp-table-card-head">
+		<h6>Individual Products</h6>
+		<div class="erp-table-meta"><?php echo (int)$total_products; ?> total</div>
+	</div>
+	<div class="card-body pt-0">
         <div class="table-responsive">
-            <table class="table">
+            <table class="table erp-table">
                 <thead>
                     <tr>
                         <th>Image</th>
@@ -264,17 +261,17 @@
         </div>
         
         <?php if (!empty($products_list)): ?>
-            <div class="mt-3 d-flex justify-content-between align-items-center">
+            <div class="erp-pager">
                 <?php if ($total_pages > 1): ?>
                     <nav aria-label="Page navigation">
-                        <ul class="pagination pagination-sm mb-0">
+                        <ul class="pagination mb-0">
                             <?php if ($current_page > 1): ?>
                                 <li class="page-item">
-									<a class="page-link" href="<?php echo base_url('products/individual-products?' . http_build_query(array_merge((isset($filters) ? $filters : array()), array('page' => $current_page - 1)))); ?>">Previous</a>
+									<a class="page-link" href="<?php echo base_url('products/individual-products?' . http_build_query(array_merge((isset($filters) ? $filters : array()), array('page' => $current_page - 1)))); ?>" aria-label="Previous">&lsaquo;</a>
                                 </li>
                             <?php else: ?>
                                 <li class="page-item disabled">
-                                    <span class="page-link">Previous</span>
+                                    <span class="page-link">&lsaquo;</span>
                                 </li>
                             <?php endif; ?>
                             
@@ -292,11 +289,11 @@
                             
                             <?php if ($current_page < $total_pages): ?>
                                 <li class="page-item">
-									<a class="page-link" href="<?php echo base_url('products/individual-products?' . http_build_query(array_merge((isset($filters) ? $filters : array()), array('page' => $current_page + 1)))); ?>">Next</a>
+									<a class="page-link" href="<?php echo base_url('products/individual-products?' . http_build_query(array_merge((isset($filters) ? $filters : array()), array('page' => $current_page + 1)))); ?>" aria-label="Next">&rsaquo;</a>
                                 </li>
                             <?php else: ?>
                                 <li class="page-item disabled">
-                                    <span class="page-link">Next</span>
+                                    <span class="page-link">&rsaquo;</span>
                                 </li>
                             <?php endif; ?>
                         </ul>

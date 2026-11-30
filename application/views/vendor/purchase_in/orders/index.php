@@ -6,20 +6,21 @@
 		return 'bg-secondary-subtle text-secondary';
 	};
 ?>
-<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-	<div class="d-flex align-items-center gap-2">
-		<a href="<?php echo base_url('dashboard'); ?>" class="page-back-btn" title="Back" aria-label="Back">
-			<i class="isax isax-arrow-left-2"></i>
-		</a>
-		<div>
-			<h6 class="mb-0">Purchase Orders</h6>
-			<small class="text-muted">Create and track purchase orders</small>
-		</div>
-	</div>
-	<a href="<?php echo base_url('purchase-in/orders/add'); ?>" class="btn btn-primary btn-sm">
-		<i class="isax isax-add me-1"></i>New Purchase Order
-	</a>
-</div>
+<?php
+ob_start();
+?>
+<a href="<?php echo base_url('purchase-in/orders/add'); ?>" class="btn btn-primary btn-sm">
+	<i class="isax isax-add me-1"></i>New Purchase Order
+</a>
+<?php
+$po_actions = ob_get_clean();
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'Purchase Orders',
+	'subtitle' => 'Home · Purchase In · Orders',
+	'back_url' => base_url('dashboard'),
+	'actions_html' => $po_actions
+));
+?>
 
 <?php if ($this->session->flashdata('success')): ?>
 	<div class="alert alert-success py-2"><?php echo htmlspecialchars((string)$this->session->flashdata('success')); ?></div>
@@ -28,10 +29,14 @@
 	<div class="alert alert-danger py-2"><?php echo htmlspecialchars((string)$this->session->flashdata('error')); ?></div>
 <?php endif; ?>
 
-<div class="card">
-	<div class="card-body">
+<div class="erp-table-card card">
+	<div class="erp-table-card-head">
+		<h6>Purchase Orders</h6>
+		<div class="erp-table-meta"><?php echo !empty($items) ? (int)count($items) . ' total' : '0 total'; ?></div>
+	</div>
+	<div class="card-body pt-0">
 		<div class="table-responsive">
-			<table class="table table-hover align-middle mb-0">
+			<table class="table table-hover align-middle mb-0 erp-table">
 				<thead>
 					<tr>
 						<th>SR</th>

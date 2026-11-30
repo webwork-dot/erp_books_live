@@ -1,15 +1,18 @@
-<!-- Start Breadcrumb -->
-<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
-	<div>
-		<h6>Manage Uniforms</h6>
-	</div>
-	<div>
-		<a href="<?php echo base_url('products/uniforms/add'); ?>" class="btn btn-primary">
-			<i class="isax isax-add"></i> Add New Uniform
-		</a>
-	</div>
-</div>
-<!-- End Breadcrumb -->
+<?php
+ob_start();
+?>
+<a href="<?php echo base_url('products/uniforms/add'); ?>" class="btn btn-primary">
+	<i class="isax isax-add"></i> Add New Uniform
+</a>
+<?php
+$uniforms_actions = ob_get_clean();
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'Manage Uniforms',
+	'subtitle' => 'Home · Products · Uniforms',
+	'back_url' => base_url('dashboard'),
+	'actions_html' => $uniforms_actions
+));
+?>
 
 <!-- Filters -->
 <div class="card mb-3">

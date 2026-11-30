@@ -52,6 +52,18 @@ class Pos_books extends Vendor_base
 		$data['title'] = 'POS for Books - ' . $this->current_vendor['name'];
 		$data['locations'] = $this->Pos_books_model->get_locations();
 		$data['schools'] = $this->Pos_books_model->get_schools();
+		$data['default_product_image'] = $this->Pos_books_model->get_default_product_image_url();
+
+		$this->load->model('Purchase_in_model');
+		$filters = $this->Purchase_in_model->get_product_filter_options($this->ownerId());
+		$data['pf_publishers'] = isset($filters['publishers']) ? $filters['publishers'] : array();
+		$data['pf_boards'] = isset($filters['boards']) ? $filters['boards'] : array();
+		$data['pf_grades'] = isset($filters['grades']) ? $filters['grades'] : array();
+		$data['pf_ages'] = isset($filters['ages']) ? $filters['ages'] : array();
+		$data['pf_st_cats'] = isset($filters['stationery_categories']) ? $filters['stationery_categories'] : array();
+		$data['pf_st_brands'] = isset($filters['stationery_brands']) ? $filters['stationery_brands'] : array();
+		$data['pf_st_colours'] = isset($filters['stationery_colours']) ? $filters['stationery_colours'] : array();
+
 		$data['breadcrumb'] = array(
 			array('label' => 'POS for Books', 'url' => '#'),
 			array('label' => 'Counter', 'active' => TRUE)
@@ -93,9 +105,25 @@ class Pos_books extends Vendor_base
 		$q = trim((string)$this->input->get('q'));
 		$type = trim((string)$this->input->get('type'));
 		$location_id = (int)$this->input->get('location_id');
-		$limit = $q === '' ? 60 : 40;
-		$results = $this->Pos_books_model->search_products($q, $location_id, $limit, $type);
-		$this->json_out(array('status' => 'success', 'items' => $results));
+		$limit = $q === '' ? 2000 : 500;
+		$filters = array(
+			'publisher_id' => (int)$this->input->get('publisher_id'),
+			'board_id' => (int)$this->input->get('board_id'),
+			'grade_age_type' => trim((string)$this->input->get('grade_age_type')),
+			'grade_id' => (int)$this->input->get('grade_id'),
+			'age_id' => (int)$this->input->get('age_id'),
+			'category_id' => (int)$this->input->get('category_id'),
+			'brand_id' => (int)$this->input->get('brand_id'),
+			'colour_id' => (int)$this->input->get('colour_id'),
+			'notebook_brand_id' => (int)$this->input->get('notebook_brand_id'),
+			'in_stock_only' => (int)$this->input->get('in_stock_only') === 1
+		);
+		$results = $this->Pos_books_model->search_products($q, $location_id, $limit, $type, $filters);
+		$this->json_out(array(
+			'status' => 'success',
+			'items' => $results,
+			'count' => count($results)
+		));
 	}
 
 	public function locations()

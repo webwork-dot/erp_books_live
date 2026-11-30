@@ -1,226 +1,127 @@
-<!-- Start Breadcrumb -->
-<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
-	<div>
-		<h6>Manage Booksets</h6>
-	</div>
-	<?php if (isset($active_tab) && $active_tab == 'with_product'): ?>
-		<div>
-			<a href="<?php echo base_url('products/bookset/package/add_with_products'); ?>" class="btn btn-primary">
-				<i class="isax isax-add"></i> Add Bookset with Products
-			</a>
-		</div>
-	<?php elseif (isset($active_tab) && $active_tab == 'without_product'): ?>
-		<div>
-			<a href="<?php echo base_url('products/bookset/package/add_without_products'); ?>" class="btn btn-primary">
-				<i class="isax isax-add"></i> Add Bookset without Products
-			</a>
-		</div>
-	<?php endif; ?>
-</div>
-<!-- End Breadcrumb -->
+<?php
+ob_start();
+if (isset($active_tab) && $active_tab == 'with_product'): ?>
+	<a href="<?php echo base_url('products/bookset/package/add_with_products'); ?>" class="btn btn-primary btn-sm">
+		<i class="isax isax-add me-1"></i> Add Bookset with Products
+	</a>
+<?php elseif (isset($active_tab) && $active_tab == 'without_product'): ?>
+	<a href="<?php echo base_url('products/bookset/package/add_without_products'); ?>" class="btn btn-primary btn-sm">
+		<i class="isax isax-add me-1"></i> Add Bookset without Products
+	</a>
+<?php
+endif;
+$bookset_actions = ob_get_clean();
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'Manage Booksets',
+	'subtitle' => 'Home · Products · Booksets',
+	'back_url' => base_url('dashboard'),
+	'actions_html' => $bookset_actions
+));
+?>
 
-<!-- Tabs -->
-<style>
-	.bookset-tabs-wrapper {
-		background: #ffffff;
-		border-bottom: 1px solid #dee2e6;
-		margin-bottom: 1.5rem;
-		padding: 0;
-	}
-	.bookset-tabs {
-		border-bottom: 1px solid #dee2e6;
-		margin-bottom: 0;
-		padding-left: 0;
-		padding-right: 0;
-	}
-	.bookset-tabs .nav-link {
-		color: #6c757d;
-		font-weight: 500;
-		font-size: 0.875rem;
-		padding: 0.75rem 1.25rem;
-		border: 1px solid transparent;
-		border-top-left-radius: 0.375rem;
-		border-top-right-radius: 0.375rem;
-		border-bottom: none;
-		margin-bottom: -1px;
-		transition: all 0.2s ease;
-		background: transparent;
-		position: relative;
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		white-space: nowrap;
-	}
-	.bookset-tabs .nav-link:hover {
-		color: #495057;
-		background: #f8f9fa;
-		border-color: #dee2e6 #dee2e6 transparent;
-	}
-	.bookset-tabs .nav-link.active {
-		color:rgb(255, 255, 255);
-		background: var(--vendor-primary) !important;
-		border-color: #dee2e6 #dee2e6 #ffffff;
-		font-weight: 600;
-		z-index: 1;
-	}
-	.bookset-tabs .nav-link.active::after {
-		content: '';
-		position: absolute;
-		bottom: -1px;
-		left: 0;
-		right: 0;
-		height: 1px;
-		background: #ffffff;
-	}
-	.bookset-tabs .nav-link i {
-		font-size: 1em;
-	}
-	.bookset-tabs .nav-link.active i {
-		color: #ffffff;
-	}
-	.bookset-tabs .nav-item {
-		margin-bottom: 0;
-	}
-</style>
-<div class="bookset-tabs-wrapper">
-	<ul class="nav nav-tabs bookset-tabs" role="tablist">
-		<li class="nav-item" role="presentation">
-			<a class="nav-link <?php echo (isset($active_tab) && $active_tab == 'with_product') ? 'active' : ''; ?>" href="<?php echo base_url('products/bookset?tab=with_product'); ?>">
-				<i class="isax isax-box-1"></i>
-				<span>Bookset with Product</span>
-			</a>
-		</li>
-		<li class="nav-item" role="presentation">
-			<a class="nav-link <?php echo (isset($active_tab) && $active_tab == 'without_product') ? 'active' : ''; ?>" href="<?php echo base_url('products/bookset?tab=without_product'); ?>">
-				<i class="isax isax-box"></i>
-				<span>Bookset without Product</span>
-			</a>
-		</li>
-	</ul>
+<div class="erp-tabs" role="tablist">
+	<a class="erp-tab <?php echo (isset($active_tab) && $active_tab == 'with_product') ? 'active' : ''; ?>" href="<?php echo base_url('products/bookset?tab=with_product'); ?>">
+		<i class="isax isax-box-1"></i> Bookset with Product
+	</a>
+	<a class="erp-tab <?php echo (isset($active_tab) && $active_tab == 'without_product') ? 'active' : ''; ?>" href="<?php echo base_url('products/bookset?tab=without_product'); ?>">
+		<i class="isax isax-box"></i> Bookset without Product
+	</a>
 </div>
 
-<!-- Filters -->
-<div class="card mb-3">
-	<div class="card-body">
-		<form method="get" action="<?php echo base_url('products/bookset'); ?>">
-			<input type="hidden" name="tab" value="<?php echo isset($active_tab) ? htmlspecialchars($active_tab) : 'with_product'; ?>">
-			<!-- Search on Top -->
-			<div class="row gx-3 mb-3">
-				<div class="col-lg-8 col-md-8">
-					<div class="mb-3">
-						<label class="form-label">Search</label>
-						<input type="text" name="search" class="form-control" value="<?php echo isset($filters['search']) ? htmlspecialchars($filters['search']) : ''; ?>" placeholder="Product Name, ISBN, SKU...">
-					</div>
-				</div>
-				<div class="col-lg-2 col-md-4">
-					<div class="mb-3">
-						<label class="form-label">Status</label>
-						<select name="status" class="select">
-							<option value="">All Status</option>
-							<option value="active" <?php echo (isset($filters['status']) && $filters['status'] == 'active') ? 'selected' : ''; ?>>Active</option>
-							<option value="inactive" <?php echo (isset($filters['status']) && $filters['status'] == 'inactive') ? 'selected' : ''; ?>>Inactive</option>
-						</select>
-					</div>
-				</div>
-				<div class="col-lg-2 col-md-4">
-					<div class="mb-3">
-						<label class="form-label">&nbsp;</label>
-						<div class="d-flex gap-2">
-							<button type="submit" class="btn btn-primary flex-fill">Filter</button>
-							<a href="<?php echo base_url('products/bookset?tab=' . (isset($active_tab) ? $active_tab : 'with_product')); ?>" class="btn btn-outline-secondary">Clear</a>
-						</div>
-					</div>
-				</div>
+<?php
+$bookset_extra = 0;
+if (!empty($filters['type'])) $bookset_extra++;
+if (!empty($filters['school_id'])) $bookset_extra++;
+if (!empty($filters['board_id'])) $bookset_extra++;
+if (!empty($filters['grade_id'])) $bookset_extra++;
+$bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $active_tab : 'with_product'));
+?>
+<form method="get" action="<?php echo base_url('products/bookset'); ?>" class="erp-filter-bar <?php echo $bookset_extra > 0 ? 'is-expanded' : ''; ?>">
+	<input type="hidden" name="tab" value="<?php echo isset($active_tab) ? htmlspecialchars($active_tab) : 'with_product'; ?>">
+	<div class="erp-filter-row">
+		<div class="erp-filter-field is-search">
+			<label class="erp-filter-label">Search</label>
+			<div class="erp-filter-search">
+				<i class="isax isax-search-normal-1"></i>
+				<input type="text" name="search" class="form-control" value="<?php echo isset($filters['search']) ? htmlspecialchars($filters['search']) : ''; ?>" placeholder="Product Name, ISBN, SKU...">
 			</div>
-			
-			<!-- Accordion for Additional Filters -->
-			<div class="accordion" id="filterAccordion">
-				<div class="accordion-item">
-					<h2 class="accordion-header" id="headingFilters">
-						<button class="accordion-button <?php echo (isset($filters['type']) || isset($filters['school_id']) || isset($filters['board_id']) || isset($filters['grade_id'])) ? '' : 'collapsed'; ?>" type="button" data-bs-toggle="collapse" data-bs-target="#collapseFilters" aria-expanded="<?php echo (isset($filters['type']) || isset($filters['school_id']) || isset($filters['board_id']) || isset($filters['grade_id'])) ? 'true' : 'false'; ?>" aria-controls="collapseFilters">
-							<i class="isax isax-filter me-2"></i> Additional Filters
-						</button>
-					</h2>
-					<div id="collapseFilters" class="accordion-collapse collapse <?php echo (isset($filters['type']) || isset($filters['school_id']) || isset($filters['board_id']) || isset($filters['grade_id'])) ? 'show' : ''; ?>" aria-labelledby="headingFilters" data-bs-parent="#filterAccordion">
-						<div class="accordion-body">
-							<div class="row gx-3">
-								<div class="col-lg-3 col-md-6">
-									<div class="mb-3">
-										<label class="form-label">Type</label>
-										<select name="type" class="select">
-											<option value="">All Types</option>
-											<?php if (!empty($types)): ?>
-												<?php foreach ($types as $type): ?>
-													<option value="<?php echo $type['id']; ?>" <?php echo (isset($filters['type']) && $filters['type'] == $type['id']) ? 'selected' : ''; ?>>
-														<?php echo htmlspecialchars($type['name']); ?>
-													</option>
-												<?php endforeach; ?>
-											<?php endif; ?>
-										</select>
-									</div>
-								</div>
-								<div class="col-lg-3 col-md-6">
-									<div class="mb-3">
-										<label class="form-label">School</label>
-										<select name="school_id" class="select">
-											<option value="">All Schools</option>
-											<?php if (!empty($schools)): ?>
-												<?php foreach ($schools as $school): ?>
-													<option value="<?php echo $school['id']; ?>" <?php echo (isset($filters['school_id']) && $filters['school_id'] == $school['id']) ? 'selected' : ''; ?>>
-														<?php echo htmlspecialchars($school['school_name']); ?>
-													</option>
-												<?php endforeach; ?>
-											<?php endif; ?>
-										</select>
-									</div>
-								</div>
-								<div class="col-lg-3 col-md-6">
-									<div class="mb-3">
-										<label class="form-label">Board</label>
-										<select name="board_id" class="select">
-											<option value="">All Boards</option>
-											<?php if (!empty($boards)): ?>
-												<?php foreach ($boards as $board): ?>
-													<option value="<?php echo $board['id']; ?>" <?php echo (isset($filters['board_id']) && $filters['board_id'] == $board['id']) ? 'selected' : ''; ?>>
-														<?php echo htmlspecialchars($board['board_name']); ?>
-													</option>
-												<?php endforeach; ?>
-											<?php endif; ?>
-										</select>
-									</div>
-								</div>
-								<div class="col-lg-3 col-md-6">
-									<div class="mb-3">
-										<label class="form-label">Grade</label>
-										<select name="grade_id" class="select">
-											<option value="">All Grades</option>
-											<?php if (!empty($grades)): ?>
-												<?php foreach ($grades as $grade): ?>
-													<option value="<?php echo $grade['id']; ?>" <?php echo (isset($filters['grade_id']) && $filters['grade_id'] == $grade['id']) ? 'selected' : ''; ?>>
-														<?php echo htmlspecialchars($grade['name']); ?>
-													</option>
-												<?php endforeach; ?>
-											<?php endif; ?>
-										</select>
-									</div>
-								</div>
-							</div>
-						</div>
-					</div>
-				</div>
-			</div>
-		</form>
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Status</label>
+			<select name="status" class="form-select select">
+				<option value="">All Status</option>
+				<option value="active" <?php echo (isset($filters['status']) && $filters['status'] == 'active') ? 'selected' : ''; ?>>Active</option>
+				<option value="inactive" <?php echo (isset($filters['status']) && $filters['status'] == 'inactive') ? 'selected' : ''; ?>>Inactive</option>
+			</select>
+		</div>
+		<div class="erp-filter-actions">
+			<button type="button" class="erp-filter-more">
+				<i class="isax isax-filter"></i>
+				<span class="erp-filter-more-label"><?php echo $bookset_extra > 0 ? 'Fewer filters' : 'More filters'; ?></span>
+				<span class="erp-filter-badge <?php echo $bookset_extra ? '' : 'is-zero'; ?>"><?php echo $bookset_extra ?: ''; ?></span>
+				<i class="isax isax-arrow-down-1 erp-filter-chevron"></i>
+			</button>
+			<button type="submit" class="btn btn-primary btn-sm">Filter</button>
+			<a href="<?php echo htmlspecialchars($bookset_reset); ?>" class="erp-filter-reset">
+				<i class="isax isax-refresh"></i> Reset
+			</a>
+		</div>
 	</div>
-</div>
+	<div class="erp-filter-extra">
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Type</label>
+			<select name="type" class="form-select select">
+				<option value="">All Types</option>
+				<?php if (!empty($types)): foreach ($types as $type): ?>
+					<option value="<?php echo $type['id']; ?>" <?php echo (isset($filters['type']) && $filters['type'] == $type['id']) ? 'selected' : ''; ?>>
+						<?php echo htmlspecialchars($type['name']); ?>
+					</option>
+				<?php endforeach; endif; ?>
+			</select>
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">School</label>
+			<select name="school_id" class="form-select select">
+				<option value="">All Schools</option>
+				<?php if (!empty($schools)): foreach ($schools as $school): ?>
+					<option value="<?php echo $school['id']; ?>" <?php echo (isset($filters['school_id']) && $filters['school_id'] == $school['id']) ? 'selected' : ''; ?>>
+						<?php echo htmlspecialchars($school['school_name']); ?>
+					</option>
+				<?php endforeach; endif; ?>
+			</select>
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Board</label>
+			<select name="board_id" class="form-select select">
+				<option value="">All Boards</option>
+				<?php if (!empty($boards)): foreach ($boards as $board): ?>
+					<option value="<?php echo $board['id']; ?>" <?php echo (isset($filters['board_id']) && $filters['board_id'] == $board['id']) ? 'selected' : ''; ?>>
+						<?php echo htmlspecialchars($board['board_name']); ?>
+					</option>
+				<?php endforeach; endif; ?>
+			</select>
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Grade</label>
+			<select name="grade_id" class="form-select select">
+				<option value="">All Grades</option>
+				<?php if (!empty($grades)): foreach ($grades as $grade): ?>
+					<option value="<?php echo $grade['id']; ?>" <?php echo (isset($filters['grade_id']) && $filters['grade_id'] == $grade['id']) ? 'selected' : ''; ?>>
+						<?php echo htmlspecialchars($grade['name']); ?>
+					</option>
+				<?php endforeach; endif; ?>
+			</select>
+		</div>
+	</div>
+</form>
 
 <!-- Bookset List -->
-<div class="card">
-	<div class="card-body">
-		<?php if (!empty($bookset_list)): ?>
-			<div class="mb-3">
-				<p class="text-muted mb-0">Total Booksets: <strong><?php echo $total_booksets; ?></strong></p>
-			</div>
-		<?php endif; ?>
+<div class="erp-table-card card">
+	<div class="erp-table-card-head">
+		<h6>Booksets</h6>
+		<div class="erp-table-meta"><?php echo (int)$total_booksets; ?> total</div>
+	</div>
+	<div class="card-body pt-0">
 		<?php if (!empty($bookset_list)): ?>
 			<?php foreach ($bookset_list as $bookset): ?>
 				<?php 
@@ -429,17 +330,17 @@
 	</div>
 		
 		<?php if (!empty($bookset_list)): ?>
-			<div class="mt-3 d-flex justify-content-between align-items-center">
+			<div class="erp-pager">
 				<?php if ($total_pages > 1): ?>
 					<nav aria-label="Page navigation">
-						<ul class="pagination pagination-sm mb-0">
+						<ul class="pagination mb-0">
 							<?php if ($current_page > 1): ?>
 								<li class="page-item">
-									<a class="page-link" href="<?php echo base_url('products/bookset?' . http_build_query(array_merge($filters, array('page' => $current_page - 1, 'tab' => isset($active_tab) ? $active_tab : 'with_product')))); ?>">Previous</a>
+									<a class="page-link" href="<?php echo base_url('products/bookset?' . http_build_query(array_merge($filters, array('page' => $current_page - 1, 'tab' => isset($active_tab) ? $active_tab : 'with_product')))); ?>" aria-label="Previous">&lsaquo;</a>
 								</li>
 							<?php else: ?>
 								<li class="page-item disabled">
-									<span class="page-link">Previous</span>
+									<span class="page-link">&lsaquo;</span>
 								</li>
 							<?php endif; ?>
 							
@@ -457,11 +358,11 @@
 							
 							<?php if ($current_page < $total_pages): ?>
 								<li class="page-item">
-									<a class="page-link" href="<?php echo base_url('products/bookset?' . http_build_query(array_merge($filters, array('page' => $current_page + 1, 'tab' => isset($active_tab) ? $active_tab : 'with_product')))); ?>">Next</a>
+									<a class="page-link" href="<?php echo base_url('products/bookset?' . http_build_query(array_merge($filters, array('page' => $current_page + 1, 'tab' => isset($active_tab) ? $active_tab : 'with_product')))); ?>" aria-label="Next">&rsaquo;</a>
 								</li>
 							<?php else: ?>
 								<li class="page-item disabled">
-									<span class="page-link">Next</span>
+									<span class="page-link">&rsaquo;</span>
 								</li>
 							<?php endif; ?>
 						</ul>

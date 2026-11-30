@@ -5,18 +5,21 @@
 	}
 .courier-name-link:hover { text-decoration: underline; color: var(--bs-primary) !important; }
 </style>
-<!-- Start Header -->
-<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
-	<div>
-		<h6>Manage Couriers</h6>
-	</div>
-	<div>
-		<a href="<?php echo base_url('couriers/add'); ?>" class="btn btn-primary">
-			<i class="isax isax-add me-1"></i>Add New Courier
-		</a>
-	</div>
-</div>
-<!-- End Header -->
+<?php
+ob_start();
+?>
+<a href="<?php echo base_url('couriers/add'); ?>" class="btn btn-primary">
+	<i class="isax isax-add me-1"></i>Add New Courier
+</a>
+<?php
+$couriers_actions = ob_get_clean();
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'Manage Couriers',
+	'subtitle' => 'Home · Couriers',
+	'back_url' => base_url('dashboard'),
+	'actions_html' => $couriers_actions
+));
+?>
 
 <!-- Couriers List -->
 <div class="card">

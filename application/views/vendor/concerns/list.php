@@ -1,11 +1,10 @@
-<!-- Start Header -->
-<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
-	<div>
-		<h6>User Concerns</h6>
-		<p class="text-muted mb-0 small">Customer concerns from frontend – handle with customer information</p>
-	</div>
-</div>
-<!-- End Header -->
+<?php
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'User Concerns',
+	'subtitle' => 'Home · Concerns',
+	'back_url' => base_url('dashboard')
+));
+?>
 
 <!-- Filters -->
 <div class="card mb-3">
