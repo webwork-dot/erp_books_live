@@ -1490,8 +1490,73 @@ class Tenant_model extends CI_Model
 			}
 		}
 
+		// Extra columns used by PO invoice / site settings (safe if already present).
+		$this->ensurePurchaseInExtraColumns($connection);
+
 		log_message('info', 'Ensured Purchase In tables in vendor database.');
 		return TRUE;
+	}
+
+	/**
+	 * Bank fields, invoice PDF path, PO terms/declaration/signature on site settings,
+	 * and purchase settings table — created when Purchase In feature is assigned.
+	 */
+	protected function ensurePurchaseInExtraColumns($connection)
+	{
+		if (!$connection || !is_object($connection)) {
+			return;
+		}
+
+		$settings_sql = "CREATE TABLE IF NOT EXISTS `erp_purchase_settings` (
+			`id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+			`vendor_id` INT UNSIGNED NOT NULL,
+			`stock_deduct_mode` VARCHAR(20) NOT NULL DEFAULT 'automatic',
+			`auto_deduct_strategy` VARCHAR(40) NOT NULL DEFAULT 'highest_stock',
+			`created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+			`updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+			PRIMARY KEY (`id`),
+			UNIQUE KEY `uniq_vendor_settings` (`vendor_id`)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+		if (!$connection->query($settings_sql)) {
+			log_message('error', 'Failed erp_purchase_settings SQL: ' . $connection->error);
+		}
+
+		$alters = array();
+
+		if ($connection->table_exists('erp_purchase_vendors')) {
+			$alters['erp_purchase_vendors'] = array(
+				'bank_name' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_name` VARCHAR(150) DEFAULT NULL AFTER `state_code`",
+				'bank_ifsc' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_ifsc` VARCHAR(30) DEFAULT NULL AFTER `bank_name`",
+				'bank_account_no' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_account_no` VARCHAR(50) DEFAULT NULL AFTER `bank_ifsc`",
+				'bank_branch' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_branch` VARCHAR(150) DEFAULT NULL AFTER `bank_account_no`"
+			);
+		}
+
+		if ($connection->table_exists('erp_purchase_orders')) {
+			$alters['erp_purchase_orders'] = array(
+				'invoice_pdf_path' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL AFTER `status`"
+			);
+		}
+
+		if ($connection->table_exists('vendor_site_settings')) {
+			$alters['vendor_site_settings'] = array(
+				'po_terms' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_terms` TEXT DEFAULT NULL",
+				'po_declaration' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_declaration` TEXT DEFAULT NULL",
+				'po_signature_path' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_signature_path` VARCHAR(500) DEFAULT NULL"
+			);
+		}
+
+		foreach ($alters as $table => $cols) {
+			foreach ($cols as $col => $sql) {
+				try {
+					if (!$connection->field_exists($col, $table)) {
+						$connection->query($sql);
+					}
+				} catch (Exception $e) {
+					log_message('error', 'ensurePurchaseInExtraColumns ' . $table . '.' . $col . ': ' . $e->getMessage());
+				}
+			}
+		}
 	}
 }
 

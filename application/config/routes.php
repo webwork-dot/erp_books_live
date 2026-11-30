@@ -415,6 +415,7 @@ $route['purchase-in/get-cities'] = 'Vendor/purchase_in/get_cities';
 $route['purchase-in/orders'] = 'Vendor/purchase_in/purchase_orders';
 $route['purchase-in/orders/add'] = 'Vendor/purchase_in/purchase_orders_add';
 $route['purchase-in/orders/view/(:num)'] = 'Vendor/purchase_in/purchase_orders_view/$1';
+$route['purchase-in/orders/pdf/(:num)'] = 'Vendor/purchase_in/purchase_orders_pdf/$1';
 $route['purchase-in/orders/save'] = 'Vendor/purchase_in/purchase_orders_save';
 $route['purchase-in/party-details'] = 'Vendor/purchase_in/party_details';
 $route['purchase-in/warehouses-by-company'] = 'Vendor/purchase_in/warehouses_by_company';

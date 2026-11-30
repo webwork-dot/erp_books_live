@@ -297,6 +297,10 @@
 					</div>
 				</div>
 			</div>
+			<div class="mt-2">
+				<label class="form-label small fw-semibold mb-1">Narration (PO)</label>
+				<textarea id="po_notes" class="form-control form-control-sm" rows="2" placeholder="Narration for PO invoice"></textarea>
+			</div>
 		</div>
 	</div>
 
@@ -1641,6 +1645,7 @@
 		fd.append('other_charges_desc', document.getElementById('other_charges_desc').value||'');
 		fd.append('other_charges_amount', document.getElementById('other_charges_amount').value||0);
 		fd.append('apply_round_off', document.getElementById('apply_round_off').checked ? 1 : 0);
+		fd.append('notes', (document.getElementById('po_notes') && document.getElementById('po_notes').value) ? document.getElementById('po_notes').value : '');
 		fd.append('items', JSON.stringify(lines));
 		btn.disabled = true;
 		fetch(urls.save, { method:'POST', body: fd, credentials:'same-origin' })

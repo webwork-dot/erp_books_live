@@ -154,12 +154,29 @@ $reset_url = base_url('purchase-in/orders');
 										<button type="button" class="btn btn-sm erp-kebab-btn" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="Actions">
 											<span class="erp-kebab-dots" aria-hidden="true"></span>
 										</button>
+										<?php
+											$invoice_rel = !empty($row['invoice_pdf_path']) ? ltrim((string)$row['invoice_pdf_path'], '/') : '';
+											$has_invoice = ($invoice_rel !== '' && is_file(FCPATH . $invoice_rel));
+										?>
 										<ul class="dropdown-menu dropdown-menu-end shadow-sm">
 											<li>
 												<a class="dropdown-item" href="<?php echo base_url('purchase-in/orders/view/' . (int)$row['id']); ?>">
 													<i class="isax isax-eye me-2"></i>View
 												</a>
 											</li>
+											<?php if ($has_invoice): ?>
+												<li>
+													<a class="dropdown-item" href="<?php echo base_url('purchase-in/orders/pdf/' . (int)$row['id']); ?>" target="_blank" rel="noopener">
+														<i class="isax isax-document-download me-2"></i>View Invoice
+													</a>
+												</li>
+											<?php else: ?>
+												<li>
+													<a class="dropdown-item" href="<?php echo base_url('purchase-in/orders/pdf/' . (int)$row['id']); ?>" target="_blank" rel="noopener">
+														<i class="isax isax-document-text me-2"></i>Generate Invoice
+													</a>
+												</li>
+											<?php endif; ?>
 											<?php if ($st !== 'received'): ?>
 												<li>
 													<button type="button" class="dropdown-item btn-receive" data-po-id="<?php echo (int)$row['id']; ?>">
