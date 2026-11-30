@@ -67,28 +67,20 @@
 					margin-left: auto;
 					flex: 0 0 auto;
 				}
-				/* Parent dropdown row (Orders / Schools) */
-				#sidebar-two .sidebar-menu > ul > li > ul > li.submenu > a {
-					border-radius: 9px !important;
-				}
-				#sidebar-two .sidebar-menu > ul > li > ul > li.submenu > a.subdrop,
-				#sidebar-two .sidebar-menu > ul > li > ul > li.submenu > a.active {
-					background: rgba(255, 255, 255, 0.12) !important;
+				/* Parent dropdown (Orders / Schools) */
+				#sidebar-two .sidebar-menu > ul > li > ul > li.submenu > a.subdrop {
+					background: rgba(255, 255, 255, 0.1) !important;
 					border-left: 0 !important;
 					box-shadow: none !important;
 				}
 
-				/* Nested dropdown list panel */
+				/* Nested links — flat indented list, no dashes/panels */
 				#sidebar-two .sidebar-menu > ul > li > ul > li.submenu > ul {
-					display: flex;
-					flex-direction: column;
-					gap: 2px;
-					margin: 0.28rem 0 0.45rem 0.55rem !important;
-					padding: 0.3rem 0.28rem 0.3rem 0.55rem !important;
-					border-left: 2px solid rgba(255, 255, 255, 0.16);
-					border-radius: 0 8px 8px 0;
-					background: rgba(0, 0, 0, 0.12);
-					list-style: none;
+					margin: 0.15rem 0 0.35rem !important;
+					padding: 0 !important;
+					border: 0 !important;
+					background: transparent !important;
+					list-style: none !important;
 				}
 				#sidebar-two .sidebar-menu > ul > li > ul > li.submenu > ul > li {
 					margin: 0 !important;
@@ -97,35 +89,36 @@
 				#sidebar-two .sidebar-menu > ul > li > ul > li.submenu > ul > li > a {
 					position: relative !important;
 					display: flex !important;
-					align-items: center;
-					min-height: 30px !important;
-					padding: 0.28rem 0.55rem 0.28rem 0.85rem !important;
-					margin: 0 !important;
-					border-radius: 7px !important;
+					align-items: center !important;
+					min-height: 32px !important;
+					padding: 0.3rem 0.65rem 0.3rem 2.35rem !important;
+					margin: 1px 0 !important;
+					border-radius: 8px !important;
+					border: 0 !important;
 					border-left: 0 !important;
-					font-size: 0.8rem !important;
-					font-weight: 550 !important;
-					line-height: 1.25;
-					color: rgba(255, 255, 255, 0.78) !important;
+					font-size: 0.82rem !important;
+					font-weight: 500 !important;
+					line-height: 1.25 !important;
+					color: rgba(255, 255, 255, 0.72) !important;
 					background: transparent !important;
 					box-shadow: none !important;
-					transition: background .14s ease, color .14s ease;
 				}
 				#sidebar-two .sidebar-menu > ul > li > ul > li.submenu > ul > li > a::before {
 					content: "" !important;
+					display: block !important;
 					position: absolute !important;
-					left: 0.28rem !important;
+					left: 1.15rem !important;
 					top: 50% !important;
 					transform: translateY(-50%);
-					width: 5px !important;
-					height: 5px !important;
+					width: 6px !important;
+					height: 6px !important;
 					border-radius: 50% !important;
-					background: rgba(255, 255, 255, 0.35) !important;
+					background: rgba(255, 255, 255, 0.38) !important;
 					opacity: 1 !important;
 				}
 				#sidebar-two .sidebar-menu > ul > li > ul > li.submenu > ul > li > a:hover {
-					background: rgba(255, 255, 255, 0.1) !important;
 					color: #ffffff !important;
+					background: rgba(255, 255, 255, 0.08) !important;
 				}
 				#sidebar-two .sidebar-menu > ul > li > ul > li.submenu > ul > li > a:hover::before {
 					background: #ffffff !important;
@@ -153,16 +146,16 @@
 				}
 				#sidebar-two .sidebar-menu > ul > li > ul > li.submenu > ul > li > a.active,
 				#sidebar-two .sidebar-menu > ul > li > ul > li.submenu > ul > li.active > a {
-					background: rgba(255, 255, 255, 0.2) !important;
+					background: rgba(255, 255, 255, 0.18) !important;
 					color: #ffffff !important;
-					border-left: 0 !important;
 					font-weight: 700 !important;
+					border-left: 3px solid #ffffff !important;
 					box-shadow: none !important;
 				}
 				#sidebar-two .sidebar-menu > ul > li > ul > li.submenu > ul > li > a.active::before,
 				#sidebar-two .sidebar-menu > ul > li > ul > li.submenu > ul > li.active > a::before {
 					background: #ffffff !important;
-					box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18);
+					box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.2);
 				}
 				#sidebar-two {
 					display: flex;
