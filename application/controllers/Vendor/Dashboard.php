@@ -68,20 +68,20 @@ class Dashboard extends Vendor_base
 		
 		// Get order counts using the same method as orders page (tbl_order_details)
 		$order_counts = $this->Order_model->get_order_status_counts($vendor_id);
+		$order_kpis = $this->Order_model->get_order_status_kpis($vendor_id);
+		$data['order_kpis'] = $order_kpis;
 		
 		// Individual Orders Statistics - using tbl_order_details structure
 		$data['individual_orders'] = array(
-			'new_order' => isset($order_counts['pending']) ? $order_counts['pending'] : 0,
-			'processing' => isset($order_counts['processing']) ? $order_counts['processing'] : 0,
-			'ready_for_ship' => isset($order_counts['ready_for_shipment']) ? $order_counts['ready_for_shipment'] : 0,
-			'out_for_delivery' => isset($order_counts['out_for_delivery']) ? $order_counts['out_for_delivery'] : 0,
-			'delivered' => 0 // Will be calculated separately
+			'new_order' => isset($order_kpis['pending']['count']) ? $order_kpis['pending']['count'] : (isset($order_counts['pending']) ? $order_counts['pending'] : 0),
+			'processing' => isset($order_kpis['processing']['count']) ? $order_kpis['processing']['count'] : (isset($order_counts['processing']) ? $order_counts['processing'] : 0),
+			'ready_for_ship' => isset($order_kpis['ready_for_shipment']['count']) ? $order_kpis['ready_for_shipment']['count'] : (isset($order_counts['ready_for_shipment']) ? $order_counts['ready_for_shipment'] : 0),
+			'out_for_delivery' => isset($order_kpis['out_for_delivery']['count']) ? $order_kpis['out_for_delivery']['count'] : (isset($order_counts['out_for_delivery']) ? $order_counts['out_for_delivery'] : 0),
+			'delivered' => isset($order_kpis['delivered']['count']) ? $order_kpis['delivered']['count'] : 0
 		);
 		
-		// Get delivered and return counts
-		$filter_delivered = array('order_status' => 'delivered');
+		// Get return counts (delivered now comes from KPIs)
 		$filter_return = array('order_status' => 'return');
-		$data['individual_orders']['delivered'] = $this->Order_model->get_paginated_orders_count($vendor_id, $filter_delivered);
 		$data['individual_orders']['return'] = $this->Order_model->get_paginated_orders_count($vendor_id, $filter_return);
 
 		// Undelivered delivery destination counts (website + POS)

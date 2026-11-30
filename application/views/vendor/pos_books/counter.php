@@ -24,9 +24,9 @@
 						<?php else: ?>
 							<?php foreach ($locations as $i => $loc): ?>
 								<option value="<?php echo (int)$loc['id']; ?>"<?php echo $i === 0 ? ' selected' : ''; ?>>
-									<?php echo htmlspecialchars((string)$loc['name']); ?>
-								</option>
-							<?php endforeach; ?>
+								<?php echo htmlspecialchars((string)$loc['name']); ?>
+							</option>
+						<?php endforeach; ?>
 						<?php endif; ?>
 					</select>
 				</span>
@@ -294,11 +294,11 @@
 		<aside class="posb-cart card">
 			<div class="posb-cart-head" id="posCartHead">
 				<div class="posb-cart-head-browse" id="posCartHeadBrowse">
-					<div>
-						<h6 class="mb-0">Current Sale</h6>
-						<small class="text-muted" id="posCartCount">0 items</small>
-					</div>
-					<button type="button" class="btn btn-link btn-sm text-danger p-0" id="posClearCart" title="Clear cart">Clear</button>
+				<div>
+					<h6 class="mb-0">Current Sale</h6>
+					<small class="text-muted" id="posCartCount">0 items</small>
+				</div>
+				<button type="button" class="btn btn-link btn-sm text-danger p-0" id="posClearCart" title="Clear cart">Clear</button>
 				</div>
 				<div class="posb-checkout-chosen" id="posCartHeadCheckout" hidden>
 					<button type="button" class="posb-checkout-back" id="posCheckoutHeadBack" data-checkout-back="1" title="Back">
@@ -454,16 +454,16 @@
 
 						<div id="posPayMarkPanel" class="is-hidden">
 							<div class="posb-pay-label">Tender <span class="posb-req">*</span></div>
-							<div class="posb-pay" id="posPayChips">
+				<div class="posb-pay" id="posPayChips">
 								<button type="button" class="posb-pay-btn posb-pay-cash active" data-pay="cash"><i class="isax isax-money"></i><span>Cash</span></button>
 								<button type="button" class="posb-pay-btn posb-pay-upi" data-pay="upi"><i class="isax isax-scan-barcode"></i><span>UPI Scanner</span></button>
 								<button type="button" class="posb-pay-btn posb-pay-card" data-pay="card"><i class="isax isax-card"></i><span>Card Machine</span></button>
-							</div>
-							<select id="posPayment" class="d-none" aria-hidden="true">
+				</div>
+				<select id="posPayment" class="d-none" aria-hidden="true">
 								<option value="cash" selected>Cash</option>
 								<option value="upi">UPI Scanner</option>
 								<option value="card">Card Machine</option>
-							</select>
+				</select>
 							<div class="posb-pay-label">Payment information</div>
 							<div class="posb-pay-info">
 								<div class="posb-field posb-pay-info-full">
@@ -473,7 +473,7 @@
 							</div>
 						</div>
 
-						<div class="posb-discount">
+				<div class="posb-discount">
 							<input type="hidden" id="posDiscountType" value="amount">
 							<table class="posb-discount-table" aria-label="Order discount">
 								<thead>
@@ -498,7 +498,7 @@
 						</div>
 					</div>
 					</div>
-					</div>
+				</div>
 
 					<button type="button" class="btn btn-primary posb-checkout-btn" data-checkout-next="3" id="posCheckoutContinue2">
 						<span class="posb-checkout-label" id="posStep2NextLabel">Continue<i class="isax isax-arrow-right-3"></i></span>
@@ -580,18 +580,18 @@
 				<div class="posb-checkout-pane" id="posCheckoutStep3Summary" data-checkout-pane="summary" hidden>
 					<div class="posb-pay-label">Ready to place</div>
 					<p class="posb-summary-side-hint">Review the order summary on the left, then confirm below.</p>
-					<div class="posb-totals">
-						<div class="posb-total-row"><span>Subtotal</span><strong id="posSubtotal">₹0.00</strong></div>
+				<div class="posb-totals">
+					<div class="posb-total-row"><span>Subtotal</span><strong id="posSubtotal">₹0.00</strong></div>
 						<div class="posb-total-row muted" id="posTaxableRow" style="display:none"><span>Taxable</span><strong id="posTaxableVal">₹0.00</strong></div>
 						<div class="posb-total-row muted" id="posGstRow" style="display:none"><span>GST</span><strong id="posGstVal">₹0.00</strong></div>
 						<div class="posb-total-row muted" id="posDiscountRow"><span id="posDiscountRowLabel">Discount</span><strong id="posDiscountVal">−₹0.00</strong></div>
 						<div class="posb-total-row muted" id="posShipChargeRow" style="display:none"><span>Shipping</span><strong id="posShipChargeVal">₹0.00</strong></div>
-						<div class="posb-total-row payable"><span>Payable</span><strong id="posPayable">₹0.00</strong></div>
-					</div>
-					<button type="button" id="posCheckoutBtn" class="btn btn-primary posb-checkout-btn">
+					<div class="posb-total-row payable"><span>Payable</span><strong id="posPayable">₹0.00</strong></div>
+				</div>
+				<button type="button" id="posCheckoutBtn" class="btn btn-primary posb-checkout-btn">
 						<span class="posb-checkout-label" id="posCheckoutLabel"><i class="isax isax-tick-circle me-1"></i>Complete Sale</span>
-						<span class="posb-checkout-amt" id="posCheckoutAmt">₹0.00</span>
-					</button>
+					<span class="posb-checkout-amt" id="posCheckoutAmt">₹0.00</span>
+				</button>
 				</div>
 
 				<div id="posMsg" class="posb-msg"></div>
@@ -3215,23 +3215,23 @@
 	}
 
 	function renderProductCartLine(line, idx) {
-		var lineTotal = line.unit_price * line.qty - (line.discount || 0);
-		var thumb = line.image_url || urls.placeholder;
+				var lineTotal = line.unit_price * line.qty - (line.discount || 0);
+				var thumb = line.image_url || urls.placeholder;
 		var stockHtml = productStockBadge(line.qty_available);
 		return '<div class="posb-cart-line">' +
-			'<div class="posb-cart-main">' +
-				'<div class="posb-cart-thumb"><img src="' + escapeHtml(thumb) + '" alt="" onerror="this.onerror=null;this.src=\'' + urls.placeholder + '\';"></div>' +
-				'<div><div class="posb-cart-name">' + escapeHtml(line.name) + '</div>' +
+					'<div class="posb-cart-main">' +
+						'<div class="posb-cart-thumb"><img src="' + escapeHtml(thumb) + '" alt="" onerror="this.onerror=null;this.src=\'' + urls.placeholder + '\';"></div>' +
+						'<div><div class="posb-cart-name">' + escapeHtml(line.name) + '</div>' +
 				'<div class="posb-cart-meta">' + escapeHtml(line.meta || line.line_type) + ' · ' + money(line.unit_price) +
 					' <span class="posb-cart-stock">' + stockHtml + '</span>' +
 					'<span class="posb-cart-qty-pill">×' + line.qty + '</span>' +
 				'</div></div>' +
-			'</div>' +
-			'<div class="posb-cart-amt">' + money(lineTotal) + '</div>' +
-			'<div class="posb-cart-line-bot">' +
+					'</div>' +
+					'<div class="posb-cart-amt">' + money(lineTotal) + '</div>' +
+					'<div class="posb-cart-line-bot">' +
 				renderCartLineQty(idx, line.qty) +
-				'<button type="button" class="posb-cart-remove" data-remove="' + idx + '">Remove</button>' +
-			'</div></div>';
+						'<button type="button" class="posb-cart-remove" data-remove="' + idx + '">Remove</button>' +
+					'</div></div>';
 	}
 
 	function renderBooksetComponentList(line) {
@@ -4256,8 +4256,8 @@
 			'</div>';
 		}
 
-		box.innerHTML = html;
-	}
+			box.innerHTML = html;
+		}
 
 	function fillStatesSelect() {
 		var sel = document.getElementById('posShipState');
@@ -5180,14 +5180,14 @@
 		var price = pkgDisplayPrice(pkg);
 		return '<label class="' + cls + '" data-pkg-row="' + pkg.id + '">' +
 			'<div class="posb-pkg-top">' +
-				'<div class="posb-pkg-main">' +
-					'<input type="checkbox" class="posb-pkg-check" data-pkg-id="' + pkg.id + '" data-pkg-type="' + escapeHtml(pkg.is_it || '') + '"' +
-						(checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '>' +
-					'<div class="min-w-0">' +
-						'<div class="posb-pkg-name">' + escapeHtml(pkg.package_name) + '</div>' +
-						'<div class="posb-pkg-meta">' + meta + '</div>' +
-					'</div>' +
+			'<div class="posb-pkg-main">' +
+				'<input type="checkbox" class="posb-pkg-check" data-pkg-id="' + pkg.id + '" data-pkg-type="' + escapeHtml(pkg.is_it || '') + '"' +
+					(checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '>' +
+				'<div class="min-w-0">' +
+					'<div class="posb-pkg-name">' + escapeHtml(pkg.package_name) + '</div>' +
+					'<div class="posb-pkg-meta">' + meta + '</div>' +
 				'</div>' +
+			'</div>' +
 				'<div class="posb-pkg-price">' +
 					makeableBadge(makeable, { allowEmpty: true }) +
 					'<span>' + money(price) + '</span>' +
@@ -6254,11 +6254,11 @@
 		var locEl = document.getElementById('posLocation');
 		if (!locEl) return;
 		locEl.addEventListener('change', function () {
-			doSearch(false);
+		doSearch(false);
 			if (document.getElementById('posTabBooksets') && !document.getElementById('posTabBooksets').classList.contains('d-none')) {
 				if (typeof loadBooksets === 'function') loadBooksets();
 			}
-		});
+	});
 	})();
 
 	document.getElementById('posSearchResults').addEventListener('click', function (e) {

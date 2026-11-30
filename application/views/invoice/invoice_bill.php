@@ -17,6 +17,7 @@ $products = isset($d['products']) ? $d['products'] : array();
 
 // Fallback when no address
 $bill_name = !empty($shipping['name']) ? $shipping['name'] : (isset($d['user_name']) ? $d['user_name'] : '');
+$bill_name = trim(preg_replace('/\s*\(\s*\)\s*/', '', (string) $bill_name));
 $bill_phone = !empty($shipping['mobile_no']) ? $shipping['mobile_no'] : (isset($d['user_phone']) ? $d['user_phone'] : '');
 $bill_email = !empty($shipping['email']) ? $shipping['email'] : (isset($d['user_email']) ? $d['user_email'] : '');
 $bill_addr = !empty($shipping['address']) ? trim($shipping['address']) : '';
@@ -25,9 +26,18 @@ $bill_state = !empty($shipping['state']) ? $shipping['state'] : '';
 $bill_pincode = !empty($shipping['pincode']) ? $shipping['pincode'] : '';
 $bill_country = !empty($shipping['country']) ? $shipping['country'] : 'India';
 $bill_landmark = !empty($shipping['landmark']) ? $shipping['landmark'] : '';
-$full_address = trim(implode(', ', array_filter([$bill_addr, $bill_city, $bill_state, $bill_country, $bill_pincode])), ', ');
-if ($bill_landmark)
+$addr_parts = array_filter(array($bill_addr, $bill_city, $bill_state, $bill_pincode));
+$full_address = trim(implode(', ', $addr_parts), ', ');
+if ($full_address === '' && !empty($bill_country)) {
+  $full_address = $bill_country;
+} elseif ($full_address !== '' && !empty($bill_country) && stripos($full_address, $bill_country) === false) {
+  $full_address .= ', ' . $bill_country;
+}
+if ($bill_landmark) {
   $full_address .= '. Landmark: ' . $bill_landmark;
+}
+$is_pos_order = (isset($order->source) && strtolower((string) $order->source) === 'pos')
+  || (isset($d['source']) && strtolower((string) $d['source']) === 'pos');
 
 $place_of_supply = $bill_state ?: 'Maharashtra';
 $is_igst = (stripos($place_of_supply, 'Maharashtra') === false) ? 1 : 0;
@@ -122,7 +132,7 @@ if ($total_invoice_value <= 0 && !empty($products)) {
 }
 
 // Payment method display logic
-$pm = isset($order->payment_method) ? strtolower($order->payment_method) : (isset($d['payment_method']) ? strtolower($d['payment_method']) : '');
+$pm = isset($order->payment_method) ? strtolower(trim((string) $order->payment_method)) : (isset($d['payment_method']) ? strtolower(trim((string) $d['payment_method'])) : '');
 $payment_method_display = 'Online Payment';
 if ($pm === 'cod') {
   $payment_method_display = 'Cash on Delivery';
@@ -131,7 +141,13 @@ if ($pm === 'cod') {
 } elseif ($pm === 'cash' || $pm === 'cash_payment') {
   $payment_method_display = 'Cash';
 } elseif ($pm === 'upi' || $pm === 'upi_payment') {
-  $payment_method_display = 'UPI';
+  $payment_method_display = $is_pos_order ? 'UPI Scanner' : 'UPI';
+} elseif ($pm === 'card' || $pm === 'card_payment') {
+  $payment_method_display = $is_pos_order ? 'Card Machine' : 'Card';
+} elseif ($pm === 'pending') {
+  $payment_method_display = 'Payment Pending';
+} elseif ($pm === 'ccavenue' || $pm === 'razorpay' || $pm === 'online') {
+  $payment_method_display = 'Online Payment';
 } elseif (!empty($pm)) {
   $payment_method_display = ucwords(str_replace('_', ' ', $pm));
 } else {
@@ -158,201 +174,229 @@ if (!empty($order->razorpay_order_id)) {
     body.invoice {
       font-family: DejaVu Sans, sans-serif;
       font-size: 10px;
-      margin: 15px;
+      color: #1f2937;
+      margin: 14px;
+      line-height: 1.35;
     }
-
-    body.invoice p {
-      margin: 0;
-      padding: 0;
-    }
-
-    .logo {
-      max-height: 70px;
-      max-width: 220px;
-      object-fit: contain;
-    }
-
-    .m-t-10 {
-      margin-top: 12px;
-    }
-
-    .table {
-      width: 100%;
-      border-collapse: collapse;
-    }
-
+    body.invoice p { margin: 0; padding: 0; }
+    .logo { max-height: 64px; max-width: 200px; }
+    .m-t-10 { margin-top: 10px; }
+    .table { width: 100%; border-collapse: collapse; table-layout: fixed; }
     .table th {
-      border: 1px solid #333;
-      padding: 6px 8px;
-      background-color: #f2f2f2;
+      border: 1px solid #94a3b8;
+      padding: 7px 6px;
+      background: #f1f5f9;
+      color: #0f172a;
       text-align: center;
       font-weight: bold;
-    }
-
-    .table td {
-      border: 1px solid #333;
-      padding: 6px 8px;
-    }
-
-    .text-left {
-      text-align: left;
-    }
-
-    .text-right {
-      text-align: right;
-    }
-
-    .text-center {
-      text-align: center;
-    }
-
-    .bold {
-      font-weight: bold;
-    }
-
-    .font12 {
-      font-size: 11px;
-    }
-
-    .p-l-r {
-      padding: 8px;
-    }
-
-    .border-t {
-      border-top: 1px solid #333;
-    }
-
-    .border-b {
-      border-bottom: 1px solid #333;
-    }
-
-    #page-wrap {
-      max-width: 100%;
-    }
-
-    .book-pack {
       font-size: 9px;
     }
+    .table td {
+      border: 1px solid #cbd5e1;
+      padding: 7px 8px;
+      vertical-align: top;
+    }
+    .text-left { text-align: left; }
+    .text-right { text-align: right; }
+    .text-center { text-align: center; }
+    .bold { font-weight: bold; }
+    #page-wrap { max-width: 100%; }
+    .book-pack { font-size: 9.5px; color: #334155; }
+    .inv-title {
+      margin: 0;
+      font-size: 16px;
+      color: #0f172a;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+    }
+    .inv-sub { font-size: 8.5px; color: #64748b; display: block; margin-top: 3px; }
+    .meta-box th {
+      background: #e2e8f0;
+      font-size: 9px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 6px 10px;
+      text-align: left;
+    }
+    .meta-box td { padding: 10px; }
+    .kv { margin: 0 0 5px 0; }
+    .kv .lbl {
+      display: inline-block;
+      min-width: 58px;
+      color: #64748b;
+      font-size: 8.5px;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      vertical-align: top;
+    }
+    .kv .val {
+      display: inline;
+      color: #0f172a;
+      font-weight: bold;
+      font-size: 10px;
+    }
+    .kv-block .val { display: block; margin-top: 2px; font-weight: normal; line-height: 1.4; }
+    .kv-block .val b { font-weight: bold; }
+    .order-strip td {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      padding: 8px 10px;
+    }
+    .order-strip .chip-lbl {
+      display: block;
+      font-size: 8px;
+      color: #64748b;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+    .order-strip .chip-val {
+      display: block;
+      font-size: 10px;
+      font-weight: bold;
+      color: #0f172a;
+    }
+    .items-table th { font-size: 8.5px; padding: 6px 4px; }
+    .items-table td { font-size: 9.5px; padding: 6px 5px; }
+    .group-row td {
+      background: #e2e8f0 !important;
+      font-weight: bold;
+      font-size: 9.5px;
+      color: #0f172a;
+      padding: 7px 8px !important;
+    }
+    .total-row td {
+      background: #f1f5f9 !important;
+      font-weight: bold;
+      font-size: 10px;
+    }
+    .words-row td { background: #fff; font-size: 9.5px; }
+    .footer-note { font-size: 8.5px; color: #475569; line-height: 1.45; }
   </style>
 </head>
 
 <body class="invoice">
   <div class="panel-body" id="page-wrap">
-    <table class="invoice-header" style="width: 100%; border-collapse: collapse; margin-bottom: 15px;">
+    <?php
+    $order_date_raw = isset($d['order_date']) ? $d['order_date'] : '';
+    $date_parts = explode('|', $order_date_raw);
+    $date_str = trim($date_parts[0]);
+    $time_str = isset($date_parts[1]) ? trim($date_parts[1]) : '';
+    ?>
+    <table class="invoice-header" style="width: 100%; border-collapse: collapse; margin-bottom: 12px;">
       <tr>
-        <!-- Left Column: Logo -->
-        <td style="width: 35%; text-align: left; vertical-align: middle; padding: 0;">
+        <td style="width: 34%; text-align: left; vertical-align: middle; padding: 0;">
           <?php if (!empty($logo_src)): ?>
             <img src="<?= htmlspecialchars($logo_src) ?>" alt="Logo" class="logo" style="display: block;">
           <?php else: ?>
-            <p style="font-size: 16px; color: #2d3748; margin: 0; text-align: left;">
-              <b><?= htmlspecialchars($company_name) ?></b></p>
+            <p style="font-size: 15px; color: #0f172a; margin: 0;"><b><?= htmlspecialchars($company_name) ?></b></p>
           <?php endif; ?>
         </td>
-
-        <!-- Center Column: Title -->
-        <td style="width: 30%; text-align: center; vertical-align: middle; padding: 0 5px;">
-          <h1
-            style="margin: 0; font-size: 14px; color: #1a365d; text-transform: uppercase; letter-spacing: 0.5px; text-align: center;">
-            Tax Invoice</h1>
-          <span style="font-size: 8.5px; color: #718096; display: block; margin-top: 3px; text-align: center;">Original
-            for Recipient</span>
+        <td style="width: 32%; text-align: center; vertical-align: middle; padding: 0 6px;">
+          <h1 class="inv-title">Tax Invoice</h1>
+          <span class="inv-sub">Original for Recipient<?= $is_pos_order ? ' · POS Counter' : '' ?></span>
         </td>
-
-        <!-- Right Column: Invoice Details -->
-        <td
-          style="width: 35%; text-align: right; vertical-align: middle; padding: 0; font-size: 9.5px; line-height: 1.5;">
-          <div><b>Invoice No:</b> <?= htmlspecialchars($d['invoice_no']) ?></div>
-          <div style="margin-top: 2px;"><b>Invoice Date:</b> <?= htmlspecialchars($d['invoice_date']) ?></div>
+        <td style="width: 34%; text-align: right; vertical-align: middle; padding: 0; font-size: 10px; line-height: 1.55;">
+          <div><span style="color:#64748b;">Invoice No</span><br><b><?= htmlspecialchars($d['invoice_no']) ?></b></div>
+          <div style="margin-top: 6px;"><span style="color:#64748b;">Invoice Date</span><br><b><?= htmlspecialchars($d['invoice_date']) ?></b></div>
         </td>
       </tr>
     </table>
 
-    <table id="invoice_3" class="m-t-10 table" style="table-layout: fixed;">
+    <table class="table meta-box" style="margin-bottom: 8px;">
       <thead>
         <tr>
-          <th style="width: 32%; text-align: center; vertical-align: middle;">Sold By</th>
-          <th style="width: 32%; text-align: center; vertical-align: middle;">Bill To</th>
-          <th style="width: 36%; text-align: center; vertical-align: middle;">Order & Payment Details</th>
+          <th style="width: 50%;">Sold By</th>
+          <th style="width: 50%;">Bill To</th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td class="p-l-r text-left" style="vertical-align: top;">
-            <p>Name: <b><?= htmlspecialchars($company_name) ?></b></p>
+          <td class="text-left">
+            <p class="kv"><span class="lbl">Name</span> <span class="val"><?= htmlspecialchars($company_name) ?></span></p>
             <?php if ($company_address): ?>
-              <p style="margin-top: 3.5px;">Address: <b><?= htmlspecialchars($company_address) ?></b></p><?php endif; ?>
-            <?php if ($company_phone): ?>
-              <p style="margin-top: 3.5px;">Contact: <b><?= htmlspecialchars($company_phone) ?></b></p><?php endif; ?>
-            <p style="margin-top: 3.5px;">PAN: <b><?= htmlspecialchars($company_pan) ?></b></p>
-            <p style="margin-top: 3.5px;">GSTIN: <b><?= htmlspecialchars($company_gstin) ?></b></p>
-          </td>
-          <td class="p-l-r text-left" style="vertical-align: top;">
-            <p>Name: <b><?= htmlspecialchars($bill_name) ?></b></p>
-            <p style="margin-top: 3.5px;">Address: <b><?= htmlspecialchars($full_address ?: '-') ?></b></p>
-            <?php if ($bill_email): ?>
-              <p style="margin-top: 3.5px;">Email: <b><?= htmlspecialchars($bill_email) ?></b></p><?php endif; ?>
-            <?php if ($bill_phone): ?>
-              <p style="margin-top: 3.5px;">Contact: <b><?= htmlspecialchars($bill_phone) ?></b></p><?php endif; ?>
-            <p style="margin-top: 3.5px;">GSTIN: <b>URP</b></p>
-          </td>
-          <td class="p-l-r text-left" style="vertical-align: top;">
-            <p>Order No: <b><?= htmlspecialchars($d['order_unique_id']) ?></b></p>
-            <?php
-            $order_date_raw = $d['order_date'];
-            $date_parts = explode('|', $order_date_raw);
-            $date_str = trim($date_parts[0]);
-            $time_str = isset($date_parts[1]) ? trim($date_parts[1]) : '';
-            ?>
-            <p style="margin-top: 3.5px;">Order Date: <b><?= htmlspecialchars($date_str) ?></b></p>
-            <?php if (!empty($time_str)): ?>
-              <p style="margin-top: 3.5px;">Order Time: <b><?= htmlspecialchars($time_str) ?></b></p>
+              <div class="kv kv-block"><span class="lbl">Address</span><span class="val"><?= htmlspecialchars($company_address) ?></span></div>
             <?php endif; ?>
-            <p style="margin-top: 3.5px;">Payment Mode: <b><?= htmlspecialchars($payment_method_display) ?></b></p>
-            <?php foreach ($txn_details as $detail): ?>
-              <?php
-              $parts = explode(':', $detail, 2);
-              if (count($parts) == 2) {
-                $label = trim($parts[0]);
-                $val = trim($parts[1]);
-                echo '<p style="margin-top: 3.5px;">' . htmlspecialchars($label) . ': <b style="word-break: break-all;">' . htmlspecialchars($val) . '</b></p>';
-              } else {
-                echo '<p style="margin-top: 3.5px;"><b style="word-break: break-all;">' . htmlspecialchars($detail) . '</b></p>';
-              }
-              ?>
-            <?php endforeach; ?>
-            <p style="margin-top: 3.5px;">Place of Supply: <b><?= htmlspecialchars($place_of_supply) ?></b></p>
+            <?php if ($company_phone): ?>
+              <p class="kv"><span class="lbl">Contact</span> <span class="val"><?= htmlspecialchars($company_phone) ?></span></p>
+            <?php endif; ?>
+            <p class="kv"><span class="lbl">PAN</span> <span class="val"><?= htmlspecialchars($company_pan) ?></span></p>
+            <p class="kv" style="margin-bottom:0;"><span class="lbl">GSTIN</span> <span class="val"><?= htmlspecialchars($company_gstin) ?></span></p>
+          </td>
+          <td class="text-left">
+            <p class="kv"><span class="lbl">Name</span> <span class="val"><?= htmlspecialchars($bill_name ?: '-') ?></span></p>
+            <div class="kv kv-block"><span class="lbl">Address</span><span class="val"><?= htmlspecialchars($full_address ?: '-') ?></span></div>
+            <?php if ($bill_email): ?>
+              <p class="kv"><span class="lbl">Email</span> <span class="val"><?= htmlspecialchars($bill_email) ?></span></p>
+            <?php endif; ?>
+            <?php if ($bill_phone): ?>
+              <p class="kv"><span class="lbl">Phone</span> <span class="val"><?= htmlspecialchars($bill_phone) ?></span></p>
+            <?php endif; ?>
+            <p class="kv" style="margin-bottom:0;"><span class="lbl">GSTIN</span> <span class="val">URP</span></p>
           </td>
         </tr>
       </tbody>
     </table>
 
-    <table id="invoice_1" class="m-t-10 table" style="margin-top: 12px;">
+    <table class="order-strip" style="width:100%; border-collapse:collapse; margin-bottom: 10px;">
+      <tr>
+        <td style="width:20%;">
+          <span class="chip-lbl">Order No</span>
+          <span class="chip-val"><?= htmlspecialchars($d['order_unique_id']) ?></span>
+        </td>
+        <td style="width:22%;">
+          <span class="chip-lbl">Order Date</span>
+          <span class="chip-val"><?= htmlspecialchars($date_str) ?><?= $time_str !== '' ? ', ' . htmlspecialchars($time_str) : '' ?></span>
+        </td>
+        <td style="width:20%;">
+          <span class="chip-lbl">Payment</span>
+          <span class="chip-val"><?= htmlspecialchars($payment_method_display) ?></span>
+        </td>
+        <td style="width:20%;">
+          <span class="chip-lbl">Place of Supply</span>
+          <span class="chip-val"><?= htmlspecialchars($place_of_supply) ?></span>
+        </td>
+        <td style="width:18%;">
+          <span class="chip-lbl">Txn / Payment ID</span>
+          <span class="chip-val" style="font-size:9px; word-break:break-all;">
+            <?php
+            $txn_show = '-';
+            if (!empty($order->payment_id)) $txn_show = $order->payment_id;
+            elseif (!empty($order->txn_id)) $txn_show = $order->txn_id;
+            echo htmlspecialchars($txn_show);
+            ?>
+          </span>
+        </td>
+      </tr>
+    </table>
+
+    <table id="invoice_1" class="table items-table" style="margin-top: 2px;">
       <thead>
         <tr>
-          <th rowspan="2" style="border: 1px solid #333; padding: 6px;">#</th>
-          <th rowspan="2" class="text-left" style="border: 1px solid #333; padding: 6px;">Description of Goods</th>
-          <th rowspan="2" style="border: 1px solid #333; padding: 6px;">HSN</th>
-          <th rowspan="2" class="text-right" style="border: 1px solid #333; padding: 6px;">Rate</th>
-          <th rowspan="2" style="border: 1px solid #333; padding: 6px;">Qty</th>
-          <th rowspan="2" class="text-right" style="border: 1px solid #333; padding: 6px;">Taxable Amt</th>
+          <th rowspan="2" style="width:4%;">#</th>
+          <th rowspan="2" class="text-left" style="width:<?= $is_igst ? '34%' : '28%' ?>;">Description</th>
+          <th rowspan="2" style="width:9%;">HSN</th>
+          <th rowspan="2" class="text-right" style="width:9%;">Rate</th>
+          <th rowspan="2" style="width:5%;">Qty</th>
+          <th rowspan="2" class="text-right" style="width:10%;">Taxable</th>
           <?php if ($is_igst): ?>
-            <th colspan="2" style="border: 1px solid #333; padding: 6px;">IGST</th>
+            <th colspan="2" style="width:14%;">IGST</th>
           <?php else: ?>
-            <th colspan="2" style="border: 1px solid #333; padding: 6px;">CGST</th>
-            <th colspan="2" style="border: 1px solid #333; padding: 6px;">SGST</th>
+            <th colspan="2" style="width:12%;">CGST</th>
+            <th colspan="2" style="width:12%;">SGST</th>
           <?php endif; ?>
-          <th rowspan="2" class="text-right" style="border: 1px solid #333; padding: 6px;">Amount (incl. Tax)</th>
+          <th rowspan="2" class="text-right" style="width:<?= $is_igst ? '15%' : '11%' ?>;">Amount</th>
         </tr>
         <tr>
           <?php if ($is_igst): ?>
-            <th style="border: 1px solid #333; padding: 4px;">%</th>
-            <th class="text-right" style="border: 1px solid #333; padding: 4px;">Amt</th>
+            <th style="width:5%;">%</th>
+            <th class="text-right" style="width:9%;">Amt</th>
           <?php else: ?>
-            <th style="border: 1px solid #333; padding: 4px;">%</th>
-            <th class="text-right" style="border: 1px solid #333; padding: 4px;">Amt</th>
-            <th style="border: 1px solid #333; padding: 4px;">%</th>
-            <th class="text-right" style="border: 1px solid #333; padding: 4px;">Amt</th>
+            <th style="width:4%;">%</th>
+            <th class="text-right" style="width:8%;">Amt</th>
+            <th style="width:4%;">%</th>
+            <th class="text-right" style="width:8%;">Amt</th>
           <?php endif; ?>
         </tr>
       </thead>
@@ -420,10 +464,8 @@ if (!empty($order->razorpay_order_id)) {
             }
           }
           ?>
-          <tr>
-            <td colspan="<?= $is_igst ? 10 : 12 ?>" class="text-left"
-              style="border: 1px solid #333; padding: 8px; background-color: #e0e0e0; font-weight: bold;">Bookset:
-              <?= htmlspecialchars($bookset_display_name) ?></td>
+          <tr class="group-row">
+            <td colspan="<?= $is_igst ? 10 : 12 ?>" class="text-left">Bookset: <?= htmlspecialchars($bookset_display_name) ?></td>
           </tr>
           <?php
           foreach ($parsed_bookset_rows as $row_data) {
@@ -479,10 +521,8 @@ if (!empty($order->razorpay_order_id)) {
             }
           }
           ?>
-          <tr>
-            <td colspan="<?= $is_igst ? 10 : 12 ?>" class="text-left"
-              style="border: 1px solid #333; padding: 8px; background-color: #e0e0e0; font-weight: bold;">Bookset:
-              <?= htmlspecialchars($bookset_display_name) ?></td>
+          <tr class="group-row">
+            <td colspan="<?= $is_igst ? 10 : 12 ?>" class="text-left">Bookset: <?= htmlspecialchars($bookset_display_name) ?></td>
           </tr>
           <?php
           $packages = array();
@@ -696,45 +736,38 @@ if (!empty($order->razorpay_order_id)) {
           $display_total = (float) $d['payable_amt'];
         }
         ?>
-        <tr class="bold" style="background: #f5f5f5;">
-          <td colspan="4" class="text-left" style="border: 1px solid #333; padding: 8px;">Total</td>
-          <td style="border: 1px solid #333; padding: 8px;"><?= $total_qty ?></td>
-          <td class="text-right" style="border: 1px solid #333; padding: 8px;">
-            <?= price_format_decimal($total_taxable) ?></td>
+        <tr class="total-row">
+          <td colspan="4" class="text-left">Total</td>
+          <td class="text-center"><?= $total_qty ?></td>
+          <td class="text-right"><?= price_format_decimal($total_taxable) ?></td>
           <?php if ($is_igst): ?>
-            <td colspan="2" class="text-right" style="border: 1px solid #333; padding: 8px;">
-              <?= price_format_decimal($total_gst) ?></td>
+            <td colspan="2" class="text-right"><?= price_format_decimal($total_gst) ?></td>
           <?php else: ?>
-            <td colspan="2" class="text-right" style="border: 1px solid #333; padding: 8px;">
-              <?= price_format_decimal($total_gst / 2) ?></td>
-            <td colspan="2" class="text-right" style="border: 1px solid #333; padding: 8px;">
-              <?= price_format_decimal($total_gst / 2) ?></td>
+            <td colspan="2" class="text-right"><?= price_format_decimal($total_gst / 2) ?></td>
+            <td colspan="2" class="text-right"><?= price_format_decimal($total_gst / 2) ?></td>
           <?php endif; ?>
-          <td class="text-right" style="border: 1px solid #333; padding: 8px;"><?= $currency ?>
-            <?= price_format_decimal($display_total) ?></td>
+          <td class="text-right"><?= $currency ?> <?= price_format_decimal($display_total) ?></td>
         </tr>
-        <tr>
-          <td colspan="<?= $is_igst ? 8 : 10 ?>" class="text-left" style="border: 1px solid #333; padding: 6px;">Total
-            Invoice Value (In Words)</td>
-          <td class="text-right" style="border: 1px solid #333; padding: 6px;">
+        <tr class="words-row">
+          <td colspan="<?= $is_igst ? 8 : 10 ?>" class="text-left"><b>Amount in words</b></td>
+          <td class="text-right">
             <?= function_exists('rupees_word') ? rupees_word($display_total) : (function_exists('price_format_decimal') ? price_format_decimal($display_total) : number_format($display_total, 2)) . ' Only' ?>
           </td>
         </tr>
       </tbody>
     </table>
 
-    <table id="invoice" class="m-t-10" style="width:100%; margin-top: 15px;">
+    <table id="invoice" style="width:100%; margin-top: 14px; border-collapse: collapse;">
       <tr>
-        <td colspan="2" class="text-left" style="padding: 8px;">
-          <p><b>Declaration:</b> <small>The goods sold are intended for end user consumption and not for resale. Please
-              note that this invoice is not a demand for payment.</small></p>
-          <p><small>E.&O.E. | Whether tax is payable on reverse charge basis - No</small></p>
+        <td class="text-left footer-note" style="padding: 6px 4px; width: 65%; vertical-align: top;">
+          <p><b style="color:#0f172a;">Declaration:</b> The goods sold are intended for end user consumption and not for resale. This invoice is not a demand for payment.</p>
+          <p style="margin-top:4px;">E.&O.E. | Reverse charge: No</p>
           <?php if (!empty($shop_2_address)): ?>
-            <p style="margin-top: 6px;"><b>Shop No 2:</b> <small><?= nl2br(htmlspecialchars($shop_2_address)) ?></small></p>
+            <p style="margin-top: 6px;"><b style="color:#0f172a;">Shop No 2:</b> <?= nl2br(htmlspecialchars($shop_2_address)) ?></p>
           <?php endif; ?>
         </td>
-        <td class="text-right" style="padding: 8px; width: 35%;">
-          <p><b>For <?= htmlspecialchars($company_name) ?></b></p>
+        <td class="text-right" style="padding: 6px 4px; width: 35%; vertical-align: top;">
+          <p style="margin-bottom: 28px;"><b>For <?= htmlspecialchars($company_name) ?></b></p>
           <p><b>Authorized Signatory</b></p>
         </td>
       </tr>

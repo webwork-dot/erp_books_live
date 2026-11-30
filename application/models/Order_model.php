@@ -121,31 +121,65 @@ class Order_model extends CI_Model
 	}
 
 	/**
-	 * Undelivered order counts by delivery destination (website + POS).
+	 * Undelivered order counts + amounts by delivery destination (website + POS).
 	 * Excludes delivered (4), cancelled (5), return (7).
 	 *
 	 * @param	int	$vendor_id	Vendor ID (tenant DB already switched)
-	 * @return	array{store:int,school:int,home:int}
+	 * @return	array{store:array,school:array,home:array}
 	 */
 	public function get_undelivered_delivery_counts($vendor_id = 0)
 	{
-		$counts = array('store' => 0, 'school' => 0, 'home' => 0);
+		$empty = array(
+			'total' => 0, 'pending' => 0, 'paid' => 0,
+			'total_amt' => 0.0, 'pending_amt' => 0.0, 'paid_amt' => 0.0
+		);
+		$counts = array('store' => $empty, 'school' => $empty, 'home' => $empty);
 		$pay_ok = "(d.payment_status='success' OR d.payment_status='cod' OR d.payment_status='payment_at_school' OR d.payment_status='payment_at_scho' OR d.payment_method='cod' OR d.payment_method='payment_at_school' OR d.payment_method='payment_at_scho' OR (d.source='pos' AND (d.payment_status='pending' OR d.payment_method='pending')))";
 		$undelivered = "d.order_status IN ('1','2','3','6')";
+		$is_pending = "(d.payment_status='pending' OR d.payment_method='pending')";
+
+		$amt_expr = 'COALESCE(NULLIF(d.payable_amt, 0), NULLIF(d.total_amt, 0), 0)';
+		if (!$this->db->field_exists('payable_amt', 'tbl_order_details')) {
+			$amt_expr = $this->db->field_exists('total_amt', 'tbl_order_details')
+				? 'COALESCE(d.total_amt, 0)'
+				: '0';
+		} elseif (!$this->db->field_exists('total_amt', 'tbl_order_details')) {
+			$amt_expr = 'COALESCE(d.payable_amt, 0)';
+		}
 
 		foreach (array('store', 'school', 'home') as $type) {
 			$delivery_sql = $this->build_delivery_type_sql($type, 'd');
 			if ($delivery_sql === '') {
 				continue;
 			}
-			$sql = "SELECT COUNT(DISTINCT d.id) AS cnt
-				FROM tbl_order_details d
-				INNER JOIN tbl_order_items oi ON oi.order_id = d.id
-				WHERE {$pay_ok}
-					AND {$undelivered}
-					{$delivery_sql}";
+			$sql = "SELECT
+					COUNT(*) AS total,
+					SUM(CASE WHEN x.is_pending = 1 THEN 1 ELSE 0 END) AS pending,
+					SUM(CASE WHEN x.is_pending = 0 THEN 1 ELSE 0 END) AS paid,
+					COALESCE(SUM(x.amt), 0) AS total_amt,
+					COALESCE(SUM(CASE WHEN x.is_pending = 1 THEN x.amt ELSE 0 END), 0) AS pending_amt,
+					COALESCE(SUM(CASE WHEN x.is_pending = 0 THEN x.amt ELSE 0 END), 0) AS paid_amt
+				FROM (
+					SELECT
+						d.id,
+						CASE WHEN {$is_pending} THEN 1 ELSE 0 END AS is_pending,
+						{$amt_expr} AS amt
+					FROM tbl_order_details d
+					WHERE {$pay_ok}
+						AND {$undelivered}
+						AND EXISTS (SELECT 1 FROM tbl_order_items oi WHERE oi.order_id = d.id)
+						{$delivery_sql}
+					GROUP BY d.id
+				) x";
 			$row = $this->db->query($sql)->row();
-			$counts[$type] = isset($row->cnt) ? (int) $row->cnt : 0;
+			$counts[$type] = array(
+				'total' => isset($row->total) ? (int) $row->total : 0,
+				'pending' => isset($row->pending) ? (int) $row->pending : 0,
+				'paid' => isset($row->paid) ? (int) $row->paid : 0,
+				'total_amt' => isset($row->total_amt) ? (float) $row->total_amt : 0.0,
+				'pending_amt' => isset($row->pending_amt) ? (float) $row->pending_amt : 0.0,
+				'paid_amt' => isset($row->paid_amt) ? (float) $row->paid_amt : 0.0
+			);
 		}
 
 		return $counts;
@@ -1136,6 +1170,62 @@ class Order_model extends CI_Model
 		$counts['failed_payment'] = isset($result->count) ? (int)$result->count : 0;
 
 		return $counts;
+	}
+
+	/**
+	 * Dashboard KPIs: count + amount by order status (website + POS).
+	 *
+	 * @param	int	$vendor_id
+	 * @return	array
+	 */
+	public function get_order_status_kpis($vendor_id = 0)
+	{
+		$empty = array('count' => 0, 'amount' => 0.0);
+		$kpis = array(
+			'pending' => $empty,
+			'processing' => $empty,
+			'ready_for_shipment' => $empty,
+			'out_for_delivery' => $empty,
+			'delivered' => $empty
+		);
+
+		$pay_ok = "(d.payment_status='success' OR d.payment_status='cod' OR d.payment_status='payment_at_school' OR d.payment_status='payment_at_scho' OR d.payment_method='cod' OR d.payment_method='payment_at_school' OR d.payment_method='payment_at_scho' OR (d.source='pos' AND (d.payment_status='pending' OR d.payment_method='pending')))";
+		$amt_expr = 'COALESCE(NULLIF(d.payable_amt, 0), NULLIF(d.total_amt, 0), 0)';
+		if (!$this->db->field_exists('payable_amt', 'tbl_order_details')) {
+			$amt_expr = $this->db->field_exists('total_amt', 'tbl_order_details') ? 'COALESCE(d.total_amt, 0)' : '0';
+		} elseif (!$this->db->field_exists('total_amt', 'tbl_order_details')) {
+			$amt_expr = 'COALESCE(d.payable_amt, 0)';
+		}
+
+		$status_map = array(
+			'1' => 'pending',
+			'2' => 'processing',
+			'6' => 'ready_for_shipment',
+			'3' => 'out_for_delivery',
+			'4' => 'delivered'
+		);
+
+		$sql = "SELECT d.order_status AS st,
+				COUNT(*) AS cnt,
+				COALESCE(SUM({$amt_expr}), 0) AS amt
+			FROM tbl_order_details d
+			WHERE {$pay_ok}
+				AND d.order_status IN ('1','2','3','4','6')
+				AND EXISTS (SELECT 1 FROM tbl_order_items oi WHERE oi.order_id = d.id)
+			GROUP BY d.order_status";
+		$rows = $this->db->query($sql)->result();
+		foreach ($rows as $row) {
+			$key = isset($status_map[(string) $row->st]) ? $status_map[(string) $row->st] : '';
+			if ($key === '') {
+				continue;
+			}
+			$kpis[$key] = array(
+				'count' => (int) $row->cnt,
+				'amount' => (float) $row->amt
+			);
+		}
+
+		return $kpis;
 	}
 
 	public function get_order($order_no)
