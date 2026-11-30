@@ -164,8 +164,13 @@
                               <td><?php echo isset($item['school_name']) ? $item['school_name'] : '-'; ?></td>
                               <td><?php echo isset($item['grade_name']) ? $item['grade_name'] : '-'; ?></td>
                               <td><?php 
-                                  if (isset($item['is_deliver_at_school']) && $item['is_deliver_at_school']) {
+                                  $dm = isset($item['delivery_mode']) ? $item['delivery_mode'] : ((isset($item['is_deliver_at_school']) && $item['is_deliver_at_school']) ? 'school' : 'home');
+                                  if ($dm === 'store') {
+                                      echo '<span class="badge badge-deliver-school" style="background:#e3f2fd;border-color:#1976d2;color:#1565c0;">Collect at Store</span>';
+                                  } elseif ($dm === 'school' || (isset($item['is_deliver_at_school']) && $item['is_deliver_at_school'])) {
                                       echo '<span class="badge badge-deliver-school">Deliver at School</span>';
+                                  } else {
+                                      echo '<span class="badge badge-address">Deliver at Home</span>';
                                   } else {
                                       echo 'Address';
                                   }

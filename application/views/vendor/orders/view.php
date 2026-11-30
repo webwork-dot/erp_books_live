@@ -389,10 +389,15 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
               <span class="badge badge-pill badge-payment-school">Payment at School</span>
               <?php
             endif; ?>
-            <?php if (isset($is_deliver_at_school) && $is_deliver_at_school): ?>
+            <?php
+              $view_delivery_mode = isset($delivery_mode) ? $delivery_mode : ((isset($is_deliver_at_school) && $is_deliver_at_school) ? 'school' : 'home');
+              if ($view_delivery_mode === 'store'): ?>
+              <span class="badge badge-pill badge-deliver-school" style="background:#e3f2fd;border-color:#1976d2;color:#1565c0;">Collect at Store</span>
+            <?php elseif ($view_delivery_mode === 'school' || (isset($is_deliver_at_school) && $is_deliver_at_school)): ?>
               <span class="badge badge-pill badge-deliver-school">Deliver at School</span>
-              <?php
-            endif; ?>
+            <?php else: ?>
+              <span class="badge badge-pill badge-address">Deliver at Home</span>
+            <?php endif; ?>
             <?php if ($order_data[0]->payment_status == 'success' && $order_data[0]->order_status != 5): ?>
               <?php if (!empty($order_data[0]->invoice_url) && file_exists(FCPATH . $order_data[0]->invoice_url)): ?>
                 <a href="<?php echo base_url($order_data[0]->invoice_url); ?>" class="btn btn-sm btn-success"
@@ -1524,8 +1529,27 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
             <?php
           }
 
+          <?php
+          $view_delivery_mode = isset($delivery_mode) ? $delivery_mode : ((isset($is_deliver_at_school) && $is_deliver_at_school) ? 'school' : 'home');
+          ?>
+
+          <?php if ($view_delivery_mode === 'store'): ?>
+            <hr class="my-3">
+            <div>
+              <strong class="mb-2 d-block">Collect at Store:</strong>
+              <div class="mb-2 p-2 rounded" style="background:#e3f2fd;border:1px solid #90caf9;">
+                <i class="fa fa-store me-2 text-primary"></i>
+                <?= nl2br(htmlspecialchars(!empty($store_address) ? $store_address : 'Store address not recorded')) ?>
+                <?php if (!empty($store_pincode)): ?>
+                  <div class="text-muted small mt-1">Pincode: <?= htmlspecialchars($store_pincode) ?></div>
+                <?php endif; ?>
+              </div>
+            </div>
+          <?php endif; ?>
+
+          <?php
           // Deliver at School: School/Branch with address
-          if (isset($is_deliver_at_school) && $is_deliver_at_school && ((!empty($uniform_info) && !empty($uniform_info->display_name)) || !empty($address_arr[0]->address))) {
+          if ($view_delivery_mode === 'school' && isset($is_deliver_at_school) && $is_deliver_at_school && ((!empty($uniform_info) && !empty($uniform_info->display_name)) || !empty($address_arr[0]->address))) {
             ?>
             <hr class="my-3">
             <div>
@@ -1545,8 +1569,8 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
             <?php
           }
 
-          // Student details for all deliver at school
-          if (isset($is_deliver_at_school) && $is_deliver_at_school) {
+          // Student details for school delivery only
+          if ($view_delivery_mode === 'school' && isset($is_deliver_at_school) && $is_deliver_at_school) {
             ?>
             <hr class="my-3">
             <div>

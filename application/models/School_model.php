@@ -543,6 +543,134 @@ class School_model extends CI_Model
 	}
 
 	/**
+	 * Save school delivery options (school / home / store). At least one must be ON.
+	 *
+	 * @param	int		$school_id
+	 * @param	array	$flags	keys: deliver_at_school, deliver_at_home, deliver_at_store
+	 * @param	int|null	$vendor_id
+	 * @return	array
+	 */
+	/**
+	 * Ensure delivery option columns exist on schools/branches (safe to call repeatedly).
+	 *
+	 * @return	void
+	 */
+	public function ensureDeliveryOptionColumns()
+	{
+		if ($this->db->table_exists('erp_schools'))
+		{
+			if (!$this->db->field_exists('deliver_at_home', 'erp_schools'))
+			{
+				$this->db->query("ALTER TABLE `erp_schools` ADD COLUMN `deliver_at_home` TINYINT(1) NOT NULL DEFAULT 1 COMMENT 'Allow home delivery (1=Yes)' AFTER `deliver_at_school`");
+			}
+			if (!$this->db->field_exists('deliver_at_store', 'erp_schools'))
+			{
+				$this->db->query("ALTER TABLE `erp_schools` ADD COLUMN `deliver_at_store` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Allow store pickup (1=Yes)' AFTER `deliver_at_home`");
+			}
+		}
+		if ($this->db->table_exists('erp_school_branches'))
+		{
+			if (!$this->db->field_exists('deliver_at_home', 'erp_school_branches'))
+			{
+				$this->db->query("ALTER TABLE `erp_school_branches` ADD COLUMN `deliver_at_home` TINYINT(1) NOT NULL DEFAULT 1 COMMENT 'Allow home delivery (1=Yes)' AFTER `deliver_at_school`");
+			}
+			if (!$this->db->field_exists('deliver_at_store', 'erp_school_branches'))
+			{
+				$this->db->query("ALTER TABLE `erp_school_branches` ADD COLUMN `deliver_at_store` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Allow store pickup (1=Yes)' AFTER `deliver_at_home`");
+			}
+		}
+		if ($this->db->table_exists('tbl_order_details'))
+		{
+			if (!$this->db->field_exists('delivery_mode', 'tbl_order_details'))
+			{
+				$this->db->query("ALTER TABLE `tbl_order_details` ADD COLUMN `delivery_mode` VARCHAR(20) NOT NULL DEFAULT 'home' COMMENT 'home|school|store' AFTER `is_deliver_at_school`");
+			}
+			if (!$this->db->field_exists('store_address', 'tbl_order_details'))
+			{
+				$this->db->query("ALTER TABLE `tbl_order_details` ADD COLUMN `store_address` TEXT NULL COMMENT 'Snapshot of vendor store address when delivery_mode=store' AFTER `delivery_mode`");
+			}
+			if (!$this->db->field_exists('store_pincode', 'tbl_order_details'))
+			{
+				$this->db->query("ALTER TABLE `tbl_order_details` ADD COLUMN `store_pincode` VARCHAR(20) NULL COMMENT 'Snapshot of vendor store pincode when delivery_mode=store' AFTER `store_address`");
+			}
+		}
+
+		// Clear CI field-name cache so later field_exists() sees new columns
+		if (isset($this->db->data_cache['field_names']))
+		{
+			unset($this->db->data_cache['field_names']['erp_schools']);
+			unset($this->db->data_cache['field_names']['erp_school_branches']);
+			unset($this->db->data_cache['field_names']['tbl_order_details']);
+		}
+	}
+
+	public function updateDeliveryOptions($school_id, $flags, $vendor_id = NULL)
+	{
+		$this->ensureDeliveryOptionColumns();
+
+		$school = $this->getSchoolById($school_id, $vendor_id);
+		if (!$school)
+		{
+			return array(
+				'status' => 'error',
+				'message' => 'School not found or you do not have permission to edit it.'
+			);
+		}
+
+		$deliver_at_school = !empty($flags['deliver_at_school']) ? 1 : 0;
+		$deliver_at_home = !empty($flags['deliver_at_home']) ? 1 : 0;
+		$deliver_at_store = !empty($flags['deliver_at_store']) ? 1 : 0;
+
+		// School and Home are mutually exclusive; Store may combine with either
+		if ($deliver_at_school === 1 && $deliver_at_home === 1)
+		{
+			$deliver_at_home = 0;
+		}
+
+		if (($deliver_at_school + $deliver_at_home + $deliver_at_store) < 1)
+		{
+			return array(
+				'status' => 'error',
+				'message' => 'At least one delivery option must be enabled.'
+			);
+		}
+
+		$update_data = array(
+			'deliver_at_school' => $deliver_at_school,
+			'deliver_at_home' => $deliver_at_home,
+			'deliver_at_store' => $deliver_at_store
+		);
+
+		$this->db->where('id', (int) $school_id);
+		$ok = $this->db->update('erp_schools', $update_data);
+		$db_error = $this->db->error();
+
+		if ($ok)
+		{
+			return array(
+				'status' => 'success',
+				'message' => 'Delivery options updated.',
+				'data' => array(
+					'deliver_at_school' => $deliver_at_school,
+					'deliver_at_home' => $deliver_at_home,
+					'deliver_at_store' => $deliver_at_store
+				)
+			);
+		}
+
+		$err_msg = 'Failed to update delivery options.';
+		if (!empty($db_error['message']))
+		{
+			$err_msg .= ' ' . $db_error['message'];
+		}
+
+		return array(
+			'status' => 'error',
+			'message' => $err_msg
+		);
+	}
+
+	/**
 	 * Generate a unique short_code for school share URLs.
 	 *
 	 * @param	int	$length	Code length (default 8)

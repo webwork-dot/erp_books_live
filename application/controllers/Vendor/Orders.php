@@ -636,7 +636,14 @@ class Orders extends Vendor_base
 			} else {
 				$payment = ucfirst(str_replace('_', ' ', $payment));
 			}
-			$delivery = !empty($o['is_deliver_at_school']) ? 'Deliver at School' : 'Deliver at Address';
+			$dm_export = isset($o['delivery_mode']) ? $o['delivery_mode'] : (!empty($o['is_deliver_at_school']) ? 'school' : 'home');
+			if ($dm_export === 'store') {
+				$delivery = 'Collect at Store';
+			} elseif ($dm_export === 'school' || !empty($o['is_deliver_at_school'])) {
+				$delivery = 'Deliver at School';
+			} else {
+				$delivery = 'Deliver at Home';
+			}
 			$shipping = '-';
 			if (!empty($o['third_party_provider'])) {
 				$shipping = ucfirst($o['third_party_provider']);
@@ -1456,6 +1463,12 @@ class Orders extends Vendor_base
 
 		// Use is_deliver_at_school from tbl_order_details (single source of truth)
 		$is_deliver_at_school = (isset($order_data[0]->is_deliver_at_school) && (int) $order_data[0]->is_deliver_at_school === 1);
+		$delivery_mode = isset($order_data[0]->delivery_mode) ? strtolower(trim((string) $order_data[0]->delivery_mode)) : '';
+		if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store'), true)) {
+			$delivery_mode = $is_deliver_at_school ? 'school' : 'home';
+		}
+		$store_address = isset($order_data[0]->store_address) ? trim((string) $order_data[0]->store_address) : '';
+		$store_pincode = isset($order_data[0]->store_pincode) ? trim((string) $order_data[0]->store_pincode) : '';
 
 		// Build uniform_info when school/branch available in order details/items (all uniform orders, or any order with school/branch)
 		$uniform_info = null;
@@ -1649,6 +1662,9 @@ class Orders extends Vendor_base
 		$data['uniform_student_details'] = $uniform_student_details;
 		$data['is_payment_at_school'] = $is_payment_at_school;
 		$data['is_deliver_at_school'] = $is_deliver_at_school;
+		$data['delivery_mode'] = $delivery_mode;
+		$data['store_address'] = $store_address;
+		$data['store_pincode'] = $store_pincode;
 		$data['has_school_branch'] = $has_school_branch;
 		$data['status_history'] = $status_history;
 		$data['additional_status'] = $additional_status;

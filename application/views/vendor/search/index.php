@@ -188,10 +188,13 @@
 									<td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($s_school !== '' ? $s_school : '-'); ?>"><?php echo $s_school !== '' ? htmlspecialchars($s_school) : '-'; ?></span></td>
 									<td class="text-nowrap"><?php echo isset($order['grade_name']) ? htmlspecialchars($order['grade_name']) : '-'; ?></td>
 									<td class="text-nowrap"><?php 
-										if ($is_deliver_at_school) {
+										$dm = isset($order['delivery_mode']) ? $order['delivery_mode'] : ($is_deliver_at_school ? 'school' : 'home');
+										if ($dm === 'store') {
+											echo '<span class="badge badge-pill badge-deliver-school" style="background:#e3f2fd;border-color:#1976d2;color:#1565c0;">Collect at Store</span>';
+										} elseif ($dm === 'school' || $is_deliver_at_school) {
 											echo '<span class="badge badge-pill badge-deliver-school">Deliver at School</span>';
 										} else {
-											echo '<span class="badge badge-pill badge-address">Deliver at Address</span>';
+											echo '<span class="badge badge-pill badge-address">Deliver at Home</span>';
 										}
 									?></td>
 									<td class="text-nowrap"><?php echo $order['date']; ?></td>

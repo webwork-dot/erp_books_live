@@ -313,7 +313,8 @@
             <select name="delivery_type" class="form-select">
                <option value="">All</option>
                <option value="school" <?php echo (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] == 'school') ? 'selected' : ''; ?>>Deliver at School</option>
-               <option value="address" <?php echo (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] == 'address') ? 'selected' : ''; ?>>Deliver at Address</option>
+               <option value="address" <?php echo (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] == 'address') ? 'selected' : ''; ?>>Deliver at Home</option>
+               <option value="store" <?php echo (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] == 'store') ? 'selected' : ''; ?>>Collect at Store</option>
             </select>
          </div>
          <div class="erp-filter-field">
@@ -639,11 +640,14 @@
                                     <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($address_text !== '' ? $address_text : '-'); ?>"><?php echo $address_text !== '' ? htmlspecialchars($address_text) : '-'; ?></span></td>
                                     <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($school_name !== '' ? $school_name : '-'); ?>"><?php echo $school_name !== '' ? htmlspecialchars($school_name) : '-'; ?></span></td>
                                     <td class="text-nowrap"><?php echo isset($item['grade_name']) ? $item['grade_name'] : '-'; ?></td>
-                                    <td class="text-nowrap"><?php 
-                                        if ($is_deliver_at_school) {
+                                    <td class="text-nowrap"><?php
+                                        $dm = isset($item['delivery_mode']) ? $item['delivery_mode'] : ($is_deliver_at_school ? 'school' : 'home');
+                                        if ($dm === 'store') {
+                                            echo '<span class="badge badge-pill badge-deliver-school" style="background:#e3f2fd;border-color:#1976d2;color:#1565c0;">Collect at Store</span>';
+                                        } elseif ($dm === 'school' || $is_deliver_at_school) {
                                             echo '<span class="badge badge-pill badge-deliver-school">Deliver at School</span>';
                                         } else {
-                                            echo '<span class="badge badge-pill badge-address">Deliver at Address</span>';
+                                            echo '<span class="badge badge-pill badge-address">Deliver at Home</span>';
                                         }
                                     ?></td>
                                     <td class="text-nowrap"><?php echo $item['date']; ?></td>

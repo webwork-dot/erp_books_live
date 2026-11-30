@@ -538,13 +538,22 @@ class Order_model extends CI_Model
 			}
 		endif;
 
-		// Delivery type filter (deliver at school vs deliver at address) - use tbl_order_details.is_deliver_at_school
+		// Delivery type filter: home/address | school | store
 		$delivery_type_filter = "";
 		if (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] != "") :
+			$has_delivery_mode = $this->db->field_exists('delivery_mode', 'tbl_order_details');
 			if ($filter_data['delivery_type'] == 'school') {
-				$delivery_type_filter = " AND COALESCE(d.is_deliver_at_school, 0) = 1";
-			} elseif ($filter_data['delivery_type'] == 'address') {
-				$delivery_type_filter = " AND (d.is_deliver_at_school IS NULL OR d.is_deliver_at_school = 0)";
+				$delivery_type_filter = $has_delivery_mode
+					? " AND (d.delivery_mode = 'school' OR (COALESCE(d.delivery_mode, '') = '' AND COALESCE(d.is_deliver_at_school, 0) = 1))"
+					: " AND COALESCE(d.is_deliver_at_school, 0) = 1";
+			} elseif ($filter_data['delivery_type'] == 'store') {
+				$delivery_type_filter = $has_delivery_mode
+					? " AND d.delivery_mode = 'store'"
+					: " AND 1=0";
+			} elseif ($filter_data['delivery_type'] == 'address' || $filter_data['delivery_type'] == 'home') {
+				$delivery_type_filter = $has_delivery_mode
+					? " AND (d.delivery_mode = 'home' OR ((d.delivery_mode IS NULL OR d.delivery_mode = '') AND (d.is_deliver_at_school IS NULL OR d.is_deliver_at_school = 0)))"
+					: " AND (d.is_deliver_at_school IS NULL OR d.is_deliver_at_school = 0)";
 			}
 		endif;
 
@@ -689,13 +698,22 @@ class Order_model extends CI_Model
 			}
 		endif;
 
-		// Delivery type filter (deliver at school vs deliver at address) - use tbl_order_details.is_deliver_at_school
+		// Delivery type filter: home/address | school | store
 		$delivery_type_filter = "";
 		if (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] != "") :
+			$has_delivery_mode = $this->db->field_exists('delivery_mode', 'tbl_order_details');
 			if ($filter_data['delivery_type'] == 'school') {
-				$delivery_type_filter = " AND COALESCE(d.is_deliver_at_school, 0) = 1";
-			} elseif ($filter_data['delivery_type'] == 'address') {
-				$delivery_type_filter = " AND (d.is_deliver_at_school IS NULL OR d.is_deliver_at_school = 0)";
+				$delivery_type_filter = $has_delivery_mode
+					? " AND (d.delivery_mode = 'school' OR (COALESCE(d.delivery_mode, '') = '' AND COALESCE(d.is_deliver_at_school, 0) = 1))"
+					: " AND COALESCE(d.is_deliver_at_school, 0) = 1";
+			} elseif ($filter_data['delivery_type'] == 'store') {
+				$delivery_type_filter = $has_delivery_mode
+					? " AND d.delivery_mode = 'store'"
+					: " AND 1=0";
+			} elseif ($filter_data['delivery_type'] == 'address' || $filter_data['delivery_type'] == 'home') {
+				$delivery_type_filter = $has_delivery_mode
+					? " AND (d.delivery_mode = 'home' OR ((d.delivery_mode IS NULL OR d.delivery_mode = '') AND (d.is_deliver_at_school IS NULL OR d.is_deliver_at_school = 0)))"
+					: " AND (d.is_deliver_at_school IS NULL OR d.is_deliver_at_school = 0)";
 			}
 		endif;
 
@@ -715,6 +733,12 @@ class Order_model extends CI_Model
 
 		// Build column list dynamically so we can safely include optional shipping fields
 		$cols = 'd.id, d.checkout_type, d.payment_method, d.razorpay_order_id, d.payment_id, d.processing_date, d.shipment_date, d.delivery_date, d.return_date, d.tracking_id, d.shipping_label, d.track_url, d.courier, d.order_type, d.order_token, d.order_unique_id, d.user_name, d.user_phone, d.order_status, d.payment_status, d.order_date, d.invoice_no, d.invoice_url, d.coupon_code, d.source, d.is_deliver_at_school, d.ready_to_ship, d.ready_to_ship_time';
+		if ($this->db->field_exists('delivery_mode', 'tbl_order_details')) {
+			$cols .= ', d.delivery_mode';
+		}
+		if ($this->db->field_exists('store_address', 'tbl_order_details')) {
+			$cols .= ', d.store_address, d.store_pincode';
+		}
 		if ($this->db->field_exists('ship_order_id', 'tbl_order_details')) {
 			$cols .= ', d.ship_order_id';
 		}
@@ -864,6 +888,10 @@ class Order_model extends CI_Model
 						: '-');
 				$is_payment_at_school = ($item['payment_method'] == 'payment_at_school' || $item['payment_method'] == 'payment_at_scho');
 				$is_deliver_at_school = (isset($item['is_deliver_at_school']) && (int)$item['is_deliver_at_school'] === 1);
+				$delivery_mode = isset($item['delivery_mode']) ? strtolower(trim((string)$item['delivery_mode'])) : '';
+				if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store'), true)) {
+					$delivery_mode = $is_deliver_at_school ? 'school' : 'home';
+				}
 
 				// Resolve courier name from master table when erp_courier_id is available
 				$courier_name = '-';
@@ -905,6 +933,9 @@ class Order_model extends CI_Model
 					"payment_method"      => $item['payment_method'],
 					"is_payment_at_school" => $is_payment_at_school,
 					"is_deliver_at_school" => $is_deliver_at_school,
+					"delivery_mode" => $delivery_mode,
+					"store_address" => isset($item['store_address']) ? $item['store_address'] : '',
+					"store_pincode" => isset($item['store_pincode']) ? $item['store_pincode'] : '',
 					"checkout_type"      => $checkout_type,
 					"processing_date" => date("d M, Y H:i:s", strtotime($item['processing_date'])),
 					"shipment_date"   => date("d M, Y H:i:s", strtotime($item['shipment_date'])),
