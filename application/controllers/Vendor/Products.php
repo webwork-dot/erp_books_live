@@ -8730,7 +8730,7 @@ class Products extends Vendor_base
 			
 			if ($category == 'textbook')
 			{
-				$this->db->select('t.id, t.product_name, t.sku, t.isbn, t.packaging_weight, t.selling_price, p.name as publisher_name, b.board_name, ti.image_path as main_image, GROUP_CONCAT(DISTINCT tt.name ORDER BY tt.name SEPARATOR ", ") as type_names');
+				$this->db->select('t.id, t.product_name, t.sku, t.isbn, t.packaging_weight, t.selling_price, t.gst_percentage, p.name as publisher_name, b.board_name, ti.image_path as main_image, GROUP_CONCAT(DISTINCT tt.name ORDER BY tt.name SEPARATOR ", ") as type_names');
 				$this->db->from('erp_textbooks t');
 				$this->db->join('erp_textbook_publishers p', 'p.id = t.publisher_id', 'left');
 				$this->db->join('erp_school_boards b', 'b.id = t.board_id', 'left');
@@ -8784,14 +8784,15 @@ class Products extends Vendor_base
 						'main_image' => isset($textbook['main_image']) ? $textbook['main_image'] : NULL,
 						'publisher_name' => $textbook['publisher_name'],
 						'board_name' => $textbook['board_name'],
-						'selling_price' => isset($textbook['selling_price']) ? (float)$textbook['selling_price'] : 0
+						'selling_price' => isset($textbook['selling_price']) ? (float)$textbook['selling_price'] : 0,
+						'gst' => isset($textbook['gst_percentage']) ? (float)$textbook['gst_percentage'] : 0
 					);
 				}
 			}
 			elseif ($category == 'notebook')
 			{
 				// Notebooks don't have board/grade relationships, so show all notebooks
-				$this->db->select('n.id, n.product_name, n.sku, n.isbn, n.packaging_weight, n.selling_price, p.name as publisher_name, ni.image_path as main_image, GROUP_CONCAT(DISTINCT tt.name ORDER BY tt.name SEPARATOR ", ") as type_names');
+				$this->db->select('n.id, n.product_name, n.sku, n.isbn, n.packaging_weight, n.selling_price, n.gst_percentage, p.name as publisher_name, ni.image_path as main_image, GROUP_CONCAT(DISTINCT tt.name ORDER BY tt.name SEPARATOR ", ") as type_names');
 				$this->db->from('erp_notebooks n');
 				$this->db->join('erp_textbook_publishers p', 'p.id = n.brand_id', 'left');
 				$this->db->join('erp_notebook_images ni', 'ni.notebook_id = n.id AND ni.is_main = 1', 'left');
@@ -8830,14 +8831,15 @@ class Products extends Vendor_base
 						'main_image' => isset($notebook['main_image']) ? $notebook['main_image'] : NULL,
 						'publisher_name' => isset($notebook['publisher_name']) ? $notebook['publisher_name'] : NULL,
 						'board_name' => NULL,
-						'selling_price' => isset($notebook['selling_price']) ? (float)$notebook['selling_price'] : 0
+						'selling_price' => isset($notebook['selling_price']) ? (float)$notebook['selling_price'] : 0,
+						'gst' => isset($notebook['gst_percentage']) ? (float)$notebook['gst_percentage'] : 0
 					);
 				}
 			}
 			elseif ($category == 'stationery')
 			{
 				// Stationery doesn't have board/grade relationships, so show all stationery products
-				$this->db->select('s.id, s.product_name, s.sku, s.isbn, s.packaging_weight, s.selling_price, si.image_path as main_image, c.name as category_name');
+				$this->db->select('s.id, s.product_name, s.sku, s.isbn, s.packaging_weight, s.selling_price, s.gst_percentage, si.image_path as main_image, c.name as category_name');
 				$this->db->from('erp_stationery s');
 				$this->db->join('erp_stationery_images si', 'si.stationery_id = s.id AND si.is_main = 1', 'left');
 				$this->db->join('erp_stationery_categories c', 'c.id = s.category_id', 'left');
@@ -8874,7 +8876,8 @@ class Products extends Vendor_base
 						'main_image' => isset($stationery['main_image']) ? $stationery['main_image'] : NULL,
 						'publisher_name' => NULL,
 						'board_name' => NULL,
-						'selling_price' => isset($stationery['selling_price']) ? (float)$stationery['selling_price'] : 0
+						'selling_price' => isset($stationery['selling_price']) ? (float)$stationery['selling_price'] : 0,
+						'gst' => isset($stationery['gst_percentage']) ? (float)$stationery['gst_percentage'] : 0
 					);
 				}
 			}
@@ -9810,29 +9813,53 @@ class Products extends Vendor_base
 				$formatted_products = array();
 				foreach ($products as $product)
 				{
-					// Get product name from actual product table
+					// Get product name + GST% from actual product table
 					$product_name = $product['display_name'];
+					$product_gst = 0.0;
 					if ($product['product_type'] == 'textbook')
 					{
-						$this->db->select('product_name');
+						$gst_col = $this->db->field_exists('gst_percentage', 'erp_textbooks') ? 'gst_percentage' : 'gst';
+						$this->db->select('product_name, ' . $gst_col . ' as gst_pct');
 						$this->db->from('erp_textbooks');
 						$this->db->where('id', $product['product_id']);
 						$textbook = $this->db->get()->row_array();
 						if ($textbook)
 						{
 							$product_name = $textbook['product_name'];
+							$product_gst = isset($textbook['gst_pct']) ? (float)$textbook['gst_pct'] : 0;
 						}
 					}
 					elseif ($product['product_type'] == 'notebook')
 					{
-						$this->db->select('product_name');
+						$gst_col = $this->db->field_exists('gst_percentage', 'erp_notebooks') ? 'gst_percentage' : 'gst';
+						$this->db->select('product_name, ' . $gst_col . ' as gst_pct');
 						$this->db->from('erp_notebooks');
 						$this->db->where('id', $product['product_id']);
 						$notebook = $this->db->get()->row_array();
 						if ($notebook)
 						{
 							$product_name = $notebook['product_name'];
+							$product_gst = isset($notebook['gst_pct']) ? (float)$notebook['gst_pct'] : 0;
 						}
+					}
+					elseif ($product['product_type'] == 'stationery')
+					{
+						$gst_col = $this->db->field_exists('gst_percentage', 'erp_stationery') ? 'gst_percentage' : 'gst';
+						$this->db->select('product_name, ' . $gst_col . ' as gst_pct');
+						$this->db->from('erp_stationery');
+						$this->db->where('id', $product['product_id']);
+						$stationery = $this->db->get()->row_array();
+						if ($stationery)
+						{
+							$product_name = $stationery['product_name'];
+							$product_gst = isset($stationery['gst_pct']) ? (float)$stationery['gst_pct'] : 0;
+						}
+					}
+
+					$incl = (float)$product['discounted_mrp'] * max(1, (int)$product['quantity']);
+					$gst_amt = 0.0;
+					if ($product_gst > 0 && $incl > 0) {
+						$gst_amt = $incl - ($incl * (100 / (100 + $product_gst)));
 					}
 					
 					$formatted_products[] = array(
@@ -9843,15 +9870,21 @@ class Products extends Vendor_base
 						'display_name' => $product['display_name'],
 						'quantity' => $product['quantity'],
 						'discounted_mrp' => $product['discounted_mrp'],
-						'packaging_weight' => $product['weight']
+						'packaging_weight' => $product['weight'],
+						'gst' => $product_gst,
+						'gst_amount' => round($gst_amt, 2)
 					);
 				}
 				
-				// Determine category from products
-				$category = 'textbook'; // Default
-				if (!empty($formatted_products))
+				// Prefer saved package category, then first product type
+				$category = !empty($package['category']) ? strtolower(trim($package['category'])) : '';
+				if ($category === '' && !empty($formatted_products[0]['product_type']))
 				{
-					$category = $formatted_products[0]['product_type'];
+					$category = strtolower(trim($formatted_products[0]['product_type']));
+				}
+				if (!in_array($category, array('textbook', 'notebook', 'stationery'), true))
+				{
+					$category = 'textbook';
 				}
 				
 				$packages_with_products[] = array(

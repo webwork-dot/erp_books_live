@@ -283,7 +283,7 @@
 					</div>
 					<div class="col-lg-4 col-md-4">
 						<div class="mb-3">
-							<label class="form-label">Selling Price <span class="text-danger">*</span></label>
+							<label class="form-label">Selling Price (Incl. GST) <span class="text-danger">*</span></label>
 							<input type="number" name="selling_price" id="selling_price" class="form-control" form="stationery-form" value="<?php echo set_value('selling_price', isset($stationery) ? $stationery['selling_price'] : ''); ?>" step="0.01" min="0" required>
 							<small class="text-muted fs-12">Must be less than or equal to MRP</small>
 							<?php echo form_error('selling_price', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>

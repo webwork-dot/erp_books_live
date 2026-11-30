@@ -413,16 +413,17 @@
 							<table class="table table-sm table-bordered table-hover mb-0 package-products-table" data-package-id="${packageCounter}">
 								<thead class="table-light">
 									<tr>
-										<th style="width: 25%;">Product Name</th>
-										<th style="width: 25%;">Display Name</th>
-										<th style="width: 15%;">Quantity</th>
-										<th style="width: 20%;">Discounted MRP</th>
-										<th style="width: 15%;">Action</th>
+										<th style="width: 22%;">Product Name</th>
+										<th style="width: 22%;">Display Name</th>
+										<th style="width: 10%;">Qty</th>
+										<th style="width: 16%;">Discounted MRP (Incl. GST)</th>
+										<th style="width: 12%;">GST %</th>
+										<th style="width: 18%;">Action</th>
 									</tr>
 								</thead>
 								<tbody class="package-products-tbody" data-package-id="${packageCounter}">
 									<tr class="no-products-row">
-										<td colspan="5" class="text-center text-muted py-3">
+										<td colspan="6" class="text-center text-muted py-3">
 											<i class="isax isax-box-1"></i> No products selected
 										</td>
 									</tr>
@@ -468,6 +469,11 @@
 				weight: existingPackage ? (existingPackage.weight || '') : '',
 				note: existingPackage ? (existingPackage.note || '') : ''
 			};
+
+			// Infer category from saved products when package.category is empty
+			if (!packageObj.category && packageObj.products && packageObj.products.length > 0) {
+				packageObj.category = packageObj.products[0].product_type || 'textbook';
+			}
 			
 			// If this is an existing package, update the packages array
 			if (existingPackage) {
@@ -481,16 +487,22 @@
 				packages.push(packageObj);
 			}
 			
-			// Set category if exists
-			if (packageObj.category) {
-				$('.package-type-select[data-package-id="' + packageCounter + '"]').val(packageObj.category).trigger('change');
-			}
-			
-			// Bind events
+			// Bind events before setting category (avoid unbound change handlers)
 			bindPackageEvents(packageCounter);
-			
-			// Load products if category is set
+
+			// Show already-saved products immediately (don't wait for AJAX catalog)
+			if (packageObj.products && packageObj.products.length > 0) {
+				renderPackageProducts(packageCounter);
+			}
+
+			// Set category in Select2 UI without firing the wipe-on-change handler
 			if (packageObj.category) {
+				var $typeSelect = $('.package-type-select[data-package-id="' + packageCounter + '"]');
+				$typeSelect.val(packageObj.category);
+				// Update Select2 display only (do NOT trigger full 'change' — that clears products)
+				if ($typeSelect.hasClass('select2-hidden-accessible')) {
+					$typeSelect.trigger('change.select2');
+				}
 				loadProductsForPackage(packageCounter, packageObj.category, packageObj.products);
 			}
 			
@@ -636,7 +648,8 @@
 				var packageObj = packages.find(function(p) { return p.id === packageId; });
 				if (packageObj && category) {
 					packageObj.category = category;
-					loadProductsForPackage(packageId, category);
+					packageObj.products = []; // category change resets product selection
+					loadProductsForPackage(packageId, category, []);
 					updatePackageStatus(packageId);
 				} else {
 					var $select = $('.package-product-select[data-package-id="' + packageId + '"]');
@@ -697,7 +710,7 @@
 						if (availableProducts[productId]) {
 							var productData = availableProducts[productId];
 							var productKey = productData.id || (productData.product_type + '_' + productData.product_id);
-							var existingProduct = existingProductsMap[productKey];
+							var existingProduct = existingProductsMap[productKey] || existingProductsMap[productId];
 							
 							// Use existing product data if available, otherwise use defaults
 							packageObj.products.push({
@@ -709,8 +722,12 @@
 								display_name: existingProduct ? existingProduct.display_name : productData.product_name,
 								quantity: existingProduct ? existingProduct.quantity : 1,
 								discounted_mrp: existingProduct && existingProduct.discounted_mrp != null ? existingProduct.discounted_mrp : (productData.selling_price || 0),
-								packaging_weight: productData.packaging_weight || 0
+								packaging_weight: existingProduct && existingProduct.packaging_weight != null ? existingProduct.packaging_weight : (productData.packaging_weight || 0),
+								gst: (productData.gst != null ? productData.gst : (existingProduct && existingProduct.gst != null ? existingProduct.gst : 0))
 							});
+						} else if (existingProductsMap[productId]) {
+							// Keep saved product even if option metadata was lost
+							packageObj.products.push(existingProductsMap[productId]);
 						}
 					});
 				}
@@ -753,6 +770,15 @@
 		// Load products for package based on category
 		function loadProductsForPackage(packageId, category, existingProducts) {
 			var $select = $('.package-product-select[data-package-id="' + packageId + '"]');
+			var packageObj = packages.find(function(p) { return p.id === packageId; });
+			// Only preserve products when an array is explicitly passed (edit load / reload).
+			// Category changes pass [] so old products are not reattached.
+			if (typeof existingProducts === 'undefined') {
+				existingProducts = (packageObj && packageObj.products) ? packageObj.products : [];
+			}
+			if (!$.isArray(existingProducts)) {
+				existingProducts = [];
+			}
 			
 			if ($select.hasClass('select2-hidden-accessible')) {
 				$select.select2('destroy');
@@ -772,6 +798,7 @@
 				success: function(response) {
 					$select.empty();
 					var selectedValues = [];
+					var matchedKeys = {};
 					
 					if (response && response.success && response.products) {
 						response.products.forEach(function(product) {
@@ -791,28 +818,53 @@
 							// Check if this product exists in existing products
 							if (existingProducts && existingProducts.length > 0) {
 								var existingProduct = existingProducts.find(function(p) {
-									return p.id == product.id || (p.product_id == product.product_id && p.product_type == product.product_type);
+									var pid = p.id || (p.product_type + '_' + p.product_id);
+									return pid == product.id || (String(p.product_id) == String(product.product_id) && p.product_type == product.product_type);
 								});
 								if (existingProduct) {
 									$option.prop('selected', true);
 									selectedValues.push(product.id);
-									// Preserve existing product data (discounted_mrp, quantity, display_name) and update with loaded product data
+									matchedKeys[product.id] = true;
+									existingProduct.id = product.id;
 									existingProduct.product_name = product.product_name;
 									existingProduct.type_names = product.type_names || '';
-									// Preserve discounted_mrp, quantity, and display_name from existing product
-									if (existingProduct.discounted_mrp != null) {
-										product.discounted_mrp = existingProduct.discounted_mrp;
+									if (product.gst != null) {
+										existingProduct.gst = product.gst;
 									}
-									if (existingProduct.quantity != null) {
-										product.quantity = existingProduct.quantity;
-									}
-									if (existingProduct.display_name) {
-										product.display_name = existingProduct.display_name;
+									if (existingProduct.packaging_weight == null && product.packaging_weight != null) {
+										existingProduct.packaging_weight = product.packaging_weight;
 									}
 								}
 							}
 							
 							$select.append($option);
+						});
+					}
+
+					// Keep saved products that are missing from the filtered catalog (still show in table + select)
+					if (existingProducts && existingProducts.length > 0) {
+						existingProducts.forEach(function(existingProduct) {
+							var productKey = existingProduct.id || (existingProduct.product_type + '_' + existingProduct.product_id);
+							if (matchedKeys[productKey]) {
+								return;
+							}
+							var fallbackProduct = {
+								id: productKey,
+								product_id: existingProduct.product_id,
+								product_type: existingProduct.product_type,
+								product_name: existingProduct.product_name || existingProduct.display_name || productKey,
+								type_names: existingProduct.type_names || '',
+								packaging_weight: existingProduct.packaging_weight || 0,
+								selling_price: existingProduct.discounted_mrp || 0
+							};
+							var $option = $('<option></option>')
+								.attr('value', productKey)
+								.text(fallbackProduct.product_name + ' (saved)')
+								.prop('selected', true)
+								.data('product-data', fallbackProduct);
+							$select.append($option);
+							selectedValues.push(productKey);
+							existingProduct.id = productKey;
 						});
 					}
 					
@@ -821,9 +873,18 @@
 						allowClear: true
 					});
 					
-					// Set selected values
+					// Sync select + always render table (even if catalog was empty)
 					if (selectedValues.length > 0) {
 						$select.val(selectedValues).trigger('change');
+					} else if (packageObj) {
+						// Preserve existing products and paint the table
+						if (existingProducts && existingProducts.length > 0) {
+							packageObj.products = existingProducts;
+						}
+						renderPackageProducts(packageId);
+						updatePackageStatus(packageId);
+					} else {
+						renderPackageProducts(packageId);
 					}
 				},
 				error: function() {
@@ -832,6 +893,12 @@
 						placeholder: 'Select Products',
 						allowClear: true
 					});
+					// Still show saved products if catalog request failed
+					if (packageObj && existingProducts && existingProducts.length > 0) {
+						packageObj.products = existingProducts;
+						renderPackageProducts(packageId);
+						updatePackageStatus(packageId);
+					}
 				}
 			});
 		}
@@ -854,11 +921,15 @@
 			$tbody.empty();
 			
 			if (!packageObj.products || packageObj.products.length === 0) {
-				$tbody.append('<tr class="no-products-row"><td colspan="5" class="text-center text-muted">No products selected</td></tr>');
+				$tbody.append('<tr class="no-products-row"><td colspan="6" class="text-center text-muted">No products selected</td></tr>');
 				return;
 			}
 			
 			packageObj.products.forEach(function(product, index) {
+				var gstPct = (product.gst != null && product.gst !== '') ? parseFloat(product.gst) : 0;
+				if (isNaN(gstPct)) gstPct = 0;
+				var incl = (parseFloat(product.discounted_mrp) || 0) * (parseInt(product.quantity, 10) || 1);
+				var gstAmt = (gstPct > 0 && incl > 0) ? (incl - (incl * (100 / (100 + gstPct)))) : 0;
 				var rowHtml = `
 					<tr data-product-index="${index}">
 						<td>${product.product_name}${product.type_names ? ' (' + product.type_names + ')' : ''}</td>
@@ -885,6 +956,10 @@
 								step="0.01" 
 								min="0.01" 
 								required>
+						</td>
+						<td>
+							<span class="badge bg-light text-dark border product-gst-badge" title="GST amount in price: ₹${gstAmt.toFixed(2)}">${gstPct.toFixed(2)}%</span>
+							<div class="small text-muted mt-1">₹${gstAmt.toFixed(2)} incl.</div>
 						</td>
 						<td>
 							<button type="button" class="btn btn-sm btn-danger remove-product-btn"
