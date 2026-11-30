@@ -37,6 +37,29 @@ class Purchase_in extends Vendor_base
 		$this->load->view('vendor/layouts/index_template', $data);
 	}
 
+	/**
+	 * Shared list paging + filter bag for purchase-in index pages.
+	 */
+	private function listPaging($default_per_page = 20)
+	{
+		$per_page = (int)$this->input->get('per_page');
+		if ($per_page <= 0) {
+			$per_page = (int)$default_per_page;
+		}
+		if ($per_page < 1) {
+			$per_page = 20;
+		}
+		if ($per_page > 100) {
+			$per_page = 100;
+		}
+		$page = max(1, (int)$this->input->get('page'));
+		return array(
+			'per_page' => $per_page,
+			'current_page' => $page,
+			'offset' => ($page - 1) * $per_page
+		);
+	}
+
 	public function get_cities()
 	{
 		header('Content-Type: application/json');
@@ -54,8 +77,28 @@ class Purchase_in extends Vendor_base
 
 	public function vendors()
 	{
+		$filters = array(
+			'search' => trim((string)$this->input->get('search', TRUE)),
+			'status' => $this->input->get('status')
+		);
+		if ($filters['status'] === NULL || $filters['status'] === false) {
+			$filters['status'] = '';
+		}
+		$paging = $this->listPaging(20);
+		$total = $this->Purchase_in_model->count_vendors($this->ownerId(), $filters);
+		$total_pages = $paging['per_page'] > 0 ? (int)ceil($total / $paging['per_page']) : 1;
+		if ($paging['current_page'] > $total_pages && $total_pages > 0) {
+			$paging['current_page'] = $total_pages;
+			$paging['offset'] = ($paging['current_page'] - 1) * $paging['per_page'];
+		}
+
 		$data['title'] = 'Purchase Vendors - ' . $this->current_vendor['name'];
-		$data['items'] = $this->Purchase_in_model->get_vendors($this->ownerId());
+		$data['items'] = $this->Purchase_in_model->get_vendors($this->ownerId(), $filters, $paging['per_page'], $paging['offset']);
+		$data['filters'] = $filters;
+		$data['total_items'] = $total;
+		$data['current_page'] = $paging['current_page'];
+		$data['per_page'] = $paging['per_page'];
+		$data['total_pages'] = max(1, $total_pages);
 		$data['breadcrumb'] = array(
 			array('label' => 'Purchase In', 'url' => '#'),
 			array('label' => 'Vendors', 'active' => TRUE)
@@ -171,8 +214,28 @@ class Purchase_in extends Vendor_base
 
 	public function companies()
 	{
+		$filters = array(
+			'search' => trim((string)$this->input->get('search', TRUE)),
+			'status' => $this->input->get('status')
+		);
+		if ($filters['status'] === NULL || $filters['status'] === false) {
+			$filters['status'] = '';
+		}
+		$paging = $this->listPaging(20);
+		$total = $this->Purchase_in_model->count_companies($this->ownerId(), $filters);
+		$total_pages = $paging['per_page'] > 0 ? (int)ceil($total / $paging['per_page']) : 1;
+		if ($paging['current_page'] > $total_pages && $total_pages > 0) {
+			$paging['current_page'] = $total_pages;
+			$paging['offset'] = ($paging['current_page'] - 1) * $paging['per_page'];
+		}
+
 		$data['title'] = 'Companies - ' . $this->current_vendor['name'];
-		$data['items'] = $this->Purchase_in_model->get_companies($this->ownerId());
+		$data['items'] = $this->Purchase_in_model->get_companies($this->ownerId(), FALSE, $filters, $paging['per_page'], $paging['offset']);
+		$data['filters'] = $filters;
+		$data['total_items'] = $total;
+		$data['current_page'] = $paging['current_page'];
+		$data['per_page'] = $paging['per_page'];
+		$data['total_pages'] = max(1, $total_pages);
 		$data['breadcrumb'] = array(
 			array('label' => 'Purchase In', 'url' => '#'),
 			array('label' => 'Companies', 'active' => TRUE)
@@ -290,8 +353,33 @@ class Purchase_in extends Vendor_base
 
 	public function warehouses()
 	{
+		$filters = array(
+			'search' => trim((string)$this->input->get('search', TRUE)),
+			'status' => $this->input->get('status'),
+			'company_id' => (int)$this->input->get('company_id')
+		);
+		if ($filters['status'] === NULL || $filters['status'] === false) {
+			$filters['status'] = '';
+		}
+		if ($filters['company_id'] <= 0) {
+			$filters['company_id'] = '';
+		}
+		$paging = $this->listPaging(20);
+		$total = $this->Purchase_in_model->count_warehouses($this->ownerId(), $filters);
+		$total_pages = $paging['per_page'] > 0 ? (int)ceil($total / $paging['per_page']) : 1;
+		if ($paging['current_page'] > $total_pages && $total_pages > 0) {
+			$paging['current_page'] = $total_pages;
+			$paging['offset'] = ($paging['current_page'] - 1) * $paging['per_page'];
+		}
+
 		$data['title'] = 'Warehouses - ' . $this->current_vendor['name'];
-		$data['items'] = $this->Purchase_in_model->get_warehouses($this->ownerId());
+		$data['items'] = $this->Purchase_in_model->get_warehouses($this->ownerId(), $filters, $paging['per_page'], $paging['offset']);
+		$data['companies'] = $this->Purchase_in_model->get_companies($this->ownerId(), TRUE);
+		$data['filters'] = $filters;
+		$data['total_items'] = $total;
+		$data['current_page'] = $paging['current_page'];
+		$data['per_page'] = $paging['per_page'];
+		$data['total_pages'] = max(1, $total_pages);
 		$data['breadcrumb'] = array(
 			array('label' => 'Purchase In', 'url' => '#'),
 			array('label' => 'Warehouse', 'active' => TRUE)
@@ -406,8 +494,38 @@ class Purchase_in extends Vendor_base
 
 	public function purchase_orders()
 	{
+		$filters = array(
+			'search' => trim((string)$this->input->get('search', TRUE)),
+			'status' => trim((string)$this->input->get('status', TRUE)),
+			'company_id' => (int)$this->input->get('company_id'),
+			'warehouse_id' => (int)$this->input->get('warehouse_id'),
+			'purchase_vendor_id' => (int)$this->input->get('purchase_vendor_id'),
+			'date_from' => trim((string)$this->input->get('date_from', TRUE)),
+			'date_to' => trim((string)$this->input->get('date_to', TRUE))
+		);
+		foreach (array('company_id', 'warehouse_id', 'purchase_vendor_id') as $k) {
+			if ($filters[$k] <= 0) {
+				$filters[$k] = '';
+			}
+		}
+		$paging = $this->listPaging(20);
+		$total = $this->Purchase_in_model->count_purchase_orders($this->ownerId(), $filters);
+		$total_pages = $paging['per_page'] > 0 ? (int)ceil($total / $paging['per_page']) : 1;
+		if ($paging['current_page'] > $total_pages && $total_pages > 0) {
+			$paging['current_page'] = $total_pages;
+			$paging['offset'] = ($paging['current_page'] - 1) * $paging['per_page'];
+		}
+
 		$data['title'] = 'Purchase Orders - ' . $this->current_vendor['name'];
-		$data['items'] = $this->Purchase_in_model->get_purchase_orders($this->ownerId());
+		$data['items'] = $this->Purchase_in_model->get_purchase_orders($this->ownerId(), $filters, $paging['per_page'], $paging['offset']);
+		$data['companies'] = $this->Purchase_in_model->get_companies($this->ownerId(), TRUE);
+		$data['warehouses'] = $this->Purchase_in_model->get_warehouses($this->ownerId());
+		$data['suppliers'] = $this->Purchase_in_model->get_vendors($this->ownerId());
+		$data['filters'] = $filters;
+		$data['total_items'] = $total;
+		$data['current_page'] = $paging['current_page'];
+		$data['per_page'] = $paging['per_page'];
+		$data['total_pages'] = max(1, $total_pages);
 		$data['breadcrumb'] = array(
 			array('label' => 'Purchase In', 'url' => '#'),
 			array('label' => 'Purchase Order', 'active' => TRUE)
@@ -753,8 +871,29 @@ class Purchase_in extends Vendor_base
 
 	public function activity_logs()
 	{
+		$filters = array(
+			'search' => trim((string)$this->input->get('search', TRUE)),
+			'entity_type' => trim((string)$this->input->get('entity_type', TRUE)),
+			'action' => trim((string)$this->input->get('action', TRUE)),
+			'date_from' => trim((string)$this->input->get('date_from', TRUE)),
+			'date_to' => trim((string)$this->input->get('date_to', TRUE))
+		);
+		$paging = $this->listPaging(20);
+		$total = $this->Purchase_in_model->count_activity_logs($this->ownerId(), $filters);
+		$total_pages = $paging['per_page'] > 0 ? (int)ceil($total / $paging['per_page']) : 1;
+		if ($paging['current_page'] > $total_pages && $total_pages > 0) {
+			$paging['current_page'] = $total_pages;
+			$paging['offset'] = ($paging['current_page'] - 1) * $paging['per_page'];
+		}
+
 		$data['title'] = 'Purchase In Logs - ' . $this->current_vendor['name'];
-		$data['items'] = $this->Purchase_in_model->get_activity_logs($this->ownerId(), 200);
+		$data['items'] = $this->Purchase_in_model->get_activity_logs($this->ownerId(), $paging['per_page'], $filters, $paging['offset']);
+		$data['entity_types'] = $this->Purchase_in_model->get_activity_log_entity_types($this->ownerId());
+		$data['filters'] = $filters;
+		$data['total_items'] = $total;
+		$data['current_page'] = $paging['current_page'];
+		$data['per_page'] = $paging['per_page'];
+		$data['total_pages'] = max(1, $total_pages);
 		$data['breadcrumb'] = array(
 			array('label' => 'Purchase In', 'url' => '#'),
 			array('label' => 'Activity Logs', 'active' => TRUE)
@@ -766,8 +905,37 @@ class Purchase_in extends Vendor_base
 
 	public function purchase_receipts()
 	{
+		$filters = array(
+			'search' => trim((string)$this->input->get('search', TRUE)),
+			'company_id' => (int)$this->input->get('company_id'),
+			'warehouse_id' => (int)$this->input->get('warehouse_id'),
+			'purchase_vendor_id' => (int)$this->input->get('purchase_vendor_id'),
+			'date_from' => trim((string)$this->input->get('date_from', TRUE)),
+			'date_to' => trim((string)$this->input->get('date_to', TRUE))
+		);
+		foreach (array('company_id', 'warehouse_id', 'purchase_vendor_id') as $k) {
+			if ($filters[$k] <= 0) {
+				$filters[$k] = '';
+			}
+		}
+		$paging = $this->listPaging(20);
+		$total = $this->Purchase_in_model->count_purchase_receipts($this->ownerId(), $filters);
+		$total_pages = $paging['per_page'] > 0 ? (int)ceil($total / $paging['per_page']) : 1;
+		if ($paging['current_page'] > $total_pages && $total_pages > 0) {
+			$paging['current_page'] = $total_pages;
+			$paging['offset'] = ($paging['current_page'] - 1) * $paging['per_page'];
+		}
+
 		$data['title'] = 'Purchase Receipts - ' . $this->current_vendor['name'];
-		$data['items'] = $this->Purchase_in_model->get_purchase_receipts($this->ownerId());
+		$data['items'] = $this->Purchase_in_model->get_purchase_receipts($this->ownerId(), $filters, $paging['per_page'], $paging['offset']);
+		$data['companies'] = $this->Purchase_in_model->get_companies($this->ownerId(), TRUE);
+		$data['warehouses'] = $this->Purchase_in_model->get_warehouses($this->ownerId());
+		$data['suppliers'] = $this->Purchase_in_model->get_vendors($this->ownerId());
+		$data['filters'] = $filters;
+		$data['total_items'] = $total;
+		$data['current_page'] = $paging['current_page'];
+		$data['per_page'] = $paging['per_page'];
+		$data['total_pages'] = max(1, $total_pages);
 		$data['breadcrumb'] = array(
 			array('label' => 'Purchase In', 'url' => '#'),
 			array('label' => 'Purchase Receipt', 'active' => TRUE)

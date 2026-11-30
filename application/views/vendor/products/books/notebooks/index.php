@@ -108,6 +108,7 @@ $binding_types = array(
 			<table class="table table-bordered table-hover align-middle erp-table">
 				<thead>
 					<tr>
+						<th>#</th>
 						<th></th>
 						<th>Product Name</th>
 						<th>Brand</th>
@@ -125,8 +126,9 @@ $binding_types = array(
 				</thead>
 				<tbody>
 					<?php if (!empty($notebook_list)): ?>
-						<?php foreach ($notebook_list as $notebook): ?>
+						<?php $sr_no = (($current_page - 1) * $per_page) + 1; foreach ($notebook_list as $notebook): ?>
 							<tr>
+								<td class="text-nowrap"><?php echo $sr_no++; ?></td>
 								<td>
 									<?php if (!empty($notebook['thumbnail'])): ?>
 										<?php
@@ -190,7 +192,7 @@ $binding_types = array(
 						<?php endforeach; ?>
 					<?php else:
 						$this->load->view('vendor/layouts/partials/empty_state', array(
-							'colspan' => 13,
+							'colspan' => 14,
 							'icon' => 'book',
 							'message' => 'No notebooks found.',
 						));

@@ -1,12 +1,11 @@
 <?php
 	$status_badge = function($status) {
 		$s = strtolower((string)$status);
-		if ($s === 'received') return 'bg-success-subtle text-success';
-		if ($s === 'partial') return 'bg-warning-subtle text-warning';
-		return 'bg-secondary-subtle text-secondary';
+		if ($s === 'received') return 'erp-badge erp-badge-green';
+		if ($s === 'partial') return 'erp-badge erp-badge-amber';
+		if ($s === 'pending') return 'erp-badge erp-badge-blue';
+		return 'erp-badge erp-badge-gray';
 	};
-?>
-<?php
 ob_start();
 ?>
 <a href="<?php echo base_url('purchase-in/orders/add'); ?>" class="btn btn-primary btn-sm">
@@ -20,6 +19,16 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 	'back_url' => base_url('dashboard'),
 	'actions_html' => $po_actions
 ));
+$filters = isset($filters) && is_array($filters) ? $filters : array();
+$total_items = isset($total_items) ? (int)$total_items : (!empty($items) ? count($items) : 0);
+$current_page = isset($current_page) ? max(1, (int)$current_page) : 1;
+$per_page = isset($per_page) ? max(1, (int)$per_page) : 20;
+$total_pages = isset($total_pages) ? (int)$total_pages : 1;
+$po_extra = 0;
+foreach (array('company_id', 'warehouse_id', 'purchase_vendor_id', 'date_from', 'date_to') as $ek) {
+	if (!empty($filters[$ek])) $po_extra++;
+}
+$reset_url = base_url('purchase-in/orders');
 ?>
 
 <?php if ($this->session->flashdata('success')): ?>
@@ -29,17 +38,94 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 	<div class="alert alert-danger py-2"><?php echo htmlspecialchars((string)$this->session->flashdata('error')); ?></div>
 <?php endif; ?>
 
+<form method="get" action="<?php echo base_url('purchase-in/orders'); ?>" class="erp-filter-bar <?php echo $po_extra > 0 ? 'is-expanded' : ''; ?>">
+	<div class="erp-filter-row">
+		<div class="erp-filter-field is-search">
+			<label class="erp-filter-label">Search</label>
+			<div class="erp-filter-search">
+				<i class="isax isax-search-normal-1"></i>
+				<input type="text" name="search" class="form-control" value="<?php echo isset($filters['search']) ? htmlspecialchars($filters['search']) : ''; ?>" placeholder="PO no, company, warehouse, vendor...">
+			</div>
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Status</label>
+			<select name="status" class="form-select select">
+				<option value="">All Status</option>
+				<option value="draft" <?php echo (isset($filters['status']) && $filters['status'] === 'draft') ? 'selected' : ''; ?>>Draft</option>
+				<option value="pending" <?php echo (isset($filters['status']) && $filters['status'] === 'pending') ? 'selected' : ''; ?>>Pending</option>
+				<option value="partial" <?php echo (isset($filters['status']) && $filters['status'] === 'partial') ? 'selected' : ''; ?>>Partial</option>
+				<option value="received" <?php echo (isset($filters['status']) && $filters['status'] === 'received') ? 'selected' : ''; ?>>Received</option>
+			</select>
+		</div>
+		<div class="erp-filter-actions">
+			<button type="button" class="erp-filter-more">
+				<i class="isax isax-filter"></i>
+				<span class="erp-filter-more-label"><?php echo $po_extra > 0 ? 'Fewer filters' : 'More filters'; ?></span>
+				<span class="erp-filter-badge <?php echo $po_extra ? '' : 'is-zero'; ?>"><?php echo $po_extra ?: ''; ?></span>
+				<i class="isax isax-arrow-down-1 erp-filter-chevron"></i>
+			</button>
+			<button type="submit" class="btn btn-primary btn-sm">Filter</button>
+			<a href="<?php echo htmlspecialchars($reset_url); ?>" class="erp-filter-reset">
+				<i class="isax isax-refresh"></i> Reset
+			</a>
+		</div>
+	</div>
+	<div class="erp-filter-extra">
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Company</label>
+			<select name="company_id" class="form-select select">
+				<option value="">All Companies</option>
+				<?php if (!empty($companies)): foreach ($companies as $co): ?>
+					<option value="<?php echo (int)$co['id']; ?>" <?php echo (isset($filters['company_id']) && (int)$filters['company_id'] === (int)$co['id']) ? 'selected' : ''; ?>>
+						<?php echo htmlspecialchars((string)$co['company_name']); ?>
+					</option>
+				<?php endforeach; endif; ?>
+			</select>
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Warehouse</label>
+			<select name="warehouse_id" class="form-select select">
+				<option value="">All Warehouses</option>
+				<?php if (!empty($warehouses)): foreach ($warehouses as $wh): ?>
+					<option value="<?php echo (int)$wh['id']; ?>" <?php echo (isset($filters['warehouse_id']) && (int)$filters['warehouse_id'] === (int)$wh['id']) ? 'selected' : ''; ?>>
+						<?php echo htmlspecialchars((string)$wh['warehouse_name']); ?>
+					</option>
+				<?php endforeach; endif; ?>
+			</select>
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Vendor</label>
+			<select name="purchase_vendor_id" class="form-select select">
+				<option value="">All Vendors</option>
+				<?php if (!empty($suppliers)): foreach ($suppliers as $sup): ?>
+					<option value="<?php echo (int)$sup['id']; ?>" <?php echo (isset($filters['purchase_vendor_id']) && (int)$filters['purchase_vendor_id'] === (int)$sup['id']) ? 'selected' : ''; ?>>
+						<?php echo htmlspecialchars((string)$sup['vendor_name']); ?>
+					</option>
+				<?php endforeach; endif; ?>
+			</select>
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Date from</label>
+			<input type="date" name="date_from" class="form-control" value="<?php echo isset($filters['date_from']) ? htmlspecialchars($filters['date_from']) : ''; ?>">
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Date to</label>
+			<input type="date" name="date_to" class="form-control" value="<?php echo isset($filters['date_to']) ? htmlspecialchars($filters['date_to']) : ''; ?>">
+		</div>
+	</div>
+</form>
+
 <div class="erp-table-card card">
 	<div class="erp-table-card-head">
 		<h6>Purchase Orders</h6>
-		<div class="erp-table-meta"><?php echo !empty($items) ? (int)count($items) . ' total' : '0 total'; ?></div>
+		<div class="erp-table-meta"><?php echo $total_items; ?> total</div>
 	</div>
 	<div class="card-body pt-0">
 		<div class="table-responsive">
-			<table class="table table-hover align-middle mb-0 erp-table">
+			<table class="table table-bordered table-hover align-middle erp-table">
 				<thead>
 					<tr>
-						<th>SR</th>
+						<th>#</th>
 						<th>PO No</th>
 						<th>Date</th>
 						<th>Company</th>
@@ -52,24 +138,37 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 				</thead>
 				<tbody>
 					<?php if (!empty($items)): ?>
-						<?php $sr = 1; foreach ($items as $row): ?>
+						<?php $sr = (($current_page - 1) * $per_page) + 1; foreach ($items as $row): ?>
 							<?php $st = strtolower((string)$row['status']); ?>
 							<tr>
-								<td><?php echo $sr++; ?></td>
-								<td class="fw-semibold"><?php echo htmlspecialchars((string)$row['po_no']); ?></td>
-								<td><?php echo !empty($row['po_date']) ? date('d-m-Y', strtotime($row['po_date'])) : '-'; ?></td>
-								<td><?php echo htmlspecialchars((string)($row['company_name'] ?: '-')); ?></td>
-								<td><?php echo htmlspecialchars((string)($row['warehouse_name'] ?: '-')); ?></td>
-								<td><?php echo htmlspecialchars((string)($row['supplier_name'] ?: '-')); ?></td>
-								<td class="text-end">₹<?php echo number_format((float)$row['grand_total'], 2); ?></td>
-								<td><span class="badge <?php echo $status_badge($st); ?> text-capitalize"><?php echo htmlspecialchars((string)$row['status']); ?></span></td>
+								<td class="text-nowrap"><?php echo $sr++; ?></td>
+								<td class="text-nowrap"><span class="fw-semibold"><?php echo htmlspecialchars((string)$row['po_no']); ?></span></td>
+								<td class="text-nowrap"><?php echo !empty($row['po_date']) ? date('d M Y', strtotime($row['po_date'])) : '-'; ?></td>
+								<td class="text-nowrap"><?php echo htmlspecialchars((string)($row['company_name'] ?: '-')); ?></td>
+								<td class="text-nowrap"><?php echo htmlspecialchars((string)($row['warehouse_name'] ?: '-')); ?></td>
+								<td class="text-nowrap"><?php echo htmlspecialchars((string)($row['supplier_name'] ?: '-')); ?></td>
+								<td class="text-end text-nowrap">₹<?php echo number_format((float)$row['grand_total'], 2); ?></td>
+								<td class="text-nowrap"><span class="<?php echo $status_badge($st); ?> text-capitalize"><?php echo htmlspecialchars((string)$row['status']); ?></span></td>
 								<td class="text-end text-nowrap">
-									<a href="<?php echo base_url('purchase-in/orders/view/' . (int)$row['id']); ?>" class="btn btn-sm btn-outline-primary" title="View"><i class="isax isax-eye"></i></a>
-									<?php if ($st !== 'received'): ?>
-										<button type="button" class="btn btn-sm btn-outline-success btn-receive" data-po-id="<?php echo (int)$row['id']; ?>" title="Receive Delivery">
-											<i class="isax isax-box-tick"></i>
+									<div class="dropdown erp-row-actions d-inline-block">
+										<button type="button" class="btn btn-sm erp-kebab-btn" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="Actions">
+											<span class="erp-kebab-dots" aria-hidden="true"></span>
 										</button>
-									<?php endif; ?>
+										<ul class="dropdown-menu dropdown-menu-end shadow-sm">
+											<li>
+												<a class="dropdown-item" href="<?php echo base_url('purchase-in/orders/view/' . (int)$row['id']); ?>">
+													<i class="isax isax-eye me-2"></i>View
+												</a>
+											</li>
+											<?php if ($st !== 'received'): ?>
+												<li>
+													<button type="button" class="dropdown-item btn-receive" data-po-id="<?php echo (int)$row['id']; ?>">
+														<i class="isax isax-box-tick me-2"></i>Receive Delivery
+													</button>
+												</li>
+											<?php endif; ?>
+										</ul>
+									</div>
 								</td>
 							</tr>
 						<?php endforeach; ?>
@@ -82,13 +181,57 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 						$this->load->view('vendor/layouts/partials/empty_state', array(
 							'colspan' => 9,
 							'icon' => 'receipt-item',
-							'message' => 'No purchase orders yet.',
+							'message' => 'No purchase orders found.',
 							'action_html' => $empty_action,
 						));
 					endif; ?>
 				</tbody>
 			</table>
 		</div>
+	</div>
+	<div class="erp-pager">
+		<div class="erp-pager-meta">
+			<?php
+			if (!empty($items) && $total_items > 0) {
+				$from = (($current_page - 1) * $per_page) + 1;
+				$to = min($current_page * $per_page, $total_items);
+				echo 'Showing ' . $from . '–' . $to . ' of ' . $total_items;
+			} else {
+				echo '0 records';
+			}
+			?>
+		</div>
+		<?php if ($total_pages > 1): ?>
+			<nav aria-label="Page navigation">
+				<ul class="pagination mb-0">
+					<?php if ($current_page > 1): ?>
+						<li class="page-item">
+							<a class="page-link" href="<?php echo base_url('purchase-in/orders?' . http_build_query(array_merge($filters, array('page' => $current_page - 1, 'per_page' => $per_page)))); ?>">&lsaquo;</a>
+						</li>
+					<?php else: ?>
+						<li class="page-item disabled"><span class="page-link">&lsaquo;</span></li>
+					<?php endif; ?>
+					<?php for ($i = max(1, $current_page - 2); $i <= min($total_pages, $current_page + 2); $i++): ?>
+						<li class="page-item <?php echo ($i == $current_page) ? 'active' : ''; ?>">
+							<?php if ($i == $current_page): ?>
+								<span class="page-link"><?php echo $i; ?></span>
+							<?php else: ?>
+								<a class="page-link" href="<?php echo base_url('purchase-in/orders?' . http_build_query(array_merge($filters, array('page' => $i, 'per_page' => $per_page)))); ?>"><?php echo $i; ?></a>
+							<?php endif; ?>
+						</li>
+					<?php endfor; ?>
+					<?php if ($current_page < $total_pages): ?>
+						<li class="page-item">
+							<a class="page-link" href="<?php echo base_url('purchase-in/orders?' . http_build_query(array_merge($filters, array('page' => $current_page + 1, 'per_page' => $per_page)))); ?>">&rsaquo;</a>
+						</li>
+					<?php else: ?>
+						<li class="page-item disabled"><span class="page-link">&rsaquo;</span></li>
+					<?php endif; ?>
+				</ul>
+			</nav>
+		<?php else: ?>
+			<div></div>
+		<?php endif; ?>
 	</div>
 </div>
 
@@ -308,11 +451,11 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			document.getElementById(id).addEventListener('input', recalcRecvTotal);
 		});
 
-		document.querySelectorAll('.btn-receive').forEach(function(btn){
-			btn.addEventListener('click', function(e){
-				e.preventDefault();
-				openReceive(btn.getAttribute('data-po-id'));
-			});
+		document.addEventListener('click', function(e){
+			var btn = e.target.closest('.btn-receive');
+			if (!btn) return;
+			e.preventDefault();
+			openReceive(btn.getAttribute('data-po-id'));
 		});
 
 		document.getElementById('btnSaveReceive').addEventListener('click', function(){
