@@ -1829,6 +1829,28 @@ a.btn:hover {
     vertical-align: bottom;
 }
 
+/* Compact product thumbnails in list tables */
+.erp-thumb {
+    width: 32px;
+    height: 40px;
+    object-fit: cover;
+    border-radius: 4px;
+    display: block;
+    background: #F1F5F9;
+}
+
+.erp-thumb-placeholder {
+    width: 32px;
+    height: 40px;
+    background: #F1F5F9;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #94A3B8;
+    font-size: 0.9rem;
+}
+
 /* Secondary meta on same line as primary (avoid <br> stacking) */
 .page-wrapper .content .table td .text-muted {
     font-size: 0.8em;

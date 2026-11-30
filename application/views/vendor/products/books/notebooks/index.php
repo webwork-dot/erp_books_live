@@ -2,11 +2,11 @@
 ob_start();
 ?>
 <div class="d-flex gap-2">
-	<a href="<?php echo base_url('products/notebooks/import'); ?>" class="btn btn-outline-primary">
-		<i class="isax isax-import"></i> Bulk Import
+	<a href="<?php echo base_url('products/notebooks/import'); ?>" class="btn btn-outline-primary btn-sm">
+		<i class="isax isax-import me-1"></i> Bulk Import
 	</a>
-	<a href="<?php echo base_url('products/notebooks/add'); ?>" class="btn btn-primary">
-		<i class="isax isax-add"></i> Add New Notebook
+	<a href="<?php echo base_url('products/notebooks/add'); ?>" class="btn btn-primary btn-sm">
+		<i class="isax isax-add me-1"></i> Add Notebook
 	</a>
 </div>
 <?php
@@ -17,14 +17,21 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 	'back_url' => base_url('dashboard'),
 	'actions_html' => $notebooks_actions
 ));
-?>
-
-<?php
+$filters = isset($filters) && is_array($filters) ? $filters : array();
+$total_notebooks = isset($total_notebooks) ? (int)$total_notebooks : 0;
+$current_page = isset($current_page) ? max(1, (int)$current_page) : 1;
+$per_page = isset($per_page) ? max(1, (int)$per_page) : 10;
+$total_pages = isset($total_pages) ? (int)$total_pages : 0;
 $notebook_extra = 0;
 if (!empty($filters['brand_id'])) $notebook_extra++;
 if (!empty($filters['type_id'])) $notebook_extra++;
 if (!empty($filters['binding_type'])) $notebook_extra++;
 $notebook_reset = base_url('products/notebooks');
+$binding_types = array(
+	'center_binding' => 'Center Binding',
+	'perfect_binding' => 'Perfect Binding',
+	'spiral_binding' => 'Spiral Binding'
+);
 ?>
 <form method="get" action="<?php echo base_url('products/notebooks'); ?>" class="erp-filter-bar <?php echo $notebook_extra > 0 ? 'is-expanded' : ''; ?>">
 	<div class="erp-filter-row">
@@ -91,107 +98,93 @@ $notebook_reset = base_url('products/notebooks');
 	</div>
 </form>
 
-<!-- Notebook List -->
 <div class="erp-table-card card">
 	<div class="erp-table-card-head">
 		<h6>Notebooks</h6>
-		<div class="erp-table-meta"><?php echo (int)$total_notebooks; ?> total</div>
+		<div class="erp-table-meta"><?php echo $total_notebooks; ?> total</div>
 	</div>
 	<div class="card-body pt-0">
 		<div class="table-responsive">
-			<table class="table erp-table">
+			<table class="table table-bordered table-hover align-middle erp-table">
 				<thead>
 					<tr>
-						<th>Image</th>
+						<th></th>
 						<th>Product Name</th>
 						<th>Brand</th>
 						<th>Type</th>
 						<th>Size</th>
-						<th>Binding Type</th>
-						<th>No. Of Pages</th>
-						<th>ISBN/SKU</th>
+						<th>Binding</th>
+						<th>Pages</th>
+						<th>ISBN</th>
 						<th>MRP</th>
-						<th>Selling Price</th>
-						<th>GST %</th>
+						<th>Selling</th>
+						<th>GST</th>
 						<th>Status</th>
 						<th class="text-end">Actions</th>
 					</tr>
 				</thead>
 				<tbody>
 					<?php if (!empty($notebook_list)): ?>
-						<?php $sr_no = (($current_page - 1) * $per_page) + 1; foreach ($notebook_list as $notebook): ?>
+						<?php foreach ($notebook_list as $notebook): ?>
 							<tr>
 								<td>
 									<?php if (!empty($notebook['thumbnail'])): ?>
 										<?php
 										$stored_path = trim($notebook['thumbnail']);
-										if (strpos($stored_path, 'http://') === 0 || strpos($stored_path, 'https://') === 0) {
-											$image_url = $stored_path;
-										} else {
-											$image_url = get_vendor_domain_url() . '/' . ltrim($stored_path, '/');
-										}
+										$image_url = (strpos($stored_path, 'http://') === 0 || strpos($stored_path, 'https://') === 0)
+											? $stored_path
+											: get_vendor_domain_url() . '/' . ltrim($stored_path, '/');
 										?>
-										<img src="<?php echo $image_url; ?>" alt="Notebook" style="width: 50px; height: 60px; object-fit: cover; border-radius: 4px;" onerror="this.onerror=null; this.src='<?php echo base_url('assets/template/img/placeholder-image.png'); ?>';">
+										<img class="erp-thumb" src="<?php echo $image_url; ?>" alt="" onerror="this.onerror=null; this.src='<?php echo base_url('assets/template/img/placeholder-image.png'); ?>';">
 									<?php else: ?>
-										<div style="width: 50px; height: 60px; background: #f0f0f0; border-radius: 4px; display: flex; align-items: center; justify-content: center;">
-											<i class="isax isax-image" style="font-size: 20px; color: #999;"></i>
-										</div>
+										<span class="erp-thumb-placeholder"><i class="isax isax-image"></i></span>
 									<?php endif; ?>
 								</td>
 								<td>
-									<strong><?php echo htmlspecialchars($notebook['product_name']); ?></strong><?php if (!empty($notebook['sku'])): ?><span class="text-muted"> · SKU: <?php echo htmlspecialchars($notebook['sku']); ?></span><?php endif; ?>
+									<span class="fw-semibold"><?php echo htmlspecialchars($notebook['product_name']); ?></span><?php if (!empty($notebook['sku'])): ?><span class="text-muted"> · SKU: <?php echo htmlspecialchars($notebook['sku']); ?></span><?php endif; ?>
 								</td>
-								<td><?php echo htmlspecialchars($notebook['brand_name'] ? $notebook['brand_name'] : '-'); ?></td>
-								<td>
-									<?php if (!empty($notebook['type_names'])): ?>
-										<?php echo htmlspecialchars($notebook['type_names']); ?>
-									<?php else: ?>
-										<span class="text-muted">-</span>
-									<?php endif; ?>
-								</td>
-								<td><?php echo htmlspecialchars($notebook['size'] ? $notebook['size'] : '-'); ?></td>
-								<td>
-									<?php if (!empty($notebook['binding_type'])): ?>
-										<?php 
-										$binding_types = array(
-											'center_binding' => 'Center Binding',
-											'perfect_binding' => 'Perfect Binding',
-											'spiral_binding' => 'Spiral Binding'
-										);
+								<td class="text-nowrap"><?php echo htmlspecialchars($notebook['brand_name'] ? $notebook['brand_name'] : '-'); ?></td>
+								<td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars(!empty($notebook['type_names']) ? $notebook['type_names'] : '-'); ?>"><?php echo !empty($notebook['type_names']) ? htmlspecialchars($notebook['type_names']) : '-'; ?></span></td>
+								<td class="text-nowrap"><?php echo htmlspecialchars($notebook['size'] ? $notebook['size'] : '-'); ?></td>
+								<td class="text-nowrap">
+									<?php
+									if (!empty($notebook['binding_type'])) {
 										echo isset($binding_types[$notebook['binding_type']]) ? $binding_types[$notebook['binding_type']] : ucfirst(str_replace('_', ' ', $notebook['binding_type']));
-										?>
-									<?php else: ?>
-										<span class="text-muted">-</span>
-									<?php endif; ?>
+									} else {
+										echo '-';
+									}
+									?>
 								</td>
-								<td><?php echo $notebook['no_of_pages'] ? $notebook['no_of_pages'] : '-'; ?></td>
-								<td>
-									<?php if (!empty($notebook['isbn'])): ?>
-										<small><?php echo htmlspecialchars($notebook['isbn']); ?></small>
-									<?php else: ?>
-										<span class="text-muted">-</span>
-									<?php endif; ?>
-								</td>
-								<td><?php echo $notebook['mrp'] ? '₹' . number_format($notebook['mrp'], 2) : '-'; ?></td>
-								<td><strong><?php echo $notebook['selling_price'] ? '₹' . number_format($notebook['selling_price'], 2) : '-'; ?></strong></td>
-								<td><?php echo $notebook['gst_percentage'] ? number_format($notebook['gst_percentage'], 2) . '%' : '-'; ?></td>
-								<td>
+								<td class="text-nowrap"><?php echo $notebook['no_of_pages'] ? $notebook['no_of_pages'] : '-'; ?></td>
+								<td class="text-nowrap"><?php echo !empty($notebook['isbn']) ? htmlspecialchars($notebook['isbn']) : '-'; ?></td>
+								<td class="text-nowrap"><?php echo $notebook['mrp'] ? '₹' . number_format($notebook['mrp'], 2) : '-'; ?></td>
+								<td class="text-nowrap"><?php echo $notebook['selling_price'] ? '₹' . number_format($notebook['selling_price'], 2) : '-'; ?></td>
+								<td class="text-nowrap"><?php echo $notebook['gst_percentage'] ? number_format($notebook['gst_percentage'], 2) . '%' : '-'; ?></td>
+								<td class="text-nowrap">
 									<div class="form-check form-switch mb-0">
 										<input class="form-check-input" type="checkbox" id="status-switch-nb-<?php echo $notebook['id']; ?>"
 											<?php echo $notebook['status'] == 'active' ? 'checked' : ''; ?>
 											onchange="toggleNotebookStatus(<?php echo $notebook['id']; ?>, '<?php echo $notebook['status']; ?>')">
-										<label class="form-check-label small" for="status-switch-nb-<?php echo $notebook['id']; ?>">
-											<?php echo $notebook['status'] == 'active' ? 'Active' : 'Inactive'; ?>
-										</label>
 									</div>
 								</td>
-								<td class="text-end">
-									<a href="<?php echo base_url('products/notebooks/edit/' . $notebook['id']); ?>" class="btn btn-sm btn-outline-primary" data-bs-toggle="tooltip" title="Edit">
-										<i class="isax isax-edit"></i>
-									</a>
-									<a href="<?php echo base_url('products/notebooks/delete/' . $notebook['id']); ?>" onclick="return confirm('Are you sure you want to delete this notebook?');" class="btn btn-sm btn-outline-danger" data-bs-toggle="tooltip" title="Delete">
-										<i class="isax isax-trash"></i>
-									</a>
+								<td class="text-end text-nowrap">
+									<div class="dropdown erp-row-actions d-inline-block">
+										<button type="button" class="btn btn-sm erp-kebab-btn" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="Actions">
+											<span class="erp-kebab-dots" aria-hidden="true"></span>
+										</button>
+										<ul class="dropdown-menu dropdown-menu-end shadow-sm">
+											<li>
+												<a class="dropdown-item" href="<?php echo base_url('products/notebooks/edit/' . $notebook['id']); ?>">
+													<i class="isax isax-edit me-2"></i>Edit
+												</a>
+											</li>
+											<li>
+												<a class="dropdown-item text-danger" href="<?php echo base_url('products/notebooks/delete/' . $notebook['id']); ?>" onclick="return confirm('Are you sure you want to delete this notebook?');">
+													<i class="isax isax-trash me-2"></i>Delete
+												</a>
+											</li>
+										</ul>
+									</div>
 								</td>
 							</tr>
 						<?php endforeach; ?>
@@ -205,54 +198,51 @@ $notebook_reset = base_url('products/notebooks');
 				</tbody>
 			</table>
 		</div>
-		
-		<?php if (!empty($notebook_list)): ?>
-			<div class="erp-pager">
-				<?php if ($total_pages > 1): ?>
-					<nav aria-label="Page navigation">
-						<ul class="pagination mb-0">
-							<?php if ($current_page > 1): ?>
-								<li class="page-item">
-									<a class="page-link" href="<?php echo base_url('products/notebooks?' . http_build_query(array_merge($filters, array('page' => $current_page - 1)))); ?>" aria-label="Previous">&lsaquo;</a>
-								</li>
+	</div>
+	<div class="erp-pager">
+		<div class="erp-pager-meta">
+			<?php
+			if (!empty($notebook_list) && $total_notebooks > 0) {
+				$from = (($current_page - 1) * $per_page) + 1;
+				$to = min($current_page * $per_page, $total_notebooks);
+				echo 'Showing ' . $from . '–' . $to . ' of ' . $total_notebooks;
+			} else {
+				echo '0 records';
+			}
+			?>
+		</div>
+		<?php if ($total_pages > 1): ?>
+			<nav aria-label="Page navigation">
+				<ul class="pagination mb-0">
+					<?php if ($current_page > 1): ?>
+						<li class="page-item"><a class="page-link" href="<?php echo base_url('products/notebooks?' . http_build_query(array_merge($filters, array('page' => $current_page - 1)))); ?>">&lsaquo;</a></li>
+					<?php else: ?>
+						<li class="page-item disabled"><span class="page-link">&lsaquo;</span></li>
+					<?php endif; ?>
+					<?php for ($i = max(1, $current_page - 2); $i <= min($total_pages, $current_page + 2); $i++): ?>
+						<li class="page-item <?php echo ($i == $current_page) ? 'active' : ''; ?>">
+							<?php if ($i == $current_page): ?>
+								<span class="page-link"><?php echo $i; ?></span>
 							<?php else: ?>
-								<li class="page-item disabled">
-									<span class="page-link">&lsaquo;</span>
-								</li>
+								<a class="page-link" href="<?php echo base_url('products/notebooks?' . http_build_query(array_merge($filters, array('page' => $i)))); ?>"><?php echo $i; ?></a>
 							<?php endif; ?>
-							
-							<?php for ($i = 1; $i <= $total_pages; $i++): ?>
-								<?php if ($i == $current_page): ?>
-									<li class="page-item active">
-										<span class="page-link"><?php echo $i; ?></span>
-									</li>
-								<?php else: ?>
-									<li class="page-item">
-										<a class="page-link" href="<?php echo base_url('products/notebooks?' . http_build_query(array_merge($filters, array('page' => $i)))); ?>"><?php echo $i; ?></a>
-									</li>
-								<?php endif; ?>
-							<?php endfor; ?>
-							
-							<?php if ($current_page < $total_pages): ?>
-								<li class="page-item">
-									<a class="page-link" href="<?php echo base_url('products/notebooks?' . http_build_query(array_merge($filters, array('page' => $current_page + 1)))); ?>" aria-label="Next">&rsaquo;</a>
-								</li>
-							<?php else: ?>
-								<li class="page-item disabled">
-									<span class="page-link">&rsaquo;</span>
-								</li>
-							<?php endif; ?>
-						</ul>
-					</nav>
-				<?php endif; ?>
-			</div>
+						</li>
+					<?php endfor; ?>
+					<?php if ($current_page < $total_pages): ?>
+						<li class="page-item"><a class="page-link" href="<?php echo base_url('products/notebooks?' . http_build_query(array_merge($filters, array('page' => $current_page + 1)))); ?>">&rsaquo;</a></li>
+					<?php else: ?>
+						<li class="page-item disabled"><span class="page-link">&rsaquo;</span></li>
+					<?php endif; ?>
+				</ul>
+			</nav>
+		<?php else: ?>
+			<div></div>
 		<?php endif; ?>
 	</div>
 </div>
 
 <script>
 function toggleNotebookStatus(notebookId, currentStatus) {
-	var newStatus = (currentStatus === 'active') ? 'inactive' : 'active';
 	$.ajax({
 		url: "<?php echo base_url('products/notebooks/toggle_status'); ?>/" + notebookId,
 		type: "POST",
@@ -264,8 +254,6 @@ function toggleNotebookStatus(notebookId, currentStatus) {
 			if (r.status !== 'success') {
 				alert(r.message || 'Failed to update status');
 				$('#status-switch-nb-' + notebookId).prop('checked', currentStatus === 'active');
-			} else {
-				$('#status-switch-nb-' + notebookId).siblings('.form-check-label').text(newStatus.charAt(0).toUpperCase() + newStatus.slice(1));
 			}
 		},
 		error: function() {

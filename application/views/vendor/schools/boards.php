@@ -1,79 +1,91 @@
-<!-- Start Header -->
-<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
-	<div>
-		<h6>Manage Boards</h6>
-	</div>
-	<div>
-		<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addBoardModal">
-			<i class="isax isax-add me-1"></i>Add Board
-		</button>
-	</div>
-</div>
-<!-- End Header -->
+<?php
+ob_start();
+?>
+<button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addBoardModal">
+	<i class="isax isax-add me-1"></i>Add Board
+</button>
+<?php
+$boards_actions = ob_get_clean();
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'Manage Boards',
+	'subtitle' => 'Home · Schools · Boards',
+	'back_url' => base_url('schools'),
+	'actions_html' => $boards_actions
+));
+$total_boards = isset($total_boards) ? (int)$total_boards : (!empty($boards) ? count($boards) : 0);
+?>
 
-<div class="row">
-	<div class="col-md-12">
-		<div class="card">
-			<div class="card-header">
-				<h5 class="card-title mb-0">School Boards</h5>
-			</div>
-			<div class="card-body">
-				<?php if (!empty($boards)): ?>
-					<div class="mb-3">
-						<p class="text-muted mb-0">Total Boards: <strong><?php echo isset($total_boards) ? $total_boards : count($boards); ?></strong></p>
-					</div>
-				<?php endif; ?>
-				<div class="table-responsive">
-					<table class="table table-hover">
-						<thead>
+<div class="erp-table-card card">
+	<div class="erp-table-card-head">
+		<h6>School Boards</h6>
+		<div class="erp-table-meta"><?php echo $total_boards; ?> total</div>
+	</div>
+	<div class="card-body pt-0">
+		<div class="table-responsive">
+			<table class="table table-bordered table-hover align-middle erp-table">
+				<thead>
+					<tr>
+						<th>#</th>
+						<th>Board Name</th>
+						<th>Status</th>
+						<th>Created</th>
+						<th class="text-end">Actions</th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php if (!empty($boards)): ?>
+						<?php $sr = 1; foreach ($boards as $board): ?>
 							<tr>
-								<th>Board Name</th>
-								<th>Status</th>
-								<th>Created</th>
-								<th class="text-end">Actions</th>
+								<td class="text-nowrap"><?php echo $sr++; ?></td>
+								<td class="text-nowrap"><span class="fw-semibold"><?php echo htmlspecialchars($board['board_name']); ?></span></td>
+								<td class="text-nowrap">
+									<?php if ($board['status'] == 'active'): ?>
+										<span class="erp-badge erp-badge-green">Active</span>
+									<?php else: ?>
+										<span class="erp-badge erp-badge-gray">Inactive</span>
+									<?php endif; ?>
+								</td>
+								<td class="text-nowrap"><?php echo date('d M Y', strtotime($board['created_at'])); ?></td>
+								<td class="text-end text-nowrap">
+									<?php if ($board['vendor_id'] !== NULL): ?>
+										<div class="dropdown erp-row-actions d-inline-block">
+											<button type="button" class="btn btn-sm erp-kebab-btn" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="Actions">
+												<span class="erp-kebab-dots" aria-hidden="true"></span>
+											</button>
+											<ul class="dropdown-menu dropdown-menu-end shadow-sm">
+												<li>
+													<button type="button" class="dropdown-item" onclick="editBoard(<?php echo (int)$board['id']; ?>, '<?php echo htmlspecialchars($board['board_name'], ENT_QUOTES); ?>', '<?php echo htmlspecialchars($board['description'] ? $board['description'] : '', ENT_QUOTES); ?>')">
+														<i class="isax isax-edit me-2"></i>Edit
+													</button>
+												</li>
+												<li>
+													<button type="button" class="dropdown-item text-danger" onclick="deleteBoard(<?php echo (int)$board['id']; ?>, '<?php echo htmlspecialchars($board['board_name'], ENT_QUOTES); ?>')">
+														<i class="isax isax-trash me-2"></i>Delete
+													</button>
+												</li>
+											</ul>
+										</div>
+									<?php else: ?>
+										<span class="text-muted">System</span>
+									<?php endif; ?>
+								</td>
 							</tr>
-						</thead>
-						<tbody>
-							<?php if (!empty($boards)): ?>
-								<?php foreach ($boards as $board): ?>
-									<tr>
-										<td>
-											<strong><?php echo htmlspecialchars($board['board_name']); ?></strong>
-										</td>
-										<td>
-											<?php if ($board['status'] == 'active'): ?>
-												<span class="badge bg-success">Active</span>
-											<?php else: ?>
-												<span class="badge bg-secondary">Inactive</span>
-											<?php endif; ?>
-										</td>
-										<td>
-											<?php echo date('d M Y', strtotime($board['created_at'])); ?>
-										</td>
-										<td class="text-end">
-											<?php if ($board['vendor_id'] !== NULL): ?>
-												<button type="button" class="btn btn-sm btn-outline-primary" onclick="editBoard(<?php echo $board['id']; ?>, '<?php echo htmlspecialchars($board['board_name'], ENT_QUOTES); ?>', '<?php echo htmlspecialchars($board['description'] ? $board['description'] : '', ENT_QUOTES); ?>')">
-													<i class="isax isax-edit"></i>
-												</button>
-												<button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteBoard(<?php echo $board['id']; ?>, '<?php echo htmlspecialchars($board['board_name'], ENT_QUOTES); ?>')">
-													<i class="isax isax-trash"></i>
-												</button>
-											<?php else: ?>
-												<span class="text-muted">System boards cannot be edited</span>
-											<?php endif; ?>
-										</td>
-									</tr>
-								<?php endforeach; ?>
-							<?php else: ?>
-								<tr>
-									<td colspan="4" class="text-center">No boards found.</td>
-								</tr>
-							<?php endif; ?>
-						</tbody>
-					</table>
-				</div>
-			</div>
+						<?php endforeach; ?>
+					<?php else:
+						$this->load->view('vendor/layouts/partials/empty_state', array(
+							'colspan' => 5,
+							'icon' => 'teacher',
+							'message' => 'No boards found.',
+							'submessage' => 'Add a board to get started.',
+						));
+					endif; ?>
+				</tbody>
+			</table>
 		</div>
+	</div>
+	<div class="erp-pager">
+		<div class="erp-pager-meta"><?php echo $total_boards; ?> record<?php echo $total_boards === 1 ? '' : 's'; ?></div>
+		<div></div>
 	</div>
 </div>
 
@@ -137,112 +149,86 @@
 </div>
 
 <script>
-// Add Board Form Submit
 document.getElementById('addBoardForm').addEventListener('submit', function(e) {
 	e.preventDefault();
 	saveBoard();
 });
 
-// Edit Board Form Submit
 document.getElementById('editBoardForm').addEventListener('submit', function(e) {
 	e.preventDefault();
 	updateBoard();
 });
 
-// Save new board
 function saveBoard() {
 	var boardName = document.getElementById('board_name').value.trim();
 	var boardDescription = document.getElementById('board_description').value.trim();
 	var errorDiv = document.getElementById('board_name_error');
-	
-	// Reset error
 	errorDiv.style.display = 'none';
 	errorDiv.textContent = '';
-	
 	if (!boardName) {
 		errorDiv.textContent = 'Board name is required.';
 		errorDiv.style.display = 'block';
 		return;
 	}
-	
-	// AJAX call to add board
 	fetch('<?php echo base_url('schools/add_board'); ?>', {
 		method: 'POST',
-		headers: {
-			'Content-Type': 'application/x-www-form-urlencoded',
-		},
+		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
 		body: 'board_name=' + encodeURIComponent(boardName) + '&description=' + encodeURIComponent(boardDescription) + '&<?php echo $this->security->get_csrf_token_name(); ?>=<?php echo $this->security->get_csrf_hash(); ?>'
 	})
-	.then(response => response.json())
-	.then(data => {
+	.then(function(response) { return response.json(); })
+	.then(function(data) {
 		if (data.status === 'success') {
-			// Reload page to show new board
 			window.location.reload();
 		} else {
 			errorDiv.textContent = data.message || 'Failed to add board.';
 			errorDiv.style.display = 'block';
 		}
 	})
-	.catch(error => {
-		console.error('Error:', error);
+	.catch(function() {
 		errorDiv.textContent = 'An error occurred. Please try again.';
 		errorDiv.style.display = 'block';
 	});
 }
 
-// Edit board
 function editBoard(boardId, boardName, description) {
 	document.getElementById('edit_board_id').value = boardId;
 	document.getElementById('edit_board_name').value = boardName;
 	document.getElementById('edit_board_description').value = description || '';
-	
-	var modal = new bootstrap.Modal(document.getElementById('editBoardModal'));
-	modal.show();
+	new bootstrap.Modal(document.getElementById('editBoardModal')).show();
 }
 
-// Update board
 function updateBoard() {
 	var boardId = document.getElementById('edit_board_id').value;
 	var boardName = document.getElementById('edit_board_name').value.trim();
 	var boardDescription = document.getElementById('edit_board_description').value.trim();
 	var errorDiv = document.getElementById('edit_board_name_error');
-	
-	// Reset error
 	errorDiv.style.display = 'none';
 	errorDiv.textContent = '';
-	
 	if (!boardName) {
 		errorDiv.textContent = 'Board name is required.';
 		errorDiv.style.display = 'block';
 		return;
 	}
-	
-	// AJAX call to update board
 	fetch('<?php echo base_url('schools/update_board'); ?>', {
 		method: 'POST',
-		headers: {
-			'Content-Type': 'application/x-www-form-urlencoded',
-		},
+		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
 		body: 'board_id=' + encodeURIComponent(boardId) + '&board_name=' + encodeURIComponent(boardName) + '&description=' + encodeURIComponent(boardDescription) + '&<?php echo $this->security->get_csrf_token_name(); ?>=<?php echo $this->security->get_csrf_hash(); ?>'
 	})
-	.then(response => response.json())
-	.then(data => {
+	.then(function(response) { return response.json(); })
+	.then(function(data) {
 		if (data.status === 'success') {
-			// Reload page to show updated board
 			window.location.reload();
 		} else {
 			errorDiv.textContent = data.message || 'Failed to update board.';
 			errorDiv.style.display = 'block';
 		}
 	})
-	.catch(error => {
-		console.error('Error:', error);
+	.catch(function() {
 		errorDiv.textContent = 'An error occurred. Please try again.';
 		errorDiv.style.display = 'block';
 	});
 }
 
-// Delete board
 function deleteBoard(boardId, boardName) {
 	Swal.fire({
 		title: 'Are you sure?',
@@ -253,60 +239,32 @@ function deleteBoard(boardId, boardName) {
 		cancelButtonColor: '#3085d6',
 		confirmButtonText: 'Yes, delete it!',
 		cancelButtonText: 'Cancel'
-	}).then((result) => {
-		if (result.isConfirmed) {
-			// Show loading
-			Swal.fire({
-				title: 'Deleting...',
-				text: 'Please wait while we delete the board.',
-				allowOutsideClick: false,
-				showConfirmButton: false,
-				willOpen: () => {
-					Swal.showLoading();
-				}
-			});
-
-		// AJAX call to delete board
+	}).then(function(result) {
+		if (!result.isConfirmed) return;
+		Swal.fire({
+			title: 'Deleting...',
+			text: 'Please wait while we delete the board.',
+			allowOutsideClick: false,
+			showConfirmButton: false,
+			willOpen: function() { Swal.showLoading(); }
+		});
 		fetch('<?php echo base_url('schools/delete_board'); ?>', {
 			method: 'POST',
-			headers: {
-				'Content-Type': 'application/x-www-form-urlencoded',
-			},
+			headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
 			body: 'board_id=' + encodeURIComponent(boardId) + '&<?php echo $this->security->get_csrf_token_name(); ?>=<?php echo $this->security->get_csrf_hash(); ?>'
 		})
-		.then(response => response.json())
-		.then(data => {
+		.then(function(response) { return response.json(); })
+		.then(function(data) {
 			if (data.status === 'success') {
-					Swal.fire({
-						title: 'Deleted!',
-						text: 'Board has been deleted successfully.',
-						icon: 'success',
-						timer: 2000,
-						showConfirmButton: false
-					}).then(() => {
-				// Reload page to show updated list
-				window.location.reload();
-					});
+				Swal.fire({ title: 'Deleted!', text: 'Board has been deleted successfully.', icon: 'success', timer: 2000, showConfirmButton: false })
+					.then(function() { window.location.reload(); });
 			} else {
-					Swal.fire({
-						title: 'Error!',
-						text: data.message || 'Failed to delete board.',
-						icon: 'error',
-						confirmButtonText: 'OK'
-					});
+				Swal.fire({ title: 'Error!', text: data.message || 'Failed to delete board.', icon: 'error', confirmButtonText: 'OK' });
 			}
 		})
-		.catch(error => {
-			console.error('Error:', error);
-				Swal.fire({
-					title: 'Error!',
-					text: 'An error occurred. Please try again.',
-					icon: 'error',
-					confirmButtonText: 'OK'
-				});
+		.catch(function() {
+			Swal.fire({ title: 'Error!', text: 'An error occurred. Please try again.', icon: 'error', confirmButtonText: 'OK' });
 		});
-	}
 	});
 }
 </script>
-

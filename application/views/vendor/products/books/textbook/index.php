@@ -2,11 +2,11 @@
 ob_start();
 ?>
 <div class="d-flex gap-2">
-	<a href="<?php echo base_url('products/textbook/import'); ?>" class="btn btn-outline-primary">
-		<i class="isax isax-import"></i> Bulk Import
+	<a href="<?php echo base_url('products/textbook/import'); ?>" class="btn btn-outline-primary btn-sm">
+		<i class="isax isax-import me-1"></i> Bulk Import
 	</a>
-	<a href="<?php echo base_url('products/textbook/add'); ?>" class="btn btn-primary">
-		<i class="isax isax-add"></i> Add New Textbook
+	<a href="<?php echo base_url('products/textbook/add'); ?>" class="btn btn-primary btn-sm">
+		<i class="isax isax-add me-1"></i> Add Textbook
 	</a>
 </div>
 <?php
@@ -17,9 +17,11 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 	'back_url' => base_url('dashboard'),
 	'actions_html' => $textbook_actions
 ));
-?>
-
-<?php
+$filters = isset($filters) && is_array($filters) ? $filters : array();
+$total_textbooks = isset($total_textbooks) ? (int)$total_textbooks : 0;
+$current_page = isset($current_page) ? max(1, (int)$current_page) : 1;
+$per_page = isset($per_page) ? max(1, (int)$per_page) : 10;
+$total_pages = isset($total_pages) ? (int)$total_pages : 0;
 $textbook_extra = 0;
 if (!empty($filters['publisher_id'])) $textbook_extra++;
 if (!empty($filters['board_id'])) $textbook_extra++;
@@ -117,27 +119,26 @@ $textbook_reset = base_url('products/textbook');
 	</div>
 </form>
 
-<!-- Textbook List -->
 <div class="erp-table-card card">
 	<div class="erp-table-card-head">
 		<h6>Textbooks</h6>
-		<div class="erp-table-meta"><?php echo (int)$total_textbooks; ?> total</div>
+		<div class="erp-table-meta"><?php echo $total_textbooks; ?> total</div>
 	</div>
 	<div class="card-body pt-0">
 		<div class="table-responsive">
-			<table class="table erp-table">
+			<table class="table table-bordered table-hover align-middle erp-table">
 				<thead>
 					<tr>
-						<th>Image</th>
+						<th></th>
 						<th>Product Name</th>
 						<th>Publisher</th>
 						<th>Board</th>
 						<th>Grade/Age</th>
 						<th>Subject</th>
-						<th>ISBN/SKU</th>
+						<th>ISBN</th>
 						<th>MRP</th>
-						<th>Selling Price</th>
-						<th>GST %</th>
+						<th>Selling</th>
+						<th>GST</th>
 						<th>Status</th>
 						<th class="text-end">Actions</th>
 					</tr>
@@ -145,92 +146,74 @@ $textbook_reset = base_url('products/textbook');
 				<tbody>
 					<?php if (!empty($textbook_list)): ?>
 						<?php foreach ($textbook_list as $textbook): ?>
+							<?php
+								$grade_age = '-';
+								if ($textbook['grade_age_type'] == 'grade' && !empty($textbook['grades'])) {
+									$names = array();
+									foreach ($textbook['grades'] as $grade) { $names[] = $grade['name']; }
+									$grade_age = 'Grade: ' . implode(', ', $names);
+								} elseif ($textbook['grade_age_type'] == 'age' && !empty($textbook['ages'])) {
+									$names = array();
+									foreach ($textbook['ages'] as $age) { $names[] = $age['name']; }
+									$grade_age = 'Age: ' . implode(', ', $names);
+								}
+								$subjects = '-';
+								if (!empty($textbook['subjects'])) {
+									$names = array();
+									foreach ($textbook['subjects'] as $subject) { $names[] = $subject['name']; }
+									$subjects = implode(', ', $names);
+								}
+							?>
 							<tr>
 								<td>
 									<?php if (!empty($textbook['thumbnail'])): ?>
 										<?php
 										$stored_path = trim($textbook['thumbnail']);
-										if (strpos($stored_path, 'http://') === 0 || strpos($stored_path, 'https://') === 0) {
-											$image_url = $stored_path;
-										} else {
-											$image_url = get_vendor_domain_url() . '/' . ltrim($stored_path, '/');
-										}
+										$image_url = (strpos($stored_path, 'http://') === 0 || strpos($stored_path, 'https://') === 0)
+											? $stored_path
+											: get_vendor_domain_url() . '/' . ltrim($stored_path, '/');
 										?>
-										<img src="<?php echo $image_url; ?>" alt="Textbook" style="width: 50px; height: 60px; object-fit: cover; border-radius: 4px;" onerror="this.onerror=null; this.src='<?php echo base_url('assets/template/img/placeholder-image.png'); ?>';">
+										<img class="erp-thumb" src="<?php echo $image_url; ?>" alt="" onerror="this.onerror=null; this.src='<?php echo base_url('assets/template/img/placeholder-image.png'); ?>';">
 									<?php else: ?>
-										<div style="width: 50px; height: 60px; background: #f0f0f0; border-radius: 4px; display: flex; align-items: center; justify-content: center;">
-											<i class="isax isax-image" style="font-size: 20px; color: #999;"></i>
-										</div>
+										<span class="erp-thumb-placeholder"><i class="isax isax-image"></i></span>
 									<?php endif; ?>
 								</td>
 								<td>
-									<strong><?php echo htmlspecialchars($textbook['product_name']); ?></strong><?php if (!empty($textbook['sku'])): ?><span class="text-muted"> · SKU: <?php echo htmlspecialchars($textbook['sku']); ?></span><?php endif; ?>
+									<span class="fw-semibold"><?php echo htmlspecialchars($textbook['product_name']); ?></span><?php if (!empty($textbook['sku'])): ?><span class="text-muted"> · SKU: <?php echo htmlspecialchars($textbook['sku']); ?></span><?php endif; ?>
 								</td>
-								<td><?php echo htmlspecialchars($textbook['publisher_name'] ? $textbook['publisher_name'] : '-'); ?></td>
-								<td><?php echo htmlspecialchars($textbook['board_name'] ? $textbook['board_name'] : '-'); ?></td>
-								<td>
-									<?php if ($textbook['grade_age_type'] == 'grade' && !empty($textbook['grades'])): ?>
-										<span class="badge badge-info">Grade: </span>
-										<?php 
-										$grade_names = array();
-										foreach ($textbook['grades'] as $grade) {
-											$grade_names[] = htmlspecialchars($grade['name']);
-										}
-										echo implode(', ', $grade_names);
-										?>
-									<?php elseif ($textbook['grade_age_type'] == 'age' && !empty($textbook['ages'])): ?>
-										<span class="badge badge-info">Age: </span>
-										<?php 
-										$age_names = array();
-										foreach ($textbook['ages'] as $age) {
-											$age_names[] = htmlspecialchars($age['name']);
-										}
-										echo implode(', ', $age_names);
-										?>
-									<?php else: ?>
-										<span class="text-muted">-</span>
-									<?php endif; ?>
-								</td>
-								<td>
-									<?php if (!empty($textbook['subjects'])): ?>
-										<?php 
-										$subject_names = array();
-										foreach ($textbook['subjects'] as $subject) {
-											$subject_names[] = htmlspecialchars($subject['name']);
-										}
-										echo implode(', ', $subject_names);
-										?>
-									<?php else: ?>
-										<span class="text-muted">-</span>
-									<?php endif; ?>
-								</td>
-								<td>
-									<?php if (!empty($textbook['isbn'])): ?>
-										<small><?php echo htmlspecialchars($textbook['isbn']); ?></small>
-									<?php else: ?>
-										<span class="text-muted">-</span>
-									<?php endif; ?>
-								</td>
-								<td><?php echo $textbook['mrp'] ? '₹' . number_format($textbook['mrp'], 2) : '-'; ?></td>
-								<td><strong><?php echo $textbook['selling_price'] ? '₹' . number_format($textbook['selling_price'], 2) : '-'; ?></strong></td>
-								<td><?php echo $textbook['gst_percentage'] ? number_format($textbook['gst_percentage'], 2) . '%' : '-'; ?></td>
-								<td>
+								<td class="text-nowrap"><?php echo htmlspecialchars($textbook['publisher_name'] ? $textbook['publisher_name'] : '-'); ?></td>
+								<td class="text-nowrap"><?php echo htmlspecialchars($textbook['board_name'] ? $textbook['board_name'] : '-'); ?></td>
+								<td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($grade_age); ?>"><?php echo htmlspecialchars($grade_age); ?></span></td>
+								<td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($subjects); ?>"><?php echo htmlspecialchars($subjects); ?></span></td>
+								<td class="text-nowrap"><?php echo !empty($textbook['isbn']) ? htmlspecialchars($textbook['isbn']) : '-'; ?></td>
+								<td class="text-nowrap"><?php echo $textbook['mrp'] ? '₹' . number_format($textbook['mrp'], 2) : '-'; ?></td>
+								<td class="text-nowrap"><?php echo $textbook['selling_price'] ? '₹' . number_format($textbook['selling_price'], 2) : '-'; ?></td>
+								<td class="text-nowrap"><?php echo $textbook['gst_percentage'] ? number_format($textbook['gst_percentage'], 2) . '%' : '-'; ?></td>
+								<td class="text-nowrap">
 									<div class="form-check form-switch mb-0">
 										<input class="form-check-input" type="checkbox" id="status-switch-tb-<?php echo $textbook['id']; ?>"
 											<?php echo $textbook['status'] == 'active' ? 'checked' : ''; ?>
 											onchange="toggleTextbookStatus(<?php echo $textbook['id']; ?>, '<?php echo $textbook['status']; ?>')">
-										<label class="form-check-label small" for="status-switch-tb-<?php echo $textbook['id']; ?>">
-											<?php echo $textbook['status'] == 'active' ? 'Active' : 'Inactive'; ?>
-										</label>
 									</div>
 								</td>
-								<td class="text-end">
-									<a href="<?php echo base_url('products/textbook/edit/' . $textbook['id']); ?>" class="btn btn-sm btn-outline-primary" data-bs-toggle="tooltip" title="Edit">
-										<i class="isax isax-edit"></i>
-									</a>
-									<a href="<?php echo base_url('products/textbook/delete/' . $textbook['id']); ?>" onclick="return confirm('Are you sure you want to delete this textbook?');" class="btn btn-sm btn-outline-danger" data-bs-toggle="tooltip" title="Delete">
-										<i class="isax isax-trash"></i>
-									</a>
+								<td class="text-end text-nowrap">
+									<div class="dropdown erp-row-actions d-inline-block">
+										<button type="button" class="btn btn-sm erp-kebab-btn" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="Actions">
+											<span class="erp-kebab-dots" aria-hidden="true"></span>
+										</button>
+										<ul class="dropdown-menu dropdown-menu-end shadow-sm">
+											<li>
+												<a class="dropdown-item" href="<?php echo base_url('products/textbook/edit/' . $textbook['id']); ?>">
+													<i class="isax isax-edit me-2"></i>Edit
+												</a>
+											</li>
+											<li>
+												<a class="dropdown-item text-danger" href="<?php echo base_url('products/textbook/delete/' . $textbook['id']); ?>" onclick="return confirm('Are you sure you want to delete this textbook?');">
+													<i class="isax isax-trash me-2"></i>Delete
+												</a>
+											</li>
+										</ul>
+									</div>
 								</td>
 							</tr>
 						<?php endforeach; ?>
@@ -244,47 +227,45 @@ $textbook_reset = base_url('products/textbook');
 				</tbody>
 			</table>
 		</div>
-		
-		<?php if (!empty($textbook_list)): ?>
-			<div class="erp-pager">
-				<?php if ($total_pages > 1): ?>
-					<nav aria-label="Page navigation">
-						<ul class="pagination mb-0">
-							<?php if ($current_page > 1): ?>
-								<li class="page-item">
-									<a class="page-link" href="<?php echo base_url('products/textbook?' . http_build_query(array_merge($filters, array('page' => $current_page - 1)))); ?>" aria-label="Previous">&lsaquo;</a>
-								</li>
+	</div>
+	<div class="erp-pager">
+		<div class="erp-pager-meta">
+			<?php
+			if (!empty($textbook_list) && $total_textbooks > 0) {
+				$from = (($current_page - 1) * $per_page) + 1;
+				$to = min($current_page * $per_page, $total_textbooks);
+				echo 'Showing ' . $from . '–' . $to . ' of ' . $total_textbooks;
+			} else {
+				echo '0 records';
+			}
+			?>
+		</div>
+		<?php if ($total_pages > 1): ?>
+			<nav aria-label="Page navigation">
+				<ul class="pagination mb-0">
+					<?php if ($current_page > 1): ?>
+						<li class="page-item"><a class="page-link" href="<?php echo base_url('products/textbook?' . http_build_query(array_merge($filters, array('page' => $current_page - 1)))); ?>">&lsaquo;</a></li>
+					<?php else: ?>
+						<li class="page-item disabled"><span class="page-link">&lsaquo;</span></li>
+					<?php endif; ?>
+					<?php for ($i = max(1, $current_page - 2); $i <= min($total_pages, $current_page + 2); $i++): ?>
+						<li class="page-item <?php echo ($i == $current_page) ? 'active' : ''; ?>">
+							<?php if ($i == $current_page): ?>
+								<span class="page-link"><?php echo $i; ?></span>
 							<?php else: ?>
-								<li class="page-item disabled">
-									<span class="page-link">&lsaquo;</span>
-								</li>
+								<a class="page-link" href="<?php echo base_url('products/textbook?' . http_build_query(array_merge($filters, array('page' => $i)))); ?>"><?php echo $i; ?></a>
 							<?php endif; ?>
-							
-							<?php for ($i = 1; $i <= $total_pages; $i++): ?>
-								<?php if ($i == $current_page): ?>
-									<li class="page-item active">
-										<span class="page-link"><?php echo $i; ?></span>
-									</li>
-								<?php else: ?>
-									<li class="page-item">
-										<a class="page-link" href="<?php echo base_url('products/textbook?' . http_build_query(array_merge($filters, array('page' => $i)))); ?>"><?php echo $i; ?></a>
-									</li>
-								<?php endif; ?>
-							<?php endfor; ?>
-							
-							<?php if ($current_page < $total_pages): ?>
-								<li class="page-item">
-									<a class="page-link" href="<?php echo base_url('products/textbook?' . http_build_query(array_merge($filters, array('page' => $current_page + 1)))); ?>" aria-label="Next">&rsaquo;</a>
-								</li>
-							<?php else: ?>
-								<li class="page-item disabled">
-									<span class="page-link">&rsaquo;</span>
-								</li>
-							<?php endif; ?>
-						</ul>
-					</nav>
-				<?php endif; ?>
-			</div>
+						</li>
+					<?php endfor; ?>
+					<?php if ($current_page < $total_pages): ?>
+						<li class="page-item"><a class="page-link" href="<?php echo base_url('products/textbook?' . http_build_query(array_merge($filters, array('page' => $current_page + 1)))); ?>">&rsaquo;</a></li>
+					<?php else: ?>
+						<li class="page-item disabled"><span class="page-link">&rsaquo;</span></li>
+					<?php endif; ?>
+				</ul>
+			</nav>
+		<?php else: ?>
+			<div></div>
 		<?php endif; ?>
 	</div>
 </div>
@@ -302,8 +283,6 @@ function toggleTextbookStatus(textbookId, currentStatus) {
 			if (r.status !== 'success') {
 				alert(r.message || 'Failed to update status');
 				$('#status-switch-tb-' + textbookId).prop('checked', currentStatus === 'active');
-			} else {
-				$('#status-switch-tb-' + textbookId).siblings('.form-check-label').text(newStatus.charAt(0).toUpperCase() + newStatus.slice(1));
 			}
 		},
 		error: function() {
