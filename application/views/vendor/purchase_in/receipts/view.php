@@ -18,18 +18,23 @@
 }
 </style>
 
-<div class="d-flex align-items-center gap-2 mb-3">
-	<a href="<?php echo base_url('purchase-in/receipts'); ?>" class="page-back-btn" title="Back" aria-label="Back">
-		<i class="isax isax-arrow-left-2"></i>
-	</a>
-	<div>
-		<h6 class="mb-0">Purchase Receipt <?php echo htmlspecialchars((string)$item['pr_no']); ?></h6>
-		<small class="text-muted">
-			PO <?php echo htmlspecialchars((string)($item['po_no'] ?: '-')); ?>
-			· Invoice <?php echo htmlspecialchars((string)($item['invoice_no'] ?: '-')); ?>
-			· <?php echo !empty($item['received_date']) ? date('d-m-Y', strtotime($item['received_date'])) : '-'; ?>
-		</small>
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+	<div class="d-flex align-items-center gap-2">
+		<a href="<?php echo base_url('purchase-in/receipts'); ?>" class="page-back-btn" title="Back" aria-label="Back">
+			<i class="isax isax-arrow-left-2"></i>
+		</a>
+		<div>
+			<h6 class="mb-0">Purchase Receipt <?php echo htmlspecialchars((string)$item['pr_no']); ?></h6>
+			<small class="text-muted">
+				PO <?php echo htmlspecialchars((string)($item['po_no'] ?: '-')); ?>
+				· Invoice <?php echo htmlspecialchars((string)($item['invoice_no'] ?: '-')); ?>
+				· <?php echo !empty($item['received_date']) ? date('d-m-Y', strtotime($item['received_date'])) : '-'; ?>
+			</small>
+		</div>
 	</div>
+	<a href="<?php echo base_url('purchase-in/receipts/pdf/' . (int)$item['id']); ?>" class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener">
+		<i class="isax isax-document-download me-1"></i>PR Invoice PDF
+	</a>
 </div>
 
 <div class="row g-3 mb-3">

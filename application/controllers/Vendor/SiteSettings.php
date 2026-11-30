@@ -45,6 +45,7 @@ class SiteSettings extends Vendor_base
 
 		// Get current settings for this vendor
 		$vendor_id = $this->current_vendor['id'];
+		$this->Vendor_site_settings_model->ensure_po_invoice_columns();
 		$settings = $this->Vendor_site_settings_model->get_settings($vendor_id);
 
 		// If no settings exist, create default ones
@@ -164,23 +165,31 @@ class SiteSettings extends Vendor_base
 			}
 		}
 
-		// Save settings
-		$result = $this->Vendor_site_settings_model->save_settings($vendor_id, $settings_data);
-
 		$purchase_in_ok = TRUE;
 		$has_purchase_in = (
 			$this->checkFeatureAccess('purchase-in-category')
 			|| $this->checkFeatureAccess('purchase-in')
 			|| $this->checkFeatureAccess('purchase_in')
 		);
-		if ($has_purchase_in && $this->input->post('stock_deduct_mode') !== NULL) {
+		if ($has_purchase_in) {
 			$this->load->model('Purchase_in_model');
-			$payload = array(
-				'stock_deduct_mode' => trim((string)$this->input->post('stock_deduct_mode', TRUE)),
-				'auto_deduct_strategy' => 'highest_stock'
-			);
-			$purchase_in_ok = (bool)$this->Purchase_in_model->save_settings($vendor_id, $payload);
+			if ($this->input->post('stock_deduct_mode') !== NULL) {
+				$payload = array(
+					'stock_deduct_mode' => trim((string)$this->input->post('stock_deduct_mode', TRUE)),
+					'auto_deduct_strategy' => 'highest_stock'
+				);
+				$purchase_in_ok = (bool)$this->Purchase_in_model->save_settings($vendor_id, $payload);
+			}
+			$settings_data['po_terms'] = trim((string)$this->input->post('po_terms', TRUE));
+			$settings_data['po_declaration'] = trim((string)$this->input->post('po_declaration', TRUE));
+			$sig_uploaded = $this->_handle_po_signature_upload();
+			if ($sig_uploaded) {
+				$settings_data['po_signature_path'] = $sig_uploaded;
+			}
 		}
+
+		// Save settings
+		$result = $this->Vendor_site_settings_model->save_settings($vendor_id, $settings_data);
 
 		if ($result && $purchase_in_ok) {
 			$this->session->set_flashdata('success', 'Site settings saved successfully!');
@@ -422,6 +431,37 @@ class SiteSettings extends Vendor_base
 			$this->session->set_flashdata('logo_error', $error);
 			return FALSE;
 		}
+	}
+
+	/**
+	 * Handle PO invoice signature upload
+	 *
+	 * @return	string|boolean
+	 */
+	private function _handle_po_signature_upload()
+	{
+		if (!isset($_FILES['po_signature']) || empty($_FILES['po_signature']['name'])) {
+			return FALSE;
+		}
+
+		$upload_path = FCPATH . 'uploads/vendors_logos/signatures/';
+		if (!is_dir($upload_path)) {
+			@mkdir($upload_path, 0755, TRUE);
+		}
+
+		$config = array(
+			'upload_path' => $upload_path,
+			'allowed_types' => 'gif|jpg|jpeg|png',
+			'max_size' => 2048,
+			'file_name' => 'po_sign_' . $this->current_vendor['id'] . '_' . time()
+		);
+		$this->upload->initialize($config);
+		if (!$this->upload->do_upload('po_signature')) {
+			log_message('error', 'PO signature upload failed: ' . $this->upload->display_errors('', ''));
+			return FALSE;
+		}
+		$upload_data = $this->upload->data();
+		return 'uploads/vendors_logos/signatures/' . $upload_data['file_name'];
 	}
 
 	/**

@@ -67,9 +67,14 @@
 			<small class="text-muted">Date <?php echo !empty($item['po_date']) ? date('d-m-Y', strtotime($item['po_date'])) : '-'; ?> · Status <span class="text-capitalize"><?php echo htmlspecialchars((string)$item['status']); ?></span></small>
 		</div>
 	</div>
-	<?php if ($po_status !== 'received'): ?>
-		<a href="<?php echo base_url('purchase-in/orders?receive=' . (int)$item['id']); ?>" class="btn btn-success btn-sm"><i class="isax isax-box-tick me-1"></i>Receive Delivery</a>
-	<?php endif; ?>
+	<div class="d-flex gap-2 flex-wrap">
+		<a href="<?php echo base_url('purchase-in/orders/pdf/' . (int)$item['id']); ?>" class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener">
+			<i class="isax isax-document-download me-1"></i>PO Invoice PDF
+		</a>
+		<?php if ($po_status !== 'received'): ?>
+			<a href="<?php echo base_url('purchase-in/orders?receive=' . (int)$item['id']); ?>" class="btn btn-success btn-sm"><i class="isax isax-box-tick me-1"></i>Receive Delivery</a>
+		<?php endif; ?>
+	</div>
 </div>
 
 <div class="row g-3 mb-3">
@@ -177,5 +182,8 @@
 			</div>
 			<div class="po-view-grand">Grand Total <?php echo $fmt($item['grand_total']); ?></div>
 		</div>
+		<?php if (!empty($item['notes'])): ?>
+			<div class="mt-2 small"><strong>Narration:</strong> <?php echo nl2br(htmlspecialchars((string)$item['notes'])); ?></div>
+		<?php endif; ?>
 	</div>
 </div>

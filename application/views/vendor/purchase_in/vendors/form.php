@@ -115,6 +115,32 @@
 			</div>
 		</div>
 	</div>
+
+	<div class="col-12">
+		<div class="card">
+			<div class="card-body">
+				<div class="pi-section-title"><i class="isax isax-card me-1"></i>Bank Details <small class="text-muted fw-normal">(shown on PO invoice)</small></div>
+				<div class="row g-2">
+					<div class="col-md-3">
+						<label class="form-label">Bank Name</label>
+						<input type="text" name="bank_name" class="form-control form-control-sm" value="<?php echo htmlspecialchars((string)$v('bank_name')); ?>">
+					</div>
+					<div class="col-md-3">
+						<label class="form-label">IFSC Code</label>
+						<input type="text" name="bank_ifsc" class="form-control form-control-sm" value="<?php echo htmlspecialchars((string)$v('bank_ifsc')); ?>">
+					</div>
+					<div class="col-md-3">
+						<label class="form-label">Account No</label>
+						<input type="text" name="bank_account_no" class="form-control form-control-sm" value="<?php echo htmlspecialchars((string)$v('bank_account_no')); ?>">
+					</div>
+					<div class="col-md-3">
+						<label class="form-label">Branch</label>
+						<input type="text" name="bank_branch" class="form-control form-control-sm" value="<?php echo htmlspecialchars((string)$v('bank_branch')); ?>">
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
 </div>
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">

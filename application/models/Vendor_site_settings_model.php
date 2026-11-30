@@ -176,32 +176,91 @@ class Vendor_site_settings_model extends CI_Model
 	 * @param	array	$settings_data
 	 * @return	bool
 	 */
+	/**
+	 * Ensure PO invoice columns exist so saves never fail on missing fields.
+	 */
+	public function ensure_po_invoice_columns($db = NULL)
+	{
+		$targets = array();
+		if ($db && is_object($db)) {
+			$targets[] = $db;
+		}
+		if (isset($this->db) && is_object($this->db)) {
+			$targets[] = $this->db;
+		}
+		if ($this->master_db && is_object($this->master_db)) {
+			$targets[] = $this->master_db;
+		}
+		$cols = array(
+			'po_terms' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_terms` TEXT DEFAULT NULL",
+			'po_declaration' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_declaration` TEXT DEFAULT NULL",
+			'po_signature_path' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_signature_path` VARCHAR(500) DEFAULT NULL"
+		);
+		foreach ($targets as $conn) {
+			try {
+				if (!$conn->table_exists('vendor_site_settings')) {
+					continue;
+				}
+				foreach ($cols as $col => $sql) {
+					if (!$conn->field_exists($col, 'vendor_site_settings')) {
+						$conn->query($sql);
+					}
+				}
+			} catch (Exception $e) {
+				log_message('error', 'ensure_po_invoice_columns failed: ' . $e->getMessage());
+			}
+		}
+	}
+
+	/**
+	 * Keep only columns that exist on the target connection's vendor_site_settings.
+	 */
+	private function filter_settings_for_table($db, $settings_data)
+	{
+		if (!is_array($settings_data) || !$db || !is_object($db) || !$db->table_exists('vendor_site_settings')) {
+			return array();
+		}
+		$filtered = array();
+		foreach ($settings_data as $key => $value) {
+			if ($db->field_exists($key, 'vendor_site_settings')) {
+				$filtered[$key] = $value;
+			}
+		}
+		return $filtered;
+	}
+
 	public function save_settings($vendor_id, $settings_data)
 	{
 		$client_db = $this->get_client_db($vendor_id);
+		$this->ensure_po_invoice_columns($client_db);
 		$client_saved = false;
 
 		// 1. Update in Client DB (primary source of truth for frontend)
 		if ($client_db && is_object($client_db)) {
 			try {
 				if ($client_db->table_exists('vendor_site_settings')) {
+					$client_data = $this->filter_settings_for_table($client_db, $settings_data);
 					$client_db->where('vendor_id', $vendor_id);
 					$query = $client_db->get('vendor_site_settings');
 
 					if ($query && $query->num_rows() > 0) {
-						$client_db->where('vendor_id', $vendor_id);
-						$client_saved = $client_db->update('vendor_site_settings', $settings_data);
+						if (!empty($client_data)) {
+							$client_db->where('vendor_id', $vendor_id);
+							$client_saved = $client_db->update('vendor_site_settings', $client_data);
+						} else {
+							$client_saved = TRUE;
+						}
 					} else {
 						// Check if any row exists in vendor_site_settings
 						$any_query = $client_db->limit(1)->get('vendor_site_settings');
 						if ($any_query && $any_query->num_rows() > 0) {
 							$row = $any_query->row_array();
 							$client_db->where('id', $row['id']);
-							$client_data = $settings_data;
-							$client_data['vendor_id'] = $vendor_id;
-							$client_saved = $client_db->update('vendor_site_settings', $client_data);
+							$update_data = $client_data;
+							$update_data['vendor_id'] = $vendor_id;
+							$client_saved = !empty($client_data) ? $client_db->update('vendor_site_settings', $update_data) : TRUE;
 						} else {
-							$insert_data = $settings_data;
+							$insert_data = $client_data;
 							$insert_data['vendor_id'] = $vendor_id;
 							$client_saved = $client_db->insert('vendor_site_settings', $insert_data);
 						}
@@ -222,14 +281,20 @@ class Vendor_site_settings_model extends CI_Model
 		// 2. Also update Master DB for consistency
 		$master_saved = false;
 		try {
+			$this->ensure_po_invoice_columns($this->master_db);
+			$master_data = $this->filter_settings_for_table($this->master_db, $settings_data);
 			$this->master_db->where('vendor_id', $vendor_id);
 			$query = $this->master_db->get('vendor_site_settings');
 
 			if ($query && $query->num_rows() > 0) {
-				$this->master_db->where('vendor_id', $vendor_id);
-				$master_saved = $this->master_db->update('vendor_site_settings', $settings_data);
+				if (!empty($master_data)) {
+					$this->master_db->where('vendor_id', $vendor_id);
+					$master_saved = $this->master_db->update('vendor_site_settings', $master_data);
+				} else {
+					$master_saved = TRUE;
+				}
 			} else {
-				$insert_data = $settings_data;
+				$insert_data = $master_data;
 				$insert_data['vendor_id'] = $vendor_id;
 				$master_saved = $this->master_db->insert('vendor_site_settings', $insert_data);
 			}

@@ -268,9 +268,31 @@
                                         </label>
                                     </div>
                                 </div>
-                                <div class="alert alert-light border small mb-0">
+                                <div class="alert alert-light border small mb-4">
                                     Availability on the website always uses <strong>overall stock</strong> (sum across all warehouses / locations).
                                     Automatic mode currently uses strategy: <code>highest_stock</code>.
+                                </div>
+
+                                <h5 class="mb-2">PO Invoice Content</h5>
+                                <p class="text-muted mb-3">Used on Purchase Order invoice PDF (terms, declaration, signature).</p>
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold" for="po_terms">Terms &amp; Conditions</label>
+                                    <textarea class="form-control" id="po_terms" name="po_terms" rows="5" placeholder="Enter terms & conditions for PO invoice"><?php echo isset($settings['po_terms']) ? htmlspecialchars($settings['po_terms']) : ''; ?></textarea>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold" for="po_declaration">Declaration</label>
+                                    <textarea class="form-control" id="po_declaration" name="po_declaration" rows="4" placeholder="Enter declaration text for PO invoice"><?php echo isset($settings['po_declaration']) ? htmlspecialchars($settings['po_declaration']) : ''; ?></textarea>
+                                </div>
+                                <div class="mb-0">
+                                    <label class="form-label fw-semibold" for="po_signature">Authorised Signature</label>
+                                    <input type="file" class="form-control form-control-sm" id="po_signature" name="po_signature" accept="image/*">
+                                    <small class="form-text text-muted">PNG/JPG, Max 2MB. Shown under “Authorised Signatory” on PO invoice.</small>
+                                    <?php if (!empty($settings['po_signature_path'])): ?>
+                                        <div class="mt-2 p-2 border rounded bg-light d-inline-block">
+                                            <small class="text-muted d-block mb-1">Current signature:</small>
+                                            <img src="<?php echo base_url(ltrim((string)$settings['po_signature_path'], '/')); ?>" alt="Signature" style="max-height:70px;max-width:180px;object-fit:contain;">
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         </div>

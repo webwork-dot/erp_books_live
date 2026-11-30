@@ -234,8 +234,59 @@ class Purchase_in_model extends CI_Model
 		}
 
 		$this->ensureReceiptExtraColumns();
+		$this->ensurePurchaseVendorBankColumns();
+		$this->ensurePurchaseOrderInvoiceColumns();
+		$this->ensureSiteSettingsPoColumns();
 		$this->ensureProductCostPriceColumns();
 		return TRUE;
+	}
+
+	/**
+	 * PO invoice fields on vendor_site_settings (terms / declaration / signature).
+	 */
+	protected function ensureSiteSettingsPoColumns()
+	{
+		if (!$this->db->table_exists('vendor_site_settings')) {
+			return;
+		}
+		$cols = array(
+			'po_terms' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_terms` TEXT DEFAULT NULL",
+			'po_declaration' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_declaration` TEXT DEFAULT NULL",
+			'po_signature_path' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_signature_path` VARCHAR(500) DEFAULT NULL"
+		);
+		foreach ($cols as $col => $sql) {
+			if (!$this->db->field_exists($col, 'vendor_site_settings')) {
+				$this->db->query($sql);
+			}
+		}
+	}
+
+	protected function ensurePurchaseVendorBankColumns()
+	{
+		if (!$this->db->table_exists('erp_purchase_vendors')) {
+			return;
+		}
+		$cols = array(
+			'bank_name' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_name` VARCHAR(150) DEFAULT NULL AFTER `state_code`",
+			'bank_ifsc' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_ifsc` VARCHAR(30) DEFAULT NULL AFTER `bank_name`",
+			'bank_account_no' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_account_no` VARCHAR(50) DEFAULT NULL AFTER `bank_ifsc`",
+			'bank_branch' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_branch` VARCHAR(150) DEFAULT NULL AFTER `bank_account_no`"
+		);
+		foreach ($cols as $col => $sql) {
+			if (!$this->db->field_exists($col, 'erp_purchase_vendors')) {
+				$this->db->query($sql);
+			}
+		}
+	}
+
+	protected function ensurePurchaseOrderInvoiceColumns()
+	{
+		if ($this->db->table_exists('erp_purchase_orders') && !$this->db->field_exists('invoice_pdf_path', 'erp_purchase_orders')) {
+			$this->db->query("ALTER TABLE `erp_purchase_orders` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL AFTER `status`");
+		}
+		if ($this->db->table_exists('erp_purchase_receipts') && !$this->db->field_exists('invoice_pdf_path', 'erp_purchase_receipts')) {
+			$this->db->query("ALTER TABLE `erp_purchase_receipts` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL AFTER `status`");
+		}
 	}
 
 	/**
@@ -1258,9 +1309,11 @@ class Purchase_in_model extends CI_Model
 		if (!$row) {
 			return NULL;
 		}
-		$this->db->from('erp_purchase_receipt_items');
-		$this->db->where('receipt_id', (int)$row['id']);
-		$this->db->order_by('id', 'ASC');
+		$this->db->select('ri.*, poi.hsn, poi.gst_percent, poi.discount, poi.taxable_amount AS po_taxable_amount, poi.gst_amount AS po_gst_amount, poi.basic_amount AS po_basic_amount');
+		$this->db->from('erp_purchase_receipt_items ri');
+		$this->db->join('erp_purchase_order_items poi', 'poi.id = ri.po_item_id', 'left');
+		$this->db->where('ri.receipt_id', (int)$row['id']);
+		$this->db->order_by('ri.id', 'ASC');
 		$row['items'] = $this->db->get()->result_array();
 		$row = $this->normalize_receipt_totals($row, TRUE);
 		return $row;
