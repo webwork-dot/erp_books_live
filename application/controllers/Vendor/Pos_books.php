@@ -76,6 +76,14 @@ class Pos_books extends Vendor_base
 		$this->load->model('Location_model');
 		$data['pos_states'] = $this->Location_model->getAllStates();
 
+		$shipping_charge = 60.00;
+		$this->load->model('Vendor_site_settings_model');
+		$site = $this->Vendor_site_settings_model->get_settings($this->ownerId());
+		if (is_array($site) && isset($site['shipping_charge'])) {
+			$shipping_charge = (float)$site['shipping_charge'];
+		}
+		$data['pos_shipping_charge'] = $shipping_charge;
+
 		$data['breadcrumb'] = array(
 			array('label' => 'POS for Books', 'url' => '#'),
 			array('label' => 'Counter', 'active' => TRUE)
@@ -98,6 +106,17 @@ class Pos_books extends Vendor_base
 	{
 		$q = trim((string)$this->input->get('q'));
 		$items = $this->Pos_books_model->search_customers_by_phone($q, 12);
+		$this->json_out(array(
+			'status' => 'success',
+			'items' => $items,
+			'count' => count($items)
+		));
+	}
+
+	public function customer_addresses()
+	{
+		$user_id = (int)$this->input->get('user_id');
+		$items = $user_id > 0 ? $this->Pos_books_model->get_customer_addresses($user_id, 20) : array();
 		$this->json_out(array(
 			'status' => 'success',
 			'items' => $items,
@@ -200,6 +219,7 @@ class Pos_books extends Vendor_base
 		$school_id = (int)$this->input->get('school_id');
 		$board_id = (int)$this->input->get('board_id');
 		$grade_id = (int)$this->input->get('grade_id');
+		$location_id = (int)$this->input->get('location_id');
 		$q = trim((string)$this->input->get('q'));
 		$has_products_raw = $this->input->get('has_products');
 		$has_products = null;
@@ -208,7 +228,7 @@ class Pos_books extends Vendor_base
 		}
 		$this->json_out(array(
 			'status' => 'success',
-			'items' => $this->Pos_books_model->search_booksets($school_id, $board_id, $grade_id, $q, $has_products),
+			'items' => $this->Pos_books_model->search_booksets($school_id, $board_id, $grade_id, $q, $has_products, $location_id),
 			'school_required' => $school_id <= 0 ? 1 : 0
 		));
 	}
