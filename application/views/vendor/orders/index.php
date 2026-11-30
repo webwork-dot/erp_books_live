@@ -397,6 +397,7 @@
                               <i class="fa fa-truck"></i>
                               <span>Self Delivery</span>
                               <em class="total_orders">0</em>
+                           </button>
                            <?php if (!empty($stock_deduct_mode) && $stock_deduct_mode === 'manual'): ?>
                               <select name="warehouse_id" id="stock_deduct_warehouse_id" class="form-select form-select-sm" style="width:auto;min-width:180px;" required>
                                  <option value="">Deduct from warehouse…</option>
@@ -405,9 +406,6 @@
                                  <?php endforeach; endif; ?>
                               </select>
                            <?php endif; ?>
-                           <button type="button" id="btn_bulk_self_delivery" class="btn btn-outline-primary waves-effect waves-light btn-md mb-0" disabled>
-                              <i class="fa fa-truck me-1"></i> Self Delivery (<span class="total_orders">0</span>)
-                           </button>
                            <button type="button" id="btn_bulk_3rd_party" class="erp-action-btn is-party" disabled title="Assign 3rd party courier">
                               <i class="fa fa-shipping-fast"></i>
                               <span>3rd Party</span>
@@ -618,6 +616,11 @@
                                           $src = strtolower(trim((string)($item['source'] ?? 'web')));
                                           if ($src === 'pos') {
                                              echo '<span class="badge bg-primary">POS</span>';
+                                             $ps = strtolower(trim((string)($item['payment_status'] ?? '')));
+                                             $pm = strtolower(trim((string)($item['payment_method'] ?? '')));
+                                             if ($ps === 'pending' || $pm === 'pending') {
+                                                echo ' <span class="badge" style="background:#f59e0b;color:#fff;">Payment Pending</span>';
+                                             }
                                           } elseif ($src === 'app' || $src === 'android' || $src === 'ios') {
                                              echo '<span class="badge bg-info text-dark">App</span>';
                                           } else {

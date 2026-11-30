@@ -755,7 +755,57 @@ class Pos_books_model extends CI_Model
 		return 'id';
 	}
 
-	public function search_booksets($school_id = 0, $board_id = 0, $grade_id = 0, $q = '', $has_products = null)
+	/**
+	 * Tentative makeable qty from package components at a warehouse.
+	 * Returns how many full packages can be assembled.
+	 * If any component cannot cover 1 package, returns a negative shortfall
+	 * (worst missing units for one kit) so UI can show OOS as negative.
+	 *
+	 * @param array $components each with quantity + qty_available
+	 * @return int|null null when no stockable components
+	 */
+	public function compute_makeable_qty($components)
+	{
+		if (!is_array($components) || empty($components)) {
+			return null;
+		}
+		$min_units = null;
+		$worst_shortfall = 0;
+		$has_stockable = false;
+		foreach ($components as $c) {
+			if (!is_array($c)) {
+				continue;
+			}
+			$needed = isset($c['quantity']) ? (int)$c['quantity'] : 1;
+			if ($needed <= 0) {
+				$needed = 1;
+			}
+			if (!array_key_exists('qty_available', $c) || $c['qty_available'] === null || $c['qty_available'] === '') {
+				continue;
+			}
+			$has_stockable = true;
+			$stock = (float)$c['qty_available'];
+			$units = (int)floor($stock / $needed);
+			if ($min_units === null || $units < $min_units) {
+				$min_units = $units;
+			}
+			if ($stock < $needed) {
+				$short = (int)ceil($needed - $stock);
+				if ($short > $worst_shortfall) {
+					$worst_shortfall = $short;
+				}
+			}
+		}
+		if (!$has_stockable || $min_units === null) {
+			return null;
+		}
+		if ($min_units <= 0 && $worst_shortfall > 0) {
+			return -1 * $worst_shortfall;
+		}
+		return (int)$min_units;
+	}
+
+	public function search_booksets($school_id = 0, $board_id = 0, $grade_id = 0, $q = '', $has_products = null, $location_id = 0)
 	{
 		if (!$this->db->table_exists('erp_booksets')) {
 			return array();
@@ -763,6 +813,7 @@ class Pos_books_model extends CI_Model
 		$school_id = (int)$school_id;
 		$board_id = (int)$board_id;
 		$grade_id = (int)$grade_id;
+		$location_id = (int)$location_id;
 		$q = trim((string)$q);
 		// School is required before listing booksets.
 		if ($school_id <= 0) {
@@ -807,6 +858,12 @@ class Pos_books_model extends CI_Model
 		$rows = $this->db->get()->result_array();
 
 		$out = array();
+		$bookset_ids = array();
+		foreach ($rows as $r) {
+			$bookset_ids[] = (int)$r['id'];
+		}
+		$makeable_map = $this->get_booksets_makeable_map($bookset_ids, $location_id);
+
 		foreach ($rows as $r) {
 			$label = trim((string)$r['bookset_name']);
 			if ($label === '') {
@@ -820,8 +877,9 @@ class Pos_books_model extends CI_Model
 					$label = 'Bookset #' . (int)$r['id'];
 				}
 			}
+			$bid = (int)$r['id'];
 			$out[] = array(
-				'id' => (int)$r['id'],
+				'id' => $bid,
 				'bookset_name' => $label,
 				'school_id' => (int)$r['school_id'],
 				'school_name' => isset($r['school_name']) ? (string)$r['school_name'] : '',
@@ -829,10 +887,145 @@ class Pos_books_model extends CI_Model
 				'board_name' => isset($r['board_name']) ? (string)$r['board_name'] : '',
 				'grade_id' => (int)$r['grade_id'],
 				'grade_name' => isset($r['grade_name']) ? (string)$r['grade_name'] : '',
-				'has_products' => (int)$r['has_products']
+				'has_products' => (int)$r['has_products'],
+				'makeable_qty' => array_key_exists($bid, $makeable_map) ? $makeable_map[$bid] : null
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * Batch tentative makeable qty for booksets (based on included/mandatory packages).
+	 * @return array [bookset_id => int|null]
+	 */
+	public function get_booksets_makeable_map($bookset_ids, $location_id = 0)
+	{
+		$map = array();
+		$bookset_ids = array_values(array_unique(array_filter(array_map('intval', (array)$bookset_ids))));
+		$location_id = (int)$location_id;
+		if (empty($bookset_ids) || !$this->db->table_exists('erp_bookset_packages') || !$this->db->table_exists('erp_bookset_package_products')) {
+			return $map;
+		}
+
+		$pkgs = $this->db
+			->select('id, bookset_id, is_it')
+			->from('erp_bookset_packages')
+			->where_in('bookset_id', $bookset_ids)
+			->where('status', 'active')
+			->get()
+			->result_array();
+		if (empty($pkgs)) {
+			return $map;
+		}
+
+		$pkg_ids = array();
+		$pkgs_by_bs = array();
+		foreach ($pkgs as $pkg) {
+			$pid = (int)$pkg['id'];
+			$bid = (int)$pkg['bookset_id'];
+			$pkg_ids[] = $pid;
+			if (!isset($pkgs_by_bs[$bid])) {
+				$pkgs_by_bs[$bid] = array();
+			}
+			$pkgs_by_bs[$bid][] = array(
+				'id' => $pid,
+				'is_it' => (string)$pkg['is_it']
+			);
+		}
+
+		$comps = $this->db
+			->from('erp_bookset_package_products')
+			->where_in('package_id', $pkg_ids)
+			->where('status', 'active')
+			->get()
+			->result_array();
+
+		$erp_ids = array();
+		$comps_by_pkg = array();
+		foreach ($comps as $c) {
+			$pkg_id = (int)$c['package_id'];
+			$legacy_pid = (int)$c['product_id'];
+			$erp_id = $this->resolve_erp_product_id((string)$c['product_type'], $legacy_pid);
+			if ($erp_id <= 0 && $legacy_pid > 0 && $this->db->table_exists('erp_products')) {
+				$direct = $this->db->select('id')->from('erp_products')->where('id', $legacy_pid)->where('is_deleted', 0)->limit(1)->get()->row_array();
+				if (!empty($direct['id'])) {
+					$erp_id = (int)$direct['id'];
+				}
+			}
+			if ($erp_id > 0) {
+				$erp_ids[] = $erp_id;
+			}
+			if (!isset($comps_by_pkg[$pkg_id])) {
+				$comps_by_pkg[$pkg_id] = array();
+			}
+			$comps_by_pkg[$pkg_id][] = array(
+				'erp_product_id' => $erp_id,
+				'quantity' => (int)$c['quantity'],
+				'qty_available' => null
+			);
+		}
+
+		$stock_map = array();
+		$erp_ids = array_values(array_unique(array_filter($erp_ids)));
+		if (!empty($erp_ids)) {
+			$by_loc = $this->get_stock_map_for_products($erp_ids);
+			foreach ($erp_ids as $eid) {
+				$qty = 0.0;
+				if (!empty($by_loc[$eid])) {
+					foreach ($by_loc[$eid] as $sb) {
+						if ($location_id > 0) {
+							if ((int)$sb['location_id'] === $location_id) {
+								$qty = (float)$sb['qty'];
+								break;
+							}
+						} else {
+							$qty += (float)$sb['qty'];
+						}
+					}
+				}
+				$stock_map[$eid] = $qty;
+			}
+		}
+
+		foreach ($comps_by_pkg as $pkg_id => &$clist) {
+			foreach ($clist as &$comp) {
+				$eid = (int)$comp['erp_product_id'];
+				$comp['qty_available'] = $eid > 0 && array_key_exists($eid, $stock_map) ? $stock_map[$eid] : ($eid > 0 ? 0.0 : null);
+			}
+			unset($comp);
+		}
+		unset($clist);
+
+		foreach ($bookset_ids as $bid) {
+			$bs_pkgs = isset($pkgs_by_bs[$bid]) ? $pkgs_by_bs[$bid] : array();
+			$included = array();
+			foreach ($bs_pkgs as $p) {
+				$is_it = $p['is_it'];
+				if ($is_it === 'optional' || $is_it === 'mandatory+optional') {
+					continue;
+				}
+				$included[] = $p['id'];
+			}
+			// Fallback: if no plain mandatory packages, use all packages
+			if (empty($included)) {
+				foreach ($bs_pkgs as $p) {
+					$included[] = $p['id'];
+				}
+			}
+			$bs_makeable = null;
+			foreach ($included as $pkg_id) {
+				$clist = isset($comps_by_pkg[$pkg_id]) ? $comps_by_pkg[$pkg_id] : array();
+				$mq = $this->compute_makeable_qty($clist);
+				if ($mq === null) {
+					continue;
+				}
+				if ($bs_makeable === null || $mq < $bs_makeable) {
+					$bs_makeable = $mq;
+				}
+			}
+			$map[$bid] = $bs_makeable;
+		}
+		return $map;
 	}
 
 	public function get_bookset_detail($bookset_id, $location_id = 0)
@@ -915,7 +1108,8 @@ class Pos_books_model extends CI_Model
 					'hsn' => isset($pkg['hsn']) ? (string)$pkg['hsn'] : '',
 					'is_it' => (string)$pkg['is_it'],
 					'with_product' => (int)$pkg['with_product'],
-					'components' => $components
+					'components' => $components,
+					'makeable_qty' => $this->compute_makeable_qty($components)
 				);
 			}
 		}
@@ -938,6 +1132,28 @@ class Pos_books_model extends CI_Model
 			$mandatory_packages = $mo_count;
 		}
 
+		$bookset_makeable = null;
+		$included_pkgs = array();
+		foreach ($packages as $p) {
+			$is_it = isset($p['is_it']) ? $p['is_it'] : 'mandatory';
+			if ($is_it === 'optional' || $is_it === 'mandatory+optional') {
+				continue;
+			}
+			$included_pkgs[] = $p;
+		}
+		if (empty($included_pkgs)) {
+			$included_pkgs = $packages;
+		}
+		foreach ($included_pkgs as $p) {
+			$mq = array_key_exists('makeable_qty', $p) ? $p['makeable_qty'] : $this->compute_makeable_qty(isset($p['components']) ? $p['components'] : array());
+			if ($mq === null) {
+				continue;
+			}
+			if ($bookset_makeable === null || $mq < $bookset_makeable) {
+				$bookset_makeable = $mq;
+			}
+		}
+
 		return array(
 			'id' => $bookset_id,
 			'bookset_name' => $label,
@@ -946,6 +1162,7 @@ class Pos_books_model extends CI_Model
 			'board_id' => (int)$bs['board_id'],
 			'grade_id' => (int)$bs['grade_id'],
 			'mandatory_packages' => $mandatory_packages,
+			'makeable_qty' => $bookset_makeable,
 			'packages' => $packages
 		);
 	}
@@ -1057,6 +1274,56 @@ class Pos_books_model extends CI_Model
 			$digits = substr($digits, -10);
 		}
 		return $digits;
+	}
+
+	/**
+	 * Saved shipping addresses for a customer (users.id).
+	 */
+	public function get_customer_addresses($user_id, $limit = 20)
+	{
+		$user_id = (int)$user_id;
+		$limit = max(1, min(50, (int)$limit));
+		if ($user_id <= 0 || !$this->db->table_exists('address')) {
+			return array();
+		}
+		$this->db->from('address');
+		$this->db->where('user_id', $user_id);
+		if ($this->db->field_exists('is_deleted', 'address')) {
+			$this->db->where('is_deleted', 0);
+		}
+		if ($this->db->field_exists('created_at', 'address')) {
+			$this->db->order_by('created_at', 'DESC');
+		} else {
+			$this->db->order_by('id', 'DESC');
+		}
+		$this->db->limit($limit);
+		$rows = $this->db->get()->result_array();
+		$state_cache = array();
+		$out = array();
+		foreach ($rows as $row) {
+			$state_val = isset($row['state']) ? (string)$row['state'] : '';
+			if ($state_val !== '' && ctype_digit($state_val) && $this->db->table_exists('states')) {
+				$sid = (int)$state_val;
+				if (!isset($state_cache[$sid])) {
+					$st = $this->db->select('name')->where('id', $sid)->get('states')->row_array();
+					$state_cache[$sid] = $st && !empty($st['name']) ? (string)$st['name'] : $state_val;
+				}
+				$state_val = $state_cache[$sid];
+			}
+			$out[] = array(
+				'id' => (int)$row['id'],
+				'name' => isset($row['name']) ? (string)$row['name'] : '',
+				'phone' => isset($row['phone']) ? (string)$row['phone'] : '',
+				'alternate_phone' => isset($row['alternate_phone']) ? (string)$row['alternate_phone'] : '',
+				'address' => isset($row['address']) ? (string)$row['address'] : '',
+				'landmark' => isset($row['landmark']) ? (string)$row['landmark'] : '',
+				'pincode' => isset($row['pincode']) ? (string)$row['pincode'] : '',
+				'city' => isset($row['city']) ? (string)$row['city'] : '',
+				'state' => $state_val,
+				'type' => isset($row['type']) ? (string)$row['type'] : ''
+			);
+		}
+		return $out;
 	}
 
 	/**
@@ -1305,7 +1572,8 @@ class Pos_books_model extends CI_Model
 
 		$cart_discount = isset($payload['discount_amt']) ? max(0, (float)$payload['discount_amt']) : 0;
 		$items = isset($payload['items']) && is_array($payload['items']) ? $payload['items'] : array();
-		$deduct_stock_now = ($sale_mode === 'order_deliver_pay');
+		// Deduct inventory whenever payment is collected (allow negative stock).
+		$deduct_stock_now = ($sale_mode === 'order_deliver_pay' || $sale_mode === 'order_pay');
 		$mark_paid = ($sale_mode !== 'order_only');
 		$mark_delivered = ($sale_mode === 'order_deliver_pay');
 		$is_deliver_at_school = ($sale_mode === 'order_only' && $delivery_mode === 'school') ? 1 : 0;
@@ -1313,8 +1581,10 @@ class Pos_books_model extends CI_Model
 		if ($sale_ref === '') {
 			$sale_ref = 'POSB' . date('ymdHis') . mt_rand(100, 999);
 		}
-		// location_id = 0 means "All warehouses" — stock checked/deducted across locations.
-		$sell_from_all = ($location_id <= 0);
+		if ($location_id <= 0) {
+			return array('status' => 'error', 'message' => 'Select a warehouse first.');
+		}
+		$sell_from_all = FALSE;
 		if ($customer_name === '') {
 			$customer_name = 'Walk-in Customer';
 		}
@@ -1372,6 +1642,12 @@ class Pos_books_model extends CI_Model
 					$stock_needs[$product_id] = 0;
 				}
 				$stock_needs[$product_id] += $qty;
+				$gst_rate = isset($prod['gst']) ? (float)$prod['gst'] : 0;
+				$incl_total = max(0, $unit_price * $qty);
+				$excl_unit = $gst_rate > 0 ? ($unit_price / (1 + ($gst_rate / 100))) : $unit_price;
+				$excl_total = $gst_rate > 0 ? ($incl_total / (1 + ($gst_rate / 100))) : $incl_total;
+				$discounted_excl = max(0, $excl_total - $line_discount);
+				$gst_amt = $discounted_excl * ($gst_rate / 100);
 				$normalized[] = array(
 					'line_type' => 'product',
 					'product_id' => $product_id,
@@ -1382,8 +1658,15 @@ class Pos_books_model extends CI_Model
 					'mrp' => (float)$prod['product_mrp'],
 					'discount' => $line_discount,
 					'line_total' => $line_total,
-					'gst' => isset($prod['gst']) ? (float)$prod['gst'] : 0,
+					'gst' => $gst_rate,
+					'gst_amt' => $gst_amt,
+					'excl_price' => $excl_unit,
+					'excl_price_total' => $excl_total,
+					'discounted_price_total' => $discounted_excl,
 					'hsn' => isset($prod['hsn']) ? (string)$prod['hsn'] : '',
+					'sku' => isset($prod['sku']) ? (string)$prod['sku'] : '',
+					'isbn' => isset($prod['isbn']) ? (string)$prod['isbn'] : '',
+					'weight' => isset($prod['weight']) ? (float)$prod['weight'] : 0,
 					'school_id' => 0
 				);
 			} elseif ($line_type === 'bookset_package') {
@@ -1414,6 +1697,7 @@ class Pos_books_model extends CI_Model
 				$has_bookset = true;
 
 				$comp_rows = array();
+				$comp_products_json = array();
 				foreach ($pkg['components'] as $c) {
 					$need_qty = (int)$c['quantity'] * $qty;
 					$erp_id = (int)$c['erp_product_id'];
@@ -1424,6 +1708,17 @@ class Pos_books_model extends CI_Model
 						$stock_needs[$erp_id] = 0;
 					}
 					$stock_needs[$erp_id] += $need_qty;
+					$comp_sku = '';
+					$comp_isbn = '';
+					$comp_weight = 0.0;
+					if ($erp_id > 0 && $this->db->table_exists('erp_products')) {
+						$comp_prod = $this->db->select('sku, isbn, weight')->where('id', $erp_id)->get('erp_products')->row_array();
+						if ($comp_prod) {
+							$comp_sku = isset($comp_prod['sku']) ? (string)$comp_prod['sku'] : '';
+							$comp_isbn = isset($comp_prod['isbn']) ? (string)$comp_prod['isbn'] : '';
+							$comp_weight = isset($comp_prod['weight']) ? (float)$comp_prod['weight'] : 0;
+						}
+					}
 					$comp_rows[] = array(
 						'product_type' => $c['product_type'],
 						'legacy_product_id' => $c['legacy_product_id'],
@@ -1431,9 +1726,42 @@ class Pos_books_model extends CI_Model
 						'display_name' => $c['display_name'],
 						'quantity' => $need_qty,
 						'unit_price' => (float)$c['unit_price'],
-						'total_price' => (float)$c['unit_price'] * $need_qty
+						'total_price' => (float)$c['unit_price'] * $need_qty,
+						'sku' => $comp_sku,
+						'isbn' => $comp_isbn,
+						'weight' => $comp_weight
+					);
+					$comp_products_json[] = array(
+						'product_type' => $c['product_type'],
+						'product_id' => (int)$c['legacy_product_id'],
+						'product_name' => $c['display_name'],
+						'display_name' => $c['display_name'],
+						'quantity' => $need_qty,
+						'unit_price' => (float)$c['unit_price'],
+						'total_price' => (float)$c['unit_price'] * $need_qty,
+						'product_sku' => $comp_sku,
+						'product_isbn' => $comp_isbn,
+						'weight' => $comp_weight
 					);
 				}
+
+				$bookset_packages_json = json_encode(array(
+					'bookset_id' => $bookset_id,
+					'bookset_name' => $detail['bookset_name'],
+					'packages' => array(array(
+						'package_id' => $package_id,
+						'package_name' => $pkg['package_name'],
+						'package_price' => $unit_price,
+						'products' => $comp_products_json
+					))
+				));
+
+				$gst_rate = (float)$pkg['gst'];
+				$incl_total = max(0, $unit_price * $qty);
+				$excl_unit = $gst_rate > 0 ? ($unit_price / (1 + ($gst_rate / 100))) : $unit_price;
+				$excl_total = $gst_rate > 0 ? ($incl_total / (1 + ($gst_rate / 100))) : $incl_total;
+				$discounted_excl = max(0, $excl_total - $line_discount);
+				$gst_amt = $discounted_excl * ($gst_rate / 100);
 
 				$normalized[] = array(
 					'line_type' => 'bookset_package',
@@ -1446,9 +1774,17 @@ class Pos_books_model extends CI_Model
 					'mrp' => (float)$pkg['package_price'],
 					'discount' => $line_discount,
 					'line_total' => $line_total,
-					'gst' => (float)$pkg['gst'],
+					'gst' => $gst_rate,
+					'gst_amt' => $gst_amt,
+					'excl_price' => $excl_unit,
+					'excl_price_total' => $excl_total,
+					'discounted_price_total' => $discounted_excl,
 					'hsn' => (string)$pkg['hsn'],
+					'sku' => 'BOOKSET-' . $bookset_id,
 					'school_id' => (int)$detail['school_id'],
+					'grade_id' => (int)$detail['grade_id'],
+					'board_id' => (int)$detail['board_id'],
+					'bookset_packages_json' => $bookset_packages_json,
 					'components' => $comp_rows
 				);
 			} else {
@@ -1460,39 +1796,38 @@ class Pos_books_model extends CI_Model
 			return array('status' => 'error', 'message' => 'Cart is empty.');
 		}
 
-		// Stock check/deduct only for full counter sale (order + deliver + pay)
+		// Paid sales deduct stock even when it goes negative (no hard stock block).
 		$check_location_id = $sell_from_all ? 0 : $location_id;
-		if ($deduct_stock_now) {
-			foreach ($stock_needs as $pid => $need) {
-				$avail = $this->get_stock_qty($check_location_id, (int)$pid);
-				if ($avail < (float)$need) {
-					$pname = '';
-					$pr = $this->db->select('product_name')->where('id', (int)$pid)->get('erp_products')->row_array();
-					if ($pr) {
-						$pname = (string)$pr['product_name'];
+
+		$delivery_charge = 0.0;
+		if ($sale_mode === 'order_only' && $delivery_mode === 'home') {
+			$delivery_charge = isset($payload['delivery_charge']) ? max(0, (float)$payload['delivery_charge']) : 0.0;
+			if ($delivery_charge <= 0) {
+				try {
+					$this->load->model('Vendor_site_settings_model');
+					$site = $this->Vendor_site_settings_model->get_settings($owner_vendor_id);
+					if (is_array($site) && isset($site['shipping_charge'])) {
+						$delivery_charge = max(0, (float)$site['shipping_charge']);
 					}
-					$msg = 'Insufficient stock for ' . ($pname !== '' ? $pname : ('product #' . $pid)) . ' (need ' . $need . ', available ' . $avail . ').';
-					$this->log_activity($owner_vendor_id, $actor_id, 'checkout_blocked', 'POS checkout blocked — stock', array(
-						'sale_mode' => $sale_mode,
-						'sale_ref' => $sale_ref,
-						'reason' => 'insufficient_stock',
-						'product_id' => (int)$pid,
-						'product_name' => $pname,
-						'need' => (float)$need,
-						'available' => (float)$avail,
-						'message' => $msg,
-						'actor_name' => $actor_name
-					), array('type' => 'pos_sale', 'label' => $sale_ref));
-					return array(
-						'status' => 'error',
-						'message' => $msg
-					);
+				} catch (Exception $e) {
+					$delivery_charge = 0.0;
 				}
 			}
 		}
-
-		$payable = max(0, $subtotal - $cart_discount);
+		$payable = max(0, $subtotal - $cart_discount + $delivery_charge);
 		$type_order = ($has_bookset && $has_product) ? 'pos_books' : ($has_bookset ? 'bookset' : 'pos_books');
+		$gst_total = 0.0;
+		$total_weight_gm = 0.0;
+		foreach ($normalized as $nline) {
+			$gst_total += isset($nline['gst_amt']) ? (float)$nline['gst_amt'] : 0;
+			if ($nline['line_type'] === 'product') {
+				$total_weight_gm += (isset($nline['weight']) ? (float)$nline['weight'] : 0) * (int)$nline['qty'];
+			} elseif (!empty($nline['components'])) {
+				foreach ($nline['components'] as $cc) {
+					$total_weight_gm += (isset($cc['weight']) ? (float)$cc['weight'] : 0) * (int)$cc['quantity'];
+				}
+			}
+		}
 		// Temp unique id; replaced with PREFIX + padded order id after insert (same as storefront KIR####)
 		$order_unique_id = 'TMP' . date('ymdHis') . mt_rand(100, 999);
 		$order_status = $mark_delivered ? 4 : 1; // 4 delivered, 1 pending
@@ -1531,15 +1866,16 @@ class Pos_books_model extends CI_Model
 			'payment_amount' => $payment_amount,
 			'payable_amt' => $payable,
 			'new_payable_amt' => $payable,
-			'gst_total' => 0,
+			'gst_total' => round($gst_total, 2),
+			'total_weight_gm' => $total_weight_gm > 0 ? round($total_weight_gm, 2) : NULL,
 			'round_off' => 0,
 			'order_address' => 0,
 			'currency_code' => 'INR',
 			'currency' => '₹',
 			'remark' => isset($remark_map[$sale_mode]) ? $remark_map[$sale_mode] : 'POS for Books sale',
 			'coupon_id' => 0,
-			'delivery_charge' => '0',
-			'freight_charges_excl' => 0,
+			'delivery_charge' => (string)$delivery_charge,
+			'freight_charges_excl' => $delivery_charge > 0 ? $delivery_charge : 0,
 			'freight_gst' => 0,
 			'wallet_amount' => 0,
 			'refund_amt' => 0,
@@ -1623,9 +1959,22 @@ class Pos_books_model extends CI_Model
 				}
 			}
 
+			$cust_address_id = 0;
+			if ($sale_mode === 'order_only' && $delivery_mode === 'home' && !empty($shipping['address_id'])) {
+				$cust_address_id = (int)$shipping['address_id'];
+				if ($cust_address_id > 0 && $this->db->table_exists('address') && $order_user_id > 0) {
+					$owned = $this->db->where('id', $cust_address_id)->where('user_id', $order_user_id)->get('address')->row_array();
+					if (!$owned) {
+						$cust_address_id = 0;
+					}
+				}
+			}
+
 			$addr = array(
 				'order_id' => $order_id,
 				'order_unique_id' => $order_unique_id,
+				'address_id' => $cust_address_id > 0 ? $cust_address_id : NULL,
+				'user_id' => $order_user_id > 0 ? $order_user_id : NULL,
 				'name' => $addr_name,
 				'mobile_no' => $addr_mobile,
 				'address' => $addr_line,
@@ -1650,6 +1999,12 @@ class Pos_books_model extends CI_Model
 			}
 			if (!$this->db->field_exists('created_at', 'tbl_order_address')) {
 				unset($addr['created_at']);
+			}
+			if (!$this->db->field_exists('address_id', 'tbl_order_address') || empty($addr['address_id'])) {
+				unset($addr['address_id']);
+			}
+			if (!$this->db->field_exists('user_id', 'tbl_order_address') || empty($addr['user_id'])) {
+				unset($addr['user_id']);
 			}
 			$this->db->insert('tbl_order_address', $addr);
 			$address_id = (int)$this->db->insert_id();
@@ -1730,7 +2085,7 @@ class Pos_books_model extends CI_Model
 				}
 			}
 
-			// Deduct stock only for order + deliver + payment
+			// Deduct stock for paid sales (may go negative / oversell)
 			if ($deduct_stock_now) {
 				if ($line['line_type'] === 'product') {
 					$ok = $this->deduct_stock($check_location_id, (int)$line['product_id'], (float)$line['qty'], $order_id, $order_item_id, $sale_ref, $actor_id, $owner_vendor_id);
@@ -1740,10 +2095,11 @@ class Pos_books_model extends CI_Model
 					}
 				} else {
 					foreach ($line['components'] as $ci => $c) {
+						$comp_qty = max(1, (float)$c['quantity']) * max(1, (float)$line['qty']);
 						$ok = $this->deduct_stock(
 							$check_location_id,
 							(int)$c['erp_product_id'],
-							(float)$c['quantity'],
+							$comp_qty,
 							$order_id,
 							$order_item_id,
 							$sale_ref . ':c' . $ci,
@@ -1947,15 +2303,30 @@ class Pos_books_model extends CI_Model
 			->row_array();
 
 		$before = $row ? (float)$row['qty_available'] : 0.0;
-		if ($before < $qty) {
-			return FALSE;
-		}
+		// Allow negative stock for paid POS sales (over-sell).
 		$after = $before - $qty;
 
 		if (!empty($row['id'])) {
 			$this->db->where('id', (int)$row['id'])->update('inventory_stock_snapshot', array('qty_available' => $after));
 		} else {
-			return FALSE;
+			$snap = array(
+				'location_id' => $location_id,
+				'item_type' => 'book',
+				'item_ref_id' => $product_id,
+				'variation_key' => 'default',
+				'qty_available' => $after,
+				'school_id' => 0,
+				'branch_id' => 0
+			);
+			foreach (array_keys($snap) as $col) {
+				if (!$this->db->field_exists($col, 'inventory_stock_snapshot')) {
+					unset($snap[$col]);
+				}
+			}
+			$this->db->insert('inventory_stock_snapshot', $snap);
+			if ((int)$this->db->insert_id() <= 0) {
+				return FALSE;
+			}
 		}
 
 		$movement = array(
@@ -1974,9 +2345,18 @@ class Pos_books_model extends CI_Model
 			'qty_after' => $after,
 			'actor_type' => 'vendor_admin',
 			'actor_id' => $actor_id > 0 ? $actor_id : $owner_vendor_id,
-			'remarks' => 'POS for Books sale',
-			'meta_json' => json_encode(array('sale_ref' => $sale_ref, 'order_id' => $order_id))
+			'remarks' => $after < 0 ? 'POS for Books sale (oversell / negative stock)' : 'POS for Books sale',
+			'meta_json' => json_encode(array(
+				'sale_ref' => $sale_ref,
+				'order_id' => $order_id,
+				'negative_stock' => $after < 0 ? 1 : 0
+			))
 		);
+		foreach (array_keys($movement) as $col) {
+			if (!$this->db->field_exists($col, 'inventory_stock_movements')) {
+				unset($movement[$col]);
+			}
+		}
 		$this->db->insert('inventory_stock_movements', $movement);
 		return TRUE;
 	}
