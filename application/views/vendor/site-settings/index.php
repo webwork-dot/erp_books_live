@@ -65,8 +65,17 @@
                                 <span>Banner</span>
                             </button>
                         </li>
+                        <?php if (!empty($purchase_in_enabled)): ?>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="purchase-in-tab" data-bs-toggle="tab" data-bs-target="#purchase-in" type="button" role="tab" aria-controls="purchase-in" aria-selected="false">
+                                <i class="fas fa-box"></i>
+                                <span>Stock Deduction Setting</span>
+                            </button>
+                        </li>
+                        <?php endif; ?>
                     </ul>
                 </div>
+                <input type="hidden" name="active_tab" id="active_tab" value="general">
 
                 <!-- Tab Content -->
                 <div class="tab-content mt-4" id="site-settings-tab-content">
@@ -228,6 +237,46 @@
                         </div>
                     </div>
                                 
+                    <?php if (!empty($purchase_in_enabled)): ?>
+                    <?php
+                        $pi_settings = isset($purchase_in_settings) && is_array($purchase_in_settings) ? $purchase_in_settings : array();
+                        $pi_mode = isset($pi_settings['stock_deduct_mode']) ? (string)$pi_settings['stock_deduct_mode'] : 'automatic';
+                        if ($pi_mode !== 'manual') {
+                            $pi_mode = 'automatic';
+                        }
+                    ?>
+                    <!-- Purchase In Tab -->
+                    <div class="tab-pane fade" id="purchase-in" role="tabpanel" aria-labelledby="purchase-in-tab">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <h5 class="mb-2">Stock Deduction Setting</h5>
+                                <p class="text-muted mb-3">Website order stock deduction</p>
+                            </div>
+                            <div class="col-md-10 col-lg-8">
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold">Stock deduction mode</label>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input" type="radio" name="stock_deduct_mode" id="mode_automatic" value="automatic" <?php echo $pi_mode === 'automatic' ? 'checked' : ''; ?>>
+                                        <label class="form-check-label" for="mode_automatic">
+                                            <strong>Automatic</strong> — deduct from the location with the <em>highest stock</em> when the customer places the order.
+                                        </label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="stock_deduct_mode" id="mode_manual" value="manual" <?php echo $pi_mode === 'manual' ? 'checked' : ''; ?>>
+                                        <label class="form-check-label" for="mode_manual">
+                                            <strong>Manual</strong> — pick a warehouse when moving the order to processing.
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="alert alert-light border small mb-0">
+                                    Availability on the website always uses <strong>overall stock</strong> (sum across all warehouses / locations).
+                                    Automatic mode currently uses strategy: <code>highest_stock</code>.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+
                     <!-- Banner Tab -->
                     <div class="tab-pane fade" id="banner" role="tabpanel" aria-labelledby="banner-tab">
                         <div class="row">
@@ -645,6 +694,28 @@ function initSiteSettings() {
     }
 
     $(document).ready(function() {
+        // Track active tab + open from hash (e.g. #purchase-in)
+        function setActiveTabInput(tabId) {
+            var clean = (tabId || 'general').replace(/^#/, '');
+            $('#active_tab').val(clean);
+        }
+        $('#site-settings-tabs button[data-bs-toggle="tab"]').on('shown.bs.tab', function(e) {
+            var target = $(e.target).attr('data-bs-target') || '';
+            setActiveTabInput(target);
+            if (history.replaceState) {
+                history.replaceState(null, '', target || window.location.pathname);
+            }
+        });
+        var hash = (window.location.hash || '').replace(/^#/, '');
+        if (hash) {
+            var $tabBtn = $('#site-settings-tabs button[data-bs-target="#' + hash + '"]');
+            if ($tabBtn.length) {
+                var tab = bootstrap.Tab.getOrCreateInstance($tabBtn[0]);
+                tab.show();
+                setActiveTabInput(hash);
+            }
+        }
+
         // Sync color picker with text input
         $('input[type="color"]').on('input', function() {
             const textInput = $(this).parent().find('input[type="text"]');

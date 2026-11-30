@@ -9,12 +9,12 @@
 			<small class="text-muted">Uniforms / books stock by size</small>
 		</div>
 	</div>
-	<div class="d-flex gap-1 flex-wrap">
-		<button type="button" class="btn btn-outline-info btn-sm py-0 px-2" id="openOutOfStockMsgBtn">Out of Stock Msg</button>
-		<a href="<?php echo base_url('products/stock_management/ledger'); ?>" class="btn btn-outline-secondary btn-sm py-0 px-2">Stock Ledger</a>
-		<a href="<?php echo base_url('products/stock_management/update'); ?>" class="btn btn-primary btn-sm py-0 px-2">Adjust Stock</a>
-		<a href="<?php echo base_url('products/stock_management/import'); ?>" class="btn btn-outline-primary btn-sm py-0 px-2">Import</a>
-		<a href="<?php echo base_url('products/stock_management/export'); ?>" class="btn btn-outline-success btn-sm py-0 px-2">Export CSV</a>
+	<div class="d-flex gap-2 flex-wrap stock-top-actions">
+		<button type="button" class="btn btn-outline-info btn-sm" id="openOutOfStockMsgBtn"><i class="isax isax-message-text me-1"></i>Out of Stock Msg</button>
+		<a href="<?php echo base_url('products/stock_management/ledger'); ?>" class="btn btn-outline-secondary btn-sm"><i class="isax isax-document-text me-1"></i>Stock Ledger</a>
+		<a href="<?php echo base_url('products/stock_management/update'); ?>" class="btn btn-primary btn-sm"><i class="isax isax-edit me-1"></i>Adjust Stock</a>
+		<a href="<?php echo base_url('products/stock_management/import'); ?>" class="btn btn-outline-primary btn-sm"><i class="isax isax-import me-1"></i>Import</a>
+		<a href="<?php echo base_url('products/stock_management/export'); ?>" class="btn btn-outline-success btn-sm"><i class="isax isax-document-download me-1"></i>Export CSV</a>
 	</div>
 </div>
 <style>
@@ -96,28 +96,99 @@
 	white-space: normal !important;
 	line-height: 1.2;
 }
+.stock-page .stock-top-actions .btn,
+.stock-page .stock-filters .sf-actions .btn,
+.stock-col-action .btn {
+	border-width: 1.5px;
+	font-weight: 600;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	line-height: 1;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+.stock-page .stock-top-actions .btn {
+	height: 32px;
+	min-height: 32px;
+	padding: 0 0.7rem;
+	font-size: 0.78rem;
+	border-radius: 6px;
+}
+.stock-page .stock-top-actions .btn i,
+.stock-col-action .btn i {
+	font-size: 0.9rem;
+}
+/* Keep outline hover readable even when vendor --secondary is #fff */
+.stock-page .btn-outline-secondary,
+.stock-page .btn-outline-primary,
+.stock-page .btn-outline-success,
+.stock-page .btn-outline-info {
+	background: #fff !important;
+}
+.stock-page .btn-outline-secondary {
+	border-color: #64748b !important;
+	color: #334155 !important;
+}
+.stock-page .btn-outline-secondary:hover,
+.stock-page .btn-outline-secondary:focus,
+.stock-page .btn-outline-secondary:active {
+	background: #334155 !important;
+	border-color: #334155 !important;
+	color: #fff !important;
+}
+.stock-page .btn-outline-primary:hover,
+.stock-page .btn-outline-primary:focus,
+.stock-page .btn-outline-primary:active {
+	background: var(--vendor-primary, #116B31) !important;
+	border-color: var(--vendor-primary, #116B31) !important;
+	color: #fff !important;
+}
+.stock-page .btn-outline-success:hover,
+.stock-page .btn-outline-success:focus,
+.stock-page .btn-outline-success:active {
+	background: #16a34a !important;
+	border-color: #16a34a !important;
+	color: #fff !important;
+}
+.stock-page .btn-outline-info:hover,
+.stock-page .btn-outline-info:focus,
+.stock-page .btn-outline-info:active {
+	background: #0ea5e9 !important;
+	border-color: #0ea5e9 !important;
+	color: #fff !important;
+}
+.stock-page .btn-primary:hover,
+.stock-page .btn-primary:focus,
+.stock-page .btn-primary:active {
+	color: #fff !important;
+}
 .stock-col-action {
-	min-width: 150px;
+	min-width: 190px;
 }
 .stock-col-action .d-flex {
 	flex-wrap: nowrap;
-	gap: 0.3rem;
+	gap: 0.35rem;
 }
 .stock-col-action .btn {
-	padding: 0.15rem 0.5rem;
-	font-size: 0.7rem;
-	line-height: 1.25;
-	border-radius: 4px;
+	height: 28px;
+	min-height: 28px;
+	padding: 0 0.55rem;
+	font-size: 0.72rem;
+	border-radius: 5px;
 	white-space: nowrap;
+}
+.stock-col-action .btn i {
+	font-size: 0.85rem;
 }
 .stock-thumb {
 	width: 32px;
 	height: 32px;
-	object-fit: cover;
+	object-fit: contain;
 	border-radius: 3px;
 	border: 1px solid #e2e8f0;
-	background: #f8fafc;
+	background: #fff;
 	display: block;
+	padding: 1px;
 }
 .stock-oos-badge {
 	display: inline-block;
@@ -171,12 +242,9 @@
 .stock-page .stock-filters .sf-actions .btn {
 	height: 30px;
 	min-height: 30px;
-	padding: 0 0.6rem;
+	padding: 0 0.65rem;
 	font-size: 0.75rem;
-	line-height: 1;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
+	border-radius: 5px;
 	box-sizing: border-box;
 }
 </style>
@@ -229,10 +297,10 @@
 					</select>
 				</div>
 				<div class="sf-actions">
-					<button type="submit" class="btn btn-sm btn-primary">Apply</button>
-					<a href="<?php echo base_url('products/stock_management'); ?>" class="btn btn-sm btn-outline-secondary">Reset</a>
+					<button type="submit" class="btn btn-sm btn-primary"><i class="isax isax-filter me-1"></i>Apply</button>
+					<a href="<?php echo base_url('products/stock_management'); ?>" class="btn btn-sm btn-outline-secondary"><i class="isax isax-refresh me-1"></i>Reset</a>
 					<?php if (!empty($show_bookset_predictions)): ?>
-						<button type="button" class="btn btn-sm btn-outline-primary" id="openBooksetPredictBtn">Bookset Predictions</button>
+						<button type="button" class="btn btn-sm btn-outline-primary" id="openBooksetPredictBtn"><i class="isax isax-chart-2 me-1"></i>Bookset Predictions</button>
 					<?php endif; ?>
 				</div>
 			</div>
@@ -262,13 +330,32 @@
 							<?php if (!empty($stock_rows)): ?>
 								<?php
 									$placeholder_img = base_url('assets/template/img/placeholder-image.png');
+									$vendor_logo_img = $placeholder_img;
+									$logo_rel = !empty($current_vendor['logo']) ? ltrim((string)$current_vendor['logo'], '/') : '';
+									if ($logo_rel !== '' && file_exists(FCPATH . $logo_rel)) {
+										$vendor_logo_img = base_url($logo_rel);
+									} elseif ($logo_rel !== '' && !empty($current_vendor['domain'])) {
+										$domain = rtrim((string)$current_vendor['domain'], '/');
+										if (!preg_match('#^https?://#i', $domain)) {
+											$domain = 'https://' . $domain;
+										}
+										$vendor_logo_img = $domain . '/' . $logo_rel;
+									} elseif (function_exists('get_simple_vendor_logo_url')) {
+										$candidate = get_simple_vendor_logo_url();
+										if (!empty($candidate)) {
+											$vendor_logo_img = $candidate;
+										}
+									}
+									if ($vendor_logo_img === $placeholder_img && is_file(FCPATH . 'assets/images/logo.png')) {
+										$vendor_logo_img = base_url('assets/images/logo.png');
+									}
 								?>
 								<?php foreach ($stock_rows as $i => $row): ?>
 									<?php
 										$qty_val = (float)$row['qty_available'];
 										$is_out = ($qty_val <= 0);
 										$is_low = (!$is_out && $qty_val <= (float)$low_stock_threshold);
-										$img_url = $placeholder_img;
+										$img_url = $vendor_logo_img;
 										if (!empty($row['image_path'])) {
 											$img_path = trim((string)$row['image_path']);
 											$img_url = (strpos($img_path, 'http://') === 0 || strpos($img_path, 'https://') === 0)
@@ -316,7 +403,8 @@
 												src="<?php echo htmlspecialchars($img_url); ?>"
 												alt="<?php echo htmlspecialchars((string)$row['product_name']); ?>"
 												class="stock-thumb"
-												onerror="this.onerror=null;this.src='<?php echo htmlspecialchars($placeholder_img); ?>';">
+												data-vendor-logo="<?php echo htmlspecialchars($vendor_logo_img); ?>"
+												onerror="if(!this.dataset.triedVendor){this.dataset.triedVendor='1';this.src=this.dataset.vendorLogo||'<?php echo htmlspecialchars($vendor_logo_img, ENT_QUOTES); ?>';}else{this.onerror=null;this.src='<?php echo htmlspecialchars($placeholder_img, ENT_QUOTES); ?>';}">
 										</td>
 										<td class="stock-col-product">
 											<?php echo htmlspecialchars((string)$row['product_name']); ?>
@@ -370,7 +458,7 @@
 													));
 												?>
 												<a href="<?php echo base_url('products/stock_management/update?' . $stock_update_qs); ?>" class="btn btn-sm btn-primary">
-													Adjust Stock
+													<i class="isax isax-edit me-1"></i>Adjust Stock
 												</a>
 												<?php
 													$stock_history_qs = http_build_query(array(
@@ -382,7 +470,7 @@
 													));
 												?>
 												<a href="<?php echo base_url('products/stock_management/history?' . $stock_history_qs); ?>" class="btn btn-sm btn-outline-secondary">
-													History
+													<i class="isax isax-clock me-1"></i>History
 												</a>
 											</div>
 										</td>
@@ -459,7 +547,7 @@
 <?php if (!empty($show_bookset_predictions)): ?>
 <!-- Bookset Predictions Modal -->
 <style>
-#booksetPredictModal .modal-dialog { max-width: 960px; }
+#booksetPredictModal .modal-dialog { max-width: 1080px; }
 #booksetPredictModal .modal-header { padding: 0.45rem 0.75rem; }
 #booksetPredictModal .modal-title { font-size: 0.95rem; }
 #booksetPredictModal .modal-body { padding: 0.55rem 0.75rem; }
@@ -497,11 +585,60 @@
 #booksetPredictModal .table th,
 #booksetPredictModal .table td {
 	padding: 0.28rem 0.4rem;
-	vertical-align: middle;
-	white-space: nowrap;
+	vertical-align: top;
 }
-#booksetPredictModal .table th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.02em; }
+#booksetPredictModal .table th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.02em; white-space: nowrap; }
 #booksetPredictModal .badge { font-size: 0.7rem; font-weight: 600; }
+#booksetPredictModal .bp-merged-cell {
+	min-width: 300px;
+	max-width: 460px;
+	white-space: normal;
+	vertical-align: top !important;
+	padding: 0.2rem !important;
+}
+#booksetPredictModal .bp-inner-table {
+	width: 100%;
+	margin: 0;
+	border-collapse: collapse;
+	background: #fff;
+}
+#booksetPredictModal .bp-inner-table th,
+#booksetPredictModal .bp-inner-table td {
+	border: 1px solid #d7e0ea !important;
+	padding: 0.28rem 0.4rem !important;
+	vertical-align: top;
+	font-size: 0.72rem;
+	line-height: 1.3;
+	white-space: normal;
+	text-transform: none;
+	letter-spacing: normal;
+	background: #fff !important;
+	color: #1e293b !important;
+}
+#booksetPredictModal .bp-inner-table thead th {
+	background: #eef2f7 !important;
+	color: #475569 !important;
+	font-size: 0.65rem !important;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+#booksetPredictModal .bp-inner-table .bp-pkg-name {
+	width: 38%;
+	font-weight: 700;
+	color: #0f172a;
+}
+#booksetPredictModal .bp-inner-table .bp-item-list {
+	margin: 0;
+	padding-left: 1rem;
+}
+#booksetPredictModal .bp-inner-table .bp-item-list li {
+	margin: 0 0 0.1rem;
+}
+#booksetPredictModal .bp-inner-table .bp-empty {
+	color: #94a3b8;
+	font-style: italic;
+}
 </style>
 <div class="modal fade" id="booksetPredictModal" tabindex="-1" aria-labelledby="booksetPredictModalLabel" aria-hidden="true">
 	<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
@@ -513,18 +650,18 @@
 			<div class="modal-body">
 				<div class="bp-filters">
 					<div class="bp-field">
-						<label for="booksetPredictWarehouse">Warehouse</label>
+						<label for="booksetPredictWarehouse">Warehouse *</label>
 						<select id="booksetPredictWarehouse" class="form-select form-select-sm">
-							<option value="0">All Warehouses</option>
+							<option value="0">Select Warehouse</option>
 							<?php foreach ((!empty($prediction_warehouses) ? $prediction_warehouses : array()) as $pw): ?>
 								<option value="<?php echo (int)$pw['id']; ?>"><?php echo htmlspecialchars((string)$pw['name']); ?></option>
 							<?php endforeach; ?>
 						</select>
 					</div>
 					<div class="bp-field">
-						<label for="booksetPredictSchool">School</label>
+						<label for="booksetPredictSchool">School *</label>
 						<select id="booksetPredictSchool" class="form-select form-select-sm">
-							<option value="0">All Schools</option>
+							<option value="0">Select School</option>
 							<?php foreach ((!empty($schools) ? $schools : array()) as $s): ?>
 								<option value="<?php echo (int)$s['id']; ?>"><?php echo htmlspecialchars((string)$s['school_name']); ?></option>
 							<?php endforeach; ?>
@@ -552,7 +689,7 @@
 						<button type="button" class="btn btn-sm btn-primary" id="booksetPredictRefreshBtn">Predict</button>
 					</div>
 				</div>
-				<div id="booksetPredictStatus" class="text-muted">Complete sets makeable from warehouse stock (Bookset with Product only).</div>
+				<div id="booksetPredictStatus" class="text-muted">Select Warehouse and School, then click Predict.</div>
 				<div class="table-responsive">
 					<table class="table table-sm table-bordered mb-0" id="booksetPredictTable">
 						<thead>
@@ -561,14 +698,13 @@
 								<th>School</th>
 								<th>Board</th>
 								<th>Grade</th>
-								<th class="text-center">Pkgs</th>
-								<th class="text-center">Items</th>
-								<th class="text-center">Can Make</th>
+								<th>Packages / Items</th>
+								<th class="text-center">Instock</th>
 							</tr>
 						</thead>
 						<tbody id="booksetPredictBody">
 							<tr>
-								<td colspan="7" class="text-center text-muted py-2">Click Predict to load.</td>
+								<td colspan="6" class="text-center text-muted py-2">Select Warehouse and School to view predictions.</td>
 							</tr>
 						</tbody>
 					</table>
@@ -756,17 +892,60 @@ document.addEventListener('DOMContentLoaded', function() {
 		return d.innerHTML;
 	}
 
-	function canMakeBadge(n) {
+	function instockBadge(n) {
 		var cls = 'badge bg-danger';
 		if (n > 10) cls = 'badge bg-success';
 		else if (n > 0) cls = 'badge bg-warning text-dark';
 		return '<span class="' + cls + '">' + n + '</span>';
 	}
 
+	function clearPredictTable(msg) {
+		if (predictBody) {
+			predictBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-2">' + escapeHtml(msg || 'Select Warehouse and School to view predictions.') + '</td></tr>';
+		}
+	}
+
+	function packagesForRow(r) {
+		if (Array.isArray(r.packages_detail) && r.packages_detail.length) {
+			return r.packages_detail;
+		}
+		var pkgs = Array.isArray(r.package_names) ? r.package_names : [];
+		var items = Array.isArray(r.item_names) ? r.item_names : [];
+		if (!pkgs.length) {
+			return [{ package_name: '-', items: items }];
+		}
+		return pkgs.map(function(name, idx) {
+			return { package_name: name, items: idx === 0 ? items : [] };
+		});
+	}
+
+	function formatPkgItemsBoxes(r) {
+		var pkgs = packagesForRow(r);
+		if (!pkgs.length) {
+			return '<span class="text-muted">-</span>';
+		}
+		var rows = pkgs.map(function(pkg) {
+			var items = Array.isArray(pkg.items) ? pkg.items : [];
+			var itemsHtml = items.length
+				? '<ul class="bp-item-list">' + items.map(function(name) {
+					return '<li>' + escapeHtml(name) + '</li>';
+				}).join('') + '</ul>'
+				: '<span class="bp-empty">No items</span>';
+			return '<tr>'
+				+ '<td class="bp-pkg-name">' + escapeHtml(pkg.package_name || '-') + '</td>'
+				+ '<td>' + itemsHtml + '</td>'
+				+ '</tr>';
+		}).join('');
+		return '<table class="bp-inner-table">'
+			+ '<thead><tr><th>Pkg</th><th>Items</th></tr></thead>'
+			+ '<tbody>' + rows + '</tbody>'
+			+ '</table>';
+	}
+
 	function renderPredictions(rows, warehouseName) {
 		if (!predictBody) return;
 		if (!rows || !rows.length) {
-			predictBody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-2">No matching Bookset-with-Product sets.</td></tr>';
+			clearPredictTable('No matching Bookset-with-Product sets.');
 			if (predictStatus) {
 				predictStatus.textContent = 'No results for ' + (warehouseName || 'selected filters') + '.';
 			}
@@ -774,25 +953,36 @@ document.addEventListener('DOMContentLoaded', function() {
 		}
 		var html = '';
 		rows.forEach(function(r) {
+			var stock = parseInt(r.instock != null ? r.instock : r.can_make, 10) || 0;
 			html += '<tr>'
 				+ '<td>' + escapeHtml(r.bookset_name) + '</td>'
 				+ '<td>' + escapeHtml(r.school_name) + '</td>'
 				+ '<td>' + escapeHtml(r.board_name) + '</td>'
 				+ '<td>' + escapeHtml(r.grade_name) + '</td>'
-				+ '<td class="text-center">' + (r.package_count || 0) + '</td>'
-				+ '<td class="text-center">' + (r.product_count || 0) + '</td>'
-				+ '<td class="text-center">' + canMakeBadge(parseInt(r.can_make, 10) || 0) + '</td>'
+				+ '<td class="bp-merged-cell">' + formatPkgItemsBoxes(r) + '</td>'
+				+ '<td class="text-center">' + instockBadge(stock) + '</td>'
 				+ '</tr>';
 		});
 		predictBody.innerHTML = html;
 		if (predictStatus) {
-			predictStatus.textContent = rows.length + ' bookset(s) · ' + (warehouseName || 'All Warehouses')
-				+ ' · Can Make = complete sets from stock.';
+			predictStatus.textContent = rows.length + ' bookset(s) · ' + (warehouseName || 'Warehouse')
+				+ ' · Instock = complete sets from stock.';
 		}
+	}
+
+	function hasRequiredPredictFilters() {
+		var wid = predictWarehouse ? (parseInt(predictWarehouse.value, 10) || 0) : 0;
+		var sid = predictSchool ? (parseInt(predictSchool.value, 10) || 0) : 0;
+		return wid > 0 && sid > 0;
 	}
 
 	function loadBooksetPredictions() {
 		if (!predictRefreshBtn) return;
+		if (!hasRequiredPredictFilters()) {
+			if (predictStatus) predictStatus.textContent = 'Select Warehouse and School, then click Predict.';
+			clearPredictTable('Select Warehouse and School to view predictions.');
+			return;
+		}
 		var wid = predictWarehouse ? (parseInt(predictWarehouse.value, 10) || 0) : 0;
 		var sid = predictSchool ? (parseInt(predictSchool.value, 10) || 0) : 0;
 		var bid = predictBoard ? (parseInt(predictBoard.value, 10) || 0) : 0;
@@ -813,9 +1003,7 @@ document.addEventListener('DOMContentLoaded', function() {
 			.then(function(data) {
 				if (!data || data.status !== 'success') {
 					if (predictStatus) predictStatus.textContent = (data && data.message) ? data.message : 'Failed to load predictions.';
-					if (predictBody) {
-						predictBody.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-2">Failed to load.</td></tr>';
-					}
+					clearPredictTable((data && data.message) ? data.message : 'Failed to load.');
 					return;
 				}
 				renderPredictions(data.predictions || [], data.warehouse_name || '');
@@ -823,9 +1011,7 @@ document.addEventListener('DOMContentLoaded', function() {
 			.catch(function(e) {
 				console.error('Bookset predictions error:', e);
 				if (predictStatus) predictStatus.textContent = 'Failed to fetch predictions.';
-				if (predictBody) {
-					predictBody.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-2">Request failed.</td></tr>';
-				}
+				clearPredictTable('Request failed.');
 			})
 			.finally(function() {
 				predictRefreshBtn.disabled = false;
@@ -836,16 +1022,23 @@ document.addEventListener('DOMContentLoaded', function() {
 	if (predictOpenBtn && predictModal) {
 		predictOpenBtn.addEventListener('click', function() {
 			predictModal.show();
-			loadBooksetPredictions();
+			if (predictStatus) predictStatus.textContent = 'Select Warehouse and School, then click Predict.';
+			clearPredictTable('Select Warehouse and School to view predictions.');
 		});
 	}
 	if (predictRefreshBtn) {
 		predictRefreshBtn.addEventListener('click', loadBooksetPredictions);
 	}
 	[predictWarehouse, predictSchool, predictBoard, predictGrade].forEach(function(el) {
-		if (el) {
-			el.addEventListener('change', loadBooksetPredictions);
-		}
+		if (!el) return;
+		el.addEventListener('change', function() {
+			if (!hasRequiredPredictFilters()) {
+				if (predictStatus) predictStatus.textContent = 'Select Warehouse and School, then click Predict.';
+				clearPredictTable('Select Warehouse and School to view predictions.');
+				return;
+			}
+			loadBooksetPredictions();
+		});
 	});
 });
 </script>

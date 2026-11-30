@@ -171,8 +171,6 @@
                                       echo '<span class="badge badge-deliver-school">Deliver at School</span>';
                                   } else {
                                       echo '<span class="badge badge-address">Deliver at Home</span>';
-                                  } else {
-                                      echo 'Address';
                                   }
                               ?></td>
                               <td><?php echo $item['date']; ?></td>

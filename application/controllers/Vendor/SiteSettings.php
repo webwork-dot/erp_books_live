@@ -69,6 +69,17 @@ class SiteSettings extends Vendor_base
 		// Load vendor features for image management
 		$data['vendor_features'] = $this->_get_vendor_features();
 
+		$data['purchase_in_enabled'] = (
+			$this->checkFeatureAccess('purchase-in-category')
+			|| $this->checkFeatureAccess('purchase-in')
+			|| $this->checkFeatureAccess('purchase_in')
+		);
+		$data['purchase_in_settings'] = array();
+		if (!empty($data['purchase_in_enabled'])) {
+			$this->load->model('Purchase_in_model');
+			$data['purchase_in_settings'] = $this->Purchase_in_model->get_settings($vendor_id);
+		}
+
 		// Load content view and set as content variable
 		$data['content'] = $this->load->view('vendor/site-settings/index', $data, TRUE);
 
@@ -156,13 +167,33 @@ class SiteSettings extends Vendor_base
 		// Save settings
 		$result = $this->Vendor_site_settings_model->save_settings($vendor_id, $settings_data);
 
-		if ($result) {
+		$purchase_in_ok = TRUE;
+		$has_purchase_in = (
+			$this->checkFeatureAccess('purchase-in-category')
+			|| $this->checkFeatureAccess('purchase-in')
+			|| $this->checkFeatureAccess('purchase_in')
+		);
+		if ($has_purchase_in && $this->input->post('stock_deduct_mode') !== NULL) {
+			$this->load->model('Purchase_in_model');
+			$payload = array(
+				'stock_deduct_mode' => trim((string)$this->input->post('stock_deduct_mode', TRUE)),
+				'auto_deduct_strategy' => 'highest_stock'
+			);
+			$purchase_in_ok = (bool)$this->Purchase_in_model->save_settings($vendor_id, $payload);
+		}
+
+		if ($result && $purchase_in_ok) {
 			$this->session->set_flashdata('success', 'Site settings saved successfully!');
 		} else {
 			$this->session->set_flashdata('error', 'Failed to save site settings. Please try again.');
 		}
 
-		redirect('site-settings');
+		$redirect_hash = '';
+		$active_tab = trim((string)$this->input->post('active_tab', TRUE));
+		if ($active_tab === 'purchase-in') {
+			$redirect_hash = '#purchase-in';
+		}
+		redirect('site-settings' . $redirect_hash);
 	}
 
 	/**

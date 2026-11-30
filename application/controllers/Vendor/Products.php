@@ -1939,10 +1939,19 @@ class Products extends Vendor_base
 			echo json_encode(array('status' => 'error', 'message' => 'Forbidden'));
 			return;
 		}
-		$warehouse_id = (int)$this->input->get('warehouse_id', TRUE); // 0 = all warehouses
+		$warehouse_id = (int)$this->input->get('warehouse_id', TRUE);
 		$filter_school_id = (int)$this->input->get('school_id', TRUE);
 		$filter_board_id = (int)$this->input->get('board_id', TRUE);
 		$filter_grade_id = (int)$this->input->get('grade_id', TRUE);
+
+		if ($warehouse_id <= 0 || $filter_school_id <= 0) {
+			echo json_encode(array(
+				'status' => 'error',
+				'message' => 'Select Warehouse and School first.',
+				'require_filters' => TRUE
+			));
+			return;
+		}
 
 		if (!$this->db->table_exists('erp_purchase_warehouses')) {
 			echo json_encode(array('status' => 'error', 'message' => 'Warehouses not available'));
@@ -1955,17 +1964,13 @@ class Products extends Vendor_base
 			if ((int)$w['status'] !== 1) {
 				continue;
 			}
-			if ($warehouse_id > 0 && (int)$w['id'] !== $warehouse_id) {
+			if ((int)$w['id'] !== $warehouse_id) {
 				continue;
 			}
 			$warehouses[] = $w;
 		}
-		if ($warehouse_id > 0 && empty($warehouses)) {
-			echo json_encode(array('status' => 'error', 'message' => 'Warehouse not found'));
-			return;
-		}
 		if (empty($warehouses)) {
-			echo json_encode(array('status' => 'error', 'message' => 'No active warehouses'));
+			echo json_encode(array('status' => 'error', 'message' => 'Warehouse not found'));
 			return;
 		}
 
@@ -1982,9 +1987,7 @@ class Products extends Vendor_base
 			return;
 		}
 
-		$warehouse_label = ($warehouse_id > 0)
-			? (string)$warehouses[0]['warehouse_name']
-			: 'All Warehouses';
+		$warehouse_label = (string)$warehouses[0]['warehouse_name'];
 
 		$use_booksets = $this->db->table_exists('erp_booksets');
 		$booksets = array();
@@ -1996,10 +1999,8 @@ class Products extends Vendor_base
 				->join('erp_school_boards b', 'b.id = bs.board_id', 'left')
 				->join('erp_textbook_grades tg', 'tg.id = bs.grade_id', 'left')
 				->where('bs.vendor_id', (int)$this->current_vendor['id'])
-				->where('bs.has_products', 1);
-			if ($filter_school_id > 0) {
-				$bq->where('bs.school_id', $filter_school_id);
-			}
+				->where('bs.has_products', 1)
+				->where('bs.school_id', $filter_school_id);
 			if ($filter_board_id > 0) {
 				$bq->where('bs.board_id', $filter_board_id);
 			}
@@ -2016,10 +2017,8 @@ class Products extends Vendor_base
 				->join('erp_school_boards b', 'b.id = bp.board_id', 'left')
 				->join('erp_textbook_grades tg', 'tg.id = bp.grade_id', 'left')
 				->where('bp.vendor_id', (int)$this->current_vendor['id'])
-				->where('bp.with_product', 1);
-			if ($filter_school_id > 0) {
-				$bq->where('bp.school_id', $filter_school_id);
-			}
+				->where('bp.with_product', 1)
+				->where('bp.school_id', $filter_school_id);
 			if ($filter_board_id > 0) {
 				$bq->where('bp.board_id', $filter_board_id);
 			}
@@ -2153,6 +2152,57 @@ class Products extends Vendor_base
 				}
 			}
 
+			$resolve_item_name = function($pr) use ($legacy_map) {
+				$iname = trim((string)(!empty($pr['display_name']) ? $pr['display_name'] : ''));
+				if ($iname !== '') {
+					return $iname;
+				}
+				$ptype = strtolower((string)$pr['product_type']);
+				$pid = (int)$pr['product_id'];
+				$key = $ptype . '|' . $pid;
+				if (isset($legacy_map[$key]['product_name']) && $legacy_map[$key]['product_name'] !== '') {
+					return (string)$legacy_map[$key]['product_name'];
+				}
+				return $ptype !== '' ? ($ptype . ' #' . $pid) : ('Item #' . $pid);
+			};
+
+			$items_by_package = array();
+			foreach ($all_products as $pr) {
+				$pkg_id = (int)$pr['package_id'];
+				if (!isset($items_by_package[$pkg_id])) {
+					$items_by_package[$pkg_id] = array();
+				}
+				$items_by_package[$pkg_id][] = $resolve_item_name($pr);
+			}
+
+			$packages_detail = array();
+			$package_names = array();
+			$item_names = array();
+			$seen_items = array();
+			foreach ($packages as $p) {
+				$pkg_id = (int)$p['id'];
+				$pname = trim((string)(isset($p['package_name']) ? $p['package_name'] : ''));
+				if ($pname === '') {
+					$pname = 'Package #' . $pkg_id;
+				}
+				$pkg_items = isset($items_by_package[$pkg_id]) ? $items_by_package[$pkg_id] : array();
+				$packages_detail[] = array(
+					'package_id' => $pkg_id,
+					'package_name' => $pname,
+					'items' => $pkg_items,
+					'item_count' => count($pkg_items)
+				);
+				$package_names[] = $pname;
+				foreach ($pkg_items as $iname) {
+					$ik = strtolower($iname);
+					if (isset($seen_items[$ik])) {
+						continue;
+					}
+					$seen_items[$ik] = TRUE;
+					$item_names[] = $iname;
+				}
+			}
+
 			$predictions[] = array(
 				'bookset_id' => $bookset_id,
 				'bookset_name' => (string)$bs['bookset_name'],
@@ -2161,7 +2211,11 @@ class Products extends Vendor_base
 				'grade_name' => !empty($bs['grade_name']) ? (string)$bs['grade_name'] : '-',
 				'package_count' => count($packages),
 				'product_count' => $product_count,
-				'can_make' => (int)$can_make
+				'package_names' => $package_names,
+				'item_names' => $item_names,
+				'packages_detail' => $packages_detail,
+				'can_make' => (int)$can_make,
+				'instock' => (int)$can_make
 			);
 		}
 

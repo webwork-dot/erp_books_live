@@ -1150,28 +1150,8 @@ class Purchase_in extends Vendor_base
 
 	public function settings()
 	{
-		$data['title'] = 'Purchase In Settings - ' . $this->current_vendor['name'];
-		$data['settings'] = $this->Purchase_in_model->get_settings($this->ownerId());
-		$data['breadcrumb'] = array(
-			array('label' => 'Purchase In', 'url' => '#'),
-			array('label' => 'Settings', 'active' => TRUE)
-		);
-
-		if (strtoupper((string)$this->input->method(TRUE)) === 'POST') {
-			$payload = array(
-				'stock_deduct_mode' => trim((string)$this->input->post('stock_deduct_mode', TRUE)),
-				'auto_deduct_strategy' => 'highest_stock'
-			);
-			$ok = $this->Purchase_in_model->save_settings($this->ownerId(), $payload);
-			if ($ok) {
-				$this->piLog('settings', $this->ownerId(), 'Purchase In Settings', 'update', 'Stock deduction settings updated', $payload);
-			}
-			$this->session->set_flashdata($ok ? 'success' : 'error', $ok ? 'Settings saved.' : 'Failed to save settings.');
-			redirect('purchase-in/settings');
-			return;
-		}
-
-		$this->render('vendor/purchase_in/settings', $data);
+		// Purchase In settings live under Site Settings now
+		redirect('site-settings#purchase-in');
 	}
 
 	private function piLog($entity_type, $entity_id, $entity_label, $action, $action_label, $meta = NULL)

@@ -112,6 +112,8 @@
 						<th class="text-end">Pending</th>
 						<th class="text-end">Rate</th>
 						<th class="text-end">Taxable</th>
+						<th class="text-end">GST %</th>
+						<th class="text-end">GST Amt</th>
 						<th class="text-end">Total</th>
 					</tr>
 				</thead>
@@ -120,12 +122,18 @@
 						$fmtQty = function($n) {
 							return rtrim(rtrim(number_format((float)$n, 3, '.', ''), '0'), '.');
 						};
+						$fmtGstPct = function($n) {
+							$v = (float)$n;
+							return $v > 0 ? number_format($v, 2) : '-';
+						};
 					?>
 					<?php if (!empty($items)): $sr=1; foreach ($items as $line): ?>
 						<?php
 							$ordered = (float)$line['qty'];
 							$received = isset($line['qty_received']) ? (float)$line['qty_received'] : 0;
 							$pending = isset($line['qty_pending']) ? (float)$line['qty_pending'] : max(0, $ordered - $received);
+							$gstPct = isset($line['gst_percent']) ? (float)$line['gst_percent'] : 0;
+							$gstAmt = isset($line['gst_amount']) ? (float)$line['gst_amount'] : 0;
 						?>
 						<tr>
 							<td><?php echo $sr++; ?></td>
@@ -136,10 +144,12 @@
 							<td class="text-end <?php echo $pending > 0 ? 'text-warning fw-semibold' : 'text-muted'; ?>"><?php echo $fmtQty($pending); ?></td>
 							<td class="text-end"><?php echo $fmt($line['rate']); ?></td>
 							<td class="text-end"><?php echo $fmt($line['taxable_amount']); ?></td>
+							<td class="text-end"><?php echo $fmtGstPct($gstPct); ?></td>
+							<td class="text-end"><?php echo $gstAmt > 0 ? $fmt($gstAmt) : '-'; ?></td>
 							<td class="text-end"><?php echo $fmt($line['line_total']); ?></td>
 						</tr>
 					<?php endforeach; else: ?>
-						<tr><td colspan="9" class="text-center text-muted">No lines</td></tr>
+						<tr><td colspan="11" class="text-center text-muted">No lines</td></tr>
 					<?php endif; ?>
 				</tbody>
 			</table>
