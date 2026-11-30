@@ -69,7 +69,7 @@
                         <li class="nav-item" role="presentation">
                             <button class="nav-link" id="purchase-in-tab" data-bs-toggle="tab" data-bs-target="#purchase-in" type="button" role="tab" aria-controls="purchase-in" aria-selected="false">
                                 <i class="fas fa-box"></i>
-                                <span>Stock Deduction Setting</span>
+                                <span>Purchase In Settings</span>
                             </button>
                         </li>
                         <?php endif; ?>
@@ -249,7 +249,7 @@
                     <div class="tab-pane fade" id="purchase-in" role="tabpanel" aria-labelledby="purchase-in-tab">
                         <div class="row">
                             <div class="col-md-12">
-                                <h5 class="mb-2">Stock Deduction Setting</h5>
+                                <h5 class="mb-2">Purchase In Settings</h5>
                                 <p class="text-muted mb-3">Website order stock deduction</p>
                             </div>
                             <div class="col-md-10 col-lg-8">
@@ -268,20 +268,16 @@
                                         </label>
                                     </div>
                                 </div>
-                                <div class="alert alert-light border small mb-4">
-                                    Availability on the website always uses <strong>overall stock</strong> (sum across all warehouses / locations).
-                                    Automatic mode currently uses strategy: <code>highest_stock</code>.
-                                </div>
 
-                                <h5 class="mb-2">PO Invoice Content</h5>
+                                <h5 class="mb-2 mt-4">PO Invoice Content</h5>
                                 <p class="text-muted mb-3">Used on Purchase Order invoice PDF (terms, declaration, signature).</p>
                                 <div class="mb-3">
                                     <label class="form-label fw-semibold" for="po_terms">Terms &amp; Conditions</label>
-                                    <textarea class="form-control" id="po_terms" name="po_terms" rows="5" placeholder="Enter terms & conditions for PO invoice"><?php echo isset($settings['po_terms']) ? htmlspecialchars($settings['po_terms']) : ''; ?></textarea>
+                                    <textarea class="form-control ckeditor" id="po_terms" name="po_terms" rows="5" placeholder="Enter terms & conditions for PO invoice"><?php echo isset($settings['po_terms']) ? $settings['po_terms'] : ''; ?></textarea>
                                 </div>
                                 <div class="mb-3">
                                     <label class="form-label fw-semibold" for="po_declaration">Declaration</label>
-                                    <textarea class="form-control" id="po_declaration" name="po_declaration" rows="4" placeholder="Enter declaration text for PO invoice"><?php echo isset($settings['po_declaration']) ? htmlspecialchars($settings['po_declaration']) : ''; ?></textarea>
+                                    <textarea class="form-control ckeditor" id="po_declaration" name="po_declaration" rows="4" placeholder="Enter declaration text for PO invoice"><?php echo isset($settings['po_declaration']) ? $settings['po_declaration'] : ''; ?></textarea>
                                 </div>
                                 <div class="mb-0">
                                     <label class="form-label fw-semibold" for="po_signature">Authorised Signature</label>
@@ -703,9 +699,39 @@
 }
 </style>
 
+<script src="<?php echo base_url('assets/ckeditor/ckeditor.js'); ?>"></script>
 <script>
 // Define base URL for AJAX requests
 var base_url = '<?php echo rtrim(base_url(), "/") . "/"; ?>';
+
+function initPoContentEditors() {
+	if (typeof CKEDITOR === 'undefined') {
+		setTimeout(initPoContentEditors, 100);
+		return;
+	}
+	['po_terms', 'po_declaration'].forEach(function(id) {
+		var el = document.getElementById(id);
+		if (!el) return;
+		if (CKEDITOR.instances[id]) {
+			return;
+		}
+		CKEDITOR.replace(id, {
+			height: 160,
+			toolbar: [
+				{ name: 'basicstyles', items: ['Bold', 'Italic', 'Underline', 'RemoveFormat'] },
+				{ name: 'paragraph', items: ['NumberedList', 'BulletedList', '-', 'Outdent', 'Indent'] },
+				{ name: 'links', items: ['Link', 'Unlink'] },
+				{ name: 'document', items: ['Source'] }
+			],
+			removePlugins: 'elementspath',
+			resize_enabled: true
+		});
+	});
+}
+
+window.addEventListener('load', function() {
+	setTimeout(initPoContentEditors, 300);
+});
 
 // Wait for jQuery to be loaded
 function initSiteSettings() {
@@ -726,6 +752,16 @@ function initSiteSettings() {
             setActiveTabInput(target);
             if (history.replaceState) {
                 history.replaceState(null, '', target || window.location.pathname);
+            }
+            if (target === '#purchase-in') {
+                initPoContentEditors();
+                if (typeof CKEDITOR !== 'undefined') {
+                    ['po_terms', 'po_declaration'].forEach(function(id) {
+                        if (CKEDITOR.instances[id]) {
+                            CKEDITOR.instances[id].resize('100%', 160);
+                        }
+                    });
+                }
             }
         });
         var hash = (window.location.hash || '').replace(/^#/, '');
@@ -807,6 +843,14 @@ function initFormDebugging() {
 
     $('#site-settings-form').on('submit', function(e) {
         console.log('Form submitted');
+
+        if (typeof CKEDITOR !== 'undefined') {
+            for (var name in CKEDITOR.instances) {
+                if (CKEDITOR.instances.hasOwnProperty(name)) {
+                    CKEDITOR.instances[name].updateElement();
+                }
+            }
+        }
 
         // Check logo file input
         var logoInput = $('#logo')[0];

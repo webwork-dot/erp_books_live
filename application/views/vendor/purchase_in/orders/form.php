@@ -1158,9 +1158,23 @@
 					el.className = 'item';
 					el.setAttribute('data-selectable', '1');
 					var stock = Number(p.stock)||0;
+					var cat = String(p.category || '');
+					var isbnVal = String(p.isbn || '');
+					if (!isbnVal && cat.toLowerCase() === 'textbook' && p.sku) {
+						isbnVal = String(p.sku);
+					}
+					var metaParts = [];
+					if (cat) metaParts.push(esc(cat));
+					if (isbnVal) metaParts.push('ISBN ' + esc(isbnVal));
+					else if (p.sku) metaParts.push(esc(p.sku));
+					if (p.product_code && p.product_code !== isbnVal && p.product_code !== p.sku) {
+						metaParts.push(esc(p.product_code));
+					}
+					if (p.hsn) metaParts.push('HSN ' + esc(p.hsn));
+					if (p.cost_price) metaParts.push('CP ₹' + num(p.cost_price));
 					el.innerHTML =
 						'<div><div class="name">'+esc(p.product_name)+'</div>'+
-						'<div class="meta">'+esc(p.category||'')+(p.sku ? ' · '+esc(p.sku) : '')+(p.product_code ? ' · '+esc(p.product_code) : '')+(p.hsn ? ' · HSN '+esc(p.hsn) : '')+(p.cost_price ? ' · CP ₹'+num(p.cost_price) : '')+'</div></div>'+
+						'<div class="meta">'+metaParts.join(' · ')+'</div></div>'+
 						'<div class="stock '+(stock>0?'in':'out')+'">'+(stock>0?('Instock '+stock):'Out of stock')+'</div>';
 					el.addEventListener('mousedown', function(ev){ ev.preventDefault(); });
 					el.addEventListener('click', function(){

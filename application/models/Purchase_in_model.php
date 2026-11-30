@@ -1215,6 +1215,7 @@ class Purchase_in_model extends CI_Model
 				'rate' => 0,
 				'cost_price' => $cost,
 				'sku' => isset($r['sku']) ? (string)$r['sku'] : '',
+				'isbn' => ($has_isbn && isset($r['isbn'])) ? (string)$r['isbn'] : '',
 				'product_code' => isset($r['product_code']) ? (string)$r['product_code'] : '',
 				'stock' => isset($stock_map[$pid]) ? $stock_map[$pid] : 0,
 				'category' => ucfirst((string)$r['type'])
