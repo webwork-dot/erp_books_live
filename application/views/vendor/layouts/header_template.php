@@ -134,8 +134,8 @@
 	--vendor-primary-transparent: ' . htmlspecialchars($transparent_color) . ';
 	--vendor-sidebar-bg: ' . htmlspecialchars($sidebar_color) . ';
 	--vendor-sidebar-text: #ffffff;
-	--vendor-sidebar-hover: rgba(255, 255, 255, 0.1);
-	--vendor-sidebar-active: rgba(255, 255, 255, 0.15);
+	--vendor-sidebar-hover: rgba(255, 255, 255, 0.12);
+	--vendor-sidebar-active: rgba(255, 255, 255, 0.24);
 }
 [data-sidebarbg="custom"] #two-col-sidebar {
 	background-image: none !important;
@@ -155,8 +155,11 @@
 [data-sidebarbg="custom"] .sidebar .sidebar-menu li {
 	color: var(--vendor-sidebar-text) !important;
 }
-[data-sidebarbg="custom"] .sidebar .sidebar-menu > ul > li.menu-title {
-	color: var(--vendor-sidebar-text) !important;
+[data-sidebarbg="custom"] .sidebar .sidebar-menu > ul > li.menu-title,
+[data-sidebarbg="custom"] .sidebar .sidebar-menu > ul > li.menu-title span {
+	color: color-mix(in srgb, var(--vendor-sidebar-text) 40%, transparent) !important;
+	opacity: 1 !important;
+	font-weight: 600 !important;
 }
 [data-sidebarbg="custom"] .sidebar .sidebar-menu > ul > li > a,
 [data-sidebarbg="custom"] .sidebar .sidebar-menu > ul > li ul li a {
@@ -169,9 +172,13 @@
 	color: var(--vendor-sidebar-text) !important;
 }
 [data-sidebarbg="custom"] .sidebar .sidebar-menu > ul > li ul > li.active a,
+[data-sidebarbg="custom"] .sidebar .sidebar-menu > ul > li ul li a.active,
 [data-sidebarbg="custom"] .sidebar .sidebar-menu > ul > li.active > a {
 	background: var(--vendor-sidebar-active) !important;
-	color: var(--vendor-sidebar-text) !important;
+	color: #ffffff !important;
+	font-weight: 700 !important;
+	border-left: 3px solid #ffffff !important;
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 [data-sidebarbg="custom"] .sidebar .sidebar-menu > ul > li ul li a i,
 [data-sidebarbg="custom"] .sidebar .sidebar-menu > ul > li ul li a svg,

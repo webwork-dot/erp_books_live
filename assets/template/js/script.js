@@ -240,9 +240,14 @@ Template Name: Kanakku - Bootstrap Admin Template
 			}
 		});
 		$('.sidebar-menu ul li.submenu a.active').parents('li:last').children('a:first').addClass('active');
-		// Auto-expand if active
-		$('.sidebar-menu ul li.submenu a.active.subdrop').each(function() {
-			$(this).next('ul').show();
+		// Auto-expand active branches instantly (avoid slide animation jump on load)
+		$('.sidebar-menu ul li.submenu').each(function() {
+			var $li = $(this);
+			var $link = $li.children('a').first();
+			if ($link.hasClass('active') || $link.hasClass('subdrop') || $li.find('ul a.active').length) {
+				$link.addClass('subdrop');
+				$link.next('ul').show();
+			}
 		});
 	}
 

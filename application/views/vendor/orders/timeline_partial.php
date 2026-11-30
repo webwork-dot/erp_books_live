@@ -66,6 +66,27 @@ date_default_timezone_set('Asia/Kolkata');
       $who = !empty($item['who']) ? $item['who'] : '';
       $from = !empty($item['from']) ? $item['from'] : '';
       $notes = !empty($item['notes']) ? $item['notes'] : '';
+      if (($who === '' || $from === '') && $notes !== '') {
+        if (preg_match('/Who:\s*([^·]+)/i', $notes, $wm) && $who === '') {
+          $who = trim($wm[1]);
+        }
+        if (preg_match('/From:\s*([^·]+)/i', $notes, $fm) && $from === '') {
+          $from = trim($fm[1]);
+        }
+      }
+      $from = preg_replace('/\s*\(::1\)\s*/', ' (localhost)', $from);
+      $from = preg_replace('/\s*\(127\.0\.0\.1\)\s*/', ' (localhost)', $from);
+      if ($notes !== '') {
+        $note_parts = preg_split('/\s*·\s*/u', $notes);
+        $clean_parts = array();
+        foreach ($note_parts as $np) {
+          $np = trim($np);
+          if ($np === '') continue;
+          if (preg_match('/^(Who|When|From)\s*:/i', $np)) continue;
+          $clean_parts[] = $np;
+        }
+        $notes = implode(' · ', $clean_parts);
+      }
       ?>
       <div class="timeline-item <?= $class ?>">
         <div><b>✔ <?= htmlspecialchars($item['status']) ?></b></div>

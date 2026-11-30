@@ -182,14 +182,19 @@ class Pos_books extends Vendor_base
 			redirect('pos-books/sales');
 			return;
 		}
-		$data['title'] = 'POS Sale - ' . $this->current_vendor['name'];
-		$data['sale'] = $sale;
-		$data['breadcrumb'] = array(
-			array('label' => 'POS for Books', 'url' => base_url('pos-books')),
-			array('label' => 'Sales', 'url' => base_url('pos-books/sales')),
-			array('label' => 'View', 'active' => TRUE)
-		);
-		$this->render('vendor/pos_books/sales_view', $data);
+		$order = isset($sale['order']) ? $sale['order'] : array();
+		$ouid = '';
+		if (is_array($order) && !empty($order['order_unique_id'])) {
+			$ouid = trim((string)$order['order_unique_id']);
+		} elseif (is_object($order) && !empty($order->order_unique_id)) {
+			$ouid = trim((string)$order->order_unique_id);
+		}
+		if ($ouid === '') {
+			$this->session->set_flashdata('error', 'Order reference missing for this sale.');
+			redirect('pos-books/sales');
+			return;
+		}
+		redirect('orders/view/' . rawurlencode($ouid));
 	}
 
 	public function search()
