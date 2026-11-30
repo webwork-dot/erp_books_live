@@ -1500,10 +1500,12 @@ class Tenant_model extends CI_Model
 	/**
 	 * Bank fields, invoice PDF path, PO terms/declaration/signature on site settings,
 	 * and purchase settings table — created when Purchase In feature is assigned.
+	 *
+	 * @param mysqli $connection Raw mysqli connection (NOT CI db — no table_exists/field_exists).
 	 */
 	protected function ensurePurchaseInExtraColumns($connection)
 	{
-		if (!$connection || !is_object($connection)) {
+		if (!$connection || !is_object($connection) || !($connection instanceof mysqli)) {
 			return;
 		}
 
@@ -1521,9 +1523,30 @@ class Tenant_model extends CI_Model
 			log_message('error', 'Failed erp_purchase_settings SQL: ' . $connection->error);
 		}
 
+		$mysqli_table_exists = function ($table) use ($connection) {
+			$table = preg_replace('/[^a-zA-Z0-9_]/', '', (string) $table);
+			if ($table === '') {
+				return false;
+			}
+			$res = @$connection->query("SHOW TABLES LIKE '" . $connection->real_escape_string($table) . "'");
+			return ($res && $res->num_rows > 0);
+		};
+
+		$mysqli_column_exists = function ($table, $column) use ($connection) {
+			$table = preg_replace('/[^a-zA-Z0-9_]/', '', (string) $table);
+			$column = preg_replace('/[^a-zA-Z0-9_]/', '', (string) $column);
+			if ($table === '' || $column === '') {
+				return false;
+			}
+			$res = @$connection->query(
+				"SHOW COLUMNS FROM `" . $table . "` LIKE '" . $connection->real_escape_string($column) . "'"
+			);
+			return ($res && $res->num_rows > 0);
+		};
+
 		$alters = array();
 
-		if ($connection->table_exists('erp_purchase_vendors')) {
+		if ($mysqli_table_exists('erp_purchase_vendors')) {
 			$alters['erp_purchase_vendors'] = array(
 				'bank_name' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_name` VARCHAR(150) DEFAULT NULL AFTER `state_code`",
 				'bank_ifsc' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_ifsc` VARCHAR(30) DEFAULT NULL AFTER `bank_name`",
@@ -1532,13 +1555,13 @@ class Tenant_model extends CI_Model
 			);
 		}
 
-		if ($connection->table_exists('erp_purchase_orders')) {
+		if ($mysqli_table_exists('erp_purchase_orders')) {
 			$alters['erp_purchase_orders'] = array(
 				'invoice_pdf_path' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL"
 			);
 		}
 
-		if ($connection->table_exists('erp_purchase_receipts')) {
+		if ($mysqli_table_exists('erp_purchase_receipts')) {
 			$alters['erp_purchase_receipts'] = array(
 				'received_date' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `received_date` DATE NULL DEFAULT NULL",
 				'invoice_no' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `invoice_no` VARCHAR(100) DEFAULT NULL",
@@ -1552,7 +1575,7 @@ class Tenant_model extends CI_Model
 			);
 		}
 
-		if ($connection->table_exists('vendor_site_settings')) {
+		if ($mysqli_table_exists('vendor_site_settings')) {
 			$alters['vendor_site_settings'] = array(
 				'po_terms' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_terms` TEXT DEFAULT NULL",
 				'po_declaration' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_declaration` TEXT DEFAULT NULL",
@@ -1563,8 +1586,10 @@ class Tenant_model extends CI_Model
 		foreach ($alters as $table => $cols) {
 			foreach ($cols as $col => $sql) {
 				try {
-					if (!$connection->field_exists($col, $table)) {
-						$connection->query($sql);
+					if (!$mysqli_column_exists($table, $col)) {
+						if (!$connection->query($sql)) {
+							log_message('error', 'ensurePurchaseInExtraColumns ' . $table . '.' . $col . ': ' . $connection->error);
+						}
 					}
 				} catch (Exception $e) {
 					log_message('error', 'ensurePurchaseInExtraColumns ' . $table . '.' . $col . ': ' . $e->getMessage());
