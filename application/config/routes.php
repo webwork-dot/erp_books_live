@@ -145,6 +145,7 @@ $route['schools/branch_qr_preview/(:num)/(:num)'] = 'Vendor/schools/branch_qr_pr
 $route['schools/branch_qr_preview/(:num)'] = 'Vendor/schools/branch_qr_preview/$1';
 $route['schools/download_qr/(:num)/(:num)'] = 'Vendor/schools/download_qr/$1/$2';
 $route['schools/download_qr/(:num)'] = 'Vendor/schools/download_qr/$1';
+$route['schools/download_bookset_qr/(:num)'] = 'Vendor/schools/download_bookset_qr/$1';
 $route['schools/download_branch_qr/(:num)/(:num)'] = 'Vendor/schools/download_branch_qr/$1/$2';
 $route['schools/download_branch_qr/(:num)'] = 'Vendor/schools/download_branch_qr/$1';
 $route['schools/toggle_payment_block'] = 'Vendor/schools/toggle_payment_block';

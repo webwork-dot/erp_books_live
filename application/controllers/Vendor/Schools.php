@@ -1465,14 +1465,96 @@ class Schools extends Vendor_base
 		$is_localhost = (strpos($http_host, 'localhost') !== false || strpos($http_host, '127.0.0.1') !== false);
 
 		if ($is_localhost) {
-			return 'http://localhost/erp_books_live/book_erp_frontend/';
-		} else {
-			$domain = $this->current_vendor['domain'];
-			if (!preg_match('#^https?://#', $domain)) {
-				$domain = 'https://' . $domain;
+			if (is_dir(FCPATH . 'kirtibook_erp_frontend')) {
+				return 'http://localhost/erp_books_live/kirtibook_erp_frontend/';
 			}
-			return rtrim($domain, '/') . '/';
+			return 'http://localhost/erp_books_live/book_erp_frontend/';
 		}
+
+		$domain = $this->current_vendor['domain'];
+		if (!preg_match('#^https?://#', $domain)) {
+			$domain = 'https://' . $domain;
+		}
+		return rtrim($domain, '/') . '/';
+	}
+
+	/**
+	 * Resolve vendor logo absolute path (admin, frontend uploads, sibling projects).
+	 *
+	 * @return	string	Empty string if not found
+	 */
+	private function resolve_vendor_logo_path()
+	{
+		$logo_rel = '';
+		$vendor_domain = !empty($this->current_vendor['domain']) ? trim($this->current_vendor['domain']) : '';
+
+		if ($this->db->table_exists('erp_clients')) {
+			$row = $this->db->select('logo, domain')->from('erp_clients')->limit(1)->get()->row_array();
+			if (!empty($row['logo'])) {
+				$logo_rel = str_replace('\\', '/', (string) $row['logo']);
+			}
+			if ($vendor_domain === '' && !empty($row['domain'])) {
+				$vendor_domain = trim($row['domain']);
+			}
+		}
+		if ($logo_rel === '' && !empty($this->current_vendor['logo'])) {
+			$logo_rel = str_replace('\\', '/', (string) $this->current_vendor['logo']);
+		}
+		if ($logo_rel === '' && $this->db->table_exists('vendor_site_settings')) {
+			$v_row = $this->db->select('logo_path')->from('vendor_site_settings')->limit(1)->get()->row_array();
+			if (!empty($v_row['logo_path'])) {
+				$logo_rel = str_replace('\\', '/', (string) $v_row['logo_path']);
+			}
+		}
+		if ($logo_rel === '') {
+			return '';
+		}
+
+		// Absolute URL stored
+		if (preg_match('#^https?://#i', $logo_rel)) {
+			return $logo_rel;
+		}
+
+		$logo_rel = ltrim($logo_rel, '/');
+		$parent = rtrim(str_replace('\\', '/', dirname(FCPATH)), '/');
+		$fc = rtrim(str_replace('\\', '/', FCPATH), '/');
+
+		$candidates = array(
+			$fc . '/' . $logo_rel,
+			$fc . '/kirtibook_erp_frontend/' . $logo_rel,
+			$fc . '/book_erp_frontend/' . $logo_rel,
+			$parent . '/' . $logo_rel,
+			$parent . '/kirtibook_erp_frontend/' . $logo_rel,
+			$parent . '/book_erp_frontend/' . $logo_rel,
+			$parent . '/frontend/' . $logo_rel,
+			$parent . '/public_html/' . $logo_rel,
+		);
+
+		if ($vendor_domain !== '') {
+			$domain_host = preg_replace('#^https?://#i', '', $vendor_domain);
+			$domain_host = rtrim($domain_host, '/');
+			$candidates[] = $parent . '/' . $domain_host . '/' . $logo_rel;
+			$candidates[] = $parent . '/' . $domain_host . '-front/' . $logo_rel;
+			// Remote fallback last
+			$candidates[] = 'https://' . $domain_host . '/' . $logo_rel;
+		}
+
+		foreach ($candidates as $path) {
+			if (preg_match('#^https?://#i', $path)) {
+				continue; // try local first; remote handled below
+			}
+			if (!empty($path) && is_file($path) && @filesize($path) > 0) {
+				return $path;
+			}
+		}
+
+		foreach ($candidates as $path) {
+			if (preg_match('#^https?://#i', $path)) {
+				return $path;
+			}
+		}
+
+		return '';
 	}
 
 	/**
@@ -1500,44 +1582,59 @@ class Schools extends Vendor_base
 		$line_color = imagecolorallocate($im, 230, 230, 230);
 
 		// 1. Draw Vendor Logo at the Top
-		$logo_path = FCPATH . $this->current_vendor['logo'];
-		if (!empty($this->current_vendor['logo']) && file_exists($logo_path)) {
-			$logo_info = getimagesize($logo_path);
-			if ($logo_info) {
-				$logo_w = $logo_info[0];
-				$logo_h = $logo_info[1];
-				$logo_type = $logo_info[2];
-
-				switch ($logo_type) {
-					case IMAGETYPE_PNG:
-						$logo_im = @imagecreatefrompng($logo_path);
-						break;
-					case IMAGETYPE_JPEG:
-						$logo_im = @imagecreatefromjpeg($logo_path);
-						break;
-					case IMAGETYPE_GIF:
-						$logo_im = @imagecreatefromgif($logo_path);
-						break;
-					default:
-						$logo_im = null;
+		$logo_path = $this->resolve_vendor_logo_path();
+		$logo_im = null;
+		if ($logo_path !== '') {
+			if (preg_match('#^https?://#i', $logo_path)) {
+				$raw = @file_get_contents($logo_path);
+				if ($raw !== false) {
+					$logo_im = @imagecreatefromstring($raw);
 				}
-
-				if ($logo_im) {
-					// Target area: width 460, height 120, centered at Y = 80 (from Y=20 to Y=140)
-					$target_max_w = 460;
-					$target_max_h = 120;
-					$target_y_center = 80;
-
-					$ratio = min($target_max_w / $logo_w, $target_max_h / $logo_h);
-					$new_w = round($logo_w * $ratio);
-					$new_h = round($logo_h * $ratio);
-
-					$new_x = round(($canvas_w - $new_w) / 2);
-					$new_y = round($target_y_center - ($new_h / 2));
-
-					imagecopyresampled($im, $logo_im, $new_x, $new_y, 0, 0, $new_w, $new_h, $logo_w, $logo_h);
-					imagedestroy($logo_im);
+			} elseif (is_file($logo_path)) {
+				$logo_info = @getimagesize($logo_path);
+				if ($logo_info) {
+					switch ($logo_info[2]) {
+						case IMAGETYPE_PNG:
+							$logo_im = @imagecreatefrompng($logo_path);
+							break;
+						case IMAGETYPE_JPEG:
+							$logo_im = @imagecreatefromjpeg($logo_path);
+							break;
+						case IMAGETYPE_GIF:
+							$logo_im = @imagecreatefromgif($logo_path);
+							break;
+						case IMAGETYPE_WEBP:
+							if (function_exists('imagecreatefromwebp')) {
+								$logo_im = @imagecreatefromwebp($logo_path);
+							}
+							break;
+					}
 				}
+			}
+		}
+
+		if ($logo_im) {
+			$logo_w = imagesx($logo_im);
+			$logo_h = imagesy($logo_im);
+			$target_max_w = 460;
+			$target_max_h = 120;
+			$target_y_center = 80;
+			$ratio = min($target_max_w / $logo_w, $target_max_h / $logo_h);
+			$new_w = (int) round($logo_w * $ratio);
+			$new_h = (int) round($logo_h * $ratio);
+			$new_x = (int) round(($canvas_w - $new_w) / 2);
+			$new_y = (int) round($target_y_center - ($new_h / 2));
+			imagecopyresampled($im, $logo_im, $new_x, $new_y, 0, 0, $new_w, $new_h, $logo_w, $logo_h);
+			imagedestroy($logo_im);
+		} else {
+			$vendor_name = isset($this->current_vendor['name']) ? $this->current_vendor['name'] : 'VARITTY';
+			$font_logo = FCPATH . 'book_erp_frontend/assets/mpdf/fonts/OpenSans-Bold.ttf';
+			if (is_file($font_logo)) {
+				$bbox = imagettfbbox(28, 0, $font_logo, $vendor_name);
+				$tw = $bbox[2] - $bbox[0];
+				imagettftext($im, 28, 0, (int) (($canvas_w - $tw) / 2), 95, $black, $font_logo, $vendor_name);
+			} else {
+				imagestring($im, 5, (int) (($canvas_w - strlen($vendor_name) * 9) / 2), 70, $vendor_name, $black);
 			}
 		}
 
@@ -1545,17 +1642,15 @@ class Schools extends Vendor_base
 		$divider_y = 160;
 		imageline($im, 40, $divider_y, $canvas_w - 40, $divider_y, $line_color);
 
-		// 2. Generate QR Code in the Center
+		// 2. Plain QR code (no center logo)
 		$temp_dir = FCPATH . 'uploads/temp/';
 		if (!is_dir($temp_dir)) {
-			mkdir($temp_dir, 0777, true);
+			@mkdir($temp_dir, 0777, true);
 		}
-		$temp_qr_file = $temp_dir . 'qr_' . uniqid() . '.png';
+		$temp_qr_file = $temp_dir . 'qr_' . uniqid('', true) . '.png';
+		QRcode::png($url, $temp_qr_file, QR_ECLEVEL_H, 10, 2);
 
-		// Generate QR code
-		QRcode::png($url, $temp_qr_file, QR_ECLEVEL_M, 10, 2);
-
-		if (file_exists($temp_qr_file)) {
+		if (is_file($temp_qr_file)) {
 			$qr_im = @imagecreatefrompng($temp_qr_file);
 			if ($qr_im) {
 				$qr_w = imagesx($qr_im);
@@ -1563,7 +1658,7 @@ class Schools extends Vendor_base
 
 				$target_qr_w = 340;
 				$target_qr_h = 340;
-				$target_qr_x = ($canvas_w - $target_qr_w) / 2;
+				$target_qr_x = (int) (($canvas_w - $target_qr_w) / 2);
 				$target_qr_y = 190;
 
 				imagecopyresampled($im, $qr_im, $target_qr_x, $target_qr_y, 0, 0, $target_qr_w, $target_qr_h, $qr_w, $qr_h);
@@ -1670,7 +1765,27 @@ class Schools extends Vendor_base
 		}
 		$filename .= '.pdf';
 
-		$this->generate_branded_qr_pdf($url, $school['school_name'], $board_name, $filename);
+		$this->generate_branded_qr_pdf($url, $school['school_name'], $board_name, $filename, (int) $school['id']);
+	}
+
+	/**
+	 * Download school bookset page QR (same branded PDF as books-list QR).
+	 *
+	 * @param	int	$school_id
+	 * @return	void
+	 */
+	public function download_bookset_qr($school_id)
+	{
+		$school = $this->School_model->getSchoolById($school_id, $this->current_vendor['id']);
+		if (!$school) {
+			show_404();
+		}
+
+		$base_url = $this->get_storefront_base_url();
+		$url = $base_url . 'school-bookset/' . (int) $school['id'];
+
+		$filename = 'qr_bookset_' . slugify($school['school_name']) . '.pdf';
+		$this->generate_branded_qr_pdf($url, $school['school_name'], '', $filename, (int) $school['id']);
 	}
 
 	/**
@@ -1710,7 +1825,166 @@ class Schools extends Vendor_base
 		}
 		$filename .= '.pdf';
 
-		$this->generate_branded_qr_pdf($url, $branch['branch_name'], $board_name, $filename);
+		$school_id_for_logo = !empty($branch['school_id']) ? (int) $branch['school_id'] : 0;
+		$this->generate_branded_qr_pdf($url, $branch['branch_name'], $board_name, $filename, $school_id_for_logo);
+	}
+
+	/**
+	 * Resolve school primary image to local/remote path.
+	 *
+	 * @param	int	$school_id
+	 * @return	string
+	 */
+	private function resolve_school_logo_path($school_id)
+	{
+		$school_id = (int) $school_id;
+		if ($school_id <= 0) {
+			return '';
+		}
+
+		$images = $this->School_model->getSchoolImages($school_id);
+		if (empty($images)) {
+			return '';
+		}
+
+		$image_rel = '';
+		foreach ($images as $img) {
+			if (!empty($img['is_primary']) && !empty($img['image_path'])) {
+				$image_rel = str_replace('\\', '/', (string) $img['image_path']);
+				break;
+			}
+		}
+		if ($image_rel === '' && !empty($images[0]['image_path'])) {
+			$image_rel = str_replace('\\', '/', (string) $images[0]['image_path']);
+		}
+		if ($image_rel === '') {
+			return '';
+		}
+
+		if (preg_match('#^https?://#i', $image_rel)) {
+			return $image_rel;
+		}
+
+		$image_rel = ltrim($image_rel, '/');
+		$fc = rtrim(str_replace('\\', '/', FCPATH), '/');
+		$parent = rtrim(str_replace('\\', '/', dirname(FCPATH)), '/');
+
+		$candidates = array(
+			$fc . '/' . $image_rel,
+			$fc . '/uploads/schools/' . basename($image_rel),
+			$fc . '/kirtibook_erp_frontend/' . $image_rel,
+			$fc . '/book_erp_frontend/' . $image_rel,
+			$fc . '/kirtibook_erp_frontend/uploads/schools/' . basename($image_rel),
+			$fc . '/book_erp_frontend/uploads/schools/' . basename($image_rel),
+			$parent . '/kirtibook_erp_frontend/' . $image_rel,
+			$parent . '/book_erp_frontend/' . $image_rel,
+			$parent . '/kirtibook_erp_frontend/uploads/schools/' . basename($image_rel),
+			$parent . '/book_erp_frontend/uploads/schools/' . basename($image_rel),
+			$parent . '/frontend/' . $image_rel,
+		);
+
+		foreach ($candidates as $path) {
+			if (!empty($path) && is_file($path) && @filesize($path) > 0) {
+				return $path;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Load an image path/URL into a resized PNG base64 payload.
+	 *
+	 * @param	string	$path
+	 * @param	int	$max_w
+	 * @param	int	$max_h
+	 * @return	array{base64:string,mime:string}|null
+	 */
+	private function image_path_to_base64($path, $max_w = 320, $max_h = 90)
+	{
+		if ($path === '') {
+			return null;
+		}
+
+		$logo_im = null;
+		$logo_type = IMAGETYPE_PNG;
+		$logo_w = 0;
+		$logo_h = 0;
+		$logo_mime = 'image/png';
+
+		if (preg_match('#^https?://#i', $path)) {
+			$raw = @file_get_contents($path);
+			if ($raw === false) {
+				return null;
+			}
+			$logo_im = @imagecreatefromstring($raw);
+			if (!$logo_im) {
+				return null;
+			}
+			$logo_w = imagesx($logo_im);
+			$logo_h = imagesy($logo_im);
+		} elseif (is_file($path)) {
+			$info = @getimagesize($path);
+			if (!$info) {
+				return null;
+			}
+			$logo_mime = !empty($info['mime']) ? $info['mime'] : 'image/png';
+			$logo_w = $info[0];
+			$logo_h = $info[1];
+			$logo_type = $info[2];
+			switch ($logo_type) {
+				case IMAGETYPE_PNG:
+					$logo_im = @imagecreatefrompng($path);
+					break;
+				case IMAGETYPE_JPEG:
+					$logo_im = @imagecreatefromjpeg($path);
+					break;
+				case IMAGETYPE_GIF:
+					$logo_im = @imagecreatefromgif($path);
+					break;
+				case IMAGETYPE_WEBP:
+					if (function_exists('imagecreatefromwebp')) {
+						$logo_im = @imagecreatefromwebp($path);
+					}
+					break;
+			}
+		}
+
+		if (!$logo_im || $logo_w <= 0 || $logo_h <= 0) {
+			return null;
+		}
+
+		$scale = min($max_w / $logo_w, $max_h / $logo_h, 1);
+		$new_w = max(1, (int) round($logo_w * $scale));
+		$new_h = max(1, (int) round($logo_h * $scale));
+
+		$resized = imagecreatetruecolor($new_w, $new_h);
+		if ($logo_type == IMAGETYPE_PNG || $logo_type == IMAGETYPE_GIF || $logo_type == IMAGETYPE_WEBP) {
+			imagealphablending($resized, false);
+			imagesavealpha($resized, true);
+			$transparent = imagecolorallocatealpha($resized, 255, 255, 255, 127);
+			imagefill($resized, 0, 0, $transparent);
+			imagealphablending($resized, true);
+		} else {
+			$white = imagecolorallocate($resized, 255, 255, 255);
+			imagefill($resized, 0, 0, $white);
+		}
+
+		imagecopyresampled($resized, $logo_im, 0, 0, 0, 0, $new_w, $new_h, $logo_w, $logo_h);
+		ob_start();
+		imagepng($resized);
+		$data = ob_get_clean();
+		imagedestroy($logo_im);
+		imagedestroy($resized);
+
+		if ($data === false || $data === '') {
+			return null;
+		}
+
+		return array(
+			'base64' => base64_encode($data),
+			'mime' => 'image/png',
+		);
 	}
 
 	/**
@@ -1720,117 +1994,50 @@ class Schools extends Vendor_base
 	 * @param	string	$school_name	School or branch name
 	 * @param	string	$board_name		Optional board name
 	 * @param	string	$filename		Download filename
+	 * @param	int	$school_id		Optional school id for school logo
 	 * @return	void
 	 */
-	private function generate_branded_qr_pdf($url, $school_name, $board_name, $filename)
+	private function generate_branded_qr_pdf($url, $school_name, $board_name, $filename, $school_id = 0)
 	{
 		// Optimize PHP memory limit for Dompdf execution
 		@ini_set('memory_limit', '256M');
 
-		// 1. Generate QR Code
+		// 1. Plain QR (no logo overlay)
 		include_once APPPATH . 'libraries/phpqrcode/qrlib.php';
 		$temp_dir = FCPATH . 'uploads/temp/';
 		if (!is_dir($temp_dir)) {
-			mkdir($temp_dir, 0777, true);
+			@mkdir($temp_dir, 0777, true);
 		}
-		$temp_qr_file = $temp_dir . 'qr_' . uniqid() . '.png';
-		// QR code size 8 is more than sharp enough for prints and is memory-friendly
+		$temp_qr_file = $temp_dir . 'qr_' . uniqid('', true) . '.png';
 		QRcode::png($url, $temp_qr_file, QR_ECLEVEL_H, 8, 2);
 
 		$qr_base64 = '';
-		if (file_exists($temp_qr_file)) {
+		if (is_file($temp_qr_file)) {
 			$qr_base64 = base64_encode(file_get_contents($temp_qr_file));
 			@unlink($temp_qr_file);
 		}
 
-		// 2. Load and downscale Vendor Logo to prevent memory exhaustion in Dompdf
+		// 2. Vendor header logo
 		$logo_base64 = '';
-		$logo_mime = '';
-		$logo_path = FCPATH . $this->current_vendor['logo'];
-		if (!empty($this->current_vendor['logo']) && file_exists($logo_path)) {
-			$logo_info = getimagesize($logo_path);
-			if ($logo_info) {
-				$logo_mime = $logo_info['mime'];
-				$logo_w = $logo_info[0];
-				$logo_h = $logo_info[1];
-				$logo_type = $logo_info[2];
+		$logo_mime = 'image/png';
+		$vendor_logo = $this->image_path_to_base64($this->resolve_vendor_logo_path(), 320, 90);
+		if ($vendor_logo) {
+			$logo_base64 = $vendor_logo['base64'];
+			$logo_mime = $vendor_logo['mime'];
+		}
 
-				$logo_im = null;
-				switch ($logo_type) {
-					case IMAGETYPE_PNG:
-						$logo_im = @imagecreatefrompng($logo_path);
-						break;
-					case IMAGETYPE_JPEG:
-						$logo_im = @imagecreatefromjpeg($logo_path);
-						break;
-					case IMAGETYPE_GIF:
-						$logo_im = @imagecreatefromgif($logo_path);
-						break;
-					case IMAGETYPE_WEBP:
-						if (function_exists('imagecreatefromwebp')) {
-							$logo_im = @imagecreatefromwebp($logo_path);
-						}
-						break;
-				}
-
-				if ($logo_im) {
-					// Scale down the logo if it exceeds 300px width or 100px height
-					$max_w = 300;
-					$max_h = 100;
-
-					$scale = min($max_w / $logo_w, $max_h / $logo_h);
-					if ($scale < 1) {
-						$new_w = round($logo_w * $scale);
-						$new_h = round($logo_h * $scale);
-					} else {
-						$new_w = $logo_w;
-						$new_h = $logo_h;
-					}
-
-					$resized_im = imagecreatetruecolor($new_w, $new_h);
-
-					// Preserve transparency
-					if ($logo_type == IMAGETYPE_PNG || $logo_type == IMAGETYPE_GIF || $logo_type == IMAGETYPE_WEBP) {
-						imagealphablending($resized_im, false);
-						imagesavealpha($resized_im, true);
-						$transparent = imagecolorallocatealpha($resized_im, 255, 255, 255, 127);
-						imagefill($resized_im, 0, 0, $transparent);
-					} else {
-						$white = imagecolorallocate($resized_im, 255, 255, 255);
-						imagefill($resized_im, 0, 0, $white);
-					}
-
-					imagecopyresampled($resized_im, $logo_im, 0, 0, 0, 0, $new_w, $new_h, $logo_w, $logo_h);
-
-					ob_start();
-					if ($logo_type == IMAGETYPE_PNG || $logo_type == IMAGETYPE_GIF || $logo_type == IMAGETYPE_WEBP) {
-						imagepng($resized_im);
-						$logo_mime = 'image/png';
-					} else {
-						imagejpeg($resized_im, null, 85);
-						$logo_mime = 'image/jpeg';
-					}
-					$logo_data = ob_get_clean();
-
-					if ($logo_data !== false) {
-						$logo_base64 = base64_encode($logo_data);
-					}
-
-					imagedestroy($logo_im);
-					imagedestroy($resized_im);
-				} else {
-					// Fallback to raw copy if GD fails to open it
-					$logo_data = @file_get_contents($logo_path);
-					if ($logo_data !== false) {
-						$logo_base64 = base64_encode($logo_data);
-					}
-				}
-			}
+		// 3. School logo (beside school name)
+		$school_logo_base64 = '';
+		$school_logo_mime = 'image/png';
+		$school_logo = $this->image_path_to_base64($this->resolve_school_logo_path((int) $school_id), 72, 72);
+		if ($school_logo) {
+			$school_logo_base64 = $school_logo['base64'];
+			$school_logo_mime = $school_logo['mime'];
 		}
 
 		$vendor_name = isset($this->current_vendor['name']) ? $this->current_vendor['name'] : 'VARITTY';
 
-		// 3. Construct HTML Template
+		// 4. Construct HTML Template
 		$html = '<!DOCTYPE html>
 <html>
 <head>
@@ -1842,62 +2049,86 @@ class Schools extends Vendor_base
      body {
         font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
         margin: 0;
-        padding: 15px;
+        padding: 18px;
         background-color: #ffffff;
         color: #000000;
     }
     .card {
         width: 100%;
-        max-width: 380px;
+        max-width: 400px;
         margin: 0 auto;
         border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        padding: 25px;
+        border-radius: 14px;
+        padding: 28px 24px 24px;
         box-sizing: border-box;
         text-align: center;
         background: #ffffff;
     }
     .logo-container {
-        height: 75px;
-        margin-bottom: 20px;
+        min-height: 70px;
+        margin-bottom: 8px;
         text-align: center;
+        line-height: 70px;
     }
     .logo {
-        max-width: 280px;
-        max-height: 75px;
+        max-width: 260px;
+        max-height: 70px;
+        vertical-align: middle;
     }
     .logo-text {
-        font-size: 24px;
+        font-size: 26px;
         font-weight: bold;
         color: #0f172a;
-        line-height: 75px;
+        line-height: 70px;
         margin: 0;
+        letter-spacing: -0.3px;
     }
     .divider {
-        border-top: 1px solid #f1f5f9;
-        margin: 15px 0;
+        border-top: 1px solid #eef2f7;
+        margin: 12px 0 8px;
     }
     .qr-container {
-        margin: 25px 0;
+        margin: 18px 0 14px;
         text-align: center;
     }
     .qr-image {
-        width: 220px;
-        height: 220px;
+        width: 240px;
+        height: 240px;
+    }
+    .school-row {
+        margin: 10px auto 0;
+        border-collapse: collapse;
+    }
+    .school-row td {
+        vertical-align: middle;
+        padding: 0;
+    }
+    .school-logo-cell {
+        width: 56px;
+        padding-right: 10px !important;
+    }
+    .school-logo {
+        width: 48px;
+        height: 48px;
+    }
+    .school-text-cell {
+        text-align: left;
     }
     .school-name {
-        font-size: 18px;
+        font-size: 16px;
         font-weight: bold;
         color: #0f172a;
-        margin-top: 5px;
-        margin-bottom: 4px;
+        margin: 0;
         line-height: 1.3;
+        text-transform: uppercase;
     }
     .board-name {
-        font-size: 13px;
+        font-size: 12px;
         font-weight: 600;
         color: #64748b;
-        letter-spacing: 0.5px;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+        margin-top: 3px;
     }
 </style>
 </head>
@@ -1921,18 +2152,27 @@ class Schools extends Vendor_base
         
         <div class="divider"></div>
         
-        <div class="school-name">' . htmlspecialchars($school_name) . '</div>';
+        <table class="school-row"><tr>';
+		if (!empty($school_logo_base64)) {
+			$html .= '<td class="school-logo-cell"><img class="school-logo" src="data:' . $school_logo_mime . ';base64,' . $school_logo_base64 . '" /></td>';
+			$html .= '<td class="school-text-cell">';
+		} else {
+			$html .= '<td style="text-align:center;">';
+		}
+		$html .= '<div class="school-name">' . htmlspecialchars($school_name) . '</div>';
 		if (!empty($board_name)) {
 			$html .= '<div class="board-name">' . htmlspecialchars($board_name) . '</div>';
 		}
-		$html .= '</div>
+		$html .= '</td></tr></table>
+</div>
 </body>
 </html>';
 
-		// 4. Generate PDF
+		// 5. Generate PDF
 		$this->load->library('pdf');
 		$pdf = new Pdf();
 		$pdf->set_option('isHtml5ParserEnabled', true);
+		$pdf->set_option('isRemoteEnabled', true);
 		$pdf->load_html($html);
 		$pdf->set_paper('A5', 'portrait');
 		$pdf->render();
