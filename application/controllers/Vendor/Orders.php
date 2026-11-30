@@ -1163,13 +1163,35 @@ class Orders extends Vendor_base
 			}
 		}
 
-		// Get order addresses (billing and shipping)
-		$address_arr = $this->db->select('*')
-			->from('tbl_order_address')
-			->where('order_id', $order_id)
-			->order_by('id', 'ASC')
-			->get()
-			->result();
+		// Get order addresses (billing and shipping) — by order_id, then order_unique_id / FK fallback
+		$address_arr = array();
+		if ($this->db->table_exists('tbl_order_address')) {
+			$address_arr = $this->db->select('*')
+				->from('tbl_order_address')
+				->where('order_id', $order_id)
+				->order_by('id', 'ASC')
+				->get()
+				->result();
+			if (empty($address_arr) && !empty($order_data[0]->order_unique_id) && $this->db->field_exists('order_unique_id', 'tbl_order_address')) {
+				$address_arr = $this->db->select('*')
+					->from('tbl_order_address')
+					->where('order_unique_id', $order_data[0]->order_unique_id)
+					->order_by('id', 'ASC')
+					->get()
+					->result();
+			}
+			if (empty($address_arr) && !empty($order_data[0]->order_address)) {
+				$by_fk = $this->db->select('*')
+					->from('tbl_order_address')
+					->where('id', (int) $order_data[0]->order_address)
+					->limit(1)
+					->get()
+					->result();
+				if (!empty($by_fk)) {
+					$address_arr = $by_fk;
+				}
+			}
+		}
 
 		// If no addresses found, create default from order data
 		if (empty($address_arr)) {
@@ -1461,11 +1483,45 @@ class Orders extends Vendor_base
 			}
 		}
 
-		// Use is_deliver_at_school from tbl_order_details (single source of truth)
+		// Delivery mode: prefer delivery_type (POS), then flags/remark — never assume home when store/pickup.
 		$is_deliver_at_school = (isset($order_data[0]->is_deliver_at_school) && (int) $order_data[0]->is_deliver_at_school === 1);
-		$delivery_mode = isset($order_data[0]->delivery_mode) ? strtolower(trim((string) $order_data[0]->delivery_mode)) : '';
+		$delivery_mode = '';
+		if (isset($order_data[0]->delivery_mode) && is_string($order_data[0]->delivery_mode)) {
+			$delivery_mode = strtolower(trim((string) $order_data[0]->delivery_mode));
+		}
 		if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store'), true)) {
-			$delivery_mode = $is_deliver_at_school ? 'school' : 'home';
+			$delivery_mode = '';
+			if (isset($order_data[0]->delivery_type)) {
+				$dt = strtolower(trim((string) $order_data[0]->delivery_type));
+				if ($dt === 'pickup' || $dt === 'store') {
+					$delivery_mode = 'store';
+				} elseif ($dt === 'school') {
+					$delivery_mode = 'school';
+				} elseif ($dt === 'delivery' || $dt === 'home') {
+					$delivery_mode = 'home';
+				}
+			}
+		}
+		if ($delivery_mode === '' && $is_deliver_at_school) {
+			$delivery_mode = 'school';
+		}
+		if ($delivery_mode === '' && !empty($order_data[0]->remark) && preg_match('/delivery=(school|store|home)/i', (string) $order_data[0]->remark, $dm_m)) {
+			$delivery_mode = strtolower($dm_m[1]);
+		}
+		if ($delivery_mode === '' && !empty($order_data[0]->payment_response)) {
+			$pr = json_decode((string) $order_data[0]->payment_response, true);
+			if (is_array($pr) && !empty($pr['delivery_mode'])) {
+				$pdm = strtolower(trim((string) $pr['delivery_mode']));
+				if (in_array($pdm, array('home', 'school', 'store'), true)) {
+					$delivery_mode = $pdm;
+				}
+			}
+		}
+		if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store'), true)) {
+			$delivery_mode = 'home';
+		}
+		if ($delivery_mode === 'school') {
+			$is_deliver_at_school = true;
 		}
 		$store_address = isset($order_data[0]->store_address) ? trim((string) $order_data[0]->store_address) : '';
 		$store_pincode = isset($order_data[0]->store_pincode) ? trim((string) $order_data[0]->store_pincode) : '';

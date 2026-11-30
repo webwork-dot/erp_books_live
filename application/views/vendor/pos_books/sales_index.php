@@ -223,7 +223,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 										</button>
 										<ul class="dropdown-menu dropdown-menu-end shadow-sm">
 											<li>
-												<a class="dropdown-item" href="<?php echo base_url('pos-books/sales/view/' . (int)$row['id']); ?>">
+												<a class="dropdown-item" href="<?php echo base_url('orders/view/' . rawurlencode((string)$row['order_unique_id'])); ?>">
 													<i class="isax isax-eye me-2"></i>View
 												</a>
 											</li>

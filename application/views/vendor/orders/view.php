@@ -1786,12 +1786,33 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
       <!-- ADDRESS CARD -->
       <div class="card mb-3">
         <div class="card-header">
-          <b>Billing & Shipping Address</b>
+          <b><?php
+            $addr_card_title = 'Billing & Shipping Address';
+            if (isset($delivery_mode)) {
+              if ($delivery_mode === 'store') $addr_card_title = 'Customer / Collect at Store';
+              elseif ($delivery_mode === 'school') $addr_card_title = 'Customer / School Delivery';
+              elseif ($delivery_mode === 'home') $addr_card_title = 'Shipping Address';
+            }
+            echo htmlspecialchars($addr_card_title);
+          ?></b>
         </div>
         <div class="card-body">
-          <?php if (isset($address_arr[0])):
+          <?php if (isset($delivery_mode) && $delivery_mode === 'store'): ?>
+            <div class="mb-2">
+              <span class="badge" style="background:#e3f2fd;border:1px solid #90caf9;color:#1565c0;">Collect at Store</span>
+            </div>
+            <div><b><?= htmlspecialchars($order_data[0]->user_name) ?></b></div>
+            <div class="text-muted"><?= htmlspecialchars($order_data[0]->user_phone) ?></div>
+            <div class="mt-2 text-muted small">
+              <?= nl2br(htmlspecialchars(!empty($store_address) ? $store_address : 'No home shipping address — customer collects at store.')) ?>
+              <?php if (!empty($store_pincode)): ?>
+                <div class="mt-1">Pincode: <?= htmlspecialchars($store_pincode) ?></div>
+              <?php endif; ?>
+            </div>
+          <?php elseif (isset($address_arr[0])):
             $addr = $address_arr[0];
             $use_school_address = (isset($is_deliver_at_school) && $is_deliver_at_school && !empty($uniform_info) && !empty($uniform_info->display_name));
+            $addr_line_empty = empty($addr->address) && empty($addr->city) && empty($addr->state) && empty($addr->pincode);
             ?>
             <div><b><?= htmlspecialchars(clean_recipient_name($addr->name ?? '', $order_data[0]->user_name ?? '')) ?></b></div>
             <div class="text-muted"><?= htmlspecialchars($addr->mobile_no) ?></div>
@@ -1802,6 +1823,8 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 if (!empty($uniform_info->address)) {
                   echo '<br><span class="text-muted">' . htmlspecialchars($uniform_info->address) . '</span>';
                 }
+              } elseif ($addr_line_empty) {
+                echo '<span class="text-muted">No shipping address recorded.</span>';
               } else {
                 $address_parts = array();
                 if (!empty($addr->address))
@@ -1945,6 +1968,30 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           $who = !empty($item['who']) ? $item['who'] : '';
           $from = !empty($item['from']) ? $item['from'] : '';
           $notes = !empty($item['notes']) ? $item['notes'] : '';
+          // Prefer structured Who/From from notes when missing
+          if (($who === '' || $from === '') && $notes !== '') {
+            if (preg_match('/Who:\s*([^·]+)/i', $notes, $wm) && $who === '') {
+              $who = trim($wm[1]);
+            }
+            if (preg_match('/From:\s*([^·]+)/i', $notes, $fm) && $from === '') {
+              $from = trim($fm[1]);
+            }
+          }
+          // Clean localhost IP display
+          $from = preg_replace('/\s*\(::1\)\s*/', ' (localhost)', $from);
+          $from = preg_replace('/\s*\(127\.0\.0\.1\)\s*/', ' (localhost)', $from);
+          // Remove duplicated Who/When/From segments from notes body
+          if ($notes !== '') {
+            $note_parts = preg_split('/\s*·\s*/u', $notes);
+            $clean_parts = array();
+            foreach ($note_parts as $np) {
+              $np = trim($np);
+              if ($np === '') continue;
+              if (preg_match('/^(Who|When|From)\s*:/i', $np)) continue;
+              $clean_parts[] = $np;
+            }
+            $notes = implode(' · ', $clean_parts);
+          }
           ?>
           <div class="timeline-item <?= $class ?>">
             <div><b>✔ <?= htmlspecialchars($item['status']) ?></b></div>

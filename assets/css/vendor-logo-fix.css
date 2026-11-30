@@ -8,6 +8,12 @@
 .sidebar .sidebar-logo,
 .sidebars .sidebar-logo,
 .idebar-logo {
+  /* Keep logo in document flow so menu items never slide underneath it */
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
   height: 56px !important;
   max-height: 56px !important;
   min-height: 56px !important;
@@ -18,6 +24,8 @@
   padding: 8px 16px !important;
   box-sizing: border-box !important;
   gap: 12px !important;
+  z-index: 3;
+  background: #ffffff;
 }
 
 /* Make all logo images responsive and fit within container - More specific selectors */

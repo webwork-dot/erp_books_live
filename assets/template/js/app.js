@@ -79,14 +79,17 @@ class App {
 			var e = window.location.href.split(/[?#]/)[0];
 			this.href == e && ($(this).addClass("active"), $(this).parent().addClass("active"), $(this).parent().parent().parent().addClass("show"), $(this).parent().parent().parent().parent().addClass("active"), "sidebar-menu" !== (e = $(this).parent().parent().parent().parent().parent().parent()).attr("id") && e.addClass("show"), $(this).parent().parent().parent().parent().parent().parent().parent().addClass("active"), "wrapper" !== (e = $(this).parent().parent().parent().parent().parent().parent().parent().parent().parent()).attr("id") && e.addClass("show"), (e = $(this).parent().parent().parent().parent().parent().parent().parent().parent().parent().parent()).is("body") || e.addClass("active"))
 		}), setTimeout(function() {
-			var e, n, i, o, r, l, t = document.querySelector("li.active .active");
-
-			function d() {
-				e = l += 20, t = o, a = r;
-				var e, t, a = (e /= i / 2) < 1 ? a / 2 * e * e + t : -a / 2 * (--e * (e - 2) - 1) + t;
-				n.scrollTop = a, l < i && setTimeout(d, 20)
-			}
-			null != t && (e = document.querySelector(".sidebar .simplebar-content-wrapper"), t = t.offsetTop - 300, e && 100 < t && (i = 600, o = (n = e).scrollTop, r = t - o, l = 0, d()))
+			// Vendor two-col sidebar handles its own active positioning.
+			if (document.getElementById("sidebar-two") || document.getElementById("sidebar-menu")) return;
+			var activeLink = document.querySelector("li.active .active");
+			if (!activeLink) return;
+			var scroller = document.querySelector(".sidebar .simplebar-content-wrapper");
+			if (!scroller) return;
+			var sRect = scroller.getBoundingClientRect();
+			var aRect = activeLink.getBoundingClientRect();
+			var relTop = (aRect.top - sRect.top) + scroller.scrollTop;
+			var target = relTop - Math.floor(scroller.clientHeight * 0.28);
+			scroller.scrollTop = Math.max(0, target);
 		}, 200))
 	}
 	initTopbarMenu() {

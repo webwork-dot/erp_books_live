@@ -11637,6 +11637,28 @@ class Products extends Vendor_base
 	}
 
 	/**
+	 * Ensure erp_clients.out_of_stock_msg exists (tenant DBs may lag schema).
+	 *
+	 * @return bool
+	 */
+	private function ensure_out_of_stock_msg_column()
+	{
+		if (!$this->db->table_exists('erp_clients')) {
+			return FALSE;
+		}
+		if ($this->db->field_exists('out_of_stock_msg', 'erp_clients')) {
+			return TRUE;
+		}
+		try {
+			$this->db->query("ALTER TABLE `erp_clients` ADD COLUMN `out_of_stock_msg` TEXT NULL DEFAULT NULL");
+		} catch (Exception $e) {
+			log_message('error', 'ensure_out_of_stock_msg_column: ' . $e->getMessage());
+			return FALSE;
+		}
+		return $this->db->field_exists('out_of_stock_msg', 'erp_clients');
+	}
+
+	/**
 	 * Get the out of stock message for the current client (vendor)
 	 *
 	 * @return void
@@ -11646,6 +11668,11 @@ class Products extends Vendor_base
 		header('Content-Type: application/json');
 		if (!$this->checkFeatureAccess('stock_management')) {
 			echo json_encode(array('success' => false, 'message' => 'Forbidden'));
+			return;
+		}
+
+		if (!$this->ensure_out_of_stock_msg_column()) {
+			echo json_encode(array('success' => true, 'out_of_stock_msg' => ''));
 			return;
 		}
 
@@ -11666,6 +11693,11 @@ class Products extends Vendor_base
 		header('Content-Type: application/json');
 		if (!$this->checkFeatureAccess('stock_management')) {
 			echo json_encode(array('success' => false, 'message' => 'Forbidden'));
+			return;
+		}
+
+		if (!$this->ensure_out_of_stock_msg_column()) {
+			echo json_encode(array('success' => false, 'message' => 'Out of stock message column is missing.'));
 			return;
 		}
 

@@ -2831,6 +2831,12 @@ class Pos_books_model extends CI_Model
 			$update['payment_id'] = substr($pay_ref, 0, 30);
 		}
 		$remark = isset($order['remark']) ? (string)$order['remark'] : '';
+		// Keep a single current delivery= token in remark for UI fallbacks
+		if (preg_match('/delivery=(school|store|home)/i', $remark)) {
+			$remark = preg_replace('/delivery=(school|store|home)/i', 'delivery=' . $delivery_mode, $remark, 1);
+		} else {
+			$remark .= ' · delivery=' . $delivery_mode;
+		}
 		$remark .= ' · payment marked by ' . ($actor_name !== '' ? $actor_name : ('user#' . $actor_id)) . ' at ' . date('Y-m-d H:i:s');
 		if ($old_delivery !== '' && $old_delivery !== $delivery_mode) {
 			$remark .= ' · delivery changed ' . $old_delivery . '→' . $delivery_mode;

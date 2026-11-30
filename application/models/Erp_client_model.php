@@ -98,11 +98,19 @@ class Erp_client_model extends CI_Model
 	 */
 	public function getFirstClient()
 	{
-		$query = $this->db->select('id, name, address, pincode, pan, gstin, out_of_stock_msg')
+		$fields = array('id', 'name', 'address', 'pincode', 'pan', 'gstin');
+		if ($this->db->field_exists('out_of_stock_msg', 'erp_clients')) {
+			$fields[] = 'out_of_stock_msg';
+		}
+		$query = $this->db->select(implode(', ', $fields))
 			->from('erp_clients')
 			->limit(1)
 			->get();
-		return ($query->num_rows() > 0) ? $query->row_array() : NULL;
+		$row = ($query->num_rows() > 0) ? $query->row_array() : NULL;
+		if (is_array($row) && !array_key_exists('out_of_stock_msg', $row)) {
+			$row['out_of_stock_msg'] = '';
+		}
+		return $row;
 	}
 
 	/**
@@ -115,6 +123,17 @@ class Erp_client_model extends CI_Model
 	{
 		$allowed = array('name', 'address', 'pincode', 'pan', 'gstin', 'out_of_stock_msg');
 		$update_data = array_intersect_key($data, array_flip($allowed));
+		if (empty($update_data)) return TRUE;
+		if (isset($update_data['out_of_stock_msg']) && !$this->db->field_exists('out_of_stock_msg', 'erp_clients')) {
+			try {
+				$this->db->query("ALTER TABLE `erp_clients` ADD COLUMN `out_of_stock_msg` TEXT NULL DEFAULT NULL");
+			} catch (Exception $e) {
+				unset($update_data['out_of_stock_msg']);
+			}
+			if (!$this->db->field_exists('out_of_stock_msg', 'erp_clients')) {
+				unset($update_data['out_of_stock_msg']);
+			}
+		}
 		if (empty($update_data)) return TRUE;
 		$first = $this->db->select('id')->from('erp_clients')->limit(1)->get()->row();
 		if (!$first) return FALSE;
