@@ -129,6 +129,7 @@ $textbook_reset = base_url('products/textbook');
 			<table class="table table-bordered table-hover align-middle erp-table">
 				<thead>
 					<tr>
+						<th>#</th>
 						<th></th>
 						<th>Product Name</th>
 						<th>Publisher</th>
@@ -145,7 +146,7 @@ $textbook_reset = base_url('products/textbook');
 				</thead>
 				<tbody>
 					<?php if (!empty($textbook_list)): ?>
-						<?php foreach ($textbook_list as $textbook): ?>
+						<?php $sr_no = (($current_page - 1) * $per_page) + 1; foreach ($textbook_list as $textbook): ?>
 							<?php
 								$grade_age = '-';
 								if ($textbook['grade_age_type'] == 'grade' && !empty($textbook['grades'])) {
@@ -165,6 +166,7 @@ $textbook_reset = base_url('products/textbook');
 								}
 							?>
 							<tr>
+								<td class="text-nowrap"><?php echo $sr_no++; ?></td>
 								<td>
 									<?php if (!empty($textbook['thumbnail'])): ?>
 										<?php
@@ -219,7 +221,7 @@ $textbook_reset = base_url('products/textbook');
 						<?php endforeach; ?>
 					<?php else:
 						$this->load->view('vendor/layouts/partials/empty_state', array(
-							'colspan' => 12,
+							'colspan' => 13,
 							'icon' => 'box',
 							'message' => 'No textbooks found.',
 						));

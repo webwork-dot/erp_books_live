@@ -412,25 +412,112 @@ class Purchase_in_model extends CI_Model
 		return (bool)$this->db->insert('erp_purchase_activity_log', $row);
 	}
 
-	public function get_activity_logs($owner_vendor_id, $limit = 100)
+	private function apply_activity_log_filters($owner_vendor_id, $filters = array())
 	{
 		$this->db->from('erp_purchase_activity_log');
 		$this->db->where('vendor_id', (int)$owner_vendor_id);
+		if (!empty($filters['search'])) {
+			$q = trim((string)$filters['search']);
+			$this->db->group_start();
+			$this->db->like('entity_label', $q);
+			$this->db->or_like('action_label', $q);
+			$this->db->or_like('action', $q);
+			$this->db->or_like('actor_name', $q);
+			$this->db->or_like('entity_type', $q);
+			$this->db->or_like('meta_json', $q);
+			$this->db->group_end();
+		}
+		if (!empty($filters['entity_type'])) {
+			$this->db->where('entity_type', (string)$filters['entity_type']);
+		}
+		if (!empty($filters['action'])) {
+			$this->db->where('action', (string)$filters['action']);
+		}
+		if (!empty($filters['date_from'])) {
+			$this->db->where('DATE(created_at) >=', (string)$filters['date_from']);
+		}
+		if (!empty($filters['date_to'])) {
+			$this->db->where('DATE(created_at) <=', (string)$filters['date_to']);
+		}
+	}
+
+	public function count_activity_logs($owner_vendor_id, $filters = array())
+	{
+		$this->apply_activity_log_filters($owner_vendor_id, $filters);
+		return (int)$this->db->count_all_results();
+	}
+
+	public function get_activity_log_entity_types($owner_vendor_id)
+	{
+		$this->db->distinct();
+		$this->db->select('entity_type');
+		$this->db->from('erp_purchase_activity_log');
+		$this->db->where('vendor_id', (int)$owner_vendor_id);
+		$this->db->where('entity_type IS NOT NULL', NULL, FALSE);
+		$this->db->where('entity_type !=', '');
+		$this->db->order_by('entity_type', 'ASC');
+		$rows = $this->db->get()->result_array();
+		$out = array();
+		foreach ($rows as $r) {
+			$out[] = (string)$r['entity_type'];
+		}
+		return $out;
+	}
+
+	public function get_activity_logs($owner_vendor_id, $limit = 100, $filters = array(), $offset = 0)
+	{
+		// Back-compat: second arg was limit only
+		if (is_array($limit)) {
+			$filters = $limit;
+			$limit = 0;
+			$offset = 0;
+		}
+		$this->apply_activity_log_filters($owner_vendor_id, $filters);
 		$this->db->order_by('id', 'DESC');
-		$this->db->limit((int)$limit);
+		if ((int)$limit > 0) {
+			$this->db->limit((int)$limit, (int)$offset);
+		}
 		return $this->db->get()->result_array();
 	}
 
 	/* ---------- Vendors ---------- */
 
-	public function get_vendors($owner_vendor_id)
+	private function apply_vendor_filters($owner_vendor_id, $filters = array())
 	{
-		$this->db->select('pv.*, s.name AS state_name, c.name AS city_name');
 		$this->db->from('erp_purchase_vendors pv');
 		$this->db->join('states s', 's.id = pv.state_id', 'left');
 		$this->db->join('cities c', 'c.id = pv.city_id', 'left');
 		$this->db->where('pv.vendor_id', (int)$owner_vendor_id);
+		if (!empty($filters['search'])) {
+			$q = trim((string)$filters['search']);
+			$this->db->group_start();
+			$this->db->like('pv.vendor_name', $q);
+			$this->db->or_like('pv.contact_person_name', $q);
+			$this->db->or_like('pv.contact_person_number', $q);
+			$this->db->or_like('pv.email', $q);
+			$this->db->or_like('pv.gst_no', $q);
+			$this->db->or_like('c.name', $q);
+			$this->db->group_end();
+		}
+		if (isset($filters['status']) && $filters['status'] !== '' && $filters['status'] !== null) {
+			$this->db->where('pv.status', (int)$filters['status']);
+		}
+	}
+
+	public function count_vendors($owner_vendor_id, $filters = array())
+	{
+		$this->apply_vendor_filters($owner_vendor_id, $filters);
+		return (int)$this->db->count_all_results();
+	}
+
+	public function get_vendors($owner_vendor_id, $filters = array(), $limit = 0, $offset = 0)
+	{
+		$this->db->select('pv.*, s.name AS state_name, c.name AS city_name');
+		$this->apply_vendor_filters($owner_vendor_id, $filters);
 		$this->db->order_by('pv.id', 'DESC');
+		if ((int)$limit > 0) {
+			$this->db->limit((int)$limit, (int)$offset);
+		}
 		return $this->db->get()->result_array();
 	}
 
@@ -464,17 +551,51 @@ class Purchase_in_model extends CI_Model
 
 	/* ---------- Companies ---------- */
 
-	public function get_companies($owner_vendor_id, $active_only = FALSE)
+	private function apply_company_filters($owner_vendor_id, $filters = array(), $active_only = FALSE)
 	{
-		$this->db->select('pc.*, s.name AS state_name, c.name AS city_name');
 		$this->db->from('erp_purchase_companies pc');
 		$this->db->join('states s', 's.id = pc.state_id', 'left');
 		$this->db->join('cities c', 'c.id = pc.city_id', 'left');
 		$this->db->where('pc.vendor_id', (int)$owner_vendor_id);
 		if ($active_only) {
 			$this->db->where('pc.status', 1);
+		} elseif (isset($filters['status']) && $filters['status'] !== '' && $filters['status'] !== null) {
+			$this->db->where('pc.status', (int)$filters['status']);
 		}
+		if (!empty($filters['search'])) {
+			$q = trim((string)$filters['search']);
+			$this->db->group_start();
+			$this->db->like('pc.company_name', $q);
+			$this->db->or_like('pc.contact_person_name', $q);
+			$this->db->or_like('pc.contact_person_number', $q);
+			$this->db->or_like('pc.email', $q);
+			$this->db->or_like('pc.gst_no', $q);
+			$this->db->or_like('c.name', $q);
+			$this->db->group_end();
+		}
+	}
+
+	public function count_companies($owner_vendor_id, $filters = array())
+	{
+		$this->apply_company_filters($owner_vendor_id, $filters, FALSE);
+		return (int)$this->db->count_all_results();
+	}
+
+	public function get_companies($owner_vendor_id, $active_only = FALSE, $filters = array(), $limit = 0, $offset = 0)
+	{
+		// Back-compat: second arg was boolean $active_only
+		if (is_array($active_only)) {
+			$filters = $active_only;
+			$active_only = FALSE;
+			$limit = isset($filters['_limit']) ? (int)$filters['_limit'] : $limit;
+			$offset = isset($filters['_offset']) ? (int)$filters['_offset'] : $offset;
+		}
+		$this->db->select('pc.*, s.name AS state_name, c.name AS city_name');
+		$this->apply_company_filters($owner_vendor_id, $filters, $active_only);
 		$this->db->order_by('pc.id', 'DESC');
+		if ((int)$limit > 0) {
+			$this->db->limit((int)$limit, (int)$offset);
+		}
 		return $this->db->get()->result_array();
 	}
 
@@ -509,14 +630,43 @@ class Purchase_in_model extends CI_Model
 
 	/* ---------- Warehouses ---------- */
 
-	public function get_warehouses($owner_vendor_id)
+	private function apply_warehouse_filters($owner_vendor_id, $filters = array())
 	{
-		$this->db->select('pw.*, s.name AS state_name, c.name AS city_name');
 		$this->db->from('erp_purchase_warehouses pw');
 		$this->db->join('states s', 's.id = pw.state_id', 'left');
 		$this->db->join('cities c', 'c.id = pw.city_id', 'left');
 		$this->db->where('pw.vendor_id', (int)$owner_vendor_id);
+		if (!empty($filters['search'])) {
+			$q = trim((string)$filters['search']);
+			$this->db->group_start();
+			$this->db->like('pw.warehouse_name', $q);
+			$this->db->or_like('pw.pincode', $q);
+			$this->db->or_like('c.name', $q);
+			$this->db->group_end();
+		}
+		if (isset($filters['status']) && $filters['status'] !== '' && $filters['status'] !== null) {
+			$this->db->where('pw.status', (int)$filters['status']);
+		}
+		if (!empty($filters['company_id'])) {
+			$this->db->join('erp_purchase_warehouse_companies wcmf', 'wcmf.warehouse_id = pw.id', 'inner');
+			$this->db->where('wcmf.company_id', (int)$filters['company_id']);
+		}
+	}
+
+	public function count_warehouses($owner_vendor_id, $filters = array())
+	{
+		$this->apply_warehouse_filters($owner_vendor_id, $filters);
+		return (int)$this->db->count_all_results();
+	}
+
+	public function get_warehouses($owner_vendor_id, $filters = array(), $limit = 0, $offset = 0)
+	{
+		$this->db->select('pw.*, s.name AS state_name, c.name AS city_name');
+		$this->apply_warehouse_filters($owner_vendor_id, $filters);
 		$this->db->order_by('pw.id', 'DESC');
+		if ((int)$limit > 0) {
+			$this->db->limit((int)$limit, (int)$offset);
+		}
 		$rows = $this->db->get()->result_array();
 
 		foreach ($rows as &$row) {
@@ -634,15 +784,56 @@ class Purchase_in_model extends CI_Model
 
 	/* ---------- Purchase Orders ---------- */
 
-	public function get_purchase_orders($owner_vendor_id)
+	private function apply_purchase_order_filters($owner_vendor_id, $filters = array())
 	{
-		$this->db->select('po.*, pc.company_name, pw.warehouse_name, pv.vendor_name AS supplier_name');
 		$this->db->from('erp_purchase_orders po');
 		$this->db->join('erp_purchase_companies pc', 'pc.id = po.company_id', 'left');
 		$this->db->join('erp_purchase_warehouses pw', 'pw.id = po.warehouse_id', 'left');
 		$this->db->join('erp_purchase_vendors pv', 'pv.id = po.purchase_vendor_id', 'left');
 		$this->db->where('po.vendor_id', (int)$owner_vendor_id);
+		if (!empty($filters['search'])) {
+			$q = trim((string)$filters['search']);
+			$this->db->group_start();
+			$this->db->like('po.po_no', $q);
+			$this->db->or_like('pc.company_name', $q);
+			$this->db->or_like('pw.warehouse_name', $q);
+			$this->db->or_like('pv.vendor_name', $q);
+			$this->db->group_end();
+		}
+		if (!empty($filters['status'])) {
+			$this->db->where('po.status', (string)$filters['status']);
+		}
+		if (!empty($filters['company_id'])) {
+			$this->db->where('po.company_id', (int)$filters['company_id']);
+		}
+		if (!empty($filters['warehouse_id'])) {
+			$this->db->where('po.warehouse_id', (int)$filters['warehouse_id']);
+		}
+		if (!empty($filters['purchase_vendor_id'])) {
+			$this->db->where('po.purchase_vendor_id', (int)$filters['purchase_vendor_id']);
+		}
+		if (!empty($filters['date_from'])) {
+			$this->db->where('po.po_date >=', (string)$filters['date_from']);
+		}
+		if (!empty($filters['date_to'])) {
+			$this->db->where('po.po_date <=', (string)$filters['date_to']);
+		}
+	}
+
+	public function count_purchase_orders($owner_vendor_id, $filters = array())
+	{
+		$this->apply_purchase_order_filters($owner_vendor_id, $filters);
+		return (int)$this->db->count_all_results();
+	}
+
+	public function get_purchase_orders($owner_vendor_id, $filters = array(), $limit = 0, $offset = 0)
+	{
+		$this->db->select('po.*, pc.company_name, pw.warehouse_name, pv.vendor_name AS supplier_name');
+		$this->apply_purchase_order_filters($owner_vendor_id, $filters);
 		$this->db->order_by('po.id', 'DESC');
+		if ((int)$limit > 0) {
+			$this->db->limit((int)$limit, (int)$offset);
+		}
 		return $this->db->get()->result_array();
 	}
 
@@ -998,16 +1189,56 @@ class Purchase_in_model extends CI_Model
 
 	/* ---------- Purchase Receipts ---------- */
 
-	public function get_purchase_receipts($owner_vendor_id)
+	private function apply_purchase_receipt_filters($owner_vendor_id, $filters = array())
 	{
-		$this->db->select('pr.*, po.po_no, pc.company_name, pw.warehouse_name, pv.vendor_name AS supplier_name');
 		$this->db->from('erp_purchase_receipts pr');
 		$this->db->join('erp_purchase_orders po', 'po.id = pr.po_id', 'left');
 		$this->db->join('erp_purchase_companies pc', 'pc.id = pr.company_id', 'left');
 		$this->db->join('erp_purchase_warehouses pw', 'pw.id = pr.warehouse_id', 'left');
 		$this->db->join('erp_purchase_vendors pv', 'pv.id = pr.purchase_vendor_id', 'left');
 		$this->db->where('pr.vendor_id', (int)$owner_vendor_id);
+		if (!empty($filters['search'])) {
+			$q = trim((string)$filters['search']);
+			$this->db->group_start();
+			$this->db->like('pr.pr_no', $q);
+			$this->db->or_like('pr.invoice_no', $q);
+			$this->db->or_like('po.po_no', $q);
+			$this->db->or_like('pc.company_name', $q);
+			$this->db->or_like('pw.warehouse_name', $q);
+			$this->db->or_like('pv.vendor_name', $q);
+			$this->db->group_end();
+		}
+		if (!empty($filters['company_id'])) {
+			$this->db->where('pr.company_id', (int)$filters['company_id']);
+		}
+		if (!empty($filters['warehouse_id'])) {
+			$this->db->where('pr.warehouse_id', (int)$filters['warehouse_id']);
+		}
+		if (!empty($filters['purchase_vendor_id'])) {
+			$this->db->where('pr.purchase_vendor_id', (int)$filters['purchase_vendor_id']);
+		}
+		if (!empty($filters['date_from'])) {
+			$this->db->where('pr.received_date >=', (string)$filters['date_from']);
+		}
+		if (!empty($filters['date_to'])) {
+			$this->db->where('pr.received_date <=', (string)$filters['date_to']);
+		}
+	}
+
+	public function count_purchase_receipts($owner_vendor_id, $filters = array())
+	{
+		$this->apply_purchase_receipt_filters($owner_vendor_id, $filters);
+		return (int)$this->db->count_all_results();
+	}
+
+	public function get_purchase_receipts($owner_vendor_id, $filters = array(), $limit = 0, $offset = 0)
+	{
+		$this->db->select('pr.*, po.po_no, pc.company_name, pw.warehouse_name, pv.vendor_name AS supplier_name');
+		$this->apply_purchase_receipt_filters($owner_vendor_id, $filters);
 		$this->db->order_by('pr.id', 'DESC');
+		if ((int)$limit > 0) {
+			$this->db->limit((int)$limit, (int)$offset);
+		}
 		$rows = $this->db->get()->result_array();
 		foreach ($rows as &$row) {
 			$row = $this->normalize_receipt_totals($row);

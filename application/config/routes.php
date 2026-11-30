@@ -388,6 +388,7 @@ $route['pos-books/locations'] = 'Vendor/pos_books/locations';
 $route['pos-books/schools'] = 'Vendor/pos_books/schools';
 $route['pos-books/boards'] = 'Vendor/pos_books/boards';
 $route['pos-books/grades'] = 'Vendor/pos_books/grades';
+$route['pos-books/cities'] = 'Vendor/pos_books/cities';
 $route['pos-books/checkout'] = 'Vendor/pos_books/checkout';
 
 // Purchase In routes

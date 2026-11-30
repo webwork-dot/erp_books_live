@@ -30,6 +30,7 @@
 						<th>Order No</th>
 						<th>Date</th>
 						<th>Customer</th>
+						<th>Type</th>
 						<th>Payment</th>
 						<th class="text-end">Amount</th>
 						<th class="text-end">Actions</th>
@@ -37,7 +38,14 @@
 				</thead>
 				<tbody>
 					<?php if (!empty($items)): ?>
-						<?php $sr = 1; foreach ($items as $row): ?>
+						<?php $sr = 1; foreach ($items as $row):
+							$remark = strtolower((string)(isset($row['remark']) ? $row['remark'] : ''));
+							$mode_label = 'Counter sale';
+							if (strpos($remark, 'order only') !== false) $mode_label = 'Only order';
+							elseif (strpos($remark, 'deliver later') !== false) $mode_label = 'Order + pay';
+							elseif (strpos($remark, 'order + deliver') !== false) $mode_label = 'Order + deliver + pay';
+							$pay_status = strtolower((string)(isset($row['payment_status']) ? $row['payment_status'] : ''));
+						?>
 							<tr>
 								<td><?php echo $sr++; ?></td>
 								<td class="fw-semibold"><?php echo htmlspecialchars((string)$row['order_unique_id']); ?></td>
@@ -48,7 +56,13 @@
 										<div class="small text-muted"><?php echo htmlspecialchars((string)$row['user_phone']); ?></div>
 									<?php endif; ?>
 								</td>
-								<td class="text-capitalize"><?php echo htmlspecialchars((string)($row['payment_method'] ?: '-')); ?></td>
+								<td><span class="badge bg-light text-dark border"><?php echo htmlspecialchars($mode_label); ?></span></td>
+								<td class="text-capitalize">
+									<?php echo htmlspecialchars((string)($row['payment_method'] ?: '-')); ?>
+									<?php if ($pay_status !== ''): ?>
+										<div class="small text-muted"><?php echo htmlspecialchars($pay_status); ?></div>
+									<?php endif; ?>
+								</td>
 								<td class="text-end">₹<?php echo number_format((float)$row['payable_amt'], 2); ?></td>
 								<td class="text-end text-nowrap">
 									<a href="<?php echo base_url('pos-books/sales/view/' . (int)$row['id']); ?>" class="btn btn-sm btn-outline-primary" title="View"><i class="isax isax-eye"></i></a>
@@ -57,7 +71,7 @@
 							</tr>
 						<?php endforeach; ?>
 					<?php else: ?>
-						<tr><td colspan="7" class="text-center text-muted py-4">No POS book sales yet. <a href="<?php echo base_url('pos-books'); ?>">Open the counter</a></td></tr>
+						<tr><td colspan="8" class="text-center text-muted py-4">No POS book sales yet. <a href="<?php echo base_url('pos-books'); ?>">Open the counter</a></td></tr>
 					<?php endif; ?>
 				</tbody>
 			</table>

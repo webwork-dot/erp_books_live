@@ -32,6 +32,15 @@ class Pos_books extends Vendor_base
 		return $uid > 0 ? $uid : $this->ownerId();
 	}
 
+	private function actorName()
+	{
+		$name = trim((string)$this->session->userdata('vendor_name'));
+		if ($name === '' && !empty($this->current_vendor['name'])) {
+			$name = (string)$this->current_vendor['name'];
+		}
+		return $name !== '' ? $name : 'Vendor';
+	}
+
 	private function render($view, $data)
 	{
 		$data['current_vendor'] = $this->current_vendor;
@@ -64,11 +73,25 @@ class Pos_books extends Vendor_base
 		$data['pf_st_brands'] = isset($filters['stationery_brands']) ? $filters['stationery_brands'] : array();
 		$data['pf_st_colours'] = isset($filters['stationery_colours']) ? $filters['stationery_colours'] : array();
 
+		$this->load->model('Location_model');
+		$data['pos_states'] = $this->Location_model->getAllStates();
+
 		$data['breadcrumb'] = array(
 			array('label' => 'POS for Books', 'url' => '#'),
 			array('label' => 'Counter', 'active' => TRUE)
 		);
 		$this->render('vendor/pos_books/counter', $data);
+	}
+
+	public function cities()
+	{
+		$state_id = (int)$this->input->get('state_id');
+		$items = array();
+		if ($state_id > 0) {
+			$this->load->model('Location_model');
+			$items = $this->Location_model->getCitiesByState($state_id);
+		}
+		$this->json_out(array('status' => 'success', 'items' => $items));
 	}
 
 	public function sales()
@@ -210,6 +233,12 @@ class Pos_books extends Vendor_base
 			}
 		}
 
+		if (!isset($payload['actor_name']) || trim((string)$payload['actor_name']) === '') {
+			$payload['actor_name'] = $this->actorName();
+		}
+		if (!isset($payload['order_prefix']) || trim((string)$payload['order_prefix']) === '') {
+			$payload['order_prefix'] = $this->Pos_books_model->get_order_unique_prefix($this->current_vendor);
+		}
 		$result = $this->Pos_books_model->checkout($this->ownerId(), $this->actorId(), $payload);
 		$code = (isset($result['status']) && $result['status'] === 'success') ? 200 : 400;
 		$this->json_out($result, $code);
