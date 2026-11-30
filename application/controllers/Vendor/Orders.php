@@ -5679,6 +5679,7 @@ class Orders extends Vendor_base
 		$order_details['cloth_product_ids'] = $this->_get_cloth_product_id_map($order_details['items_arr']);
 		$order_details['bookset_products'] = $this->_get_invoice_bookset_products($order_id, $order_details['order_type_label']);
 		$order_details['order_obj'] = (object) array_merge($order_row, array('order_unique_id' => $order->order_unique_id, 'invoice_no' => $order_details['invoice_no'], 'school_name' => $this->_get_order_school_name($order_id, $order_row, $order_details['cloth_product_ids'])));
+		$order_details['source'] = isset($order_row['source']) ? $order_row['source'] : (isset($order->source) ? $order->source : '');
 
 		// Prepare data for invoice view
 		$page_data['data'] = $order_details;
