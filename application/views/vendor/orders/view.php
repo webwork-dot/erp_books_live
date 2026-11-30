@@ -89,6 +89,15 @@
     border-radius: 4px;
   }
 
+  .badge-deliver-store {
+    background-color: #1565c0 !important;
+    border: 1px solid #0d47a1;
+    color: #fff !important;
+    font-size: 14px !important;
+    border-radius: 4px;
+    padding: 0.35em 0.65em;
+  }
+
   .btn-outline-warning {
     color: var(--warning);
     background-color: var(--white);
@@ -392,7 +401,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
             <?php
               $view_delivery_mode = isset($delivery_mode) ? $delivery_mode : ((isset($is_deliver_at_school) && $is_deliver_at_school) ? 'school' : 'home');
               if ($view_delivery_mode === 'store'): ?>
-              <span class="badge badge-pill badge-deliver-school" style="background:#e3f2fd;border-color:#1976d2;color:#1565c0;">Collect at Store</span>
+              <span class="badge badge-pill badge-deliver-store">Collect at Store</span>
             <?php elseif ($view_delivery_mode === 'school' || (isset($is_deliver_at_school) && $is_deliver_at_school)): ?>
               <span class="badge badge-pill badge-deliver-school">Deliver at School</span>
             <?php else: ?>

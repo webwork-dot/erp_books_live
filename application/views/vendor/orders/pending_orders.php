@@ -56,6 +56,13 @@
       background-color: #dc3545 !important;
       color: #fff !important;
    }
+   .badge-deliver-store {
+      background-color: #1565c0 !important;
+      border: 1px solid #0d47a1;
+      color: #fff !important;
+      padding: 0.35em 0.65em;
+      border-radius: 4px;
+   }
 </style>
 
 <div class="erp-orders-shell mobile_view home">
@@ -166,7 +173,7 @@
                               <td><?php 
                                   $dm = isset($item['delivery_mode']) ? $item['delivery_mode'] : ((isset($item['is_deliver_at_school']) && $item['is_deliver_at_school']) ? 'school' : 'home');
                                   if ($dm === 'store') {
-                                      echo '<span class="badge badge-deliver-school" style="background:#e3f2fd;border-color:#1976d2;color:#1565c0;">Collect at Store</span>';
+                                      echo '<span class="badge badge-deliver-store">Collect at Store</span>';
                                   } elseif ($dm === 'school' || (isset($item['is_deliver_at_school']) && $item['is_deliver_at_school'])) {
                                       echo '<span class="badge badge-deliver-school">Deliver at School</span>';
                                   } else {
