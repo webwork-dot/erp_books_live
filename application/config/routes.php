@@ -377,6 +377,19 @@ $route['reports'] = 'Vendor/reports/index';
 $route['reports/get_data'] = 'Vendor/reports/get_data';
 $route['reports/export/(:any)'] = 'Vendor/reports/export/$1';
 
+// POS for Books (vendor web counter)
+$route['pos-books'] = 'Vendor/pos_books/index';
+$route['pos-books/sales'] = 'Vendor/pos_books/sales';
+$route['pos-books/sales/view/(:num)'] = 'Vendor/pos_books/sales_view/$1';
+$route['pos-books/search'] = 'Vendor/pos_books/search';
+$route['pos-books/booksets'] = 'Vendor/pos_books/booksets';
+$route['pos-books/bookset-detail/(:num)'] = 'Vendor/pos_books/bookset_detail/$1';
+$route['pos-books/locations'] = 'Vendor/pos_books/locations';
+$route['pos-books/schools'] = 'Vendor/pos_books/schools';
+$route['pos-books/boards'] = 'Vendor/pos_books/boards';
+$route['pos-books/grades'] = 'Vendor/pos_books/grades';
+$route['pos-books/checkout'] = 'Vendor/pos_books/checkout';
+
 // Purchase In routes
 $route['purchase-in/vendors'] = 'Vendor/purchase_in/vendors';
 $route['purchase-in/vendors/add'] = 'Vendor/purchase_in/vendors_add';

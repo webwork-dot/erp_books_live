@@ -72,6 +72,7 @@ class Feature_sync_model extends CI_Model
 		$failed_count = 0;
 		$stock_management_enabled = FALSE;
 		$purchase_in_enabled = FALSE;
+		$pos_books_enabled = FALSE;
 		
 		// Sync all features (including disabled ones to prevent data loss)
 		foreach ($vendor_features as $feature)
@@ -107,6 +108,12 @@ class Feature_sync_model extends CI_Model
 				(int)$feature_data['is_enabled'] === 1
 			) {
 				$purchase_in_enabled = TRUE;
+			}
+			if (
+				in_array($purchase_slug, array('pos-books', 'pos_books'), TRUE) &&
+				(int)$feature_data['is_enabled'] === 1
+			) {
+				$pos_books_enabled = TRUE;
 			}
 			
 			if ($this->syncFeatureToDatabase($vendor_db, $feature_data))
@@ -174,6 +181,17 @@ class Feature_sync_model extends CI_Model
 			{
 				$success = FALSE;
 				log_message('error', 'Failed to provision Purchase In tables for vendor ID: ' . $vendor_id);
+			}
+		}
+
+		// POS for Books needs stock ledger tables.
+		if ($pos_books_enabled)
+		{
+			$this->load->model('Tenant_model');
+			if (!$this->Tenant_model->ensureStockManagementTables($vendor_db))
+			{
+				$success = FALSE;
+				log_message('error', 'Failed to provision stock tables for POS Books vendor ID: ' . $vendor_id);
 			}
 		}
 		
@@ -258,6 +276,14 @@ class Feature_sync_model extends CI_Model
 				{
 					$success = FALSE;
 					log_message('error', 'Failed to provision Purchase In tables on syncFeature for vendor ID: ' . $vendor_id);
+				}
+			}
+			elseif (in_array($slug, array('pos-books', 'pos_books'), TRUE))
+			{
+				if (!$this->Tenant_model->ensureStockManagementTables($vendor_db))
+				{
+					$success = FALSE;
+					log_message('error', 'Failed to provision stock tables on syncFeature for POS Books vendor ID: ' . $vendor_id);
 				}
 			}
 		}

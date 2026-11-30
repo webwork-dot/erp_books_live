@@ -151,6 +151,7 @@
 
 							<?php
 							$pos_feature_enabled = false;
+							$pos_books_feature_enabled = false;
 							$purchase_in_feature_enabled = false;
 							if (isset($enabled_features) && is_array($enabled_features)) {
 								foreach ($enabled_features as $feature_row) {
@@ -163,6 +164,9 @@
 
 									if ($feature_slug === 'pos') {
 										$pos_feature_enabled = true;
+									}
+									if ($feature_slug === 'pos-books' || $feature_slug === 'pos_books') {
+										$pos_books_feature_enabled = true;
 									}
 									if ($feature_slug === 'purchase-in-category' || $feature_slug === 'purchase_in' || $feature_slug === 'purchase-in') {
 										$purchase_in_feature_enabled = true;
@@ -187,6 +191,27 @@
 								</ul>
 							</li>
 							<?php endif; ?>
+							<?php if ($pos_books_feature_enabled): ?>
+							<?php
+								$pos_books_counter_active = (strpos($current_uri, 'pos-books') !== false && strpos($current_uri, 'pos-books/sales') === false) ? 'active' : '';
+								$pos_books_sales_active = strpos($current_uri, 'pos-books/sales') !== false ? 'active' : '';
+							?>
+							<li class="menu-title"><span>POS for Books</span></li>
+							<li>
+								<ul>
+									<li>
+										<a href="<?php echo base_url('pos-books'); ?>" class="<?php echo $pos_books_counter_active; ?>">
+											<i class="isax isax-shop"></i><span>Counter</span>
+										</a>
+									</li>
+									<li>
+										<a href="<?php echo base_url('pos-books/sales'); ?>" class="<?php echo $pos_books_sales_active; ?>">
+											<i class="isax isax-receipt-item"></i><span>Sales</span>
+										</a>
+									</li>
+								</ul>
+							</li>
+							<?php endif; ?>
 							<?php 
 							$total_products_count = isset($total_products_count) ? $total_products_count : 0;
 							$has_features = isset($enabled_features) && !empty($enabled_features);
@@ -199,9 +224,9 @@
 									<?php if (isset($enabled_features) && !empty($enabled_features)): ?>
 									<?php foreach ($enabled_features as $feature): ?>
 										<?php 
-										// Skip POS / Purchase In in Catalog; they have their own sidebar sections
+										// Skip POS / POS Books / Purchase In in Catalog; they have their own sidebar sections
 										$catalog_skip_slug = strtolower(trim((string)$feature['slug']));
-										if ($catalog_skip_slug === 'pos' || $catalog_skip_slug === 'purchase-in-category' || $catalog_skip_slug === 'purchase_in' || $catalog_skip_slug === 'purchase-in') {
+										if ($catalog_skip_slug === 'pos' || $catalog_skip_slug === 'pos-books' || $catalog_skip_slug === 'pos_books' || $catalog_skip_slug === 'purchase-in-category' || $catalog_skip_slug === 'purchase_in' || $catalog_skip_slug === 'purchase-in') {
 											continue;
 										}
 										

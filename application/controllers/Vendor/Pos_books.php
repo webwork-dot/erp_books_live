@@ -1,0 +1,183 @@
+<?php defined('BASEPATH') OR exit('No direct script access allowed');
+
+/**
+ * POS for Books — vendor web counter.
+ */
+
+require_once(APPPATH . 'controllers/Vendor/Vendor_base.php');
+
+class Pos_books extends Vendor_base
+{
+	public function __construct()
+	{
+		parent::__construct();
+		$this->load->model('Pos_books_model');
+
+		if (!$this->checkFeatureAccess('pos-books') && !$this->checkFeatureAccess('pos_books')) {
+			redirect('dashboard');
+			return;
+		}
+
+		$this->Pos_books_model->ensureSchema();
+	}
+
+	private function ownerId()
+	{
+		return (int)$this->current_vendor['id'];
+	}
+
+	private function actorId()
+	{
+		$uid = (int)$this->session->userdata('user_id');
+		return $uid > 0 ? $uid : $this->ownerId();
+	}
+
+	private function render($view, $data)
+	{
+		$data['current_vendor'] = $this->current_vendor;
+		$data['vendor_domain'] = $this->getVendorDomainForUrl();
+		$data['content'] = $this->load->view($view, $data, TRUE);
+		$this->load->view('vendor/layouts/index_template', $data);
+	}
+
+	private function json_out($payload, $code = 200)
+	{
+		http_response_code((int)$code);
+		header('Content-Type: application/json');
+		echo json_encode($payload);
+	}
+
+	public function index()
+	{
+		$data['title'] = 'POS for Books - ' . $this->current_vendor['name'];
+		$data['locations'] = $this->Pos_books_model->get_locations();
+		$data['schools'] = $this->Pos_books_model->get_schools();
+		$data['breadcrumb'] = array(
+			array('label' => 'POS for Books', 'url' => '#'),
+			array('label' => 'Counter', 'active' => TRUE)
+		);
+		$this->render('vendor/pos_books/counter', $data);
+	}
+
+	public function sales()
+	{
+		$data['title'] = 'POS Books Sales - ' . $this->current_vendor['name'];
+		$data['items'] = $this->Pos_books_model->list_sales(100, 0);
+		$data['breadcrumb'] = array(
+			array('label' => 'POS for Books', 'url' => base_url('pos-books')),
+			array('label' => 'Sales', 'active' => TRUE)
+		);
+		$this->render('vendor/pos_books/sales_index', $data);
+	}
+
+	public function sales_view($id = 0)
+	{
+		$sale = $this->Pos_books_model->get_sale((int)$id);
+		if (empty($sale)) {
+			$this->session->set_flashdata('error', 'Sale not found.');
+			redirect('pos-books/sales');
+			return;
+		}
+		$data['title'] = 'POS Sale - ' . $this->current_vendor['name'];
+		$data['sale'] = $sale;
+		$data['breadcrumb'] = array(
+			array('label' => 'POS for Books', 'url' => base_url('pos-books')),
+			array('label' => 'Sales', 'url' => base_url('pos-books/sales')),
+			array('label' => 'View', 'active' => TRUE)
+		);
+		$this->render('vendor/pos_books/sales_view', $data);
+	}
+
+	public function search()
+	{
+		$q = trim((string)$this->input->get('q'));
+		$type = trim((string)$this->input->get('type'));
+		$location_id = (int)$this->input->get('location_id');
+		$limit = $q === '' ? 60 : 40;
+		$results = $this->Pos_books_model->search_products($q, $location_id, $limit, $type);
+		$this->json_out(array('status' => 'success', 'items' => $results));
+	}
+
+	public function locations()
+	{
+		$this->json_out(array(
+			'status' => 'success',
+			'locations' => $this->Pos_books_model->get_locations()
+		));
+	}
+
+	public function schools()
+	{
+		$this->json_out(array(
+			'status' => 'success',
+			'schools' => $this->Pos_books_model->get_schools()
+		));
+	}
+
+	public function boards()
+	{
+		$school_id = (int)$this->input->get('school_id');
+		$this->json_out(array(
+			'status' => 'success',
+			'boards' => $this->Pos_books_model->get_boards($school_id)
+		));
+	}
+
+	public function grades()
+	{
+		$school_id = (int)$this->input->get('school_id');
+		$board_id = (int)$this->input->get('board_id');
+		$this->json_out(array(
+			'status' => 'success',
+			'grades' => $this->Pos_books_model->get_grades($school_id, $board_id)
+		));
+	}
+
+	public function booksets()
+	{
+		$school_id = (int)$this->input->get('school_id');
+		$board_id = (int)$this->input->get('board_id');
+		$grade_id = (int)$this->input->get('grade_id');
+		$q = trim((string)$this->input->get('q'));
+		$this->json_out(array(
+			'status' => 'success',
+			'items' => $this->Pos_books_model->search_booksets($school_id, $board_id, $grade_id, $q)
+		));
+	}
+
+	public function bookset_detail($id = 0)
+	{
+		$location_id = (int)$this->input->get('location_id');
+		$detail = $this->Pos_books_model->get_bookset_detail((int)$id, $location_id);
+		if (empty($detail)) {
+			$this->json_out(array('status' => 'error', 'message' => 'Bookset not found.'), 404);
+			return;
+		}
+		$this->json_out(array('status' => 'success', 'item' => $detail));
+	}
+
+	public function checkout()
+	{
+		if (strtoupper((string)$this->input->method(TRUE)) !== 'POST') {
+			$this->json_out(array('status' => 'error', 'message' => 'POST required.'), 405);
+			return;
+		}
+
+		$raw = $this->input->raw_input_stream;
+		$payload = json_decode($raw, TRUE);
+		if (!is_array($payload)) {
+			$payload = $this->input->post(NULL, TRUE);
+			if (!is_array($payload)) {
+				$payload = array();
+			}
+			if (isset($payload['items']) && is_string($payload['items'])) {
+				$decoded = json_decode($payload['items'], TRUE);
+				$payload['items'] = is_array($decoded) ? $decoded : array();
+			}
+		}
+
+		$result = $this->Pos_books_model->checkout($this->ownerId(), $this->actorId(), $payload);
+		$code = (isset($result['status']) && $result['status'] === 'success') ? 200 : 400;
+		$this->json_out($result, $code);
+	}
+}
