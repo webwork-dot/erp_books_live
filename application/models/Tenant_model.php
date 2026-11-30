@@ -1563,8 +1563,16 @@ class Tenant_model extends CI_Model
 
 		if ($mysqli_table_exists('erp_purchase_receipts')) {
 			$alters['erp_purchase_receipts'] = array(
-				'received_date' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `received_date` DATE NULL DEFAULT NULL",
+				'vendor_id' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `vendor_id` INT UNSIGNED NOT NULL DEFAULT 0",
+				'po_id' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `po_id` INT UNSIGNED NOT NULL DEFAULT 0",
+				'pr_no' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `pr_no` VARCHAR(50) NOT NULL DEFAULT ''",
+				'fy_label' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `fy_label` VARCHAR(10) NOT NULL DEFAULT ''",
+				'pr_seq' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `pr_seq` INT UNSIGNED NOT NULL DEFAULT 1",
+				'company_id' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `company_id` INT UNSIGNED NOT NULL DEFAULT 0",
+				'warehouse_id' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `warehouse_id` INT UNSIGNED NOT NULL DEFAULT 0",
+				'purchase_vendor_id' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `purchase_vendor_id` INT UNSIGNED NOT NULL DEFAULT 0",
 				'invoice_no' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `invoice_no` VARCHAR(100) DEFAULT NULL",
+				'received_date' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `received_date` DATE NULL DEFAULT NULL",
 				'transport_percent' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `transport_percent` DECIMAL(10,2) NOT NULL DEFAULT 0.00",
 				'transport_amount' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `transport_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
 				'items_total' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `items_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00",

@@ -233,12 +233,62 @@ class Purchase_in_model extends CI_Model
 			$this->db->query($sql);
 		}
 
+		$this->ensurePurchaseOrderExtraColumns();
 		$this->ensureReceiptExtraColumns();
 		$this->ensurePurchaseVendorBankColumns();
 		$this->ensurePurchaseOrderInvoiceColumns();
 		$this->ensureSiteSettingsPoColumns();
 		$this->ensureProductCostPriceColumns();
 		return TRUE;
+	}
+
+	/**
+	 * Older live DBs may have a stub erp_purchase_orders without po_no etc.
+	 */
+	protected function ensurePurchaseOrderExtraColumns()
+	{
+		if (!$this->db->table_exists('erp_purchase_orders')) {
+			return;
+		}
+		$cols = array(
+			'vendor_id' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `vendor_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'po_no' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `po_no` VARCHAR(50) NOT NULL DEFAULT ''",
+			'fy_label' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `fy_label` VARCHAR(10) NOT NULL DEFAULT ''",
+			'po_seq' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `po_seq` INT UNSIGNED NOT NULL DEFAULT 1",
+			'company_id' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `company_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'warehouse_id' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `warehouse_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'purchase_vendor_id' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `purchase_vendor_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'po_date' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `po_date` DATE NULL DEFAULT NULL",
+			'expected_date' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `expected_date` DATE NULL DEFAULT NULL",
+			'without_gst' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `without_gst` TINYINT(1) NOT NULL DEFAULT 0",
+			'direct_purchase' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `direct_purchase` TINYINT(1) NOT NULL DEFAULT 0",
+			'notes' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `notes` TEXT DEFAULT NULL",
+			'discount_percent' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `discount_percent` DECIMAL(10,2) NOT NULL DEFAULT 0.00",
+			'discount_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `discount_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'transport_percent' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `transport_percent` DECIMAL(10,2) NOT NULL DEFAULT 0.00",
+			'transport_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `transport_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'other_charges_desc' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `other_charges_desc` VARCHAR(255) DEFAULT NULL",
+			'other_charges_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `other_charges_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'round_off' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `round_off` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'apply_round_off' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `apply_round_off` TINYINT(1) NOT NULL DEFAULT 0",
+			'basic_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `basic_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'taxable_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `taxable_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'cgst_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `cgst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'sgst_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `sgst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'igst_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `igst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'grand_total' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `grand_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'status' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'draft'",
+			'invoice_pdf_path' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL"
+		);
+		foreach ($cols as $col => $sql) {
+			try {
+				if (!$this->db->field_exists($col, 'erp_purchase_orders')) {
+					$this->db->query($sql);
+				}
+			} catch (Exception $e) {
+				log_message('error', 'ensurePurchaseOrderExtraColumns ' . $col . ': ' . $e->getMessage());
+			}
+		}
 	}
 
 	/**
@@ -370,10 +420,18 @@ class Purchase_in_model extends CI_Model
 		if (!$this->db->table_exists('erp_purchase_receipts')) {
 			return;
 		}
-		// No AFTER clauses — live DBs may have older schemas missing received_date/status.
+		// No AFTER clauses — live DBs may have older/minimal receipt schemas.
 		$cols = array(
-			'received_date' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `received_date` DATE NULL DEFAULT NULL",
+			'vendor_id' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `vendor_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'po_id' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `po_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'pr_no' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `pr_no` VARCHAR(50) NOT NULL DEFAULT ''",
+			'fy_label' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `fy_label` VARCHAR(10) NOT NULL DEFAULT ''",
+			'pr_seq' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `pr_seq` INT UNSIGNED NOT NULL DEFAULT 1",
+			'company_id' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `company_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'warehouse_id' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `warehouse_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'purchase_vendor_id' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `purchase_vendor_id` INT UNSIGNED NOT NULL DEFAULT 0",
 			'invoice_no' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `invoice_no` VARCHAR(100) DEFAULT NULL",
+			'received_date' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `received_date` DATE NULL DEFAULT NULL",
 			'transport_percent' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `transport_percent` DECIMAL(10,2) NOT NULL DEFAULT 0.00",
 			'transport_amount' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `transport_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
 			'items_total' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `items_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
