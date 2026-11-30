@@ -26,7 +26,8 @@ class Pos_books_model extends CI_Model
 			}
 			// Order channel: web (website) | pos (POS for Books / counter) | app
 			if (!$this->db->field_exists('source', 'tbl_order_details')) {
-				$this->db->query("ALTER TABLE `tbl_order_details` ADD COLUMN `source` VARCHAR(20) NOT NULL DEFAULT 'web' COMMENT 'web=website, pos=POS counter, app=mobile' AFTER `order_type`");
+				$after = $this->db->field_exists('order_type', 'tbl_order_details') ? ' AFTER `order_type`' : '';
+				$this->db->query("ALTER TABLE `tbl_order_details` ADD COLUMN `source` VARCHAR(20) NOT NULL DEFAULT 'web' COMMENT 'web=website, pos=POS counter, app=mobile'" . $after);
 			}
 		}
 
@@ -1044,6 +1045,174 @@ class Pos_books_model extends CI_Model
 	}
 
 	/**
+	 * Normalize phone to last 10 digits.
+	 */
+	public function normalize_phone($phone)
+	{
+		$digits = preg_replace('/\D+/', '', (string)$phone);
+		if ($digits === null || $digits === '') {
+			return '';
+		}
+		if (strlen($digits) > 10) {
+			$digits = substr($digits, -10);
+		}
+		return $digits;
+	}
+
+	/**
+	 * Lookup customers by phone digits (partial or full).
+	 * Returns list of {id, name, phone, email}.
+	 */
+	public function search_customers_by_phone($q, $limit = 12)
+	{
+		$digits = $this->normalize_phone($q);
+		if ($digits === '' || strlen($digits) < 3) {
+			// Allow partial search before full 10 digits
+			$digits = preg_replace('/\D+/', '', (string)$q);
+		}
+		if ($digits === '' || strlen($digits) < 3) {
+			return array();
+		}
+		if (!$this->db->table_exists('users') || !$this->db->field_exists('phone_number', 'users')) {
+			return array();
+		}
+
+		$limit = max(1, min(30, (int)$limit));
+		$esc = $this->db->escape_like_str($digits);
+		$sql = "SELECT id, username, phone_number, email
+			FROM users
+			WHERE (
+				phone_number LIKE '%" . $esc . "%'
+				OR RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(IFNULL(phone_number,''), ' ', ''), '-', ''), '+', ''), '.', ''), 10) LIKE '%" . $esc . "%'
+			)
+			ORDER BY
+				CASE
+					WHEN RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(IFNULL(phone_number,''), ' ', ''), '-', ''), '+', ''), '.', ''), 10) = " . $this->db->escape($digits) . " THEN 0
+					WHEN phone_number = " . $this->db->escape($digits) . " THEN 1
+					ELSE 2
+				END,
+				id ASC
+			LIMIT " . (int)$limit;
+		$rows = $this->db->query($sql)->result_array();
+		$out = array();
+		foreach ($rows as $row) {
+			$phone = $this->normalize_phone(isset($row['phone_number']) ? $row['phone_number'] : '');
+			if ($phone === '') {
+				$phone = preg_replace('/\D+/', '', (string)$row['phone_number']);
+			}
+			$name = trim((string)(isset($row['username']) ? $row['username'] : ''));
+			if ($name === '') {
+				$name = 'Customer ' . $phone;
+			}
+			$out[] = array(
+				'id' => (int)$row['id'],
+				'name' => $name,
+				'phone' => $phone !== '' ? $phone : (string)$row['phone_number'],
+				'email' => isset($row['email']) ? (string)$row['email'] : ''
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Find existing customer by phone or create one in users table.
+	 * Returns array: user_id, username, phone, created (0|1)
+	 */
+	public function find_or_create_customer($name, $phone)
+	{
+		$phone = $this->normalize_phone($phone);
+		$name = trim((string)$name);
+		if ($phone === '' || strlen($phone) < 10) {
+			return array('user_id' => 0, 'username' => $name, 'phone' => $phone, 'created' => 0);
+		}
+		if (!$this->db->table_exists('users') || !$this->db->field_exists('phone_number', 'users')) {
+			return array('user_id' => 0, 'username' => $name, 'phone' => $phone, 'created' => 0);
+		}
+
+		$row = $this->db->select('id, username, phone_number, email')
+			->from('users')
+			->group_start()
+				->where('phone_number', $phone)
+				->or_where('phone_number', '91' . $phone)
+				->or_where('phone_number', '+91' . $phone)
+				->or_where('phone_number', '+91 ' . $phone)
+			->group_end()
+			->order_by('id', 'ASC')
+			->limit(1)
+			->get()
+			->row_array();
+
+		// Fallback: match by last 10 digits when stored with formatting
+		if (empty($row)) {
+			$esc = $this->db->escape_str($phone);
+			$row = $this->db->query(
+				"SELECT id, username, phone_number, email FROM users
+				 WHERE RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(IFNULL(phone_number,''), ' ', ''), '-', ''), '+', ''), '.', ''), 10) = ?
+				 ORDER BY id ASC LIMIT 1",
+				array($phone)
+			)->row_array();
+			unset($esc);
+		}
+
+		if (!empty($row['id'])) {
+			$user_id = (int)$row['id'];
+			$username = trim((string)$row['username']);
+			// Refresh display name when blank on account
+			if ($name !== '' && ($username === '' || strcasecmp($username, 'Walk-in Customer') === 0)) {
+				$upd = array('username' => $name);
+				$this->db->where('id', $user_id)->update('users', $upd);
+				$username = $name;
+			}
+			return array(
+				'user_id' => $user_id,
+				'username' => $username !== '' ? $username : $name,
+				'phone' => $phone,
+				'email' => isset($row['email']) ? (string)$row['email'] : '',
+				'created' => 0
+			);
+		}
+
+		if ($name === '') {
+			$name = 'Customer ' . $phone;
+		}
+		$data = array(
+			'username' => $name,
+			'phone_number' => $phone,
+			'status' => 1,
+			'created_at' => date('Y-m-d H:i:s')
+		);
+		if ($this->db->field_exists('email', 'users')) {
+			$data['email'] = '';
+		}
+		if ($this->db->field_exists('dial_code', 'users')) {
+			$data['dial_code'] = '+91';
+		}
+		if ($this->db->field_exists('user_type', 'users')) {
+			$data['user_type'] = 'registered';
+		}
+		if ($this->db->field_exists('role', 'users')) {
+			$data['role'] = 'user';
+		}
+		if ($this->db->field_exists('banned', 'users')) {
+			$data['banned'] = 0;
+		}
+		foreach (array_keys($data) as $col) {
+			if (!$this->db->field_exists($col, 'users')) {
+				unset($data[$col]);
+			}
+		}
+		$this->db->insert('users', $data);
+		$user_id = (int)$this->db->insert_id();
+		return array(
+			'user_id' => $user_id,
+			'username' => $name,
+			'phone' => $phone,
+			'email' => '',
+			'created' => $user_id > 0 ? 1 : 0
+		);
+	}
+
+	/**
 	 * Checkout cart.
 	 * $payload: sale_ref, location_id, customer_name, customer_phone, sale_mode, payment_method, discount_amt, items[]
 	 * + order_only: student{f_name,s_name,dob,roll_no}, delivery_mode school|store|home, shipping{}
@@ -1088,8 +1257,16 @@ class Pos_books_model extends CI_Model
 		$stu_dob = isset($student['dob']) ? trim((string)$student['dob']) : '';
 		$stu_roll = isset($student['roll_no']) ? trim((string)$student['roll_no']) : '';
 
+		$customer_phone = $this->normalize_phone($customer_phone);
+
 		if ($sale_mode === 'order_only') {
 			$payment_method = 'pending';
+			if ($customer_name === '' || strcasecmp($customer_name, 'Walk-in Customer') === 0) {
+				return array('status' => 'error', 'message' => 'Customer name is required.');
+			}
+			if (strlen($customer_phone) < 10) {
+				return array('status' => 'error', 'message' => 'Valid customer phone is required.');
+			}
 			if ($stu_first === '' || $stu_last === '') {
 				return array('status' => 'error', 'message' => 'Student first name and last name are required.');
 			}
@@ -1103,14 +1280,28 @@ class Pos_books_model extends CI_Model
 						return array('status' => 'error', 'message' => 'Complete the shipping address for home delivery.');
 					}
 				}
-				$customer_phone = trim((string)$shipping['mobile_no']);
-				if (!empty($shipping['name'])) {
-					$customer_name = trim((string)$shipping['name']);
+				if (empty($shipping['name'])) {
+					$shipping['name'] = $customer_name;
 				}
-			} else {
-				$customer_name = trim($stu_first . ' ' . $stu_last);
+				if (empty($shipping['mobile_no'])) {
+					$shipping['mobile_no'] = $customer_phone;
+				}
 			}
 		}
+
+		// Attach to existing customer account by phone, or create new customer
+		$customer_account = array('user_id' => 0, 'created' => 0, 'username' => $customer_name, 'phone' => $customer_phone, 'email' => '');
+		if (strlen($customer_phone) >= 10 && $customer_name !== '' && strcasecmp($customer_name, 'Walk-in Customer') !== 0) {
+			$customer_account = $this->find_or_create_customer($customer_name, $customer_phone);
+			if (!empty($customer_account['username'])) {
+				$customer_name = (string)$customer_account['username'];
+			}
+			if (!empty($customer_account['phone'])) {
+				$customer_phone = (string)$customer_account['phone'];
+			}
+		}
+		$order_user_id = !empty($customer_account['user_id']) ? (int)$customer_account['user_id'] : 0;
+		$customer_email = !empty($customer_account['email']) ? (string)$customer_account['email'] : '';
 
 		$cart_discount = isset($payload['discount_amt']) ? max(0, (float)$payload['discount_amt']) : 0;
 		$items = isset($payload['items']) && is_array($payload['items']) ? $payload['items'] : array();
@@ -1322,9 +1513,10 @@ class Pos_books_model extends CI_Model
 
 		$order_row = array(
 			'order_unique_id' => $order_unique_id,
-			'user_id' => 0,
+			'user_id' => $order_user_id,
 			'user_name' => $customer_name,
 			'user_phone' => $customer_phone,
+			'user_email' => $customer_email,
 			'order_status' => $order_status,
 			'payment_status' => $payment_status,
 			'payment_method' => $payment_method,
@@ -1471,7 +1663,7 @@ class Pos_books_model extends CI_Model
 			$line_no++;
 			$item_row = array(
 				'order_id' => $order_id,
-				'user_id' => 0,
+				'user_id' => $order_user_id,
 				'product_id' => $line['line_type'] === 'product' ? (int)$line['product_id'] : (int)$line['bookset_id'],
 				'product_title' => substr((string)$line['name'], 0, 100),
 				'product_qty' => (int)$line['qty'],
@@ -1571,7 +1763,7 @@ class Pos_books_model extends CI_Model
 			$status_title = isset($status_title_map[$sale_mode]) ? $status_title_map[$sale_mode] : 'Pending';
 			$status_row = array(
 				'order_id' => $order_id,
-				'user_id' => 0,
+				'user_id' => $order_user_id,
 				'product_id' => 0,
 				'status_title' => $status_title,
 				'status_desc' => isset($remark_map[$sale_mode]) ? $remark_map[$sale_mode] : 'POS for Books sale',
@@ -1630,6 +1822,8 @@ class Pos_books_model extends CI_Model
 			'order_status' => $order_status,
 			'delivery_mode' => $delivery_mode,
 			'is_deliver_at_school' => $is_deliver_at_school,
+			'customer_user_id' => $order_user_id,
+			'customer_created' => !empty($customer_account['created']) ? 1 : 0,
 			'student' => array(
 				'f_name' => $stu_first,
 				's_name' => $stu_last,
@@ -1661,7 +1855,9 @@ class Pos_books_model extends CI_Model
 			'order_id' => $order_id,
 			'order_unique_id' => $order_unique_id,
 			'payable_amt' => $payable,
-			'invoice_url' => $mark_paid ? site_url('orders/download_invoice/' . $order_unique_id) : ''
+			'invoice_url' => $mark_paid ? site_url('orders/download_invoice/' . $order_unique_id) : '',
+			'customer_user_id' => $order_user_id,
+			'customer_created' => !empty($customer_account['created']) ? 1 : 0
 		);
 	}
 

@@ -94,6 +94,17 @@ class Pos_books extends Vendor_base
 		$this->json_out(array('status' => 'success', 'items' => $items));
 	}
 
+	public function customers()
+	{
+		$q = trim((string)$this->input->get('q'));
+		$items = $this->Pos_books_model->search_customers_by_phone($q, 12);
+		$this->json_out(array(
+			'status' => 'success',
+			'items' => $items,
+			'count' => count($items)
+		));
+	}
+
 	public function sales()
 	{
 		$data['title'] = 'POS Books Sales - ' . $this->current_vendor['name'];

@@ -184,16 +184,6 @@
 
 			<div id="posTabBooksets" class="posb-pane d-none">
 				<div class="posb-search">
-					<div class="posb-search-bar">
-						<div class="posb-search-field">
-							<i class="isax isax-search-normal-1"></i>
-							<input type="text" id="posBooksetSearch" placeholder="Search bookset name" autocomplete="off">
-						</div>
-						<button type="button" class="posb-stock-chip" id="posBooksetSearchBtn" title="Search booksets">
-							<i class="isax isax-search-normal-1"></i>
-							<span>Search</span>
-						</button>
-					</div>
 					<div class="posb-toolbar">
 						<div class="posb-type-chips" id="posBooksetProductChips" role="tablist" aria-label="Bookset product type">
 							<button type="button" class="posb-chip active" data-has-products="" role="tab" aria-selected="true">All</button>
@@ -204,6 +194,16 @@
 					</div>
 					<input type="hidden" id="posBooksetHasProducts" value="">
 					<div class="posb-filter-panel posb-bs-filter-panel" id="posBooksetFilters">
+						<div class="posb-bs-search-row">
+							<div class="posb-search-field">
+								<i class="isax isax-search-normal-1"></i>
+								<input type="text" id="posBooksetSearch" placeholder="Search bookset name" autocomplete="off">
+							</div>
+							<button type="button" class="posb-stock-chip" id="posBooksetSearchBtn" title="Search booksets">
+								<i class="isax isax-search-normal-1"></i>
+								<span>Search</span>
+							</button>
+						</div>
 						<label class="posb-flt">
 							<span>School <em>*</em></span>
 							<select id="posSchool" class="posb-select2">
@@ -302,28 +302,39 @@
 				<input type="hidden" id="posCheckoutStep" value="1">
 				<input type="hidden" id="posDeliverMode" value="">
 
-				<div class="posb-checkout-steps" aria-hidden="true">
+				<div class="posb-checkout-steps" id="posCheckoutSteps" aria-hidden="true" data-max-step="3">
 					<span class="posb-checkout-step-dot is-active" data-step-dot="1">1</span>
 					<span class="posb-checkout-step-line"></span>
 					<span class="posb-checkout-step-dot" data-step-dot="2">2</span>
 					<span class="posb-checkout-step-line"></span>
 					<span class="posb-checkout-step-dot" data-step-dot="3">3</span>
+					<span class="posb-checkout-step-line" data-step-line="4" hidden></span>
+					<span class="posb-checkout-step-dot" data-step-dot="4" hidden>4</span>
 				</div>
 
 				<div class="posb-checkout-pane is-active" id="posCheckoutStep1" data-checkout-pane="1">
 					<div class="posb-pay-label">Step 1 · Checkout type <span class="posb-req">*</span></div>
 					<div class="posb-mode" id="posSaleModeChips" role="radiogroup" aria-label="Checkout type">
-						<button type="button" class="posb-mode-btn" data-mode="order_deliver_pay" title="Create order, mark delivered, and collect payment">
-							<strong>Order + Deliver + Pay</strong>
-							<small>Counter sale</small>
+						<button type="button" class="posb-mode-btn posb-mode-deliver" data-mode="order_deliver_pay" title="Deliver and collect payment now">
+							<span class="posb-mode-ico"><i class="isax isax-tick-circle"></i></span>
+							<span class="posb-mode-copy">
+								<strong>Delivery + pay now</strong>
+								<small>Complete at counter</small>
+							</span>
 						</button>
-						<button type="button" class="posb-mode-btn" data-mode="order_only" title="Create order only, payment later">
-							<strong>Only Order</strong>
-							<small>No payment yet</small>
+						<button type="button" class="posb-mode-btn posb-mode-order" data-mode="order_only" title="Place order only — payment and delivery pending">
+							<span class="posb-mode-ico"><i class="isax isax-document-text"></i></span>
+							<span class="posb-mode-copy">
+								<strong>Place order only</strong>
+								<small>Payment + delivery pending</small>
+							</span>
 						</button>
-						<button type="button" class="posb-mode-btn" data-mode="order_pay" title="Create order and collect payment, deliver later">
-							<strong>Order + Pay</strong>
-							<small>Deliver later</small>
+						<button type="button" class="posb-mode-btn posb-mode-pay" data-mode="order_pay" title="Collect payment now — deliver later">
+							<span class="posb-mode-ico"><i class="isax isax-card"></i></span>
+							<span class="posb-mode-copy">
+								<strong>Pay now</strong>
+								<small>Delivery pending</small>
+							</span>
 						</button>
 					</div>
 					<div class="posb-mode-hint" id="posSaleModeHint">Select a checkout type to continue</div>
@@ -345,10 +356,19 @@
 					</div>
 
 					<div class="posb-pay-label">Customer</div>
-					<div class="posb-customer" id="posCustomerSimple">
-						<input type="text" id="posCustomerName" class="form-control form-control-sm" placeholder="Customer name">
-						<input type="text" id="posCustomerPhone" class="form-control form-control-sm" placeholder="Phone">
+					<div class="posb-customer posb-customer-stack" id="posCustomerSimple">
+						<div class="posb-field posb-customer-phone-wrap">
+							<label for="posCustomerPhone">Phone <span class="posb-req">*</span></label>
+							<input type="text" id="posCustomerPhone" class="form-control form-control-sm" placeholder="10-digit mobile" inputmode="tel" autocomplete="tel" maxlength="15">
+							<div class="posb-customer-suggest" id="posCustomerSuggest" hidden></div>
+							<input type="hidden" id="posCustomerUserId" value="0">
+						</div>
+						<div class="posb-field">
+							<label for="posCustomerName">Customer name <span class="posb-req">*</span></label>
+							<input type="text" id="posCustomerName" class="form-control form-control-sm" placeholder="Name (new or selected)" autocomplete="name">
+						</div>
 					</div>
+					<small class="posb-customer-hint" id="posCustomerHint">Enter phone to pick an existing customer, or continue to add a new one.</small>
 
 					<div id="posOrderOnlyBlock" class="posb-order-only is-hidden">
 						<div class="posb-pay-label">Student details</div>
@@ -455,19 +475,19 @@
 							</div>
 						</div>
 					</div>
-					<button type="button" class="btn btn-primary posb-checkout-btn" data-checkout-next="3" data-checkout-force-summary="1" id="posCheckoutContinue3">
+					<button type="button" class="btn btn-primary posb-checkout-btn" data-checkout-next="4" data-checkout-force-summary="1" id="posCheckoutContinue3">
 						<span class="posb-checkout-label"><i class="isax isax-arrow-right-3 me-1"></i>Continue to summary</span>
 					</button>
 				</div>
 
-				<div class="posb-checkout-pane" id="posCheckoutStep3Summary" data-checkout-pane="3" hidden>
+				<div class="posb-checkout-pane" id="posCheckoutStep3Summary" data-checkout-pane="summary" hidden>
 					<div class="posb-checkout-chosen">
 						<button type="button" class="posb-checkout-back" id="posCheckoutSummaryBack" title="Back">
 							<i class="isax isax-arrow-left-2"></i>
 							<span>Back</span>
 						</button>
 						<div class="posb-checkout-chosen-copy">
-							<small>Step 3 · Summary</small>
+							<small id="posSummaryStepLabel">Step 3 · Summary</small>
 							<strong id="posSummaryTitle">Review &amp; place</strong>
 						</div>
 					</div>
@@ -621,7 +641,7 @@
 
 .posb-grid {
 	display: grid;
-	grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.9fr);
+	grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
 	gap: 0.85rem;
 	align-items: stretch;
 	flex: 1 1 auto;
@@ -1065,7 +1085,11 @@
 	cursor: pointer;
 	transition: background .12s;
 }
-.posb-item:hover { background: #f5f8ff; }
+.posb-results .posb-item:nth-child(even),
+.posb-bs-list .posb-item:nth-child(even) {
+	background: #f4f7fb;
+}
+.posb-item:hover { background: #eef4ff; }
 .posb-item:hover .posb-add-hint { opacity: 1; transform: translateY(0); }
 .posb-item:last-child { border-bottom: 0; }
 .posb-item-media {
@@ -1160,6 +1184,20 @@
 
 .posb-bs-filter-panel {
 	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.posb-bs-search-row {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	min-width: 0;
+}
+.posb-bs-search-row .posb-search-field {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+.posb-bs-search-row .posb-stock-chip {
+	flex: 0 0 auto;
 }
 .posb-flt > span em {
 	color: #dc2626;
@@ -1671,43 +1709,115 @@
 	cursor: pointer;
 }
 .posb-mode {
-	display: grid;
-	grid-template-columns: 1fr;
-	gap: 0.35rem;
-	margin-bottom: 0.65rem;
-}
-.posb-mode-btn {
-	border: 1px solid var(--posb-border);
-	background: #fff;
-	border-radius: 9px;
-	padding: 0.45rem 0.6rem;
-	text-align: left;
-	cursor: pointer;
 	display: flex;
 	flex-direction: column;
-	gap: 0.05rem;
-	transition: border-color .12s, background .12s, color .12s;
+	gap: 0.28rem;
+	margin-bottom: 0.45rem;
+}
+.posb-mode-btn {
+	--mode-bg: #eef2ff;
+	--mode-fg: #3730a3;
+	--mode-muted: #6366f1;
+	--mode-border: #c7d2fe;
+	--mode-solid: #4f46e5;
+	--mode-solid-shadow: rgba(79, 70, 229, 0.28);
+	appearance: none;
+	width: 100%;
+	border: 1px solid var(--mode-border);
+	background: var(--mode-bg);
+	border-radius: 9px;
+	padding: 0.35rem 0.5rem;
+	cursor: pointer;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 0.45rem;
+	text-align: left;
+	color: var(--mode-fg);
+	box-shadow: none;
+	transition: background .14s ease, border-color .14s ease, box-shadow .14s ease, transform .14s ease;
+}
+.posb-mode-btn:hover {
+	border-color: var(--mode-solid);
+	box-shadow: 0 1px 5px rgba(15, 23, 42, 0.05);
+}
+.posb-mode-ico {
+	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.55rem;
+	height: 1.55rem;
+	border-radius: 7px;
+	background: #fff;
+	color: var(--mode-solid);
+	font-size: 0.82rem;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+.posb-mode-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 0.02rem;
+	min-width: 0;
+	flex: 1 1 auto;
 }
 .posb-mode-btn strong {
-	font-size: 0.74rem;
+	font-size: 0.72rem;
 	font-weight: 750;
-	color: #334155;
-	line-height: 1.25;
+	color: var(--mode-fg);
+	line-height: 1.15;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .posb-mode-btn small {
-	font-size: 0.64rem;
-	color: var(--posb-muted);
+	font-size: 0.6rem;
+	color: var(--mode-muted);
 	font-weight: 600;
+	line-height: 1.15;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.posb-mode-deliver {
+	--mode-bg: #ecfdf5;
+	--mode-fg: #065f46;
+	--mode-muted: #059669;
+	--mode-border: #a7f3d0;
+	--mode-solid: #10b981;
+	--mode-solid-shadow: rgba(16, 185, 129, 0.3);
+}
+.posb-mode-order {
+	--mode-bg: #fff7ed;
+	--mode-fg: #9a3412;
+	--mode-muted: #ea580c;
+	--mode-border: #fdba74;
+	--mode-solid: #f97316;
+	--mode-solid-shadow: rgba(249, 115, 22, 0.3);
+}
+.posb-mode-pay {
+	--mode-bg: #eff6ff;
+	--mode-fg: #1e3a8a;
+	--mode-muted: #2563eb;
+	--mode-border: #93c5fd;
+	--mode-solid: #3b82f6;
+	--mode-solid-shadow: rgba(59, 130, 246, 0.3);
 }
 .posb-mode-btn.active {
-	background: color-mix(in srgb, var(--posb-accent) 10%, #fff);
-	border-color: var(--posb-accent);
+	background: var(--mode-solid);
+	border-color: var(--mode-solid);
+	color: #fff;
+	box-shadow: 0 6px 16px var(--mode-solid-shadow);
+	transform: translateY(-1px);
 }
-.posb-mode-btn.active strong { color: var(--posb-accent); }
-.posb-mode-btn.active small { color: color-mix(in srgb, var(--posb-accent) 70%, #64748b); }
-.posb-mode.is-required .posb-mode-btn {
-	border-color: #fdba74;
-	box-shadow: 0 0 0 1px rgba(251, 146, 60, 0.15);
+.posb-mode-btn.active .posb-mode-ico {
+	background: rgba(255, 255, 255, 0.2);
+	color: #fff;
+	box-shadow: none;
+}
+.posb-mode-btn.active strong,
+.posb-mode-btn.active small {
+	color: #fff;
 }
 .posb-mode-hint {
 	font-size: 0.68rem;
@@ -1834,7 +1944,69 @@
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	gap: 0.4rem;
-	margin-bottom: 0.65rem;
+	margin-bottom: 0.2rem;
+}
+.posb-customer.posb-customer-stack {
+	grid-template-columns: 1fr;
+	gap: 0.45rem;
+}
+.posb-customer-phone-wrap {
+	position: relative;
+}
+.posb-customer-suggest {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: calc(100% + 2px);
+	z-index: 40;
+	background: #fff;
+	border: 1px solid var(--posb-border);
+	border-radius: 8px;
+	box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+	max-height: 180px;
+	overflow: auto;
+	padding: 0.25rem;
+}
+.posb-customer-suggest[hidden] { display: none !important; }
+.posb-customer-opt {
+	width: 100%;
+	border: 0;
+	background: transparent;
+	text-align: left;
+	padding: 0.45rem 0.55rem;
+	border-radius: 6px;
+	cursor: pointer;
+	display: flex;
+	flex-direction: column;
+	gap: 0.1rem;
+}
+.posb-customer-opt:hover,
+.posb-customer-opt.is-active {
+	background: color-mix(in srgb, var(--posb-accent) 10%, #fff);
+}
+.posb-customer-opt strong {
+	font-size: 0.78rem;
+	font-weight: 700;
+	color: var(--posb-text);
+}
+.posb-customer-opt small {
+	font-size: 0.68rem;
+	color: var(--posb-muted);
+	font-weight: 600;
+}
+.posb-customer-opt.is-new strong { color: var(--posb-accent); }
+.posb-customer-hint {
+	display: block;
+	font-size: 0.64rem;
+	color: var(--posb-muted);
+	font-weight: 600;
+	margin-bottom: 0.55rem;
+}
+.posb-customer-hint.is-match { color: #15803d; }
+.posb-customer-hint.is-new { color: var(--posb-accent); }
+.posb-checkout-steps[data-max-step="3"] [data-step-dot="4"],
+.posb-checkout-steps[data-max-step="3"] [data-step-line="4"] {
+	display: none !important;
 }
 .posb-customer.is-hidden,
 .posb-order-only.is-hidden { display: none !important; }
@@ -2077,6 +2249,7 @@
 		boards: <?php echo json_encode(base_url('pos-books/boards')); ?>,
 		grades: <?php echo json_encode(base_url('pos-books/grades')); ?>,
 		cities: <?php echo json_encode(base_url('pos-books/cities')); ?>,
+		customers: <?php echo json_encode(base_url('pos-books/customers')); ?>,
 		checkout: <?php echo json_encode(base_url('pos-books/checkout')); ?>,
 		salesView: <?php echo json_encode(base_url('pos-books/sales/view/')); ?>,
 		ordersView: <?php echo json_encode(base_url('orders/view/')); ?>,
@@ -2340,9 +2513,9 @@
 	}
 
 	function saleModeLabel(mode) {
-		if (mode === 'order_only') return 'Only Order';
-		if (mode === 'order_pay') return 'Order + Pay';
-		if (mode === 'order_deliver_pay') return 'Order + Deliver + Pay';
+		if (mode === 'order_only') return 'Place order only';
+		if (mode === 'order_pay') return 'Pay now';
+		if (mode === 'order_deliver_pay') return 'Delivery + pay now';
 		return '—';
 	}
 
@@ -2353,6 +2526,35 @@
 
 	function needsAddressStep() {
 		return getSaleMode() === 'order_only' && getDeliverMode() === 'home';
+	}
+
+	function checkoutMaxStep() {
+		return needsAddressStep() ? 4 : 3;
+	}
+
+	function syncCheckoutStepDots(activeStep) {
+		var max = checkoutMaxStep();
+		var stepsEl = document.getElementById('posCheckoutSteps');
+		if (stepsEl) stepsEl.setAttribute('data-max-step', String(max));
+		document.querySelectorAll('[data-step-dot]').forEach(function (dot) {
+			var n = parseInt(dot.getAttribute('data-step-dot'), 10);
+			var show = n <= max;
+			dot.hidden = !show;
+			if (show) {
+				dot.classList.toggle('is-active', n === activeStep);
+				dot.classList.toggle('is-done', n < activeStep);
+			} else {
+				dot.classList.remove('is-active', 'is-done');
+			}
+		});
+		document.querySelectorAll('[data-step-line]').forEach(function (line) {
+			var n = parseInt(line.getAttribute('data-step-line'), 10);
+			line.hidden = !(n <= max);
+		});
+		var summaryLabel = document.getElementById('posSummaryStepLabel');
+		if (summaryLabel) {
+			summaryLabel.textContent = max === 4 ? 'Step 4 · Summary' : 'Step 3 · Summary';
+		}
 	}
 
 	function setCheckoutStep(step, opts) {
@@ -2366,17 +2568,12 @@
 		var paneKind = 'type';
 		if (next === 2) {
 			paneKind = 'details';
-		} else if (next >= 3) {
-			if (opts.pane === 'address' || opts.pane === 'summary') {
-				paneKind = opts.pane;
-			} else if (opts.forceSummary) {
-				paneKind = 'summary';
-			} else if (needsAddressStep()) {
-				paneKind = 'address';
-			} else {
-				paneKind = 'summary';
-			}
+		} else if (opts.pane === 'address' || (next === 3 && needsAddressStep() && !opts.forceSummary && opts.pane !== 'summary')) {
+			paneKind = 'address';
 			next = 3;
+		} else if (opts.pane === 'summary' || opts.forceSummary || next >= 3) {
+			paneKind = 'summary';
+			next = needsAddressStep() ? 4 : 3;
 		}
 
 		var stepEl = document.getElementById('posCheckoutStep');
@@ -2389,6 +2586,7 @@
 		if (foot) {
 			foot.setAttribute('data-checkout-step', String(next));
 			foot.setAttribute('data-checkout-pane', paneKind);
+			foot.setAttribute('data-max-step', String(checkoutMaxStep()));
 		}
 		if (pane1) {
 			pane1.hidden = paneKind !== 'type';
@@ -2406,15 +2604,11 @@
 			paneSum.hidden = paneKind !== 'summary';
 			paneSum.classList.toggle('is-active', paneKind === 'summary');
 		}
-		document.querySelectorAll('[data-step-dot]').forEach(function (dot) {
-			var n = parseInt(dot.getAttribute('data-step-dot'), 10);
-			dot.classList.toggle('is-active', n === next);
-			dot.classList.toggle('is-done', n < next);
-		});
+		syncCheckoutStepDots(next);
 		setPosPhase(next >= 2 ? 'checkout' : 'browse');
 		syncSaleModeUI();
 		if (paneKind === 'details') {
-			var focusEl = document.getElementById('posCustomerName');
+			var focusEl = document.getElementById('posCustomerPhone');
 			if (focusEl) focusEl.focus();
 		} else if (paneKind === 'address') {
 			fillStatesSelect();
@@ -2533,6 +2727,111 @@
 			});
 	}
 
+	var customerLookupTimer = null;
+	var customerSuggestItems = [];
+
+	function setCustomerHint(text, kind) {
+		var hint = document.getElementById('posCustomerHint');
+		if (!hint) return;
+		hint.textContent = text || '';
+		hint.classList.remove('is-match', 'is-new');
+		if (kind === 'match') hint.classList.add('is-match');
+		if (kind === 'new') hint.classList.add('is-new');
+	}
+
+	function hideCustomerSuggest() {
+		var box = document.getElementById('posCustomerSuggest');
+		if (box) {
+			box.hidden = true;
+			box.innerHTML = '';
+		}
+		customerSuggestItems = [];
+	}
+
+	function applyCustomerSelection(item) {
+		var phoneEl = document.getElementById('posCustomerPhone');
+		var nameEl = document.getElementById('posCustomerName');
+		var idEl = document.getElementById('posCustomerUserId');
+		if (!item) {
+			if (idEl) idEl.value = '0';
+			setCustomerHint('New customer — enter name; account will be created on checkout.', 'new');
+			hideCustomerSuggest();
+			if (nameEl && !nameEl.value) nameEl.focus();
+			return;
+		}
+		if (phoneEl) phoneEl.value = item.phone || phoneEl.value;
+		if (nameEl) nameEl.value = item.name || '';
+		if (idEl) idEl.value = String(item.id || 0);
+		setCustomerHint('Existing customer selected.', 'match');
+		hideCustomerSuggest();
+	}
+
+	function renderCustomerSuggest(items, phoneDigits) {
+		var box = document.getElementById('posCustomerSuggest');
+		if (!box) return;
+		customerSuggestItems = items || [];
+		var html = '';
+		customerSuggestItems.forEach(function (it, idx) {
+			html += '<button type="button" class="posb-customer-opt" data-customer-idx="' + idx + '">' +
+				'<strong>' + escapeHtml(it.name || 'Customer') + '</strong>' +
+				'<small>' + escapeHtml(it.phone || '') + (it.email ? ' · ' + escapeHtml(it.email) : '') + '</small>' +
+			'</button>';
+		});
+		var exact = customerSuggestItems.some(function (it) {
+			return String(it.phone || '').replace(/\D+/g, '').slice(-10) === phoneDigits.slice(-10);
+		});
+		if (phoneDigits.length >= 10 && !exact) {
+			html += '<button type="button" class="posb-customer-opt is-new" data-customer-new="1">' +
+				'<strong>+ Add new customer</strong>' +
+				'<small>' + escapeHtml(phoneDigits.slice(-10)) + ' — enter name below</small>' +
+			'</button>';
+		} else if (!customerSuggestItems.length && phoneDigits.length >= 3) {
+			html += '<button type="button" class="posb-customer-opt is-new" data-customer-new="1">' +
+				'<strong>+ Add new customer</strong>' +
+				'<small>No matches — create with this phone</small>' +
+			'</button>';
+		}
+		if (!html) {
+			hideCustomerSuggest();
+			return;
+		}
+		box.innerHTML = html;
+		box.hidden = false;
+	}
+
+	function lookupCustomersByPhone() {
+		var phoneEl = document.getElementById('posCustomerPhone');
+		var idEl = document.getElementById('posCustomerUserId');
+		var digits = ((phoneEl && phoneEl.value) || '').replace(/\D+/g, '');
+		if (idEl) idEl.value = '0';
+		if (digits.length < 3) {
+			hideCustomerSuggest();
+			setCustomerHint('Enter phone to pick an existing customer, or continue to add a new one.');
+			return;
+		}
+		fetch(urls.customers + '?q=' + encodeURIComponent(digits))
+			.then(function (r) { return r.json(); })
+			.then(function (res) {
+				var items = (res && res.items) ? res.items : [];
+				renderCustomerSuggest(items, digits);
+				if (digits.length >= 10) {
+					var exact = items.find(function (it) {
+						return String(it.phone || '').replace(/\D+/g, '').slice(-10) === digits.slice(-10);
+					});
+					if (exact) {
+						setCustomerHint('Match found — select from the list or keep typing a new number.', 'match');
+					} else {
+						setCustomerHint('No exact match — add as new customer with name below.', 'new');
+					}
+				} else {
+					setCustomerHint(items.length ? 'Select a customer from the list.' : 'Keep typing the phone number…');
+				}
+			})
+			.catch(function () {
+				hideCustomerSuggest();
+			});
+	}
+
 	function validateStep2Form() {
 		var mode = getSaleMode();
 		var name = (document.getElementById('posCustomerName').value || '').trim();
@@ -2542,8 +2841,8 @@
 			var last = (document.getElementById('posStuLast').value || '').trim();
 			var dob = (document.getElementById('posStuDob').value || '').trim();
 			var deliver = getDeliverMode();
-			if (!name) return 'Enter customer name.';
 			if (phone.length < 10) return 'Enter a valid 10-digit customer phone.';
+			if (!name) return 'Enter customer name (or select an existing customer).';
 			if (!first) return 'Enter student first name.';
 			if (!last) return 'Enter student last name.';
 			if (dob) {
@@ -2557,8 +2856,9 @@
 			}
 			return '';
 		}
-		if (name && phone && phone.length < 10) return 'Enter a valid 10-digit customer phone.';
-		if (phone && !name) return 'Enter customer name.';
+		if (phone && phone.length < 10) return 'Enter a valid 10-digit customer phone.';
+		if (phone && !name) return 'Enter customer name (or select an existing customer).';
+		if (name && !phone) return 'Enter customer phone.';
 		return '';
 	}
 
@@ -2623,8 +2923,8 @@
 				hint.hidden = false;
 			} else {
 				hint.textContent = mode === 'order_only'
-					? 'Only Order — student & delivery next'
-					: (mode === 'order_pay' ? 'Payment now — deliver later' : 'Order, deliver, and pay now');
+					? 'Place order only — payment + delivery pending'
+					: (mode === 'order_pay' ? 'Pay now — delivery pending' : 'Delivery + pay now');
 				hint.className = 'posb-mode-hint is-ok';
 				hint.hidden = false;
 			}
@@ -2639,6 +2939,7 @@
 				step2NextLabel.innerHTML = '<i class="isax isax-arrow-right-3 me-1"></i>Continue to summary';
 			}
 		}
+		syncCheckoutStepDots(step);
 		if (label) {
 			if (mode === 'order_only') {
 				label.innerHTML = '<i class="isax isax-document-text me-1"></i>Place Order';
@@ -3466,14 +3767,25 @@
 				var inv = res.body.invoice_url || '';
 				var doneLabel = mode === 'order_only' ? 'Order placed (payment pending)' : (mode === 'order_pay' ? 'Order paid' : 'Sale completed');
 				var viewUrl = mode === 'order_only' ? (urls.ordersView + encodeURIComponent(ouid)) : (urls.salesView + oid);
+				var custNote = '';
+				if (res.body.customer_user_id) {
+					custNote = res.body.customer_created
+						? ' · New customer created'
+						: ' · Linked to existing customer';
+				}
 				setMsg(doneLabel + ': <strong>' + escapeHtml(ouid) + '</strong>' +
 					' · <a href="' + viewUrl + '">View</a>' +
+					custNote +
 					(inv && mode !== 'order_only' ? ' · <a href="' + inv + '" target="_blank">Invoice</a>' : ''), true);
 				cart = [];
 				saleRef = 'POSB' + Date.now() + Math.floor(Math.random() * 900 + 100);
 				document.getElementById('posDiscount').value = '0';
 				document.getElementById('posCustomerName').value = '';
 				document.getElementById('posCustomerPhone').value = '';
+				var cuid = document.getElementById('posCustomerUserId');
+				if (cuid) cuid.value = '0';
+				hideCustomerSuggest();
+				setCustomerHint('Enter phone to pick an existing customer, or continue to add a new one.');
 				document.getElementById('posSaleMode').value = '';
 				document.querySelectorAll('#posSaleModeChips .posb-mode-btn').forEach(function (b) { b.classList.remove('active'); });
 				['posStuFirst','posStuLast','posStuDob','posStuRoll','posShipName','posShipMobile','posShipPincode','posShipAddressLine','posShipLandmark','posShipAltMobile'].forEach(function (id) {
@@ -3574,8 +3886,49 @@
 			btn.classList.add('active');
 			document.getElementById('posSaleMode').value = btn.getAttribute('data-mode') || 'order_deliver_pay';
 			syncSaleModeUI();
+			syncCheckoutStepDots(getCheckoutStep());
 		});
 	});
+
+	var customerPhoneEl = document.getElementById('posCustomerPhone');
+	if (customerPhoneEl) {
+		customerPhoneEl.addEventListener('input', function () {
+			var idEl = document.getElementById('posCustomerUserId');
+			if (idEl) idEl.value = '0';
+			clearTimeout(customerLookupTimer);
+			customerLookupTimer = setTimeout(lookupCustomersByPhone, 280);
+		});
+		customerPhoneEl.addEventListener('focus', function () {
+			var digits = (customerPhoneEl.value || '').replace(/\D+/g, '');
+			if (digits.length >= 3) lookupCustomersByPhone();
+		});
+		customerPhoneEl.addEventListener('keydown', function (e) {
+			if (e.key === 'Escape') hideCustomerSuggest();
+		});
+	}
+	var customerSuggestEl = document.getElementById('posCustomerSuggest');
+	if (customerSuggestEl) {
+		customerSuggestEl.addEventListener('click', function (e) {
+			var neu = e.target.closest('[data-customer-new]');
+			if (neu) {
+				e.preventDefault();
+				applyCustomerSelection(null);
+				return;
+			}
+			var opt = e.target.closest('[data-customer-idx]');
+			if (!opt) return;
+			e.preventDefault();
+			var idx = parseInt(opt.getAttribute('data-customer-idx'), 10);
+			if (!isNaN(idx) && customerSuggestItems[idx]) {
+				applyCustomerSelection(customerSuggestItems[idx]);
+			}
+		});
+	}
+	document.addEventListener('click', function (e) {
+		if (e.target.closest('#posCustomerSimple')) return;
+		hideCustomerSuggest();
+	});
+
 	document.getElementById('posBackToProducts').addEventListener('click', function () {
 		setCheckoutStep(1);
 		setPosPhase('browse');
@@ -3587,6 +3940,7 @@
 			btn.classList.add('active');
 			document.getElementById('posDeliverMode').value = btn.getAttribute('data-deliver') || '';
 			syncSaleModeUI();
+			syncCheckoutStepDots(getCheckoutStep());
 		});
 	});
 	var shipStateEl = document.getElementById('posShipState');
@@ -3608,12 +3962,13 @@
 			}
 			var to = parseInt(nextBtn.getAttribute('data-checkout-next'), 10);
 			var forceSummary = nextBtn.getAttribute('data-checkout-force-summary') === '1';
+			var paneNow = document.getElementById('posCartFoot').getAttribute('data-checkout-pane') || '';
 			if (to === 2) {
 				setCheckoutStep(2);
 				return;
 			}
 			if (to >= 3) {
-				if (getCheckoutStep() === 2 || (document.getElementById('posCartFoot').getAttribute('data-checkout-pane') === 'details')) {
+				if (getCheckoutStep() === 2 || paneNow === 'details') {
 					var step2Err = validateStep2Form();
 					if (step2Err) {
 						setMsg(step2Err, false);
@@ -3623,19 +3978,19 @@
 						setCheckoutStep(3, { pane: 'address' });
 						return;
 					}
-					setCheckoutStep(3, { forceSummary: true, pane: 'summary' });
+					setCheckoutStep(needsAddressStep() ? 4 : 3, { forceSummary: true, pane: 'summary' });
 					return;
 				}
-				if (document.getElementById('posCartFoot').getAttribute('data-checkout-pane') === 'address') {
+				if (paneNow === 'address') {
 					var addrErr = validateAddressForm();
 					if (addrErr) {
 						setMsg(addrErr, false);
 						return;
 					}
-					setCheckoutStep(3, { forceSummary: true, pane: 'summary' });
+					setCheckoutStep(4, { forceSummary: true, pane: 'summary' });
 					return;
 				}
-				setCheckoutStep(3, { forceSummary: true, pane: 'summary' });
+				setCheckoutStep(needsAddressStep() ? 4 : 3, { forceSummary: true, pane: 'summary' });
 			}
 			return;
 		}

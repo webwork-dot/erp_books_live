@@ -487,6 +487,7 @@
                               <?php if ($order_status == 'all' || $order_status == ''): ?>
                                  <th>Status</th>
                               <?php endif; ?>
+                              <th>Source</th>
                               <th>User Details</th>
                               <th>Product Name</th>
                               <th>Address</th>
@@ -611,6 +612,18 @@
                                     <?php if ($order_status == 'all' || $order_status == ''): ?>
                                        <td class="text-nowrap"><span class="label <?php echo $status_class; ?>"><?php echo $status_label; ?></span></td>
                                     <?php endif; ?>
+                                    <td class="text-nowrap">
+                                       <?php
+                                          $src = strtolower(trim((string)($item['source'] ?? 'web')));
+                                          if ($src === 'pos') {
+                                             echo '<span class="badge bg-primary">POS</span>';
+                                          } elseif ($src === 'app' || $src === 'android' || $src === 'ios') {
+                                             echo '<span class="badge bg-info text-dark">App</span>';
+                                          } else {
+                                             echo '<span class="badge bg-secondary">Website</span>';
+                                          }
+                                       ?>
+                                    </td>
                                     <td class="text-nowrap">
                                        <span class="fw-semibold"><?php echo $item['user_name']; ?></span><?php if (!empty($item['user_phone'])): ?><span class="text-muted"> · <?php echo $item['user_phone']; ?></span><?php endif; ?>
                                     </td>
