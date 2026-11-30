@@ -160,10 +160,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 								
 								</td>
 								<td>
-									<strong><?php echo htmlspecialchars($cloth['product_name']); ?></strong>
-									<?php if (!empty($cloth['isbn'])): ?>
-										<br><small class="text-muted">ISBN/SKU: <?php echo htmlspecialchars($cloth['isbn']); ?></small>
-									<?php endif; ?>
+									<strong><?php echo htmlspecialchars($cloth['product_name']); ?></strong><?php if (!empty($cloth['isbn'])): ?><span class="text-muted"> · SKU: <?php echo htmlspecialchars($cloth['isbn']); ?></span><?php endif; ?>
 								</td>
 								<td><?php echo htmlspecialchars($cloth['cloth_type_name'] ? $cloth['cloth_type_name'] : '-'); ?></td>
 								<td><?php echo htmlspecialchars($cloth['material_name'] ? $cloth['material_name'] : '-'); ?></td>
@@ -247,11 +244,13 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 								</td>
 							</tr>
 						<?php endforeach; ?>
-					<?php else: ?>
-						<tr>
-							<td colspan="11" class="text-center text-muted">No cloths found</td>
-						</tr>
-					<?php endif; ?>
+					<?php else:
+						$this->load->view('vendor/layouts/partials/empty_state', array(
+							'colspan' => 12,
+							'icon' => 'layer',
+							'message' => 'No cloths found.',
+						));
+					endif; ?>
 				</tbody>
 			</table>
 		</div>

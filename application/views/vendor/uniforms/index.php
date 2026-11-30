@@ -222,10 +222,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 								
 								</td>
 								<td>
-									<strong><?php echo htmlspecialchars($uniform['product_name']); ?></strong>
-									<?php if (!empty($uniform['isbn'])): ?>
-										<br><small class="text-muted">ISBN/SKU: <?php echo htmlspecialchars($uniform['isbn']); ?></small>
-									<?php endif; ?>
+									<strong><?php echo htmlspecialchars($uniform['product_name']); ?></strong><?php if (!empty($uniform['isbn'])): ?><span class="text-muted"> · SKU: <?php echo htmlspecialchars($uniform['isbn']); ?></span><?php endif; ?>
 								</td>
 								<td><?php echo htmlspecialchars($uniform['uniform_type_name'] ? $uniform['uniform_type_name'] : '-'); ?></td>
 								<td><?php echo htmlspecialchars($uniform['school_name'] ? $uniform['school_name'] : '-'); ?></td>
@@ -311,11 +308,13 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 								</td>
 							</tr>
 						<?php endforeach; ?>
-					<?php else: ?>
-						<tr>
-							<td colspan="14" class="text-center text-muted">No uniforms found</td>
-						</tr>
-					<?php endif; ?>
+					<?php else:
+						$this->load->view('vendor/layouts/partials/empty_state', array(
+							'colspan' => 14,
+							'icon' => 'layer',
+							'message' => 'No uniforms found.',
+						));
+					endif; ?>
 				</tbody>
 			</table>
 		</div>

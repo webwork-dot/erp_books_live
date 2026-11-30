@@ -76,14 +76,19 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 								</td>
 							</tr>
 						<?php endforeach; ?>
-					<?php else: ?>
-						<tr>
-							<td colspan="6" class="text-center text-muted py-4">
-								<i class="isax isax-truck fs-48 mb-2 d-block"></i>
-								<p>No couriers found. <a href="<?php echo base_url('couriers/add'); ?>">Add your first courier</a></p>
-							</td>
-						</tr>
-					<?php endif; ?>
+					<?php else:
+						ob_start();
+						?>
+						<a href="<?php echo base_url('couriers/add'); ?>">Add your first courier</a>
+						<?php
+						$empty_action = ob_get_clean();
+						$this->load->view('vendor/layouts/partials/empty_state', array(
+							'colspan' => 6,
+							'icon' => 'truck',
+							'message' => 'No couriers found.',
+							'action_html' => $empty_action,
+						));
+					endif; ?>
 				</tbody>
 			</table>
 		</div>

@@ -226,19 +226,17 @@ $this->load->view('school_admin/layouts/partials/page_topbar', array(
                      </td>
                   </tr>
                <?php endforeach;
-               else: ?>
-                  <tr>
-                     <td colspan="<?php
-                        $colspan = 10;
-                        if ($order_status == 'all' || $order_status == '') {
-                           $colspan = 11;
-                        }
-                        echo $colspan;
-                     ?>">
-                        <p class="notf">Data not found</p>
-                     </td>
-                  </tr>
-               <?php endif; ?>
+               else:
+                  $colspan = 10;
+                  if ($order_status == 'all' || $order_status == '') {
+                     $colspan = 11;
+                  }
+                  $this->load->view('school_admin/layouts/partials/empty_state', array(
+                     'colspan' => $colspan,
+                     'icon' => 'receipt-item',
+                     'message' => 'No orders found.',
+                  ));
+               endif; ?>
             </tbody>
          </table>
       </div>

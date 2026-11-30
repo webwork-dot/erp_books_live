@@ -175,24 +175,28 @@
 								<tr>
 									<td><a href="<?php echo base_url('orders/view/' . $order['order_unique_id']); ?>" class="text-primary fw-bold" style="text-decoration: underline;"><?php echo htmlspecialchars($order['order_unique_id']); ?></a></td>
 									<td><span class="label <?php echo $status_class; ?>"><?php echo $status_label; ?></span></td>
-									<td>
-										<div><?php echo htmlspecialchars($order['user_name']); ?></div>
-										<small class="text-muted"><?php echo htmlspecialchars($order['user_phone']); ?></small>
+									<td class="text-nowrap">
+										<span class="fw-semibold"><?php echo htmlspecialchars($order['user_name']); ?></span><?php if (!empty($order['user_phone'])): ?><span class="text-muted"> · <?php echo htmlspecialchars($order['user_phone']); ?></span><?php endif; ?>
 									</td>
-									<td><?php echo isset($order['product_name']) ? htmlspecialchars($order['product_name']) : '-'; ?></td>
-									<td><?php echo isset($order['address']) ? htmlspecialchars($order['address']) : '-'; ?></td>
-									<td><?php echo isset($order['school_name']) ? htmlspecialchars($order['school_name']) : '-'; ?></td>
-									<td><?php echo isset($order['grade_name']) ? htmlspecialchars($order['grade_name']) : '-'; ?></td>
-									<td><?php 
+									<?php
+										$s_product = isset($order['product_name']) ? trim(preg_replace('/\s+/', ' ', (string)$order['product_name'])) : '';
+										$s_address = isset($order['address']) ? trim(preg_replace('/\s+/', ' ', (string)$order['address'])) : '';
+										$s_school = isset($order['school_name']) ? trim(preg_replace('/\s+/', ' ', (string)$order['school_name'])) : '';
+									?>
+									<td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($s_product !== '' ? $s_product : '-'); ?>"><?php echo $s_product !== '' ? htmlspecialchars($s_product) : '-'; ?></span></td>
+									<td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($s_address !== '' ? $s_address : '-'); ?>"><?php echo $s_address !== '' ? htmlspecialchars($s_address) : '-'; ?></span></td>
+									<td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($s_school !== '' ? $s_school : '-'); ?>"><?php echo $s_school !== '' ? htmlspecialchars($s_school) : '-'; ?></span></td>
+									<td class="text-nowrap"><?php echo isset($order['grade_name']) ? htmlspecialchars($order['grade_name']) : '-'; ?></td>
+									<td class="text-nowrap"><?php 
 										if ($is_deliver_at_school) {
 											echo '<span class="badge badge-pill badge-deliver-school">Deliver at School</span>';
 										} else {
 											echo '<span class="badge badge-pill badge-address">Deliver at Address</span>';
 										}
 									?></td>
-									<td><?php echo $order['date']; ?></td>
-									<td><span class="badge badge-pill <?php echo $payment_badge; ?>"><?php echo htmlspecialchars($payment_method_display); ?></span></td>
-									<td><?php echo $order['invoice_no']; ?></td>
+									<td class="text-nowrap"><?php echo $order['date']; ?></td>
+									<td class="text-nowrap"><span class="badge badge-pill <?php echo $payment_badge; ?>"><?php echo htmlspecialchars($payment_method_display); ?></span></td>
+									<td class="text-nowrap"><?php echo $order['invoice_no']; ?></td>
 									<td><small><?php echo $courier_display; ?></small></td>
 									<td class="text-end" nowrap="">
 										<a href="<?php echo base_url('orders/view/' . $order['order_unique_id']); ?>" class="btn btn-primary btn-sm" data-toggle="tooltip" title="View Details"><i class="fa fa-eye"></i></a>

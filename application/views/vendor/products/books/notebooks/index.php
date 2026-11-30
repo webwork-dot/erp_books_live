@@ -139,10 +139,7 @@ $notebook_reset = base_url('products/notebooks');
 									<?php endif; ?>
 								</td>
 								<td>
-									<strong><?php echo htmlspecialchars($notebook['product_name']); ?></strong>
-									<?php if (!empty($notebook['sku'])): ?>
-										<br><small class="text-muted">SKU: <?php echo htmlspecialchars($notebook['sku']); ?></small>
-									<?php endif; ?>
+									<strong><?php echo htmlspecialchars($notebook['product_name']); ?></strong><?php if (!empty($notebook['sku'])): ?><span class="text-muted"> · SKU: <?php echo htmlspecialchars($notebook['sku']); ?></span><?php endif; ?>
 								</td>
 								<td><?php echo htmlspecialchars($notebook['brand_name'] ? $notebook['brand_name'] : '-'); ?></td>
 								<td>
@@ -198,11 +195,13 @@ $notebook_reset = base_url('products/notebooks');
 								</td>
 							</tr>
 						<?php endforeach; ?>
-					<?php else: ?>
-						<tr>
-							<td colspan="13" class="text-center text-muted">No notebooks found</td>
-						</tr>
-					<?php endif; ?>
+					<?php else:
+						$this->load->view('vendor/layouts/partials/empty_state', array(
+							'colspan' => 13,
+							'icon' => 'book',
+							'message' => 'No notebooks found.',
+						));
+					endif; ?>
 				</tbody>
 			</table>
 		</div>

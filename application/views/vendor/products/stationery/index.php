@@ -115,11 +115,13 @@ $stationery_reset = base_url('products/stationery');
 							</td>
 						</tr>
 					<?php endforeach; ?>
-				<?php else: ?>
-					<tr>
-						<td colspan="8" class="text-center text-muted">No stationery found</td>
-					</tr>
-				<?php endif; ?>
+				<?php else:
+					$this->load->view('vendor/layouts/partials/empty_state', array(
+						'colspan' => 8,
+						'icon' => 'note',
+						'message' => 'No stationery found.',
+					));
+				endif; ?>
 			</tbody>
 		</table>
 		</div>

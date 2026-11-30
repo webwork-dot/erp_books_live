@@ -321,12 +321,12 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 					</div>
 				</div>
 			<?php endforeach; ?>
-		<?php else: ?>
-			<div class="text-center text-muted py-5">
-				<i class="isax isax-box" style="font-size: 48px; color: #ddd;"></i>
-				<p class="mt-3">No booksets found</p>
-			</div>
-		<?php endif; ?>
+		<?php else:
+			$this->load->view('vendor/layouts/partials/empty_state', array(
+				'icon' => 'box',
+				'message' => 'No booksets found.',
+			));
+		endif; ?>
 	</div>
 		
 		<?php if (!empty($bookset_list)): ?>

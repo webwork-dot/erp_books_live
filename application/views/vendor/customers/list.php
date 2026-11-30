@@ -4,43 +4,47 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 	'subtitle' => 'Home · Customers',
 	'back_url' => base_url('dashboard')
 ));
+$total_customers = isset($total_customers) ? (int)$total_customers : 0;
+$current_page = isset($current_page) ? max(1, (int)$current_page) : 1;
+$per_page = isset($per_page) ? max(1, (int)$per_page) : 10;
+$total_pages = isset($total_pages) ? (int)$total_pages : 0;
+$filters = isset($filters) && is_array($filters) ? $filters : array();
 ?>
 
-<!-- Filters -->
-<div class="card mb-3">
-	<div class="card-body">
-		<?php echo form_open(base_url('customers/list'), array('method' => 'get')); ?>
-		<div class="row g-3">
-			<div class="col-md-4">
-				<label class="form-label">Search</label>
+<?php echo form_open(base_url('customers/list'), array('method' => 'get', 'class' => 'erp-filter-bar')); ?>
+	<div class="erp-filter-row">
+		<div class="erp-filter-field is-search">
+			<label class="erp-filter-label">Search</label>
+			<div class="erp-filter-search">
+				<i class="isax isax-search-normal-1"></i>
 				<input type="text" name="search" class="form-control" value="<?php echo isset($filters['search']) ? htmlspecialchars($filters['search']) : ''; ?>" placeholder="Username, firm name, email, phone...">
 			</div>
-			<div class="col-md-3">
-				<label class="form-label">Status</label>
-				<select name="status" class="form-select">
-					<option value="">All Status</option>
-					<option value="1" <?php echo (isset($filters['status']) && $filters['status'] == '1') ? 'selected' : ''; ?>>Active</option>
-					<option value="0" <?php echo (isset($filters['status']) && $filters['status'] == '0') ? 'selected' : ''; ?>>Inactive</option>
-				</select>
-			</div>
-			<div class="col-md-3 d-flex align-items-end">
-				<button type="submit" class="btn btn-primary me-2">
-					<i class="isax isax-search-normal me-1"></i>Filter
-				</button>
-				<a href="<?php echo base_url('customers/list'); ?>" class="btn btn-outline-secondary">
-					<i class="isax isax-refresh me-1"></i>Reset
-				</a>
-			</div>
 		</div>
-		<?php echo form_close(); ?>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Status</label>
+			<select name="status" class="form-select">
+				<option value="">All Status</option>
+				<option value="1" <?php echo (isset($filters['status']) && $filters['status'] == '1') ? 'selected' : ''; ?>>Active</option>
+				<option value="0" <?php echo (isset($filters['status']) && $filters['status'] == '0') ? 'selected' : ''; ?>>Inactive</option>
+			</select>
+		</div>
+		<div class="erp-filter-actions">
+			<button type="submit" class="btn btn-primary btn-sm">Filter</button>
+			<a href="<?php echo base_url('customers/list'); ?>" class="erp-filter-reset">
+				<i class="isax isax-refresh"></i> Reset
+			</a>
+		</div>
 	</div>
-</div>
+<?php echo form_close(); ?>
 
-<!-- Customers List -->
-<div class="card">
-	<div class="card-body">
+<div class="erp-table-card card">
+	<div class="erp-table-card-head">
+		<h6>Customers</h6>
+		<div class="erp-table-meta"><?php echo $total_customers; ?> total</div>
+	</div>
+	<div class="card-body pt-0">
 		<div class="table-responsive">
-			<table class="table table-hover">
+			<table class="table table-bordered table-hover align-middle erp-table">
 				<thead>
 					<tr>
 						<th>SR No.</th>
@@ -57,14 +61,10 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 						<?php $sr_no = (($current_page - 1) * $per_page) + 1; foreach ($customers as $customer): ?>
 							<tr>
 								<td><?php echo $sr_no++; ?></td>
-								
 								<td>
 									<strong><?php echo htmlspecialchars($customer['username'] ? $customer['username'] : 'N/A'); ?></strong>
 								</td>
-								<td>
-									<?php echo htmlspecialchars($customer['email']); ?>
-									
-								</td>
+								<td><?php echo htmlspecialchars($customer['email']); ?></td>
 								<td>
 									<?php if ($customer['phone_number']): ?>
 										<?php echo htmlspecialchars($customer['dial_code'] . ' ' . $customer['phone_number']); ?>
@@ -74,9 +74,9 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 								</td>
 								<td>
 									<?php if ($customer['status'] == 1): ?>
-										<span class="badge badge-success">Active</span>
+										<span class="erp-badge erp-badge-green">Active</span>
 									<?php else: ?>
-										<span class="badge badge-danger">Inactive</span>
+										<span class="erp-badge erp-badge-red">Inactive</span>
 									<?php endif; ?>
 									<?php if (isset($customer['banned']) && $customer['banned'] == 1): ?>
 										<br><small class="text-danger"><i class="isax isax-danger"></i> Banned</small>
@@ -84,69 +84,89 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 								</td>
 								<td><?php echo date('d M Y', strtotime($customer['created_at'])); ?></td>
 								<td class="text-end">
-									<a href="#" class="btn btn-sm btn-outline-primary view-customer-details" data-customer-id="<?php echo $customer['id']; ?>" data-bs-toggle="tooltip" title="View Details">
-										<i class="isax isax-eye"></i>
-									</a>
+									<div class="dropdown erp-row-actions d-inline-block">
+										<button type="button"
+											class="btn btn-sm erp-kebab-btn"
+											data-bs-toggle="dropdown"
+											data-bs-popper-config='{"strategy":"fixed","modifiers":[{"name":"preventOverflow","options":{"boundary":"viewport","padding":8}},{"name":"flip","options":{"fallbackPlacements":["top-end","bottom-start","top-start"]}}]}'
+											aria-expanded="false"
+											title="Actions">
+											<span class="erp-kebab-dots" aria-hidden="true"></span>
+										</button>
+										<ul class="dropdown-menu dropdown-menu-end shadow-sm">
+											<li>
+												<button type="button" class="dropdown-item view-customer-details" data-customer-id="<?php echo (int)$customer['id']; ?>">
+													<i class="isax isax-eye me-2"></i>View Details
+												</button>
+											</li>
+										</ul>
+									</div>
 								</td>
 							</tr>
 						<?php endforeach; ?>
-					<?php else: ?>
-						<tr>
-							<td colspan="10" class="text-center text-muted py-4">
-								<i class="isax isax-profile-2user5 fs-48 mb-2"></i>
-								<p>No customers found.</p>
-							</td>
-						</tr>
-					<?php endif; ?>
+					<?php else:
+						$this->load->view('vendor/layouts/partials/empty_state', array(
+							'colspan' => 7,
+							'icon' => 'profile-2user',
+							'message' => 'No customers found.',
+							'submessage' => !empty($filters['search']) || (isset($filters['status']) && $filters['status'] !== '' && $filters['status'] !== null)
+								? 'Try changing your filters.'
+								: ''
+						));
+					endif; ?>
 				</tbody>
 			</table>
 		</div>
-		
-		<!-- Pagination -->
+	</div>
+
+	<div class="erp-pager">
+		<div class="erp-pager-meta">
+			<?php
+			if (!empty($customers) && $total_customers > 0) {
+				$from = (($current_page - 1) * $per_page) + 1;
+				$to = min($current_page * $per_page, $total_customers);
+				echo 'Showing ' . $from . '–' . $to . ' of ' . $total_customers;
+			} else {
+				echo '0 records';
+			}
+			?>
+		</div>
 		<?php if ($total_pages > 1): ?>
 			<nav aria-label="Page navigation">
-				<ul class="pagination justify-content-center mt-4">
+				<ul class="pagination mb-0">
 					<?php if ($current_page > 1): ?>
 						<li class="page-item">
-							<a class="page-link" href="<?php echo base_url('customers/list?' . http_build_query(array_merge($filters, array('page' => $current_page - 1)))); ?>">
-								<i class="isax isax-arrow-left-2"></i> Previous
-							</a>
+							<a class="page-link" href="<?php echo base_url('customers/list?' . http_build_query(array_merge($filters, array('page' => $current_page - 1)))); ?>" aria-label="Previous">&lsaquo;</a>
 						</li>
 					<?php else: ?>
-						<li class="page-item disabled">
-							<span class="page-link"><i class="isax isax-arrow-left-2"></i> Previous</span>
-						</li>
+						<li class="page-item disabled"><span class="page-link">&lsaquo;</span></li>
 					<?php endif; ?>
-					
+
 					<?php
 					$start_page = max(1, $current_page - 2);
 					$end_page = min($total_pages, $current_page + 2);
-					
 					for ($i = $start_page; $i <= $end_page; $i++):
 					?>
 						<li class="page-item <?php echo ($i == $current_page) ? 'active' : ''; ?>">
-							<a class="page-link" href="<?php echo base_url('customers/list?' . http_build_query(array_merge($filters, array('page' => $i)))); ?>">
-								<?php echo $i; ?>
-							</a>
+							<?php if ($i == $current_page): ?>
+								<span class="page-link"><?php echo $i; ?></span>
+							<?php else: ?>
+								<a class="page-link" href="<?php echo base_url('customers/list?' . http_build_query(array_merge($filters, array('page' => $i)))); ?>"><?php echo $i; ?></a>
+							<?php endif; ?>
 						</li>
 					<?php endfor; ?>
-					
+
 					<?php if ($current_page < $total_pages): ?>
 						<li class="page-item">
-							<a class="page-link" href="<?php echo base_url('customers/list?' . http_build_query(array_merge($filters, array('page' => $current_page + 1)))); ?>">
-								Next <i class="isax isax-arrow-right-2"></i>
-							</a>
+							<a class="page-link" href="<?php echo base_url('customers/list?' . http_build_query(array_merge($filters, array('page' => $current_page + 1)))); ?>" aria-label="Next">&rsaquo;</a>
 						</li>
 					<?php else: ?>
-						<li class="page-item disabled">
-							<span class="page-link">Next <i class="isax isax-arrow-right-2"></i></span>
-						</li>
+						<li class="page-item disabled"><span class="page-link">&rsaquo;</span></li>
 					<?php endif; ?>
 				</ul>
 			</nav>
-			<div class="text-center text-muted mt-2">
-				Showing <?php echo (($current_page - 1) * $per_page) + 1; ?> to <?php echo min($current_page * $per_page, $total_customers); ?> of <?php echo $total_customers; ?> customers
-			</div>
+		<?php else: ?>
+			<div></div>
 		<?php endif; ?>
 	</div>
 </div>

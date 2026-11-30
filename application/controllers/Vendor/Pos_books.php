@@ -167,9 +167,15 @@ class Pos_books extends Vendor_base
 		$board_id = (int)$this->input->get('board_id');
 		$grade_id = (int)$this->input->get('grade_id');
 		$q = trim((string)$this->input->get('q'));
+		$has_products_raw = $this->input->get('has_products');
+		$has_products = null;
+		if ($has_products_raw === '0' || $has_products_raw === '1' || $has_products_raw === 0 || $has_products_raw === 1) {
+			$has_products = (int)$has_products_raw;
+		}
 		$this->json_out(array(
 			'status' => 'success',
-			'items' => $this->Pos_books_model->search_booksets($school_id, $board_id, $grade_id, $q)
+			'items' => $this->Pos_books_model->search_booksets($school_id, $board_id, $grade_id, $q, $has_products),
+			'school_required' => $school_id <= 0 ? 1 : 0
 		));
 	}
 

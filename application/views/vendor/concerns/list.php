@@ -4,55 +4,59 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 	'subtitle' => 'Home · Concerns',
 	'back_url' => base_url('dashboard')
 ));
+$filters = isset($filters) && is_array($filters) ? $filters : array();
+$total = isset($total) ? (int)$total : 0;
+$current_page = isset($current_page) ? max(1, (int)$current_page) : 1;
+$per_page = isset($per_page) ? max(1, (int)$per_page) : 10;
+$total_pages = isset($total_pages) ? (int)$total_pages : 0;
 ?>
 
-<!-- Filters -->
-<div class="card mb-3">
-	<div class="card-body">
-		<?php echo form_open(base_url('concerns'), array('method' => 'get')); ?>
-		<div class="row g-3">
-			<div class="col-md-3">
-				<label class="form-label">Search</label>
+<?php echo form_open(base_url('concerns'), array('method' => 'get', 'class' => 'erp-filter-bar')); ?>
+	<div class="erp-filter-row">
+		<div class="erp-filter-field is-search">
+			<label class="erp-filter-label">Search</label>
+			<div class="erp-filter-search">
+				<i class="isax isax-search-normal-1"></i>
 				<input type="text" name="search" class="form-control" value="<?php echo isset($filters['search']) ? htmlspecialchars($filters['search']) : ''; ?>" placeholder="Message, order ID, customer...">
 			</div>
-			<div class="col-md-2">
-				<label class="form-label">Type</label>
-				<select name="concern_type" class="form-select">
-					<option value="">All Types</option>
-					<option value="order_status" <?php echo (isset($filters['concern_type']) && $filters['concern_type'] == 'order_status') ? 'selected' : ''; ?>>Order Status</option>
-					<option value="delivery" <?php echo (isset($filters['concern_type']) && $filters['concern_type'] == 'delivery') ? 'selected' : ''; ?>>Delivery</option>
-					<option value="product" <?php echo (isset($filters['concern_type']) && $filters['concern_type'] == 'product') ? 'selected' : ''; ?>>Product</option>
-					<option value="payment" <?php echo (isset($filters['concern_type']) && $filters['concern_type'] == 'payment') ? 'selected' : ''; ?>>Payment</option>
-					<option value="other" <?php echo (isset($filters['concern_type']) && $filters['concern_type'] == 'other') ? 'selected' : ''; ?>>Other</option>
-				</select>
-			</div>
-			<div class="col-md-2">
-				<label class="form-label">Status</label>
-				<select name="status" class="form-select">
-					<option value="">All Status</option>
-					<option value="pending" <?php echo (isset($filters['status']) && $filters['status'] == 'pending') ? 'selected' : ''; ?>>Pending</option>
-					<option value="in_progress" <?php echo (isset($filters['status']) && $filters['status'] == 'in_progress') ? 'selected' : ''; ?>>In Progress</option>
-					<option value="resolved" <?php echo (isset($filters['status']) && $filters['status'] == 'resolved') ? 'selected' : ''; ?>>Resolved</option>
-				</select>
-			</div>
-			<div class="col-md-3 d-flex align-items-end">
-				<button type="submit" class="btn btn-primary me-2">
-					<i class="isax isax-search-normal me-1"></i>Filter
-				</button>
-				<a href="<?php echo base_url('concerns'); ?>" class="btn btn-outline-secondary">
-					<i class="isax isax-refresh me-1"></i>Reset
-				</a>
-			</div>
 		</div>
-		<?php echo form_close(); ?>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Type</label>
+			<select name="concern_type" class="form-select">
+				<option value="">All Types</option>
+				<option value="order_status" <?php echo (isset($filters['concern_type']) && $filters['concern_type'] == 'order_status') ? 'selected' : ''; ?>>Order Status</option>
+				<option value="delivery" <?php echo (isset($filters['concern_type']) && $filters['concern_type'] == 'delivery') ? 'selected' : ''; ?>>Delivery</option>
+				<option value="product" <?php echo (isset($filters['concern_type']) && $filters['concern_type'] == 'product') ? 'selected' : ''; ?>>Product</option>
+				<option value="payment" <?php echo (isset($filters['concern_type']) && $filters['concern_type'] == 'payment') ? 'selected' : ''; ?>>Payment</option>
+				<option value="other" <?php echo (isset($filters['concern_type']) && $filters['concern_type'] == 'other') ? 'selected' : ''; ?>>Other</option>
+			</select>
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Status</label>
+			<select name="status" class="form-select">
+				<option value="">All Status</option>
+				<option value="pending" <?php echo (isset($filters['status']) && $filters['status'] == 'pending') ? 'selected' : ''; ?>>Pending</option>
+				<option value="in_progress" <?php echo (isset($filters['status']) && $filters['status'] == 'in_progress') ? 'selected' : ''; ?>>In Progress</option>
+				<option value="resolved" <?php echo (isset($filters['status']) && $filters['status'] == 'resolved') ? 'selected' : ''; ?>>Resolved</option>
+			</select>
+		</div>
+		<div class="erp-filter-actions">
+			<button type="submit" class="btn btn-primary btn-sm">Filter</button>
+			<a href="<?php echo base_url('concerns'); ?>" class="erp-filter-reset">
+				<i class="isax isax-refresh"></i> Reset
+			</a>
+		</div>
 	</div>
-</div>
+<?php echo form_close(); ?>
 
-<!-- Concerns List -->
-<div class="card">
-	<div class="card-body">
+<div class="erp-table-card card">
+	<div class="erp-table-card-head">
+		<h6>Concerns</h6>
+		<div class="erp-table-meta"><?php echo $total; ?> total</div>
+	</div>
+	<div class="card-body pt-0">
 		<div class="table-responsive">
-			<table class="table table-hover">
+			<table class="table table-bordered table-hover align-middle erp-table">
 				<thead>
 					<tr>
 						<th>#</th>
@@ -71,35 +75,37 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 						<?php $sr = (($current_page - 1) * $per_page) + 1; foreach ($concerns as $c): ?>
 							<?php
 								$type = isset($c['concern_type']) ? ucfirst(str_replace('_', ' ', $c['concern_type'])) : 'Other';
-								$msg = isset($c['message']) ? $c['message'] : '';
+								$msg = isset($c['message']) ? trim(preg_replace('/\s+/', ' ', $c['message'])) : '';
 								$customer_name = !empty($c['firm_name']) ? $c['firm_name'] : (isset($c['username']) ? $c['username'] : 'N/A');
-								$phone = !empty($c['phone_number']) ? (isset($c['dial_code']) ? $c['dial_code'] . ' ' : '') . $c['phone_number'] : '-';
-								$contact_pref = isset($c['contact_preference']) ? ucfirst($c['contact_preference']) : '-';
+								$dial = isset($c['dial_code']) ? trim(preg_replace('/\s+/', '', (string)$c['dial_code'])) : '';
+								$phone_num = isset($c['phone_number']) ? trim(preg_replace('/\s+/', '', (string)$c['phone_number'])) : '';
+								$phone = $phone_num !== '' ? trim($dial . ' ' . $phone_num) : '-';
+								$contact_pref = isset($c['contact_preference']) ? ucfirst(trim((string)$c['contact_preference'])) : '';
 								$order_id = !empty($c['order_id']) && $c['order_id'] > 0 ? $c['order_id'] : null;
 								$order_unique_id = !empty($c['order_unique_id']) ? $c['order_unique_id'] : null;
 								$status_val = isset($c['status']) ? $c['status'] : 'pending';
 							?>
 							<tr>
-								<td><?php echo $sr++; ?></td>
-								<td><span class="badge bg-light text-dark"><?php echo htmlspecialchars($type); ?></span></td>
+								<td class="text-nowrap"><?php echo $sr++; ?></td>
+								<td class="text-nowrap"><span class="erp-badge erp-badge-gray"><?php echo htmlspecialchars($type); ?></span></td>
 								<td>
-									<?php if (strlen($msg) > 80): ?>
-										<?php echo htmlspecialchars(substr($msg, 0, 80)) . '...'; ?>
-									<?php else: ?>
-										<?php echo htmlspecialchars($msg); ?>
-									<?php endif; ?>
+									<span class="erp-cell-clamp" title="<?php echo htmlspecialchars($msg); ?>">
+										<?php echo htmlspecialchars(strlen($msg) > 70 ? substr($msg, 0, 70) . '…' : $msg); ?>
+									</span>
 								</td>
-								<td>
-									<?php echo htmlspecialchars($customer_name); ?>
+								<td class="text-nowrap">
+									<span class="fw-semibold"><?php echo htmlspecialchars($customer_name); ?></span>
 									<?php if (!empty($c['email'])): ?>
-										<br><small class="text-muted"><?php echo htmlspecialchars($c['email']); ?></small>
+										<span class="text-muted"> · <?php echo htmlspecialchars($c['email']); ?></span>
 									<?php endif; ?>
 								</td>
-								<td>
+								<td class="text-nowrap">
 									<?php echo htmlspecialchars($phone); ?>
-									<br><small class="text-muted"><?php echo $contact_pref; ?></small>
+									<?php if ($contact_pref !== '' && $contact_pref !== '-'): ?>
+										<span class="text-muted"> · <?php echo htmlspecialchars($contact_pref); ?></span>
+									<?php endif; ?>
 								</td>
-								<td>
+								<td class="text-nowrap">
 									<?php if ($order_unique_id): ?>
 										<a href="<?php echo base_url('orders/view/' . $order_unique_id); ?>" target="_blank">#<?php echo htmlspecialchars($order_unique_id); ?></a>
 									<?php elseif ($order_id): ?>
@@ -108,67 +114,87 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 										<span class="text-muted">-</span>
 									<?php endif; ?>
 								</td>
-								<td>
+								<td class="text-nowrap">
 									<?php
-									$badge = 'secondary';
-									if ($status_val == 'pending') $badge = 'warning';
-									elseif ($status_val == 'in_progress') $badge = 'info';
-									elseif ($status_val == 'resolved') $badge = 'success';
+									$badge_class = 'erp-badge-gray';
+									if ($status_val == 'pending') $badge_class = 'erp-badge-amber';
+									elseif ($status_val == 'in_progress') $badge_class = 'erp-badge-blue';
+									elseif ($status_val == 'resolved') $badge_class = 'erp-badge-green';
 									?>
-									<span class="badge bg-<?php echo $badge; ?>"><?php echo ucfirst(str_replace('_', ' ', $status_val)); ?></span>
+									<span class="erp-badge <?php echo $badge_class; ?>"><?php echo ucfirst(str_replace('_', ' ', $status_val)); ?></span>
 								</td>
-								<td><?php echo isset($c['created_at']) ? date('d M Y, H:i', strtotime($c['created_at'])) : '-'; ?></td>
-								<td class="text-end">
-									<button type="button" class="btn btn-sm btn-outline-primary view-concern" data-id="<?php echo (int)$c['id']; ?>" data-bs-toggle="tooltip" title="View & Handle">
-										<i class="isax isax-eye"></i>
-									</button>
+								<td class="text-nowrap"><?php echo isset($c['created_at']) ? date('d M Y, H:i', strtotime($c['created_at'])) : '-'; ?></td>
+								<td class="text-end text-nowrap">
+									<div class="dropdown erp-row-actions d-inline-block">
+										<button type="button" class="btn btn-sm erp-kebab-btn" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="Actions">
+											<span class="erp-kebab-dots" aria-hidden="true"></span>
+										</button>
+										<ul class="dropdown-menu dropdown-menu-end shadow-sm">
+											<li>
+												<button type="button" class="dropdown-item view-concern" data-id="<?php echo (int)$c['id']; ?>">
+													<i class="isax isax-eye me-2"></i>View &amp; Handle
+												</button>
+											</li>
+										</ul>
+									</div>
 								</td>
 							</tr>
 						<?php endforeach; ?>
-					<?php else: ?>
-						<tr>
-							<td colspan="9" class="text-center text-muted py-4">
-								<i class="isax isax-message-question fs-48 mb-2"></i>
-								<p class="mb-0">No concerns found.</p>
-								<small>Concerns submitted from the frontend will appear here.</small>
-							</td>
-						</tr>
-					<?php endif; ?>
+					<?php else:
+						$this->load->view('vendor/layouts/partials/empty_state', array(
+							'colspan' => 9,
+							'icon' => 'message-question',
+							'message' => 'No concerns found.',
+							'submessage' => 'Concerns submitted from the frontend will appear here.',
+						));
+					endif; ?>
 				</tbody>
 			</table>
 		</div>
+	</div>
 
+	<div class="erp-pager">
+		<div class="erp-pager-meta">
+			<?php
+			if (!empty($concerns) && $total > 0) {
+				$from = (($current_page - 1) * $per_page) + 1;
+				$to = min($current_page * $per_page, $total);
+				echo 'Showing ' . $from . '–' . $to . ' of ' . $total;
+			} else {
+				echo '0 records';
+			}
+			?>
+		</div>
 		<?php if ($total_pages > 1): ?>
-			<nav aria-label="Page navigation" class="mt-4">
-				<ul class="pagination justify-content-center">
+			<nav aria-label="Page navigation">
+				<ul class="pagination mb-0">
 					<?php if ($current_page > 1): ?>
 						<li class="page-item">
-							<a class="page-link" href="<?php echo base_url('concerns?' . http_build_query(array_merge($filters, array('page' => $current_page - 1)))); ?>">
-								<i class="isax isax-arrow-left-2"></i> Previous
-							</a>
+							<a class="page-link" href="<?php echo base_url('concerns?' . http_build_query(array_merge($filters, array('page' => $current_page - 1)))); ?>">&lsaquo;</a>
 						</li>
 					<?php else: ?>
-						<li class="page-item disabled"><span class="page-link"><i class="isax isax-arrow-left-2"></i> Previous</span></li>
+						<li class="page-item disabled"><span class="page-link">&lsaquo;</span></li>
 					<?php endif; ?>
 					<?php for ($i = max(1, $current_page - 2); $i <= min($total_pages, $current_page + 2); $i++): ?>
 						<li class="page-item <?php echo ($i == $current_page) ? 'active' : ''; ?>">
-							<a class="page-link" href="<?php echo base_url('concerns?' . http_build_query(array_merge($filters, array('page' => $i)))); ?>"><?php echo $i; ?></a>
+							<?php if ($i == $current_page): ?>
+								<span class="page-link"><?php echo $i; ?></span>
+							<?php else: ?>
+								<a class="page-link" href="<?php echo base_url('concerns?' . http_build_query(array_merge($filters, array('page' => $i)))); ?>"><?php echo $i; ?></a>
+							<?php endif; ?>
 						</li>
 					<?php endfor; ?>
 					<?php if ($current_page < $total_pages): ?>
 						<li class="page-item">
-							<a class="page-link" href="<?php echo base_url('concerns?' . http_build_query(array_merge($filters, array('page' => $current_page + 1)))); ?>">
-								Next <i class="isax isax-arrow-right-2"></i>
-							</a>
+							<a class="page-link" href="<?php echo base_url('concerns?' . http_build_query(array_merge($filters, array('page' => $current_page + 1)))); ?>">&rsaquo;</a>
 						</li>
 					<?php else: ?>
-						<li class="page-item disabled"><span class="page-link">Next <i class="isax isax-arrow-right-2"></i></span></li>
+						<li class="page-item disabled"><span class="page-link">&rsaquo;</span></li>
 					<?php endif; ?>
 				</ul>
 			</nav>
-			<div class="text-center text-muted small">
-				Showing <?php echo (($current_page - 1) * $per_page) + 1; ?> to <?php echo min($current_page * $per_page, $total); ?> of <?php echo $total; ?> concerns
-			</div>
+		<?php else: ?>
+			<div></div>
 		<?php endif; ?>
 	</div>
 </div>

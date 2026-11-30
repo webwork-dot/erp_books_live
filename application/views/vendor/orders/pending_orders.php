@@ -200,32 +200,29 @@
                            </tr>
                         <?php endforeach; 
                      else:
-                        $colspan = 14;
                         $has_filters = !empty($filter_data['keywords']) || !empty($filter_data['pincode']) || !empty($filter_data['school']) || !empty($filter_data['grade']);
-                     ?>
-                        <tr class="erp-empty-message">
-                           <td colspan="<?php echo $colspan; ?>">
-                              <?php echo $has_filters ? 'No orders found with the current filters. Please try changing your filter criteria.' : 'Data not found'; ?>
-                           </td>
-                        </tr>
-                        <?php for ($erp_empty_i = 1; $erp_empty_i < 8; $erp_empty_i++): ?>
-                           <tr class="erp-empty-placeholder">
-                              <?php for ($erp_empty_c = 0; $erp_empty_c < $colspan; $erp_empty_c++): ?>
-                                 <td>&nbsp;</td>
-                              <?php endfor; ?>
-                           </tr>
-                        <?php endfor; ?>
-                     <?php endif; ?>
+                        $this->load->view('vendor/layouts/partials/empty_state', array(
+                           'colspan' => 14,
+                           'icon' => 'card',
+                           'message' => 'No failed payments found.',
+                           'submessage' => $has_filters ? 'Try changing your filters.' : ''
+                        ));
+                     endif; ?>
                   </tbody>
                </table>
                <div class="clearfix"></div>
             </div>
 
             <div class="clearfix"></div>
-            <div class="col-md-12 col-xs-12">
-               <div class="pagination_item_block">
+            <div class="col-md-12 col-xs-12 px-0">
+               <div class="erp-pager pagination_item_block">
+                  <div class="erp-pager-meta">
+                     <?php echo !empty($total_count) ? ((int)$total_count . ' records') : '0 records'; ?>
+                  </div>
                   <?php if (isset($pagination) && !empty($pagination)): ?>
-                     <?php echo $pagination; ?>
+                     <nav aria-label="Page navigation"><?php echo $pagination; ?></nav>
+                  <?php else: ?>
+                     <div></div>
                   <?php endif; ?>
                </div>
             </div>

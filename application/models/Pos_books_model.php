@@ -549,6 +549,17 @@ class Pos_books_model extends CI_Model
 		if (!$this->db->table_exists('erp_schools')) {
 			return array();
 		}
+		// Only schools that have at least one active bookset (keeps school search useful at POS).
+		if ($this->db->table_exists('erp_booksets')) {
+			return $this->db
+				->select('s.id, s.school_name')
+				->from('erp_schools s')
+				->join('erp_booksets bs', "bs.school_id = s.id AND bs.status = 'active'", 'inner')
+				->group_by('s.id')
+				->order_by('s.school_name', 'ASC')
+				->get()
+				->result_array();
+		}
 		return $this->db
 			->select('id, school_name')
 			->from('erp_schools')
@@ -560,49 +571,39 @@ class Pos_books_model extends CI_Model
 	public function get_boards($school_id = 0)
 	{
 		$school_id = (int)$school_id;
-		if (!$this->db->table_exists('erp_boards')) {
-			// boards may live on booksets only
-			if ($school_id > 0 && $this->db->table_exists('erp_booksets') && $this->db->table_exists('erp_school_boards')) {
-				return $this->db
-					->select('b.id, b.board_name')
-					->from('erp_booksets bs')
-					->join('erp_school_boards b', 'b.id = bs.board_id', 'inner')
-					->where('bs.school_id', $school_id)
-					->where('bs.status', 'active')
-					->group_by('b.id')
-					->order_by('b.board_name', 'ASC')
-					->get()
-					->result_array();
-			}
+		if ($school_id <= 0 || !$this->db->table_exists('erp_booksets')) {
+			return array();
 		}
 
-		// Prefer boards referenced by booksets for the school
-		if ($school_id > 0 && $this->db->table_exists('erp_booksets')) {
-			$has_boards = $this->db->table_exists('erp_boards');
-			$table = $has_boards ? 'erp_boards' : ($this->db->table_exists('erp_school_boards') ? 'erp_school_boards' : '');
-			if ($table !== '') {
-				$name_col = $this->db->field_exists('board_name', $table) ? 'board_name' : 'name';
-				return $this->db
-					->select('b.id, b.' . $name_col . ' AS board_name', FALSE)
-					->from('erp_booksets bs')
-					->join($table . ' b', 'b.id = bs.board_id', 'inner')
-					->where('bs.school_id', $school_id)
-					->where('bs.status', 'active')
-					->group_by('b.id')
-					->order_by('board_name', 'ASC')
-					->get()
-					->result_array();
-			}
+		// Boards that actually have booksets for this school (erp_school_boards in this ERP).
+		$table = '';
+		if ($this->db->table_exists('erp_school_boards')) {
+			$table = 'erp_school_boards';
+		} elseif ($this->db->table_exists('erp_boards')) {
+			$table = 'erp_boards';
+		}
+		if ($table === '') {
+			return array();
 		}
 
-		return array();
+		$name_col = $this->db->field_exists('board_name', $table) ? 'board_name' : 'name';
+		return $this->db
+			->select('b.id, b.' . $name_col . ' AS board_name', FALSE)
+			->from('erp_booksets bs')
+			->join($table . ' b', 'b.id = bs.board_id', 'inner')
+			->where('bs.school_id', $school_id)
+			->where('bs.status', 'active')
+			->group_by('b.id')
+			->order_by('board_name', 'ASC')
+			->get()
+			->result_array();
 	}
 
 	public function get_grades($school_id = 0, $board_id = 0)
 	{
 		$school_id = (int)$school_id;
 		$board_id = (int)$board_id;
-		if (!$this->db->table_exists('erp_booksets')) {
+		if ($school_id <= 0 || !$this->db->table_exists('erp_booksets')) {
 			return array();
 		}
 
@@ -616,9 +617,7 @@ class Pos_books_model extends CI_Model
 		$this->db->from('erp_booksets bs');
 		$this->db->join($grade_table . ' g', 'g.id = bs.grade_id', 'inner');
 		$this->db->where('bs.status', 'active');
-		if ($school_id > 0) {
-			$this->db->where('bs.school_id', $school_id);
-		}
+		$this->db->where('bs.school_id', $school_id);
 		if ($board_id > 0) {
 			$this->db->where('bs.board_id', $board_id);
 		}
@@ -629,33 +628,37 @@ class Pos_books_model extends CI_Model
 
 	private function resolve_grade_table()
 	{
-		if ($this->db->table_exists('classes')) {
-			return 'classes';
+		// Booksets in this ERP store grade_id against erp_textbook_grades.
+		if ($this->db->table_exists('erp_textbook_grades')) {
+			return 'erp_textbook_grades';
+		}
+		if ($this->db->table_exists('erp_grades')) {
+			return 'erp_grades';
 		}
 		if ($this->db->table_exists('erp_classes')) {
 			return 'erp_classes';
 		}
-		if ($this->db->table_exists('erp_grades')) {
-			return 'erp_grades';
+		if ($this->db->table_exists('classes')) {
+			return 'classes';
 		}
 		return '';
 	}
 
 	private function resolve_grade_name_col($grade_table)
 	{
-		if ($this->db->field_exists('class_name', $grade_table)) {
-			return 'class_name';
-		}
 		if ($this->db->field_exists('name', $grade_table)) {
 			return 'name';
 		}
 		if ($this->db->field_exists('grade_name', $grade_table)) {
 			return 'grade_name';
 		}
+		if ($this->db->field_exists('class_name', $grade_table)) {
+			return 'class_name';
+		}
 		return 'id';
 	}
 
-	public function search_booksets($school_id = 0, $board_id = 0, $grade_id = 0, $q = '')
+	public function search_booksets($school_id = 0, $board_id = 0, $grade_id = 0, $q = '', $has_products = null)
 	{
 		if (!$this->db->table_exists('erp_booksets')) {
 			return array();
@@ -664,9 +667,15 @@ class Pos_books_model extends CI_Model
 		$board_id = (int)$board_id;
 		$grade_id = (int)$grade_id;
 		$q = trim((string)$q);
+		// School is required before listing booksets.
+		if ($school_id <= 0) {
+			return array();
+		}
 
 		$grade_table = $this->resolve_grade_table();
-		$board_table = $this->db->table_exists('erp_boards') ? 'erp_boards' : ($this->db->table_exists('erp_school_boards') ? 'erp_school_boards' : '');
+		$board_table = $this->db->table_exists('erp_school_boards')
+			? 'erp_school_boards'
+			: ($this->db->table_exists('erp_boards') ? 'erp_boards' : '');
 
 		$this->db->select('bs.id, bs.bookset_name, bs.school_id, bs.board_id, bs.grade_id, bs.has_products, s.school_name');
 		$this->db->from('erp_booksets bs');
@@ -682,23 +691,22 @@ class Pos_books_model extends CI_Model
 			$this->db->join($grade_table . ' g', 'g.id = bs.grade_id', 'left');
 		}
 		$this->db->where('bs.status', 'active');
-		if ($school_id > 0) {
-			$this->db->where('bs.school_id', $school_id);
-		}
+		$this->db->where('bs.school_id', $school_id);
 		if ($board_id > 0) {
 			$this->db->where('bs.board_id', $board_id);
 		}
 		if ($grade_id > 0) {
 			$this->db->where('bs.grade_id', $grade_id);
 		}
-		if ($q !== '') {
-			$this->db->group_start();
-			$this->db->like('bs.bookset_name', $q);
-			$this->db->or_like('s.school_name', $q);
-			$this->db->group_end();
+		if ($has_products === 0 || $has_products === 1 || $has_products === '0' || $has_products === '1') {
+			$this->db->where('bs.has_products', (int)$has_products);
 		}
-		$this->db->order_by('s.school_name', 'ASC');
-		$this->db->limit(50);
+		if ($q !== '') {
+			$this->db->like('bs.bookset_name', $q);
+		}
+		$this->db->order_by('bs.bookset_name', 'ASC');
+		$this->db->order_by('bs.id', 'ASC');
+		$this->db->limit(200);
 		$rows = $this->db->get()->result_array();
 
 		$out = array();
@@ -807,6 +815,19 @@ class Pos_books_model extends CI_Model
 			$label = $school_name !== '' ? $school_name . ' Bookset' : ('Bookset #' . $bookset_id);
 		}
 
+		$mandatory_packages = isset($bs['mandatory_packages']) ? (int)$bs['mandatory_packages'] : 0;
+		$mo_count = 0;
+		foreach ($packages as $p) {
+			if (isset($p['is_it']) && $p['is_it'] === 'mandatory+optional') {
+				$mo_count++;
+			}
+		}
+		if ($mo_count <= 0) {
+			$mandatory_packages = 0;
+		} elseif ($mandatory_packages > $mo_count) {
+			$mandatory_packages = $mo_count;
+		}
+
 		return array(
 			'id' => $bookset_id,
 			'bookset_name' => $label,
@@ -814,6 +835,7 @@ class Pos_books_model extends CI_Model
 			'school_name' => $school_name,
 			'board_id' => (int)$bs['board_id'],
 			'grade_id' => (int)$bs['grade_id'],
+			'mandatory_packages' => $mandatory_packages,
 			'packages' => $packages
 		);
 	}

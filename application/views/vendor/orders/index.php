@@ -237,29 +237,21 @@
       </div>
    </div>
 
-   <div class="erp-tabs" role="tablist">
-      <a class="erp-tab <?php echo ($order_status == 'all' || $order_status == '') ? 'active' : ''; ?>" href="<?php echo base_url('orders'); ?>">All Orders</a>
-      <a class="erp-tab <?php echo ($order_status == 'pending') ? 'active' : ''; ?>" href="<?php echo base_url('orders/pending'); ?>">
-         New Order <?php if ($kpi_pending > 0): ?><span class="badge"><?php echo $kpi_pending; ?></span><?php endif; ?>
-      </a>
-      <a class="erp-tab <?php echo ($order_status == 'processing') ? 'active' : ''; ?>" href="<?php echo base_url('orders/processing'); ?>">
-         Processing <?php if ($kpi_processing > 0): ?><span class="badge"><?php echo $kpi_processing; ?></span><?php endif; ?>
-      </a>
-      <a class="erp-tab <?php echo ($order_status == 'ready_for_shipment') ? 'active' : ''; ?>" href="<?php echo base_url('orders/ready_for_shipment'); ?>">
-         Ready for Shipment <?php if ($kpi_ready > 0): ?><span class="badge"><?php echo $kpi_ready; ?></span><?php endif; ?>
-      </a>
-      <a class="erp-tab <?php echo ($order_status == 'out_for_delivery') ? 'active' : ''; ?>" href="<?php echo base_url('orders/out_for_delivery'); ?>">
-         Out for Delivery <?php if ($kpi_out > 0): ?><span class="badge"><?php echo $kpi_out; ?></span><?php endif; ?>
-      </a>
-      <a class="erp-tab <?php echo ($order_status == 'delivered') ? 'active' : ''; ?>" href="<?php echo base_url('orders/delivered'); ?>">Delivered</a>
-      <a class="erp-tab <?php echo ($order_status == 'return') ? 'active' : ''; ?>" href="<?php echo base_url('orders/return'); ?>">Return</a>
-      <a class="erp-tab <?php echo ($order_status == 'cancelled') ? 'active' : ''; ?>" href="<?php echo base_url('orders/cancelled-orders'); ?>">
-         Cancelled <?php if ($kpi_cancelled > 0): ?><span class="badge"><?php echo $kpi_cancelled; ?></span><?php endif; ?>
-      </a>
-      <a class="erp-tab <?php echo ($order_status == 'failed_payment') ? 'active' : ''; ?>" href="<?php echo base_url('orders/failed-payment'); ?>">
-         Failed Payment <?php if ($kpi_failed > 0): ?><span class="badge"><?php echo $kpi_failed; ?></span><?php endif; ?>
-      </a>
-   </div>
+   <?php
+   $this->load->view('vendor/orders/_order_tabs', array(
+      'order_status' => isset($order_status) ? $order_status : 'all',
+      'order_counts' => array(
+         'pending' => $kpi_pending,
+         'processing' => $kpi_processing,
+         'ready_for_shipment' => $kpi_ready,
+         'out_for_delivery' => $kpi_out,
+         'cancelled' => $kpi_cancelled,
+         'failed_payment' => $kpi_failed,
+         'delivered' => isset($oc['delivered']) ? (int)$oc['delivered'] : 0,
+         'return' => isset($oc['return']) ? (int)$oc['return'] : 0,
+      )
+   ));
+   ?>
 
    <form method="get" action="<?php echo base_url('orders/' . $order_status); ?>" class="erp-filter-bar <?php echo $filter_extra_active > 0 ? 'is-expanded' : ''; ?>">
       <input type="hidden" name="per_page" value="<?php echo isset($filter_data['per_page']) ? (int)$filter_data['per_page'] : 10; ?>">
@@ -346,15 +338,13 @@
             }
          }
       ?>
-		  <div class="card-body py-2 px-3 pb-0">
-			 <ul class="nav nav-tabs brbm0" id="courierFilterTabs" role="tablist">
-				 <li class="nav-item" role="presentation">
-				   <button class="nav-link tab-navigation active" id="tab-third-party" type="button" role="tab" data-courier-filter="third_party">3rd Party (<span id="count_third_party"><?php echo $count_3rd_party; ?></span>)</button>
-				</li>					 
-				<li class="nav-item" role="presentation">
-				   <button class="nav-link tab-navigation " id="tab-self-delivery" type="button" role="tab" data-courier-filter="manual">Self Delivery (<span id="count_self_delivery"><?php echo $count_self_delivery; ?></span>)</button>
-				</li>                    
-			 </ul>
+		  <div class="erp-tabs erp-tabs-sub" id="courierFilterTabs" role="tablist">
+			 <button type="button" class="erp-tab active" id="tab-third-party" role="tab" data-courier-filter="third_party">
+				3rd Party <span class="badge" id="count_third_party"><?php echo (int)$count_3rd_party; ?></span>
+			 </button>
+			 <button type="button" class="erp-tab" id="tab-self-delivery" role="tab" data-courier-filter="manual">
+				Self Delivery <span class="badge" id="count_self_delivery"><?php echo (int)$count_self_delivery; ?></span>
+			 </button>
 		  </div>
 	   <?php endif; ?>
       <div class="col-12">
@@ -378,11 +368,6 @@
                      <div class="erp-table-card-head">
                         <?php
                         $initial_header_count = ($order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery') ? (isset($count_3rd_party) ? $count_3rd_party : $total_count) : $total_count;
-                        ?>
-                        <h6 class="mb-0"><?php echo htmlspecialchars($orders_page_title); ?></h6>
-                        <div class="erp-table-meta">Orders (<span id="page_total_count"><?= $initial_header_count; ?></span>)</div>
-
-                        <?php
                         $export_params = array_filter(array(
                            'order_status' => $order_status ?: 'all',
                            'keywords' => isset($filter_data['keywords']) ? $filter_data['keywords'] : '',
@@ -395,57 +380,85 @@
                         ));
                         $export_url = base_url('orders/export?' . http_build_query($export_params));
                         ?>
-                        <div class="pull-right d-flex gap-2 flex-wrap align-items-center">
-                           <a href="<?php echo htmlspecialchars($export_url); ?>" class="btn btn-outline-success btn-sm" target="_blank" title="Export current list to Excel">
-                              <i class="fa fa-file-excel-o me-1"></i> Export to Excel
+                        <div class="erp-table-card-title">
+                           <h6 class="mb-0"><?php echo htmlspecialchars($orders_page_title); ?></h6>
+                           <div class="erp-table-meta">Orders (<span id="page_total_count"><?= $initial_header_count; ?></span>)</div>
+                        </div>
+
+                        <div class="erp-table-actions">
+                           <a href="<?php echo htmlspecialchars($export_url); ?>" class="erp-action-btn is-export" target="_blank" title="Export current list to Excel">
+                              <i class="fa fa-file-excel-o"></i>
+                              <span>Export</span>
                            </a>
                         <?php if ($order_status == 'all' || $order_status == ''): ?>
-                        <!-- No other action buttons for "All Orders" view -->
                         <?php elseif ($order_status == 'pending'): ?>
-                           <button type="button" id="btn_bulk_self_delivery" class="btn btn-outline-primary waves-effect waves-light btn-md mb-0" disabled>
-                              <i class="fa fa-truck me-1"></i> Self Delivery (<span class="total_orders">0</span>)
+                           <button type="button" id="btn_bulk_self_delivery" class="erp-action-btn is-self" disabled title="Assign self delivery">
+                              <i class="fa fa-truck"></i>
+                              <span>Self Delivery</span>
+                              <em class="total_orders">0</em>
                            </button>
-                           <button type="button" id="btn_bulk_3rd_party" class="btn btn-outline-info waves-effect waves-light btn-md mb-0" disabled>
-                              <i class="fa fa-shipping-fast me-1"></i> 3rd Party (<span class="total_orders">0</span>)
+                           <button type="button" id="btn_bulk_3rd_party" class="erp-action-btn is-party" disabled title="Assign 3rd party courier">
+                              <i class="fa fa-shipping-fast"></i>
+                              <span>3rd Party</span>
+                              <em class="total_orders">0</em>
                            </button>
-                           <button type="button" id="btn_bulk_cancel" class="btn btn-outline-danger waves-effect waves-light btn-md mb-0" disabled>
-                              <i class="fa fa-times me-1"></i> Cancel Orders (<span class="total_orders">0</span>)
+                           <button type="button" id="btn_bulk_cancel" class="erp-action-btn is-danger" disabled title="Cancel selected orders">
+                              <i class="fa fa-times"></i>
+                              <span>Cancel</span>
+                              <em class="total_orders">0</em>
                            </button>
                         <?php elseif ($order_status == 'processing'): ?>
-                           <button type="button" id="btn_process" class="btn btn-primary waves-effect waves-light btn-md mb-0" disabled>
-                              Move to Ready Shipment (<span class="total_orders">0</span>)
+                           <button type="button" id="btn_process" class="erp-action-btn is-primary" disabled title="Move to ready for shipment">
+                              <i class="fa fa-check"></i>
+                              <span>Ready Shipment</span>
+                              <em class="total_orders">0</em>
                            </button>
-                           <button type="button" id="btn_bulk_print_labels" class="btn btn-outline-primary waves-effect waves-light btn-md mb-0" disabled>
-                              <i class="fa fa-print me-1"></i> Print Shipping Labels (<span class="total_orders">0</span>)
+                           <button type="button" id="btn_bulk_print_labels" class="erp-action-btn is-print" disabled title="Print shipping labels">
+                              <i class="fa fa-print"></i>
+                              <span>Print Labels</span>
+                              <em class="total_orders">0</em>
                            </button>
-                           <button type="button" id="btn_bulk_download_labels" class="btn btn-outline-secondary waves-effect waves-light btn-md mb-0" disabled>
+                           <button type="button" id="btn_bulk_download_labels" class="erp-action-btn is-download" disabled title="Download shipping labels PDF">
                               <span id="bulkLabelsText">
-                                 <i class="fa fa-file-pdf-o me-1"></i> Download Shipping Labels (<span class="total_orders">0</span>)
+                                 <i class="fa fa-file-pdf-o"></i>
+                                 <span>Download Labels</span>
+                                 <em class="total_orders">0</em>
                               </span>
                               <span id="bulkLabelsSpinner" style="display:none;">
-                                 <i class="fa fa-spinner fa-spin me-1"></i> Generating &amp; Downloading...
+                                 <i class="fa fa-spinner fa-spin"></i>
+                                 <span>Generating…</span>
                               </span>
                            </button>
                         <?php elseif ($order_status == 'ready_for_shipment'): ?>
-                           <button type="button" id="btn_bulk_print_labels" class="btn btn-outline-primary waves-effect waves-light btn-md mb-0" disabled>
-                              <i class="fa fa-print me-1"></i> Print Shipping Labels (<span class="total_orders">0</span>)
+                           <button type="button" id="btn_bulk_print_labels" class="erp-action-btn is-print" disabled title="Print shipping labels">
+                              <i class="fa fa-print"></i>
+                              <span>Print Labels</span>
+                              <em class="total_orders">0</em>
                            </button>
-                           <button type="button" id="btn_bulk_download_labels" class="btn btn-outline-secondary waves-effect waves-light btn-md mb-0" disabled>
+                           <button type="button" id="btn_bulk_download_labels" class="erp-action-btn is-download" disabled title="Download shipping labels PDF">
                               <span id="bulkLabelsText">
-                                 <i class="fa fa-file-pdf-o me-1"></i> Download Shipping Labels (<span class="total_orders">0</span>)
+                                 <i class="fa fa-file-pdf-o"></i>
+                                 <span>Download Labels</span>
+                                 <em class="total_orders">0</em>
                               </span>
                               <span id="bulkLabelsSpinner" style="display:none;">
-                                 <i class="fa fa-spinner fa-spin me-1"></i> Generating &amp; Downloading...
+                                 <i class="fa fa-spinner fa-spin"></i>
+                                 <span>Generating…</span>
                               </span>
                            </button>
-                           <button type="button" name="button" id="btn_out_for_delivery" value="update" class="btn btn-primary waves-effect waves-light btn-md mb-0" disabled>
-                              Move to Out for Delivery (<span class="total_orders">0</span>)
+                           <button type="button" name="button" id="btn_out_for_delivery" value="update" class="erp-action-btn is-primary" disabled title="Move to out for delivery">
+                              <i class="fa fa-motorcycle"></i>
+                              <span>Out for Delivery</span>
+                              <em class="total_orders">0</em>
                            </button>
                         <?php elseif ($order_status == 'out_for_delivery'): ?>
-                           <button type="button" name="button" id="btn_delivered" value="update" class="btn btn-primary waves-effect waves-light btn-md mb-0" disabled>
-                              Move to Delivered (<span class="total_orders">0</span>)
+                           <button type="button" name="button" id="btn_delivered" value="update" class="erp-action-btn is-primary" disabled title="Mark as delivered">
+                              <i class="fa fa-check-circle"></i>
+                              <span>Delivered</span>
+                              <em class="total_orders">0</em>
                            </button>
                         <?php endif; ?>
+                        </div>
                      </div>
                   </div>
 
@@ -579,32 +592,36 @@
                                           </div>
                                        </td>
                                     <?php endif; ?>
-                                    <td>
+                                    <td class="text-nowrap">
                                        <a href="<?php echo base_url('orders/view/' . $item['order_unique_id']); ?>" class="text-primary fw-bold" style="text-decoration: underline;"><?php echo $item['order_unique_id']; ?></a>
                                        <?php if ($has_label): ?>
                                        <i class="fa fa-print text-success ms-1" data-toggle="tooltip" title="Label Printed"></i>
                                        <?php endif; ?>
                                     </td>
                                     <?php if ($order_status == 'all' || $order_status == ''): ?>
-                                       <td><span class="label <?php echo $status_class; ?>"><?php echo $status_label; ?></span></td>
+                                       <td class="text-nowrap"><span class="label <?php echo $status_class; ?>"><?php echo $status_label; ?></span></td>
                                     <?php endif; ?>
-                                    <td>
-                                       <div><?php echo $item['user_name']; ?></div>
-                                       <small class="text-muted"><?php echo $item['user_phone']; ?></small>
+                                    <td class="text-nowrap">
+                                       <span class="fw-semibold"><?php echo $item['user_name']; ?></span><?php if (!empty($item['user_phone'])): ?><span class="text-muted"> · <?php echo $item['user_phone']; ?></span><?php endif; ?>
                                     </td>
-                                    <td><?php echo isset($item['product_name']) ? $item['product_name'] : '-'; ?></td>
-                                    <td><?php echo isset($item['address']) ? $item['address'] : '-'; ?></td>
-                                    <td><?php echo isset($item['school_name']) ? $item['school_name'] : '-'; ?></td>
-                                    <td><?php echo isset($item['grade_name']) ? $item['grade_name'] : '-'; ?></td>
-                                    <td><?php 
+                                    <?php
+                                       $product_name = isset($item['product_name']) ? trim(preg_replace('/\s+/', ' ', (string)$item['product_name'])) : '';
+                                       $address_text = isset($item['address']) ? trim(preg_replace('/\s+/', ' ', (string)$item['address'])) : '';
+                                       $school_name = isset($item['school_name']) ? trim(preg_replace('/\s+/', ' ', (string)$item['school_name'])) : '';
+                                    ?>
+                                    <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($product_name !== '' ? $product_name : '-'); ?>"><?php echo $product_name !== '' ? htmlspecialchars($product_name) : '-'; ?></span></td>
+                                    <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($address_text !== '' ? $address_text : '-'); ?>"><?php echo $address_text !== '' ? htmlspecialchars($address_text) : '-'; ?></span></td>
+                                    <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($school_name !== '' ? $school_name : '-'); ?>"><?php echo $school_name !== '' ? htmlspecialchars($school_name) : '-'; ?></span></td>
+                                    <td class="text-nowrap"><?php echo isset($item['grade_name']) ? $item['grade_name'] : '-'; ?></td>
+                                    <td class="text-nowrap"><?php 
                                         if ($is_deliver_at_school) {
                                             echo '<span class="badge badge-pill badge-deliver-school">Deliver at School</span>';
                                         } else {
                                             echo '<span class="badge badge-pill badge-address">Deliver at Address</span>';
                                         }
                                     ?></td>
-                                    <td><?php echo $item['date']; ?></td>
-                                    <td><?php 
+                                    <td class="text-nowrap"><?php echo $item['date']; ?></td>
+                                    <td class="text-nowrap"><?php 
                                         $payment_method_display = $item['payment_method'];
                                         if($payment_method_display == 'payment_at_school' || $payment_method_display == 'payment_at_scho') {
                                             $payment_method_display = 'Payment at School';
@@ -617,7 +634,7 @@
                                             echo '<span class="badge badge-pill badge-payment-other">' . htmlspecialchars($payment_method_display) . '</span>';
                                         }
                                     ?></td>
-                                    <td>
+                                    <td class="text-nowrap">
                                        <?php
                                        $display_courier = '-';
                                        // Prefer explicit 3rd party provider label when available
@@ -631,7 +648,7 @@
                                        echo htmlspecialchars($display_courier);
                                        ?>
                                     </td>
-                                    <td>
+                                    <td class="text-nowrap">
                                         <?php
                                         if (!empty($item['awb_no'])) {
                                            echo '<code>' . htmlspecialchars($item['awb_no']) . '</code>';
@@ -652,9 +669,9 @@
                                            </button>
                                         <?php endif; ?>
                                      </td>
-                                    <td><?php echo $item['invoice_no']; ?></td>
+                                    <td class="text-nowrap"><?php echo $item['invoice_no']; ?></td>
 
-                                    <td nowrap="">
+                                    <td class="text-nowrap">
                                        <a href="<?php echo base_url('orders/view/' . $item['order_unique_id']); ?>" class="btn btn-sm btn-primary btn_edit" data-toggle="tooltip" title="View Details"><i class="fa fa-eye"></i></a>
                                        <button type="button" class="btn btn-outline-primary btn-sm btn-timeline ms-1" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>" data-toggle="tooltip" title="Order Timeline"><i class="fa fa-history"></i></button>
                                        <?php if ($order_status == 'processing'): ?>
@@ -664,7 +681,20 @@
                                        <?php endif; ?>
                                     </td>
                                  </tr>
-                              <?php endforeach; 
+                              <?php endforeach;
+                              // Hidden empty row — shown when courier sub-tab filters all rows out
+                              $courier_empty_colspan = 16;
+                              if ($order_status == 'all' || $order_status == '') {
+                                 $courier_empty_colspan = 17;
+                              }
+                              $this->load->view('vendor/layouts/partials/empty_state', array(
+                                 'colspan' => $courier_empty_colspan,
+                                 'icon' => 'receipt-item',
+                                 'message' => 'No orders found.',
+                                 'submessage' => 'Nothing in this delivery type right now.',
+                                 'row_id' => 'erpCourierEmptyRow',
+                                 'hidden' => true
+                              ));
                            else:
                               $colspan = 15;
                               if ($order_status == 'all' || $order_status == '') {
@@ -674,36 +704,25 @@
                               } else {
                                  $colspan = 14;
                               }
-                           ?>
-                              <tr class="erp-empty-message">
-                                 <td colspan="<?php echo (int)$colspan; ?>">
-                                    <?php
-                                    $has_filters = !empty($filter_data['keywords']) || !empty($filter_data['pincode']) || !empty($filter_data['school']) || !empty($filter_data['grade']) || !empty($filter_data['payment_method']) || !empty($filter_data['delivery_type']);
-                                    echo $has_filters
-                                       ? 'No orders found with the current filters. Please try changing your filter criteria.'
-                                       : 'Data not found';
-                                    ?>
-                                 </td>
-                              </tr>
-                              <?php for ($erp_empty_i = 1; $erp_empty_i < 8; $erp_empty_i++): ?>
-                                 <tr class="erp-empty-placeholder">
-                                    <?php for ($erp_empty_c = 0; $erp_empty_c < (int)$colspan; $erp_empty_c++): ?>
-                                       <td>&nbsp;</td>
-                                    <?php endfor; ?>
-                                 </tr>
-                              <?php endfor; ?>
-                           <?php endif; ?>
+                              $has_filters = !empty($filter_data['keywords']) || !empty($filter_data['pincode']) || !empty($filter_data['school']) || !empty($filter_data['grade']) || !empty($filter_data['payment_method']) || !empty($filter_data['delivery_type']);
+                              $this->load->view('vendor/layouts/partials/empty_state', array(
+                                 'colspan' => $colspan,
+                                 'icon' => 'receipt-item',
+                                 'message' => 'No orders found.',
+                                 'submessage' => $has_filters ? 'Try changing your filters.' : ''
+                              ));
+                           endif; ?>
                         </tbody>
                      </table>
                      <div class="clearfix"></div>
                   </div>
 
                   <div class="clearfix"></div>
-                  <div class="col-md-12 col-xs-12">
-                     <div class="pagination_item_block d-flex flex-wrap align-items-center justify-content-between gap-3">
+                  <div class="col-md-12 col-xs-12 px-0">
+                     <div class="erp-pager pagination_item_block">
                         <?php
                         $total_pages = isset($total_pages) ? (int)$total_pages : 0;
-                        $current_page = isset($current_page) ? (int)$current_page : 1;
+                        $current_page = isset($current_page) ? max(1, (int)$current_page) : 1;
                         $pagination_base = isset($pagination_base) ? $pagination_base : 'orders';
                         $pg_filters = isset($filter_data) ? array_filter((array)$filter_data) : array();
                         unset($pg_filters['order_status']); // Remove order_status since it's already in the URL path
@@ -712,21 +731,31 @@
                         unset($pg_link_filters['page']);
                         unset($pg_filters['page']); // Remove page so it doesn't override our pagination links
                         $per_page_val = isset($filter_data['per_page']) ? (int)$filter_data['per_page'] : 10;
+                        if ($per_page_val < 1) { $per_page_val = 10; }
                         $allowed_per_page = array(10, 25, 50, 100);
+                        $total_count_val = isset($total_count) ? (int)$total_count : 0;
+                        $list_count = !empty($order_list) ? count($order_list) : 0;
+                        $showing_from = $list_count > 0 ? (($current_page - 1) * $per_page_val) + 1 : 0;
+                        $showing_to = $list_count > 0 ? min($total_count_val, $showing_from + $list_count - 1) : 0;
+                        if ($showing_from < 0) { $showing_from = 0; }
                         ?>
                         <?php
                         $pg_params_for_perpage = $pg_filters;
                         unset($pg_params_for_perpage['per_page'], $pg_params_for_perpage['page'], $pg_params_for_perpage['order_status']);
                         $pg_params_str = http_build_query(array_filter($pg_params_for_perpage));
                         ?>
-                        <div class="d-flex align-items-center gap-2">
-                           <label class="mb-0 text-muted small">Show</label>
-                           <select class="form-select form-select-sm" id="perPageSelect" style="width: auto; min-width: 70px;" data-base="<?php echo htmlspecialchars(base_url($pagination_base), ENT_QUOTES); ?>" data-params="<?php echo htmlspecialchars($pg_params_str, ENT_QUOTES); ?>">
-                              <?php foreach ($allowed_per_page as $opt): ?>
-                                 <option value="<?php echo $opt; ?>" <?php echo ($per_page_val == $opt) ? 'selected' : ''; ?>><?php echo $opt; ?></option>
-                              <?php endforeach; ?>
-                           </select>
-                           <span class="text-muted small">per page</span>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                           <span class="erp-pager-meta mb-0" id="erpPagerMeta">
+                              <?php echo $list_count > 0 ? ('Showing ' . $showing_from . '–' . $showing_to . ' of ' . $total_count_val) : '0 records'; ?>
+                           </span>
+                           <span class="erp-pager-rows">
+                              <span>Rows</span>
+                              <select class="form-select form-select-sm no-select2" id="perPageSelect" style="width:auto;min-width:72px;" data-base="<?php echo htmlspecialchars(base_url($pagination_base), ENT_QUOTES); ?>" data-params="<?php echo htmlspecialchars($pg_params_str, ENT_QUOTES); ?>">
+                                 <?php foreach ($allowed_per_page as $opt): ?>
+                                    <option value="<?php echo $opt; ?>" <?php echo ($per_page_val == $opt) ? 'selected' : ''; ?>><?php echo $opt; ?></option>
+                                 <?php endforeach; ?>
+                              </select>
+                           </span>
                         </div>
                         <?php if (!empty($order_list) && $total_pages > 1): 
                            // Calculate sliding window for pagination (show ~10 pages at a time)
@@ -807,7 +836,9 @@
                               </ul>
                            </nav>
                         <?php elseif (isset($pagination) && !empty($pagination)): ?>
-                           <?php echo $pagination; ?>
+                           <nav aria-label="Page navigation"><?php echo $pagination; ?></nav>
+                        <?php else: ?>
+                           <div></div>
                         <?php endif; ?>
                      </div>
                   </div>
@@ -1809,6 +1840,19 @@ function applyCourierFilter(courierFilter) {
         $('#page_total_count').text(visibleCount);
     }
 
+    // Show empty state when this courier tab has no visible rows
+    var $emptyRow = $('#erpCourierEmptyRow');
+    if ($emptyRow.length) {
+        if (visibleCount === 0) {
+            $emptyRow.show();
+        } else {
+            $emptyRow.hide();
+        }
+    }
+    if ($('#erpPagerMeta').length) {
+        $('#erpPagerMeta').text(visibleCount > 0 ? (visibleCount + ' visible') : '0 records');
+    }
+
     // Handle divider rows (Awaiting Label)
     $('tr.table-light').each(function(){
         var hasVisibleAfter = $(this).nextAll('tr.item_holder:visible').length > 0;
@@ -1836,7 +1880,7 @@ function applyCourierFilter(courierFilter) {
 $(document).ready(function(){
     if (!$('#courierFilterTabs').length) return;
 
-    var $activeTab = $('#courierFilterTabs button[data-courier-filter].active').first();
+    var $activeTab = $('#courierFilterTabs [data-courier-filter].active').first();
     var courierFilter = $activeTab.length ? $activeTab.data('courier-filter') : 'third_party';
 
     if (courierFilter) {
@@ -1845,10 +1889,10 @@ $(document).ready(function(){
 });
 
 // Courier filter tabs (Self Delivery vs 3rd Party)
-$(document).on('click', '#courierFilterTabs button[data-courier-filter]', function(){
+$(document).on('click', '#courierFilterTabs [data-courier-filter]', function(){
     var courierFilter = $(this).data('courier-filter');
 
-    $('#courierFilterTabs button').removeClass('active');
+    $('#courierFilterTabs [data-courier-filter]').removeClass('active');
     $(this).addClass('active');
 
     applyCourierFilter(courierFilter);

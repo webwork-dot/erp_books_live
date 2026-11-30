@@ -73,9 +73,19 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 								</td>
 							</tr>
 						<?php endforeach; ?>
-					<?php else: ?>
-						<tr><td colspan="9" class="text-center text-muted py-4">No purchase orders yet. <a href="<?php echo base_url('purchase-in/orders/add'); ?>">Create your first PO</a></td></tr>
-					<?php endif; ?>
+					<?php else:
+						ob_start();
+						?>
+						<a href="<?php echo base_url('purchase-in/orders/add'); ?>">Create your first PO</a>
+						<?php
+						$empty_action = ob_get_clean();
+						$this->load->view('vendor/layouts/partials/empty_state', array(
+							'colspan' => 9,
+							'icon' => 'receipt-item',
+							'message' => 'No purchase orders yet.',
+							'action_html' => $empty_action,
+						));
+					endif; ?>
 				</tbody>
 			</table>
 		</div>

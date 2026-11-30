@@ -183,28 +183,64 @@
 			</div>
 
 			<div id="posTabBooksets" class="posb-pane d-none">
-				<div class="posb-bs-filters">
-					<select id="posSchool" class="form-select form-select-sm posb-select2">
-						<option value="">All schools</option>
-						<?php foreach ($schools as $s): ?>
-							<option value="<?php echo (int)$s['id']; ?>"><?php echo htmlspecialchars((string)$s['school_name']); ?></option>
-						<?php endforeach; ?>
-					</select>
-					<select id="posBoard" class="form-select form-select-sm posb-select2"><option value="">Board</option></select>
-					<select id="posGrade" class="form-select form-select-sm posb-select2"><option value="">Class</option></select>
-					<button type="button" class="btn btn-sm btn-primary" id="posBooksetSearchBtn">
-						<i class="isax isax-search-normal-1 me-1"></i>Find
-					</button>
+				<div class="posb-search">
+					<div class="posb-search-bar">
+						<div class="posb-search-field">
+							<i class="isax isax-search-normal-1"></i>
+							<input type="text" id="posBooksetSearch" placeholder="Search bookset name" autocomplete="off">
+						</div>
+						<button type="button" class="posb-stock-chip" id="posBooksetSearchBtn" title="Search booksets">
+							<i class="isax isax-search-normal-1"></i>
+							<span>Search</span>
+						</button>
+					</div>
+					<div class="posb-toolbar">
+						<div class="posb-type-chips" id="posBooksetProductChips" role="tablist" aria-label="Bookset product type">
+							<button type="button" class="posb-chip active" data-has-products="" role="tab" aria-selected="true">All</button>
+							<button type="button" class="posb-chip" data-has-products="1" role="tab" aria-selected="false">With products</button>
+							<button type="button" class="posb-chip" data-has-products="0" role="tab" aria-selected="false">Without products</button>
+						</div>
+						<button type="button" class="posb-clear-filters d-none" id="posClearBooksetFilters" title="Clear filters">Clear</button>
+					</div>
+					<input type="hidden" id="posBooksetHasProducts" value="">
+					<div class="posb-filter-panel posb-bs-filter-panel" id="posBooksetFilters">
+						<label class="posb-flt">
+							<span>School <em>*</em></span>
+							<select id="posSchool" class="posb-select2">
+								<option value="">Select school</option>
+								<?php foreach ($schools as $s): ?>
+									<option value="<?php echo (int)$s['id']; ?>"><?php echo htmlspecialchars((string)$s['school_name']); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</label>
+						<label class="posb-flt">
+							<span>Board</span>
+							<select id="posBoard" class="posb-select2"><option value="">All boards</option></select>
+						</label>
+						<label class="posb-flt">
+							<span>Class</span>
+							<select id="posGrade" class="posb-select2"><option value="">All classes</option></select>
+						</label>
+					</div>
 				</div>
 				<div class="posb-bs-split">
-					<div id="posBooksetList" class="posb-bs-list">
-						<div class="posb-empty compact">
-							<small class="text-muted">Choose filters and click Find</small>
+					<div class="posb-bs-col">
+						<div class="posb-results-meta"><span id="posBooksetCount">Booksets</span><span>Select one</span></div>
+						<div id="posBooksetList" class="posb-bs-list">
+							<div class="posb-empty">
+								<div class="posb-empty-icon"><i class="isax isax-teacher"></i></div>
+								<div class="fw-semibold">Select a school</div>
+								<small class="text-muted">Choose a school to load booksets</small>
+							</div>
 						</div>
 					</div>
-					<div id="posBooksetDetail" class="posb-bs-detail">
-						<div class="posb-empty compact">
-							<small class="text-muted">Select a bookset to view packages</small>
+					<div class="posb-bs-col">
+						<div class="posb-results-meta"><span id="posBooksetDetailTitle">Packages</span><span>Mandatory · Optional</span></div>
+						<div id="posBooksetDetail" class="posb-bs-detail">
+							<div class="posb-empty compact">
+								<div class="posb-empty-icon sm"><i class="isax isax-box"></i></div>
+								<small class="text-muted">Select a bookset to view packages</small>
+							</div>
 						</div>
 					</div>
 				</div>
@@ -275,7 +311,17 @@
 	--posb-soft: #f8fafc;
 	--posb-text: #0f172a;
 	--posb-muted: #64748b;
+	--posb-shell-offset: 132px;
 	margin: -0.25rem 0 0;
+	display: flex;
+	flex-direction: column;
+	height: calc(100dvh - var(--posb-shell-offset));
+	max-height: calc(100dvh - var(--posb-shell-offset));
+	overflow: hidden;
+}
+.page-wrapper .content:has(> .posb) {
+	overflow: hidden;
+	padding-bottom: 0.5rem;
 }
 .posb-topbar {
 	display: flex;
@@ -283,7 +329,8 @@
 	justify-content: space-between;
 	gap: 0.75rem;
 	flex-wrap: wrap;
-	margin-bottom: 0.85rem;
+	margin-bottom: 0.65rem;
+	flex: 0 0 auto;
 }
 .posb-topbar-left, .posb-topbar-right {
 	display: flex;
@@ -392,10 +439,22 @@
 	grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.9fr);
 	gap: 0.85rem;
 	align-items: stretch;
-	min-height: calc(100vh - 180px);
+	flex: 1 1 auto;
+	min-height: 0;
+	height: 100%;
+	overflow: hidden;
 }
 @media (max-width: 991.98px) {
-	.posb-grid { grid-template-columns: 1fr; min-height: auto; }
+	.posb {
+		height: auto;
+		max-height: none;
+		overflow: visible;
+	}
+	.posb-grid {
+		grid-template-columns: 1fr;
+		height: auto;
+		overflow: visible;
+	}
 }
 
 .posb .card {
@@ -408,13 +467,17 @@
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
+	height: 100%;
+	max-height: 100%;
+	overflow: hidden;
 }
 .posb-tabs {
 	display: flex;
 	gap: 0.35rem;
-	padding: 0.65rem 0.75rem 0;
+	padding: 0.55rem 0.75rem 0;
 	background: var(--posb-soft);
 	border-bottom: 1px solid var(--posb-border);
+	flex: 0 0 auto;
 }
 .posb-tab {
 	border: 0;
@@ -444,12 +507,14 @@
 	min-height: 0;
 	padding: 0.75rem;
 	background: #fff;
+	overflow: hidden;
 }
 .posb-search {
 	margin-bottom: 0.55rem;
 	display: flex;
 	flex-direction: column;
 	gap: 0.45rem;
+	flex: 0 0 auto;
 }
 .posb-search-bar {
 	display: flex;
@@ -608,36 +673,69 @@
 .posb-flt select.posb-select2 {
 	width: 100%;
 }
+/* Keep the native <select> invisible once Select2 owns it (prevents the “2 dropdowns” look). */
+.posb-flt select.posb-select2.select2-hidden-accessible {
+	border: 0 !important;
+	clip: rect(0 0 0 0) !important;
+	height: 1px !important;
+	width: 1px !important;
+	margin: -1px !important;
+	overflow: hidden !important;
+	padding: 0 !important;
+	position: absolute !important;
+	white-space: nowrap !important;
+	opacity: 0 !important;
+	pointer-events: none !important;
+}
+.posb-flt > .select2-container ~ .select2-container {
+	display: none !important; /* orphaned duplicate containers */
+}
 .posb-flt-sm { max-width: none; }
 .posb-flt[hidden] { display: none !important; }
 .posb .select2-container { width: 100% !important; }
-.posb .select2-container--default .select2-selection--single {
+.posb .select2-container .select2-selection--single {
 	min-height: 32px;
 	height: 32px;
 	border: 1px solid #e2e8f0;
 	border-radius: 7px;
-	background: #fff;
+	background-color: #fff;
+	background-image: none !important; /* prevent Bootstrap form-select chevron doubling Select2 arrow */
+	padding: 0;
 }
-.posb .select2-container--default .select2-selection--single .select2-selection__rendered {
+.posb .select2-container .select2-selection--single .select2-selection__rendered {
 	line-height: 30px;
 	padding-left: 0.5rem;
-	padding-right: 1.6rem;
+	padding-right: 2.1rem;
 	font-size: 0.74rem;
 	font-weight: 550;
 	color: var(--posb-text);
 }
-.posb .select2-container--default .select2-selection--single .select2-selection__arrow {
+.posb .select2-container .select2-selection--single .select2-selection__arrow {
 	height: 30px;
+	width: 22px;
 	right: 2px;
+	top: 1px;
+	background: none !important;
 }
-.posb .select2-container--default .select2-selection--single .select2-selection__clear {
+.posb .select2-container .select2-selection--single .select2-selection__arrow b {
+	border-color: #94a3b8 transparent transparent transparent;
+	margin-top: -2px;
+	margin-left: -5px;
+}
+.posb .select2-container .select2-selection--single .select2-selection__clear {
+	position: absolute;
+	right: 22px;
+	top: 0;
 	height: 30px;
-	margin-right: 1rem;
+	line-height: 30px;
+	margin: 0;
+	padding: 0 2px;
 	font-size: 0.95rem;
 	color: #94a3b8;
+	float: none !important;
 }
-.posb .select2-container--default.select2-container--focus .select2-selection--single,
-.posb .select2-container--default.select2-container--open .select2-selection--single {
+.posb .select2-container.select2-container--focus .select2-selection--single,
+.posb .select2-container.select2-container--open .select2-selection--single {
 	border-color: var(--posb-accent);
 	box-shadow: 0 0 0 2px color-mix(in srgb, var(--posb-accent) 18%, transparent);
 }
@@ -645,7 +743,10 @@
 	border-color: #e2e8f0;
 	border-radius: 8px;
 	font-size: 0.78rem;
-	z-index: 1060;
+	z-index: 2000 !important;
+}
+.select2-container--open {
+	z-index: 2000 !important;
 }
 .posb-select2-dropdown .select2-search--dropdown { padding: 0.4rem; }
 .posb-select2-dropdown .select2-search--dropdown .select2-search__field {
@@ -670,15 +771,17 @@
 .posb-bs-list,
 .posb-bs-detail,
 .posb-cart-body {
-	overflow: auto;
+	overflow-x: hidden;
+	overflow-y: auto;
 	min-height: 0;
+	-webkit-overflow-scrolling: touch;
 }
 .posb-results {
-	flex: 1;
+	flex: 1 1 auto;
 	border: 1px solid var(--posb-border);
 	border-radius: 10px;
 	background: var(--posb-soft);
-	max-height: calc(100vh - 280px);
+	max-height: none;
 }
 .posb-empty {
 	display: flex;
@@ -810,62 +913,210 @@
 	flex: 0 0 auto;
 }
 
-.posb-bs-filters {
-	display: grid;
-	grid-template-columns: 1.4fr 1fr 1fr auto;
-	gap: 0.45rem;
-	margin-bottom: 0.65rem;
+.posb-bs-filter-panel {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-@media (max-width: 767.98px) {
-	.posb-bs-filters { grid-template-columns: 1fr 1fr; }
+.posb-flt > span em {
+	color: #dc2626;
+	font-style: normal;
+	font-weight: 800;
 }
 .posb-bs-split {
 	display: grid;
 	grid-template-columns: 1fr 1.15fr;
 	gap: 0.65rem;
-	flex: 1;
-	min-height: 280px;
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: hidden;
 }
 @media (max-width: 767.98px) {
 	.posb-bs-split { grid-template-columns: 1fr; }
+	.posb-bs-filter-panel { grid-template-columns: 1fr; }
 }
-.posb-bs-list, .posb-bs-detail {
+.posb-bs-col {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	height: 100%;
 	border: 1px solid var(--posb-border);
 	border-radius: 10px;
 	background: var(--posb-soft);
-	max-height: calc(100vh - 340px);
+	overflow: hidden;
+	max-height: none;
 }
-.posb-bs-detail { background: #fff; padding: 0.65rem; }
+.posb-bs-col .posb-results-meta {
+	border-radius: 0;
+	border-bottom: 1px solid #e8eef5;
+	flex: 0 0 auto;
+}
+.posb-bs-list, .posb-bs-detail {
+	flex: 1 1 auto;
+	overflow-x: hidden;
+	overflow-y: auto;
+	min-height: 0;
+	background: transparent;
+	border: 0;
+	border-radius: 0;
+	max-height: none;
+}
+.posb-bs-detail { background: #fff; padding: 0.35rem; }
+.posb-bs-list .posb-item.is-active {
+	background: #eef2ff;
+	box-shadow: inset 3px 0 0 var(--posb-accent);
+}
 .posb-pkg {
 	border: 1px solid var(--posb-border);
 	border-radius: 10px;
-	padding: 0.65rem 0.75rem;
-	margin-bottom: 0.5rem;
+	padding: 0.55rem 0.65rem;
+	margin: 0.3rem;
 	display: flex;
 	justify-content: space-between;
-	gap: 0.75rem;
+	gap: 0.65rem;
 	align-items: center;
 	background: var(--posb-soft);
+	transition: border-color .12s, background .12s;
 }
-.posb-pkg:last-child { margin-bottom: 0; }
+.posb-pkg.is-checked {
+	background: #f5f8ff;
+	border-color: color-mix(in srgb, var(--posb-accent) 40%, var(--posb-border));
+}
+.posb-pkg.is-locked {
+	background: #ecfdf5;
+	border-color: #a7f3d0;
+}
+.posb-pkg-main {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.45rem;
+	min-width: 0;
+	flex: 1;
+}
+.posb-pkg-check {
+	margin-top: 0.15rem;
+	width: 0.95rem;
+	height: 0.95rem;
+	accent-color: var(--posb-accent);
+	flex: 0 0 auto;
+	cursor: pointer;
+}
+.posb-pkg-check:disabled {
+	cursor: not-allowed;
+	accent-color: #10b981;
+}
+.posb-pkg-name {
+	font-weight: 700;
+	font-size: 0.82rem;
+	color: var(--posb-text);
+	line-height: 1.25;
+}
+.posb-pkg-meta {
+	font-size: 0.68rem;
+	color: var(--posb-muted);
+	margin-top: 0.15rem;
+}
+.posb-pkg-price {
+	font-weight: 800;
+	font-size: 0.9rem;
+	color: var(--posb-text);
+	letter-spacing: -0.01em;
+	white-space: nowrap;
+}
+.posb-pkg-type {
+	display: inline-block;
+	font-size: 0.58rem;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: .03em;
+	padding: 0.08rem 0.35rem;
+	border-radius: 4px;
+	margin-right: 0.25rem;
+}
+.posb-pkg-type.is-mandatory { background: #dcfce7; color: #15803d; }
+.posb-pkg-type.is-optional { background: #e0e7ff; color: #4338ca; }
+.posb-pkg-type.is-mo { background: #ffedd5; color: #c2410c; }
+.posb-bs-detail-head {
+	padding: 0.45rem 0.55rem 0.15rem;
+	font-weight: 700;
+	font-size: 0.84rem;
+	color: var(--posb-text);
+}
+.posb-bs-rule {
+	margin: 0 0.35rem 0.35rem;
+	padding: 0.4rem 0.55rem;
+	border-radius: 8px;
+	background: #fff7ed;
+	border: 1px solid #fed7aa;
+	color: #9a3412;
+	font-size: 0.72rem;
+	font-weight: 650;
+	line-height: 1.35;
+}
+.posb-bs-rule.ok {
+	background: #ecfdf5;
+	border-color: #a7f3d0;
+	color: #047857;
+}
+.posb-bs-rule.err {
+	background: #fef2f2;
+	border-color: #fecaca;
+	color: #b91c1c;
+}
+.posb-bs-section {
+	margin: 0.35rem 0.35rem 0.15rem;
+	font-size: 0.68rem;
+	font-weight: 750;
+	text-transform: uppercase;
+	letter-spacing: .04em;
+	color: var(--posb-muted);
+}
+.posb-bs-add-wrap {
+	position: sticky;
+	bottom: 0;
+	padding: 0.45rem;
+	background: linear-gradient(to top, #fff 70%, rgba(255,255,255,0));
+}
+.posb-bs-add-selected {
+	width: 100%;
+	border: 0;
+	border-radius: 9px;
+	background: var(--posb-accent);
+	color: #fff;
+	font-size: 0.78rem;
+	font-weight: 700;
+	padding: 0.55rem 0.75rem;
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+.posb-bs-add-selected:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
 
 .posb-cart {
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
+	height: 100%;
+	max-height: 100%;
+	overflow: hidden;
 }
 .posb-cart-head {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: 0.85rem 1rem 0.65rem;
+	padding: 0.7rem 0.9rem 0.55rem;
 	border-bottom: 1px solid var(--posb-border);
 	background: var(--posb-soft);
+	flex: 0 0 auto;
 }
 .posb-cart-body {
-	flex: 1;
+	flex: 1 1 auto;
 	max-height: none;
-	min-height: 180px;
+	min-height: 0;
+	overflow-x: hidden;
+	overflow-y: auto;
 	background: #fff;
 }
 .posb-cart-line {
@@ -934,8 +1185,9 @@
 
 .posb-cart-foot {
 	border-top: 1px solid var(--posb-border);
-	padding: 0.75rem 0.9rem 0.9rem;
+	padding: 0.65rem 0.85rem 0.8rem;
 	background: #fff;
+	flex: 0 0 auto;
 }
 .posb-customer {
 	display: grid;
@@ -1076,28 +1328,41 @@
 
 	var cart = [];
 	var searchTimer = null;
+	var booksetTimer = null;
 	var saleRef = 'POSB' + Date.now() + Math.floor(Math.random() * 900 + 100);
 	var suppressFilterSearch = false;
+	var booksetsLoadedOnce = false;
 
 	function select2Ready() {
 		return (typeof window.jQuery !== 'undefined' && window.jQuery.fn && window.jQuery.fn.select2);
+	}
+
+	function destroySelect2(el) {
+		if (!el || !select2Ready()) return;
+		var $ = window.jQuery;
+		var $el = $(el);
+		if ($el.data('select2') || $el.hasClass('select2-hidden-accessible')) {
+			try { $el.select2('destroy'); } catch (e) {}
+		}
+		// Remove only this select's leftover container (not every container in the label).
+		$el.nextAll('.select2-container').remove();
+		$el.removeClass('select2-hidden-accessible')
+			.removeAttr('data-select2-id tabindex aria-hidden aria-labelledby aria-controls');
 	}
 
 	function initOneSelect2(el) {
 		if (!select2Ready() || !el) return;
 		var $ = window.jQuery;
 		var $el = $(el);
-		if ($el.hasClass('select2-hidden-accessible')) {
-			$el.select2('destroy');
-		}
+		destroySelect2(el);
 		var optCount = $el.find('option').length;
+		// Must attach dropdown to body — .posb .card has overflow:hidden and clips the menu.
 		$el.select2({
-			theme: 'bootstrap-5',
 			width: '100%',
-			dropdownParent: $el.closest('.posb-flt, .posb-bs-filters, .posb').first(),
+			dropdownParent: $(document.body),
 			placeholder: ($el.find('option[value=""]').first().text() || 'Select'),
 			allowClear: !!$el.find('option[value=""]').length,
-			minimumResultsForSearch: optCount > 8 ? 0 : Infinity,
+			minimumResultsForSearch: 0,
 			dropdownCssClass: 'posb-select2-dropdown'
 		});
 	}
@@ -1105,7 +1370,7 @@
 	function initPosSelect2(selector) {
 		if (!select2Ready()) return;
 		var $ = window.jQuery;
-		$(selector || '.posb-select2').each(function () {
+		$(selector || '.posb .posb-select2').each(function () {
 			initOneSelect2(this);
 		});
 	}
@@ -1424,21 +1689,77 @@
 		});
 	}
 
+	function syncBooksetClearBtn() {
+		var btn = document.getElementById('posClearBooksetFilters');
+		if (!btn) return;
+		var q = (document.getElementById('posBooksetSearch') || {}).value || '';
+		var active = !!(q.trim()
+			|| val('posSchool')
+			|| val('posBoard')
+			|| val('posGrade')
+			|| val('posBooksetHasProducts') !== '');
+		btn.classList.toggle('d-none', !active);
+	}
+
+	function schoolRequiredHtml() {
+		return '<div class="posb-empty"><div class="posb-empty-icon"><i class="isax isax-teacher"></i></div>' +
+			'<div class="fw-semibold">Select a school</div>' +
+			'<small class="text-muted">Choose a school to load booksets</small></div>';
+	}
+
+	function resetBooksetDetail() {
+		var box = document.getElementById('posBooksetDetail');
+		var title = document.getElementById('posBooksetDetailTitle');
+		if (title) title.textContent = 'Packages';
+		if (!box) return;
+		box._detail = null;
+		box.innerHTML = '<div class="posb-empty compact"><div class="posb-empty-icon sm"><i class="isax isax-box"></i></div><small class="text-muted">Select a bookset to view packages</small></div>';
+	}
+
+	function fillSelectOptions(el, placeholder, rows, idKey, nameKey) {
+		if (!el) return;
+		destroySelect2(el);
+		var html = '<option value="">' + escapeHtml(placeholder) + '</option>';
+		(rows || []).forEach(function (row) {
+			html += '<option value="' + escapeHtml(row[idKey]) + '">' + escapeHtml(row[nameKey]) + '</option>';
+		});
+		el.innerHTML = html;
+		initOneSelect2(el);
+	}
+
+	function setBooksetFilterEnabled(enabled) {
+		var board = document.getElementById('posBoard');
+		var grade = document.getElementById('posGrade');
+		if (board) board.disabled = !enabled;
+		if (grade) grade.disabled = !enabled;
+		if (select2Ready()) {
+			if (board) window.jQuery(board).prop('disabled', !enabled);
+			if (grade) window.jQuery(grade).prop('disabled', !enabled);
+		}
+	}
+
 	function loadBoards() {
 		var sid = document.getElementById('posSchool').value;
 		var board = document.getElementById('posBoard');
-		board.innerHTML = '<option value="">Board</option>';
-		document.getElementById('posGrade').innerHTML = '<option value="">Class</option>';
-		initOneSelect2(board);
-		initOneSelect2(document.getElementById('posGrade'));
-		if (!sid) return;
+		var grade = document.getElementById('posGrade');
+		fillSelectOptions(board, 'All boards', [], 'id', 'board_name');
+		fillSelectOptions(grade, 'All classes', [], 'id', 'grade_name');
+		syncBooksetClearBtn();
+		if (!sid) {
+			setBooksetFilterEnabled(false);
+			loadBooksets();
+			return;
+		}
+		setBooksetFilterEnabled(true);
 		fetch(urls.boards + '?school_id=' + encodeURIComponent(sid))
 			.then(function (r) { return r.json(); })
 			.then(function (res) {
-				(res.boards || []).forEach(function (b) {
-					board.innerHTML += '<option value="' + b.id + '">' + escapeHtml(b.board_name) + '</option>';
-				});
-				initOneSelect2(board);
+				fillSelectOptions(board, 'All boards', res.boards || [], 'id', 'board_name');
+				loadGrades();
+			})
+			.catch(function () {
+				fillSelectOptions(board, 'All boards', [], 'id', 'board_name');
+				loadBooksets();
 			});
 	}
 
@@ -1446,47 +1767,248 @@
 		var sid = document.getElementById('posSchool').value;
 		var bid = document.getElementById('posBoard').value;
 		var grade = document.getElementById('posGrade');
-		grade.innerHTML = '<option value="">Class</option>';
-		initOneSelect2(grade);
+		syncBooksetClearBtn();
+		if (!sid) {
+			fillSelectOptions(grade, 'All classes', [], 'id', 'grade_name');
+			loadBooksets();
+			return;
+		}
 		fetch(urls.grades + '?school_id=' + encodeURIComponent(sid) + '&board_id=' + encodeURIComponent(bid))
 			.then(function (r) { return r.json(); })
 			.then(function (res) {
-				(res.grades || []).forEach(function (g) {
-					grade.innerHTML += '<option value="' + g.id + '">' + escapeHtml(g.grade_name) + '</option>';
-				});
-				initOneSelect2(grade);
+				fillSelectOptions(grade, 'All classes', res.grades || [], 'id', 'grade_name');
+				loadBooksets();
+			})
+			.catch(function () {
+				fillSelectOptions(grade, 'All classes', [], 'id', 'grade_name');
+				loadBooksets();
 			});
+	}
+
+	function focusSelect2SearchField() {
+		var field = document.querySelector('.select2-container--open .select2-search__field');
+		if (!field) return false;
+		field.focus();
+		try { field.select(); } catch (e) {}
+		return document.activeElement === field;
+	}
+
+	function focusSchoolSearch() {
+		if (!select2Ready()) return;
+		var $ = window.jQuery;
+		var schoolEl = document.getElementById('posSchool');
+		if (!schoolEl) return;
+		var $school = $(schoolEl);
+		if (!$school.data('select2')) {
+			initOneSelect2(schoolEl);
+			$school = $(schoolEl);
+		}
+
+		$school.off('select2:open.posbFocus').on('select2:open.posbFocus', function () {
+			window.setTimeout(function () {
+				if (!focusSelect2SearchField()) {
+					window.setTimeout(focusSelect2SearchField, 40);
+				}
+			}, 0);
+		});
+
+		// Tab button still holds focus briefly — open after the click finishes.
+		window.setTimeout(function () {
+			try { $school.select2('open'); } catch (e) {}
+			window.setTimeout(function () {
+				focusSelect2SearchField();
+			}, 30);
+		}, 80);
 	}
 
 	function loadBooksets() {
 		var box = document.getElementById('posBooksetList');
+		var countEl = document.getElementById('posBooksetCount');
+		var q = (document.getElementById('posBooksetSearch') || {}).value || '';
+		var schoolId = document.getElementById('posSchool').value;
+		var hasProducts = val('posBooksetHasProducts');
+		resetBooksetDetail();
+		syncBooksetClearBtn();
+		if (!schoolId) {
+			if (countEl) countEl.textContent = 'Booksets';
+			box.innerHTML = schoolRequiredHtml();
+			booksetsLoadedOnce = false;
+			return;
+		}
 		box.innerHTML = '<div class="posb-empty compact"><small class="text-muted">Loading…</small></div>';
-		var qs = '?school_id=' + encodeURIComponent(document.getElementById('posSchool').value) +
+		var qs = '?q=' + encodeURIComponent(q.trim()) +
+			'&school_id=' + encodeURIComponent(schoolId) +
 			'&board_id=' + encodeURIComponent(document.getElementById('posBoard').value) +
-			'&grade_id=' + encodeURIComponent(document.getElementById('posGrade').value);
+			'&grade_id=' + encodeURIComponent(document.getElementById('posGrade').value) +
+			'&has_products=' + encodeURIComponent(hasProducts);
 		fetch(urls.booksets + qs)
 			.then(function (r) { return r.json(); })
 			.then(function (res) {
 				var items = res.items || [];
+				if (countEl) countEl.textContent = items.length + (items.length === 1 ? ' bookset' : ' booksets');
 				if (!items.length) {
-					box.innerHTML = '<div class="posb-empty compact"><small class="text-muted">No booksets found</small></div>';
+					box.innerHTML = '<div class="posb-empty"><div class="posb-empty-icon"><i class="isax isax-teacher"></i></div><div class="fw-semibold">No booksets found</div><small class="text-muted">Try another board, class or product type</small></div>';
 					return;
 				}
 				var html = '';
 				items.forEach(function (it) {
+					var metaBits = [];
+					if (it.board_name) metaBits.push(escapeHtml(it.board_name));
+					if (it.grade_name) metaBits.push(escapeHtml(it.grade_name));
+					var kind = Number(it.has_products) === 1 ? 'with products' : 'without products';
 					html += '<button type="button" class="posb-item" data-bsid="' + it.id + '">' +
-						'<div><div class="posb-item-name">' + escapeHtml(it.bookset_name) + '</div>' +
-						'<div class="posb-item-meta">' + escapeHtml(it.school_name || '') +
-							(it.board_name ? ' · ' + escapeHtml(it.board_name) : '') +
-							(it.grade_name ? ' · ' + escapeHtml(it.grade_name) : '') +
-						'</div></div></button>';
+						'<div class="posb-item-body" style="width:100%">' +
+							'<div class="posb-item-top">' +
+								'<div class="posb-item-copy">' +
+									'<div class="posb-item-name" title="' + escapeHtml(it.bookset_name) + '">' + escapeHtml(it.bookset_name) + '</div>' +
+									'<div class="posb-item-meta">' +
+										'<span class="posb-badge">' + kind + '</span>' +
+										(metaBits.length ? '<span>' + metaBits.join(' · ') + '</span>' : '') +
+									'</div>' +
+								'</div>' +
+								'<div class="posb-item-right"><span class="posb-add-hint" style="opacity:1;transform:none">View</span></div>' +
+							'</div>' +
+						'</div>' +
+					'</button>';
 				});
 				box.innerHTML = html;
+				booksetsLoadedOnce = true;
+			})
+			.catch(function () {
+				if (countEl) countEl.textContent = 'Booksets';
+				box.innerHTML = '<div class="posb-empty compact"><small class="text-danger">Failed to load booksets</small></div>';
 			});
+	}
+
+	function pkgTypeLabel(isIt) {
+		if (isIt === 'mandatory') return 'Mandatory';
+		if (isIt === 'optional') return 'Optional';
+		if (isIt === 'mandatory+optional') return 'Mand. + Opt.';
+		return isIt || '';
+	}
+
+	function pkgTypeClass(isIt) {
+		if (isIt === 'mandatory') return 'is-mandatory';
+		if (isIt === 'optional') return 'is-optional';
+		if (isIt === 'mandatory+optional') return 'is-mo';
+		return '';
+	}
+
+	function renderPkgRow(pkg, opts) {
+		opts = opts || {};
+		var locked = !!opts.locked;
+		var checked = !!opts.checked;
+		var disabled = !!opts.disabled || locked;
+		var cls = 'posb-pkg' + (locked ? ' is-locked' : '') + (checked ? ' is-checked' : '');
+		return '<label class="' + cls + '" data-pkg-row="' + pkg.id + '">' +
+			'<div class="posb-pkg-main">' +
+				'<input type="checkbox" class="posb-pkg-check" data-pkg-id="' + pkg.id + '" data-pkg-type="' + escapeHtml(pkg.is_it || '') + '"' +
+					(checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '>' +
+				'<div>' +
+					'<div class="posb-pkg-name">' + escapeHtml(pkg.package_name) + '</div>' +
+					'<div class="posb-pkg-meta">' +
+						'<span class="posb-pkg-type ' + pkgTypeClass(pkg.is_it) + '">' + escapeHtml(pkgTypeLabel(pkg.is_it)) + '</span>' +
+						(pkg.components ? pkg.components.length : 0) + ' items' +
+						(locked ? ' · always included' : '') +
+					'</div>' +
+				'</div>' +
+			'</div>' +
+			'<div class="posb-pkg-price">' + money(pkg.selling_price) + '</div>' +
+		'</label>';
+	}
+
+	function syncBooksetSelectionUI() {
+		var box = document.getElementById('posBooksetDetail');
+		var detail = box && box._detail;
+		if (!detail) return;
+		var requiredMo = parseInt(detail.mandatory_packages, 10) || 0;
+		var selectedMo = 0;
+		var total = 0;
+		box.querySelectorAll('.posb-pkg-check').forEach(function (cb) {
+			var row = cb.closest('[data-pkg-row]');
+			if (row) row.classList.toggle('is-checked', !!cb.checked);
+			if (cb.checked) {
+				total += 1;
+				if ((cb.getAttribute('data-pkg-type') || '') === 'mandatory+optional') selectedMo += 1;
+			}
+		});
+		var rule = box.querySelector('#posBooksetRule');
+		var btn = box.querySelector('#posBooksetAddSelected');
+		var totalEl = box.querySelector('#posBooksetSelTotal');
+		if (totalEl) totalEl.textContent = money(getBooksetSelectionTotal());
+		if (rule) {
+			if (requiredMo > 0) {
+				var ok = selectedMo === requiredMo;
+				rule.className = 'posb-bs-rule ' + (ok ? 'ok' : (selectedMo > requiredMo ? 'err' : ''));
+				rule.textContent = ok
+					? ('Selected ' + selectedMo + ' of ' + requiredMo + ' required Mand.+Opt. packages')
+					: ('Select exactly ' + requiredMo + ' Mand.+Opt. package' + (requiredMo === 1 ? '' : 's') + ' (selected ' + selectedMo + ')');
+			} else {
+				rule.className = 'posb-bs-rule ok';
+				rule.textContent = 'Mandatory packages are included. Optional packages can be added.';
+			}
+		}
+		if (btn) {
+			var valid = requiredMo <= 0 || selectedMo === requiredMo;
+			btn.disabled = !valid || total <= 0;
+		}
+	}
+
+	function getBooksetSelectionTotal() {
+		var box = document.getElementById('posBooksetDetail');
+		var detail = box && box._detail;
+		if (!detail) return 0;
+		var map = {};
+		(detail.packages || []).forEach(function (p) { map[p.id] = p; });
+		var total = 0;
+		box.querySelectorAll('.posb-pkg-check:checked').forEach(function (cb) {
+			var pkg = map[parseInt(cb.getAttribute('data-pkg-id'), 10)];
+			if (pkg) total += Number(pkg.selling_price) || 0;
+		});
+		return total;
+	}
+
+	function addBooksetSelectionToCart() {
+		var box = document.getElementById('posBooksetDetail');
+		var detail = box && box._detail;
+		if (!detail) return;
+		var requiredMo = parseInt(detail.mandatory_packages, 10) || 0;
+		var selected = [];
+		var selectedMo = 0;
+		var map = {};
+		(detail.packages || []).forEach(function (p) { map[p.id] = p; });
+		box.querySelectorAll('.posb-pkg-check:checked').forEach(function (cb) {
+			var pkg = map[parseInt(cb.getAttribute('data-pkg-id'), 10)];
+			if (!pkg) return;
+			selected.push(pkg);
+			if ((pkg.is_it || '') === 'mandatory+optional') selectedMo += 1;
+		});
+		if (requiredMo > 0 && selectedMo !== requiredMo) {
+			setMsg('Select exactly ' + requiredMo + ' Mand.+Opt. package' + (requiredMo === 1 ? '' : 's') + ' for this bookset.', false);
+			return;
+		}
+		if (!selected.length) {
+			setMsg('Select at least one package.', false);
+			return;
+		}
+		selected.forEach(function (pkg) {
+			addToCart({
+				line_type: 'bookset_package',
+				bookset_id: detail.id,
+				package_id: pkg.id,
+				name: detail.bookset_name + ' — ' + pkg.package_name,
+				meta: 'bookset · ' + pkgTypeLabel(pkg.is_it),
+				qty: 1,
+				unit_price: Number(pkg.selling_price) || 0,
+				discount: 0
+			});
+		});
+		setMsg('Added ' + selected.length + ' package' + (selected.length === 1 ? '' : 's') + ' to cart.', true);
 	}
 
 	function loadBooksetDetail(id) {
 		var box = document.getElementById('posBooksetDetail');
+		var title = document.getElementById('posBooksetDetailTitle');
 		box.innerHTML = '<div class="posb-empty compact"><small class="text-muted">Loading packages…</small></div>';
 		fetch(urls.booksetDetail + id + '?location_id=' + locId())
 			.then(function (r) { return r.json(); })
@@ -1496,21 +2018,59 @@
 					return;
 				}
 				var it = res.item;
-				var html = '<div class="fw-semibold mb-2" style="font-size:.9rem;">' + escapeHtml(it.bookset_name) + '</div>';
-				if (!it.packages || !it.packages.length) {
+				var pkgs = it.packages || [];
+				if (title) title.textContent = pkgs.length + ' packages';
+				var mandatory = [];
+				var optional = [];
+				var mandOpt = [];
+				pkgs.forEach(function (pkg) {
+					var t = pkg.is_it || 'mandatory';
+					if (t === 'optional') optional.push(pkg);
+					else if (t === 'mandatory+optional') mandOpt.push(pkg);
+					else mandatory.push(pkg);
+				});
+				var requiredMo = parseInt(it.mandatory_packages, 10) || 0;
+				if (!mandOpt.length) requiredMo = 0;
+				it.mandatory_packages = requiredMo;
+
+				var html = '<div class="posb-bs-detail-head">' + escapeHtml(it.bookset_name) + '</div>';
+				if (!pkgs.length) {
 					html += '<div class="posb-empty compact"><small class="text-muted">No packages</small></div>';
 					box.innerHTML = html;
+					box._detail = it;
 					return;
 				}
-				it.packages.forEach(function (pkg) {
-					html += '<div class="posb-pkg">' +
-						'<div><div class="fw-semibold" style="font-size:.82rem;">' + escapeHtml(pkg.package_name) + '</div>' +
-						'<div class="text-muted" style="font-size:11px;">' + (pkg.components ? pkg.components.length : 0) + ' items · ' + escapeHtml(pkg.is_it || '') + '</div></div>' +
-						'<div class="text-end"><div class="fw-bold">' + money(pkg.selling_price) + '</div>' +
-						'<button type="button" class="btn btn-sm btn-primary mt-1" data-add-pkg="' + pkg.id + '" data-bs="' + it.id + '">Add</button></div></div>';
-				});
+
+				html += '<div class="posb-bs-rule" id="posBooksetRule"></div>';
+
+				if (mandatory.length) {
+					html += '<div class="posb-bs-section">Mandatory</div>';
+					mandatory.forEach(function (pkg) {
+						html += renderPkgRow(pkg, { locked: true, checked: true });
+					});
+				}
+				if (mandOpt.length) {
+					html += '<div class="posb-bs-section">Mandatory + Optional · pick ' + requiredMo + '</div>';
+					mandOpt.forEach(function (pkg) {
+						html += renderPkgRow(pkg, { locked: false, checked: false });
+					});
+				}
+				if (optional.length) {
+					html += '<div class="posb-bs-section">Optional</div>';
+					optional.forEach(function (pkg) {
+						html += renderPkgRow(pkg, { locked: false, checked: false });
+					});
+				}
+
+				html += '<div class="posb-bs-add-wrap">' +
+					'<button type="button" class="posb-bs-add-selected" id="posBooksetAddSelected">' +
+						'<span>Add selected to cart</span>' +
+						'<strong id="posBooksetSelTotal">₹0.00</strong>' +
+					'</button></div>';
+
 				box.innerHTML = html;
 				box._detail = it;
+				syncBooksetSelectionUI();
 			});
 	}
 
@@ -1589,6 +2149,14 @@
 			document.getElementById('posTabBooksets').classList.toggle('d-none', tab !== 'booksets');
 			if (tab === 'products') {
 				document.getElementById('posSearch').focus();
+			} else if (tab === 'booksets') {
+				btn.blur();
+				window.setTimeout(function () {
+					initPosSelect2('#posBooksetFilters .posb-select2');
+					setBooksetFilterEnabled(!!val('posSchool'));
+					loadBooksets();
+					focusSchoolSearch();
+				}, 50);
 			}
 		});
 	});
@@ -1677,37 +2245,94 @@
 		}
 	});
 
-	document.getElementById('posSchool').addEventListener('change', loadBoards);
-	document.getElementById('posBoard').addEventListener('change', loadGrades);
+	function bindBooksetSelectChange() {
+		if (select2Ready()) {
+			var $ = window.jQuery;
+			$('#posSchool').off('change.posbBs').on('change.posbBs', function () { loadBoards(); });
+			$('#posBoard').off('change.posbBs').on('change.posbBs', function () { loadGrades(); });
+			$('#posGrade').off('change.posbBs').on('change.posbBs', function () {
+				syncBooksetClearBtn();
+				loadBooksets();
+			});
+		} else {
+			document.getElementById('posSchool').onchange = function () { loadBoards(); };
+			document.getElementById('posBoard').onchange = function () { loadGrades(); };
+			document.getElementById('posGrade').onchange = function () {
+				syncBooksetClearBtn();
+				loadBooksets();
+			};
+		}
+	}
+	bindBooksetSelectChange();
+	setBooksetFilterEnabled(false);
+	document.querySelectorAll('#posBooksetProductChips .posb-chip').forEach(function (chip) {
+		chip.addEventListener('click', function () {
+			document.querySelectorAll('#posBooksetProductChips .posb-chip').forEach(function (c) {
+				c.classList.remove('active');
+				c.setAttribute('aria-selected', 'false');
+			});
+			chip.classList.add('active');
+			chip.setAttribute('aria-selected', 'true');
+			document.getElementById('posBooksetHasProducts').value = chip.getAttribute('data-has-products') || '';
+			loadBooksets();
+		});
+	});
 	document.getElementById('posBooksetSearchBtn').addEventListener('click', loadBooksets);
+	document.getElementById('posBooksetSearch').addEventListener('input', function () {
+		clearTimeout(booksetTimer);
+		booksetTimer = setTimeout(loadBooksets, 250);
+	});
+	document.getElementById('posBooksetSearch').addEventListener('keydown', function (e) {
+		if (e.key === 'Enter') {
+			e.preventDefault();
+			loadBooksets();
+		}
+	});
+	document.getElementById('posClearBooksetFilters').addEventListener('click', function () {
+		document.getElementById('posBooksetSearch').value = '';
+		document.getElementById('posBooksetHasProducts').value = '';
+		document.querySelectorAll('#posBooksetProductChips .posb-chip').forEach(function (c) {
+			var isAll = (c.getAttribute('data-has-products') || '') === '';
+			c.classList.toggle('active', isAll);
+			c.setAttribute('aria-selected', isAll ? 'true' : 'false');
+		});
+		setSelectValue('posSchool', '');
+		document.getElementById('posBoard').innerHTML = '<option value="">All boards</option>';
+		document.getElementById('posGrade').innerHTML = '<option value="">All classes</option>';
+		initOneSelect2(document.getElementById('posBoard'));
+		initOneSelect2(document.getElementById('posGrade'));
+		loadBooksets();
+	});
 
 	document.getElementById('posBooksetList').addEventListener('click', function (e) {
 		var btn = e.target.closest('[data-bsid]');
 		if (!btn) return;
-		document.querySelectorAll('#posBooksetList .posb-item').forEach(function (el) { el.style.background = ''; });
-		btn.style.background = '#eef2ff';
+		document.querySelectorAll('#posBooksetList .posb-item').forEach(function (el) { el.classList.remove('is-active'); });
+		btn.classList.add('is-active');
 		loadBooksetDetail(parseInt(btn.getAttribute('data-bsid'), 10));
 	});
 
-	document.getElementById('posBooksetDetail').addEventListener('click', function (e) {
-		var btn = e.target.closest('[data-add-pkg]');
-		if (!btn) return;
+	document.getElementById('posBooksetDetail').addEventListener('change', function (e) {
+		if (!e.target.matches('.posb-pkg-check')) return;
+		var type = e.target.getAttribute('data-pkg-type') || '';
 		var detail = document.getElementById('posBooksetDetail')._detail;
-		if (!detail) return;
-		var pkgId = parseInt(btn.getAttribute('data-add-pkg'), 10);
-		var pkg = null;
-		(detail.packages || []).forEach(function (p) { if (p.id === pkgId) pkg = p; });
-		if (!pkg) return;
-		addToCart({
-			line_type: 'bookset_package',
-			bookset_id: detail.id,
-			package_id: pkg.id,
-			name: detail.bookset_name + ' — ' + pkg.package_name,
-			meta: 'bookset',
-			qty: 1,
-			unit_price: Number(pkg.selling_price) || 0,
-			discount: 0
-		});
+		var requiredMo = detail ? (parseInt(detail.mandatory_packages, 10) || 0) : 0;
+		if (type === 'mandatory+optional' && e.target.checked && requiredMo > 0) {
+			var selectedMo = 0;
+			document.querySelectorAll('#posBooksetDetail .posb-pkg-check[data-pkg-type="mandatory+optional"]:checked').forEach(function () {
+				selectedMo += 1;
+			});
+			if (selectedMo > requiredMo) {
+				e.target.checked = false;
+				setMsg('You can select only ' + requiredMo + ' Mand.+Opt. package' + (requiredMo === 1 ? '' : 's') + '.', false);
+			}
+		}
+		syncBooksetSelectionUI();
+	});
+	document.getElementById('posBooksetDetail').addEventListener('click', function (e) {
+		var btn = e.target.closest('#posBooksetAddSelected');
+		if (!btn) return;
+		addBooksetSelectionToCart();
 	});
 
 	document.getElementById('posCart').addEventListener('input', function (e) {
@@ -1757,7 +2382,9 @@
 	function bootPosSelect2(tries) {
 		tries = tries || 0;
 		if (select2Ready()) {
-			initPosSelect2('#posTabBooksets .posb-select2');
+			initPosSelect2('#posBooksetFilters .posb-select2');
+			bindBooksetSelectChange();
+			setBooksetFilterEnabled(!!val('posSchool'));
 			return;
 		}
 		if (tries < 40) {

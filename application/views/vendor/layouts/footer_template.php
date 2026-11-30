@@ -99,6 +99,9 @@ $(document).ajaxComplete(function (event, xhr) {
 		$root.find('.erp-filter-bar select, .page-wrapper .content select.form-select, .page-wrapper .content select.select, .page-wrapper .content select.form-control').each(function () {
 			var $el = $(this);
 			if ($el.hasClass('no-select2') || $el.data('select2')) return;
+			if ($el.attr('id') === 'perPageSelect') return;
+			if ($el.closest('.erp-pager, .pagination_item_block').length) return;
+			if ($el.hasClass('form-select-sm') && $el.find('option').length <= 8) return;
 			if ($el.attr('multiple')) return;
 			if ($el.closest('.posb, .modal, .dataTables_wrapper').length) return;
 			if ($el.find('option').length > 400) {
@@ -135,10 +138,17 @@ $(document).ajaxComplete(function (event, xhr) {
 		});
 		initErpSelect2(document);
 
-		/* Ensure kebab menus use fixed Popper so they stay inside the viewport */
+		/* Keep pager row-select native (no Select2 double chevron) */
+		$('#perPageSelect.select2-hidden-accessible, .erp-pager select.select2-hidden-accessible, .pagination_item_block select.select2-hidden-accessible').each(function () {
+			if ($(this).data('select2')) {
+				$(this).select2('destroy');
+			}
+		});
+
+		/* Row action kebabs: fixed Popper + open on hover (click still works for touch) */
 		if (window.bootstrap && bootstrap.Dropdown) {
-			document.querySelectorAll('.erp-row-actions [data-bs-toggle="dropdown"]').forEach(function (btn) {
-				bootstrap.Dropdown.getOrCreateInstance(btn, {
+			function erpRowActionsDropdown(btn) {
+				return bootstrap.Dropdown.getOrCreateInstance(btn, {
 					popperConfig: function (defaultConfig) {
 						return Object.assign({}, defaultConfig, {
 							strategy: 'fixed',
@@ -149,7 +159,55 @@ $(document).ajaxComplete(function (event, xhr) {
 						});
 					}
 				});
-			});
+			}
+
+			function bindErpRowActionHover(wrap) {
+				if (!wrap || wrap.getAttribute('data-erp-hover-bound') === '1') return;
+				var btn = wrap.querySelector('[data-bs-toggle="dropdown"]');
+				if (!btn) return;
+				wrap.setAttribute('data-erp-hover-bound', '1');
+				var hideTimer = null;
+				var dd = erpRowActionsDropdown(btn);
+
+				wrap.addEventListener('mouseenter', function () {
+					if (hideTimer) {
+						clearTimeout(hideTimer);
+						hideTimer = null;
+					}
+					/* Close other open row-action menus first */
+					document.querySelectorAll('.erp-row-actions.show').forEach(function (openWrap) {
+						if (openWrap === wrap) return;
+						var openBtn = openWrap.querySelector('[data-bs-toggle="dropdown"]');
+						if (openBtn) erpRowActionsDropdown(openBtn).hide();
+					});
+					dd.show();
+				});
+
+				wrap.addEventListener('mouseleave', function () {
+					hideTimer = setTimeout(function () {
+						dd.hide();
+						hideTimer = null;
+					}, 140);
+				});
+			}
+
+			document.querySelectorAll('.erp-row-actions').forEach(bindErpRowActionHover);
+
+			/* Bind for rows added later (AJAX / re-render) */
+			if (!window._erpRowActionsHoverObserver) {
+				window._erpRowActionsHoverObserver = new MutationObserver(function (mutations) {
+					mutations.forEach(function (m) {
+						m.addedNodes && m.addedNodes.forEach(function (node) {
+							if (!node || node.nodeType !== 1) return;
+							if (node.classList && node.classList.contains('erp-row-actions')) {
+								bindErpRowActionHover(node);
+							}
+							node.querySelectorAll && node.querySelectorAll('.erp-row-actions').forEach(bindErpRowActionHover);
+						});
+					});
+				});
+				window._erpRowActionsHoverObserver.observe(document.body, { childList: true, subtree: true });
+			}
 		}
 	});
 	window.initErpSelect2 = initErpSelect2;

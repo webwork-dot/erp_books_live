@@ -95,9 +95,8 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 								<td>
 									<?php echo htmlspecialchars($branch['address']); ?>
 								</td>
-								<td>
-									<?php echo htmlspecialchars($branch['city_name']); ?>, <?php echo htmlspecialchars($branch['state_name']); ?>
-									<br><small class="text-muted"><?php echo htmlspecialchars($branch['pincode']); ?></small>
+								<td class="text-nowrap">
+									<?php echo htmlspecialchars($branch['city_name']); ?>, <?php echo htmlspecialchars($branch['state_name']); ?><?php if (!empty($branch['pincode'])): ?><span class="text-muted"> · <?php echo htmlspecialchars($branch['pincode']); ?></span><?php endif; ?>
 								</td>
 								<td>
 									<div class="form-check form-switch">
@@ -132,14 +131,19 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 								</td>
 							</tr>
 						<?php endforeach; ?>
-					<?php else: ?>
-						<tr>
-							<td colspan="9" class="text-center text-muted py-4">
-								<i class="isax isax-building fs-48 mb-2"></i>
-								<p>No branches found. <a href="<?php echo base_url('branches/add'); ?>">Add your first branch</a></p>
-							</td>
-						</tr>
-					<?php endif; ?>
+					<?php else:
+						ob_start();
+						?>
+						<a href="<?php echo base_url('branches/add'); ?>">Add your first branch</a>
+						<?php
+						$empty_action = ob_get_clean();
+						$this->load->view('vendor/layouts/partials/empty_state', array(
+							'colspan' => 10,
+							'icon' => 'building',
+							'message' => 'No branches found.',
+							'action_html' => $empty_action,
+						));
+					endif; ?>
 				</tbody>
 			</table>
 		</div>

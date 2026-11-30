@@ -116,10 +116,7 @@ $individual_reset = base_url('products/individual-products');
                                     <?php endif; ?>
                                 </td>
                                 <td>
-                                    <strong><?php echo htmlspecialchars($product['product_name']); ?></strong>
-                                    <?php if (isset($product['display_name']) && !empty($product['display_name']) && $product['display_name'] != $product['product_name']): ?>
-                                        <br><small class="text-muted"><?php echo htmlspecialchars($product['display_name']); ?></small>
-                                    <?php endif; ?>
+                                    <strong><?php echo htmlspecialchars($product['product_name']); ?></strong><?php if (isset($product['display_name']) && !empty($product['display_name']) && $product['display_name'] != $product['product_name']): ?><span class="text-muted"> · <?php echo htmlspecialchars($product['display_name']); ?></span><?php endif; ?>
                                 </td>
                                 <td>
                                     <span class="badge badge-info"><?php echo ucfirst($product['product_type']); ?></span>
@@ -251,11 +248,13 @@ $individual_reset = base_url('products/individual-products');
                                 </td>
                             </tr>
                         <?php endforeach; ?>
-                    <?php else: ?>
-                        <tr>
-                            <td colspan="10" class="text-center text-muted">No individual products found</td>
-                        </tr>
-                    <?php endif; ?>
+                    <?php else:
+                        $this->load->view('vendor/layouts/partials/empty_state', array(
+                            'colspan' => 10,
+                            'icon' => 'box',
+                            'message' => 'No individual products found.',
+                        ));
+                    endif; ?>
                 </tbody>
             </table>
         </div>

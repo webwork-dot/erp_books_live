@@ -164,10 +164,7 @@ $textbook_reset = base_url('products/textbook');
 									<?php endif; ?>
 								</td>
 								<td>
-									<strong><?php echo htmlspecialchars($textbook['product_name']); ?></strong>
-									<?php if (!empty($textbook['sku'])): ?>
-										<br><small class="text-muted">SKU: <?php echo htmlspecialchars($textbook['sku']); ?></small>
-									<?php endif; ?>
+									<strong><?php echo htmlspecialchars($textbook['product_name']); ?></strong><?php if (!empty($textbook['sku'])): ?><span class="text-muted"> · SKU: <?php echo htmlspecialchars($textbook['sku']); ?></span><?php endif; ?>
 								</td>
 								<td><?php echo htmlspecialchars($textbook['publisher_name'] ? $textbook['publisher_name'] : '-'); ?></td>
 								<td><?php echo htmlspecialchars($textbook['board_name'] ? $textbook['board_name'] : '-'); ?></td>
@@ -237,11 +234,13 @@ $textbook_reset = base_url('products/textbook');
 								</td>
 							</tr>
 						<?php endforeach; ?>
-					<?php else: ?>
-						<tr>
-							<td colspan="13" class="text-center text-muted">No textbooks found</td>
-						</tr>
-					<?php endif; ?>
+					<?php else:
+						$this->load->view('vendor/layouts/partials/empty_state', array(
+							'colspan' => 12,
+							'icon' => 'box',
+							'message' => 'No textbooks found.',
+						));
+					endif; ?>
 				</tbody>
 			</table>
 		</div>

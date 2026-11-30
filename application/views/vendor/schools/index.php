@@ -118,11 +118,8 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 										</div>
 									<?php endif; ?>
 								</td>
-								<td>
-									<strong><?php echo htmlspecialchars($school['school_name']); ?></strong>
-									<?php if ($school['affiliation_no']): ?>
-										<br><small class="text-muted">Affiliation: <?php echo htmlspecialchars($school['affiliation_no']); ?></small>
-									<?php endif; ?>
+								<td class="text-nowrap">
+									<strong><?php echo htmlspecialchars($school['school_name']); ?></strong><?php if ($school['affiliation_no']): ?><span class="text-muted"> · Aff: <?php echo htmlspecialchars($school['affiliation_no']); ?></span><?php endif; ?>
 								</td>
 								<td>
 									<?php if (!empty($school['school_board_names'])): ?>
@@ -222,12 +219,19 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 							</tr>
 						<?php endforeach; ?>
 					<?php else: ?>
-						<tr>
-							<td colspan="12" class="text-center text-muted py-4">
-								<i class="isax isax-school fs-48 mb-2"></i>
-								<p>No schools found. <a href="<?php echo base_url('schools/add'); ?>">Add your first school</a></p>
-							</td>
-						</tr>
+						<?php
+						ob_start();
+						?>
+						<a href="<?php echo base_url('schools/add'); ?>" class="btn btn-sm btn-primary">Add your first school</a>
+						<?php
+						$empty_action = ob_get_clean();
+						$this->load->view('vendor/layouts/partials/empty_state', array(
+							'colspan' => 12,
+							'icon' => 'building',
+							'message' => 'No schools found.',
+							'action_html' => $empty_action
+						));
+						?>
 					<?php endif; ?>
 				</tbody>
 			</table>
