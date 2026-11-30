@@ -310,13 +310,13 @@ $reset_url = base_url('purchase-in/orders');
 				<div class="mt-3">
 					<label class="form-label small fw-semibold mb-2">Transport Charges And GST</label>
 					<div class="d-flex flex-wrap align-items-end gap-2">
-						<div style="width:110px">
-							<label class="form-label small text-muted mb-1">%</label>
-							<input type="number" step="0.01" min="0" class="form-control form-control-sm" id="recvTransportPercent" value="0" placeholder="%">
-						</div>
 						<div style="width:130px">
 							<label class="form-label small text-muted mb-1">Amount</label>
 							<input type="number" step="0.01" min="0" class="form-control form-control-sm" id="recvTransportAmount" value="0" placeholder="Amount">
+						</div>
+						<div style="width:110px">
+							<label class="form-label small text-muted mb-1">GST %</label>
+							<input type="number" step="0.01" min="0" class="form-control form-control-sm" id="recvTransportPercent" value="0" placeholder="GST %">
 						</div>
 						<div style="width:130px">
 							<label class="form-label small text-muted mb-1">Effect</label>

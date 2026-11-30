@@ -123,34 +123,76 @@ $currency_code = $currency;
 $ci = &get_instance();
 
 // Calculate totals
-$_total_price = 0; // Subtotal (pre-tax)
+$_total_price = 0; // Subtotal (GST-inclusive for booksets / products)
 $_total_qty = 0;
-$_total_tax = 0; // Total GST/Tax amount
+$_total_tax = 0; // GST portion included in prices
+$_gst_inclusive = true; // Selling / discounted prices are GST-inclusive overall
+
+if (!function_exists('order_view_extract_incl_gst')) {
+  function order_view_extract_incl_gst($amount, $percent) {
+    $amount = (float) $amount;
+    $percent = (float) $percent;
+    if ($amount <= 0 || $percent <= 0) {
+      return 0.0;
+    }
+    return $amount - ($amount * (100 / (100 + $percent)));
+  }
+}
+
+if (!function_exists('order_view_lookup_product_gst')) {
+  function order_view_lookup_product_gst($ci, $product_type, $product_id) {
+    $product_id = (int) $product_id;
+    if ($product_id <= 0 || empty($product_type)) {
+      return 0.0;
+    }
+    $table = '';
+    if ($product_type === 'textbook') $table = 'erp_textbooks';
+    elseif ($product_type === 'notebook') $table = 'erp_notebooks';
+    elseif ($product_type === 'stationery') $table = 'erp_stationery';
+    if ($table === '' || !$ci->db->table_exists($table)) {
+      return 0.0;
+    }
+    $col = $ci->db->field_exists('gst_percentage', $table) ? 'gst_percentage' : ($ci->db->field_exists('gst', $table) ? 'gst' : '');
+    if ($col === '') {
+      return 0.0;
+    }
+    $row = $ci->db->select($col . ' as gst_pct')->where('id', $product_id)->get($table)->row_array();
+    return $row ? (float) $row['gst_pct'] : 0.0;
+  }
+}
 
 // For bookset orders, calculate total from bookset_products if available
 if (isset($order_type) && $order_type == 'bookset' && !empty($bookset_products)) {
-  // Calculate from erp_bookset_order_products which has the actual ordered prices
+  // unit_price / total_price are GST-INCLUSIVE
   $package_totals = array(); // Track package totals to avoid double counting
   foreach ($bookset_products as $bookset_product) {
-    // For subtotal (pre-tax), we should use prices without GST
-    // First, try to use unit_price * quantity (assuming unit_price is pre-tax)
+    $line_incl = 0.0;
     if (isset($bookset_product->unit_price) && $bookset_product->unit_price > 0 && isset($bookset_product->quantity)) {
-      $_total_price += (float) $bookset_product->unit_price * (int) $bookset_product->quantity;
-    }
-    // Second, try total_price (but this might include tax, so we'll subtract tax if available)
-    elseif (isset($bookset_product->total_price) && $bookset_product->total_price > 0) {
-      // If we have a way to get pre-tax price, use it; otherwise use total_price
-      // Note: For bookset products, total_price might already be pre-tax
-      $_total_price += (float) $bookset_product->total_price;
-    }
-    // Third, try package_price (sum per package, not per product)
-    elseif (isset($bookset_product->package_price) && $bookset_product->package_price > 0) {
+      $line_incl = (float) $bookset_product->unit_price * (int) $bookset_product->quantity;
+    } elseif (isset($bookset_product->total_price) && $bookset_product->total_price > 0) {
+      $line_incl = (float) $bookset_product->total_price;
+    } elseif (isset($bookset_product->package_price) && $bookset_product->package_price > 0) {
       $pkg_id = isset($bookset_product->package_id) ? $bookset_product->package_id : 0;
       if (!isset($package_totals[$pkg_id])) {
         $package_totals[$pkg_id] = (float) $bookset_product->package_price;
-        $_total_price += $package_totals[$pkg_id];
+        $line_incl = $package_totals[$pkg_id];
       }
     }
+    $_total_price += $line_incl;
+
+    // Prefer stored gst amt; else extract from inclusive price using catalog GST%
+    if (isset($bookset_product->total_gst_amt) && (float)$bookset_product->total_gst_amt > 0) {
+      $_total_tax += (float) $bookset_product->total_gst_amt;
+    } elseif (isset($bookset_product->gst_amount) && (float)$bookset_product->gst_amount > 0) {
+      $_total_tax += (float) $bookset_product->gst_amount;
+    } else {
+      $gst_pct = isset($bookset_product->gst) ? (float)$bookset_product->gst : 0;
+      if ($gst_pct <= 0 && !empty($bookset_product->product_id)) {
+        $gst_pct = order_view_lookup_product_gst($ci, isset($bookset_product->product_type) ? $bookset_product->product_type : '', $bookset_product->product_id);
+      }
+      $_total_tax += order_view_extract_incl_gst($line_incl, $gst_pct);
+    }
+
     $_total_qty += isset($bookset_product->quantity) ? (int) $bookset_product->quantity : 1;
   }
 
@@ -202,44 +244,51 @@ if (isset($order_type) && $order_type == 'bookset' && !empty($bookset_products))
     }
   }
 } else {
-  // Regular individual/uniform items
+  // Regular individual/uniform items — prices are GST-inclusive; show extracted GST
   foreach ($items_arr as $val) {
-    // Calculate price (pre-tax)
-    $rowwise_total_price = isset($val->excl_price_total) && $val->excl_price_total > 0
-      ? (float) $val->excl_price_total
-      : (isset($val->total_price) && $val->total_price > 0
-        ? (float) $val->total_price
-        : (isset($val->product_price) && $val->product_price > 0
-          ? (float) $val->product_price * (isset($val->product_qty) ? (int) $val->product_qty : 1)
-          : 0));
-    $_total_price += $rowwise_total_price;
+    $row_incl = isset($val->total_price) && $val->total_price > 0
+      ? (float) $val->total_price
+      : (isset($val->product_price) && $val->product_price > 0
+        ? (float) $val->product_price * (isset($val->product_qty) ? (int) $val->product_qty : 1)
+        : 0);
+    // If only excl is stored, rebuild inclusive = excl + gst
+    if ($row_incl <= 0 && isset($val->excl_price_total) && $val->excl_price_total > 0) {
+      $row_incl = (float) $val->excl_price_total + (isset($val->total_gst_amt) ? (float)$val->total_gst_amt : 0);
+    }
+    $_total_price += $row_incl;
 
-    // Add tax amount
     if (isset($val->total_gst_amt) && $val->total_gst_amt > 0) {
       $_total_tax += (float) $val->total_gst_amt;
+    } elseif (isset($val->product_gst) && $val->product_gst > 0 && $row_incl > 0) {
+      $_total_tax += order_view_extract_incl_gst($row_incl, $val->product_gst);
     }
 
     $_total_qty += isset($val->product_qty) ? (int) $val->product_qty : 1;
   }
+
+  // Fallback to order-level gst_total if line tax missing
+  if ($_total_tax == 0 && !empty($order_data[0]) && isset($order_data[0]->gst_total) && $order_data[0]->gst_total > 0) {
+    $_total_tax = (float) $order_data[0]->gst_total;
+  }
 }
 
-// Calculate tax for bookset orders - use bookset_products as source of truth (not tbl_order_items)
-// Bookset orders (e.g. school books) may have 0% tax; items_arr/order_data gst_total can be stale/incorrect
-if (isset($order_type) && $order_type == 'bookset') {
-  if (!empty($bookset_products)) {
-    foreach ($bookset_products as $bookset_product) {
-      if (isset($bookset_product->total_gst_amt) && $bookset_product->total_gst_amt > 0) {
-        $_total_tax += (float) $bookset_product->total_gst_amt;
+// Bookset: also pull GST from order item JSON packages if still 0
+if (isset($order_type) && $order_type == 'bookset' && $_total_tax <= 0 && !empty($items_arr)) {
+  foreach ($items_arr as $val) {
+    if (empty($val->order_type) || $val->order_type !== 'bookset') continue;
+    if (!empty($val->total_gst_amt) && (float)$val->total_gst_amt > 0) {
+      $_total_tax = (float) $val->total_gst_amt;
+      break;
+    }
+    if (!empty($val->bookset_packages_json)) {
+      $pj = json_decode($val->bookset_packages_json, true);
+      if (!empty($pj['packages']) && is_array($pj['packages'])) {
+        foreach ($pj['packages'] as $pkg) {
+          $_total_tax += (float)($pkg['gst_amount'] ?? 0);
+        }
       }
     }
-  }
-  // Do NOT use items_arr total_gst_amt or order_data gst_total for bookset - they can be incorrect
-} else {
-  // Non-bookset: fallback to order details if tax still 0
-  if ($_total_tax == 0 && !empty($order_data[0])) {
-    if (isset($order_data[0]->gst_total) && $order_data[0]->gst_total > 0) {
-      $_total_tax = (float) $order_data[0]->gst_total;
-    }
+    break;
   }
 }
 
@@ -567,12 +616,25 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                             <td class="text-center"><?= !empty($book['sku']) ? htmlspecialchars($book['sku']) : '-' ?></td>
                             <td class="text-center"><?= (int) $book['quantity'] ?></td>
                             <td class="text-end">
-                              <?= $currency_code . ' ' . number_format($book['unit_price'], 2) ?>
-                              <?php if ($book['quantity'] > 1): ?>
-                                <br><small class="text-muted">(<?= $currency_code . ' ' . number_format($book['total_price'], 2) ?>
-                                  total)</small>
-                                <?php
-                              endif; ?>
+                              <?php
+                              $book_unit = (float)$book['unit_price'];
+                              $book_qty = (int)$book['quantity'];
+                              $book_line = isset($book['total_price']) ? (float)$book['total_price'] : ($book_unit * $book_qty);
+                              $book_gst_pct = isset($book['gst']) ? (float)$book['gst'] : 0;
+                              if ($book_gst_pct <= 0 && !empty($book['product_id'])) {
+                                $book_gst_pct = order_view_lookup_product_gst($ci, isset($book['product_type']) ? $book['product_type'] : '', $book['product_id']);
+                              }
+                              $book_gst_amt = isset($book['gst_amount']) ? (float)$book['gst_amount'] : order_view_extract_incl_gst($book_line, $book_gst_pct);
+                              echo $currency_code . ' ' . number_format($book_unit, 2);
+                              echo '<br><small class="text-muted">Incl. GST';
+                              if ($book_gst_pct > 0) {
+                                echo ' (' . number_format($book_gst_pct, 0) . '% · ' . $currency_code . ' ' . number_format($book_gst_amt, 2) . ')';
+                              }
+                              echo '</small>';
+                              if ($book_qty > 1) {
+                                echo '<br><small class="text-muted">(' . $currency_code . ' ' . number_format($book_line, 2) . ' total)</small>';
+                              }
+                              ?>
                             </td>
                           </tr>
                           <?php
@@ -753,18 +815,32 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                           <td class="text-center"><?= $bookset_product->quantity ?></td>
                           <td class="text-end">
                             <?php
-                            // Calculate unit price with fallbacks
+                            // Calculate unit price with fallbacks (GST-inclusive)
                             $display_unit_price = 0;
                             if (isset($bookset_product->unit_price) && $bookset_product->unit_price > 0) {
                               $display_unit_price = (float) $bookset_product->unit_price;
                             } elseif (isset($bookset_product->total_price) && $bookset_product->total_price > 0 && isset($bookset_product->quantity) && $bookset_product->quantity > 0) {
                               $display_unit_price = (float) $bookset_product->total_price / (int) $bookset_product->quantity;
                             } elseif (isset($bookset_product->package_price) && $bookset_product->package_price > 0) {
-                              // If unit price is 0, try to estimate from package price
-                              // This is a rough estimate - ideally unit_price should be stored correctly
                               $display_unit_price = (float) $bookset_product->package_price;
                             }
+                            $bp_qty = isset($bookset_product->quantity) ? (int)$bookset_product->quantity : 1;
+                            $bp_line = isset($bookset_product->total_price) && $bookset_product->total_price > 0
+                              ? (float)$bookset_product->total_price
+                              : ($display_unit_price * $bp_qty);
+                            $bp_gst_pct = isset($bookset_product->gst) ? (float)$bookset_product->gst : 0;
+                            if ($bp_gst_pct <= 0 && !empty($bookset_product->product_id)) {
+                              $bp_gst_pct = order_view_lookup_product_gst($ci, isset($bookset_product->product_type) ? $bookset_product->product_type : '', $bookset_product->product_id);
+                            }
+                            $bp_gst_amt = isset($bookset_product->total_gst_amt) && $bookset_product->total_gst_amt > 0
+                              ? (float)$bookset_product->total_gst_amt
+                              : order_view_extract_incl_gst($bp_line, $bp_gst_pct);
                             echo $currency_code . ' ' . number_format($display_unit_price, 2);
+                            echo '<br><small class="text-muted">Incl. GST';
+                            if ($bp_gst_pct > 0) {
+                              echo ' (' . number_format($bp_gst_pct, 0) . '% · ' . $currency_code . ' ' . number_format($bp_gst_amt, 2) . ')';
+                            }
+                            echo '</small>';
                             ?>
                           </td>
                         </tr>
@@ -976,12 +1052,15 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       <td class="text-center"><?= isset($val->product_qty) ? $val->product_qty : '1' ?></td>
                       <td class="text-end">
                         <?= $currency_code . ' ' . number_format(isset($val->product_price) ? $val->product_price : 0, 2) ?>
+                        <?php
+                        $row_total = isset($val->total_price) && $val->total_price > 0 
+                          ? (float) $val->total_price 
+                          : (isset($val->product_price) ? (float) $val->product_price * (isset($val->product_qty) ? (int) $val->product_qty : 1) : 0);
+                        $row_gst_pct = isset($val->product_gst) ? (float)$val->product_gst : 0;
+                        $row_gst_amt = isset($val->total_gst_amt) ? (float)$val->total_gst_amt : order_view_extract_incl_gst($row_total, $row_gst_pct);
+                        ?>
+                        <br><small class="text-muted">Incl. GST<?php if ($row_gst_pct > 0): ?> (<?= number_format($row_gst_pct, 0) ?>% · <?= $currency_code . ' ' . number_format($row_gst_amt, 2) ?>)<?php endif; ?></small>
                         <?php if (isset($val->product_qty) && (int) $val->product_qty > 1): ?>
-                          <?php
-                          $row_total = isset($val->total_price) && $val->total_price > 0 
-                            ? (float) $val->total_price 
-                            : (isset($val->product_price) ? (float) $val->product_price * (int) $val->product_qty : 0);
-                          ?>
                           <br><small class="text-muted">(<?= $currency_code . ' ' . number_format($row_total, 2) ?> total)</small>
                         <?php endif; ?>
                       </td>
@@ -998,7 +1077,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           <div class="card-footer bg-light">
             <div class="row">
               <div class="col-md-8 text-end">
-                <strong>Subtotal (Pre-Tax):</strong>
+                <strong>Subtotal (Incl. GST):</strong>
               </div>
               <div class="col-md-4 text-end">
                 <strong><?= $currency_code . ' ' . number_format($_total_price, 2) ?></strong>
@@ -1007,10 +1086,10 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
             <?php if ($_total_tax > 0): ?>
               <div class="row mt-2">
                 <div class="col-md-8 text-end">
-                  <strong>Tax/GST:</strong>
+                  <strong>GST (Included):</strong>
                 </div>
                 <div class="col-md-4 text-end">
-                  <strong>+ <?= $currency_code . ' ' . number_format($_total_tax, 2) ?></strong>
+                  <strong><?= $currency_code . ' ' . number_format($_total_tax, 2) ?></strong>
                 </div>
               </div>
               <?php
@@ -1048,13 +1127,13 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
             <hr>
             <div class="row">
               <div class="col-md-8 text-end">
-                <h5 class="mb-0"><strong>Total (After Tax + Delivery):</strong></h5>
+                <h5 class="mb-0"><strong>Total (Incl. GST + Delivery):</strong></h5>
               </div>
               <div class="col-md-4 text-end">
                 <h5 class="mb-0"><strong>
                     <?php
-                    // Calculate total: Subtotal + Tax + Delivery - Discount - Wallet
-                    $calculated_total = $_total_price + $_total_tax + (isset($order_data[0]->delivery_charge) ? (float) $order_data[0]->delivery_charge : 0);
+                    // Inclusive prices already contain GST — do not add tax again
+                    $calculated_total = $_total_price + (isset($order_data[0]->delivery_charge) ? (float) $order_data[0]->delivery_charge : 0);
                     $calculated_total -= (isset($order_data[0]->discount_amt) ? (float) $order_data[0]->discount_amt : 0);
                     $calculated_total -= (isset($order_data[0]->wallet_amount) ? (float) $order_data[0]->wallet_amount : 0);
 

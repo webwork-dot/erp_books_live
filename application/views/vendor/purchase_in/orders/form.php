@@ -141,7 +141,7 @@
 .po-tax-bar { background: #eef1f5; border: 1px solid #c5d0de; border-radius: 6px; padding: 0.35rem 0.55rem; font-size: 0.72rem; }
 .po-tax-bar span { margin-right: 0.85rem; }
 .po-tax-bar .tax { color: #2563eb; font-weight: 600; }
-.po-grand { background: var(--vendor-sidebar-bg, var(--vendor-primary, #7539ff)); color: #fff; border-radius: 4px; padding: 0.2rem 0.55rem; font-weight: 700; font-size: 0.78rem; }
+.po-grand { background: var(--vendor-sidebar-bg, var(--vendor-primary, #7539ff)); color: #fff; border-radius: 4px; padding: 0.35rem 0.75rem; font-weight: 800; font-size: 1.15rem; letter-spacing: 0.01em; display: inline-block; min-width: 7.5rem; text-align: right; }
 .po-active-row { box-shadow: inset 3px 0 0 #f97316; }
 .po-actions { display: inline-flex; flex-direction: row; align-items: center; gap: 0.25rem; white-space: nowrap; }
 .po-actions .btn { flex: 0 0 auto; padding: 0.15rem 0.35rem; }
@@ -310,9 +310,11 @@
 								<tr>
 									<th style="width:48px">#</th>
 									<th>Product</th>
-									<th style="width:80px">Qty</th>
-									<th style="width:95px">Rate</th>
+									<th style="width:70px">Qty</th>
+									<th style="width:95px">Base Rate</th>
 									<th style="width:100px">Taxable</th>
+									<th style="width:75px">GST %</th>
+									<th style="width:95px">GST Amt</th>
 									<th style="width:90px">Actions</th>
 								</tr>
 							</thead>
@@ -321,9 +323,11 @@
 								<tr>
 									<td></td>
 									<td class="text-end fw-semibold">Totals</td>
-									<td class="fw-semibold" id="footQty">0</td>
-									<td class="fw-semibold" id="footRate">0.00</td>
-									<td class="fw-semibold" id="footTaxable">₹0.00</td>
+									<td class="fw-semibold" id="footQty"></td>
+									<td class="fw-semibold" id="footRate"></td>
+									<td class="fw-semibold" id="footTaxable"></td>
+									<td></td>
+									<td class="fw-semibold" id="footGstAmt"></td>
 									<td></td>
 								</tr>
 							</tfoot>
@@ -355,16 +359,16 @@
 							<tr>
 								<td>Order Discount</td>
 								<td></td>
-								<td><input type="number" step="0.01" min="0" class="form-control form-control-sm" id="discount_percent" value="0"></td>
-								<td><input type="number" step="0.01" min="0" class="form-control form-control-sm" id="discount_amount" value="0"></td>
-								<td id="effDiscount">0.00</td>
+								<td><input type="number" step="0.01" min="0" class="form-control form-control-sm" id="discount_percent" value="" placeholder=""></td>
+								<td><input type="number" step="0.01" min="0" class="form-control form-control-sm" id="discount_amount" value="" placeholder=""></td>
+								<td id="effDiscount"></td>
 							</tr>
 							<tr>
 								<td>Other Charges</td>
 								<td><input type="text" class="form-control form-control-sm" id="other_charges_desc" placeholder="Description"></td>
 								<td></td>
-								<td><input type="number" step="0.01" min="0" class="form-control form-control-sm" id="other_charges_amount" value="0"></td>
-								<td id="effOther">0.00</td>
+								<td><input type="number" step="0.01" min="0" class="form-control form-control-sm" id="other_charges_amount" value="" placeholder=""></td>
+								<td id="effOther"></td>
 							</tr>
 							<tr>
 								<td>
@@ -375,13 +379,13 @@
 								</td>
 								<td></td>
 								<td></td>
-								<td id="roundOffAmt">0.00</td>
-								<td id="effRound">0.00</td>
+								<td id="roundOffAmt"></td>
+								<td id="effRound"></td>
 							</tr>
 						</tbody>
 						<tfoot>
 							<tr>
-								<td colspan="4" class="text-end fw-semibold">Grand Total</td>
+								<td colspan="4" class="text-end fw-semibold fs-5">Grand Total</td>
 								<td><span class="po-grand" id="grandTotal">₹0.00</span></td>
 							</tr>
 						</tfoot>
@@ -394,14 +398,14 @@
 			<div class="po-summary sticky-top" style="top:70px">
 				<div class="fw-semibold mb-1 small text-uppercase text-muted">Line Preview</div>
 				<div class="row-line"><span>HSN</span><span id="pvHsn">-</span></div>
-				<div class="row-line"><span>GST %</span><span id="pvGst">0</span></div>
-				<div class="row-line"><span>Rate</span><span id="pvRate">0.00</span></div>
-				<div class="row-line"><span>Qty</span><span id="pvQty">0</span></div>
-				<div class="row-line"><span>Basic Amount</span><span id="pvBasic">0.00</span></div>
-				<div class="row-line"><span>Discount</span><span id="pvDisc">0.00</span></div>
-				<div class="row-line"><span>Taxable</span><span id="pvTaxable">0.00</span></div>
-				<div class="row-line"><span>GST Amount</span><span id="pvGstAmt">0.00</span></div>
-				<div class="row-line total"><span>Total</span><span id="pvTotal">0.00</span></div>
+				<div class="row-line"><span>GST %</span><span id="pvGst"></span></div>
+				<div class="row-line"><span>Base Rate</span><span id="pvRate"></span></div>
+				<div class="row-line"><span>Qty</span><span id="pvQty"></span></div>
+				<div class="row-line"><span>Basic Amount</span><span id="pvBasic"></span></div>
+				<div class="row-line"><span>Discount</span><span id="pvDisc"></span></div>
+				<div class="row-line"><span>Taxable</span><span id="pvTaxable"></span></div>
+				<div class="row-line"><span>GST Amount</span><span id="pvGstAmt"></span></div>
+				<div class="row-line total"><span>Total</span><span id="pvTotal"></span></div>
 			</div>
 		</div>
 	</div>
@@ -664,6 +668,20 @@
 
 	function money(n){ return '₹' + (Number(n)||0).toFixed(2); }
 	function num(n){ return (Number(n)||0).toFixed(2); }
+	function blankIfZero(n){
+		var v = Number(n)||0;
+		return v ? num(v) : '';
+	}
+	function blankMoneyIfZero(n){
+		var v = Number(n)||0;
+		return v ? money(v) : '';
+	}
+	function fieldNum(el){
+		if (!el) return 0;
+		var raw = (el.value === undefined || el.value === null) ? '' : String(el.value).trim();
+		if (raw === '') return 0;
+		return Number(raw)||0;
+	}
 	function focusField(el){ if (!el) return; el.focus(); if (el.select) try { el.select(); } catch(e){} }
 	function ddItems(){ return openDd ? openDd.querySelectorAll('.item[data-selectable="1"]') : []; }
 	function highlightDd(idx){
@@ -877,11 +895,13 @@
 					'<button type="button" class="btn-browse-prod" title="Browse products (F2)" tabindex="-1"><i class="isax isax-search-normal-1"></i></button>'+
 					'<button type="button" class="btn-clear-prod" title="Clear product" tabindex="-1"><i class="isax isax-close-circle"></i></button>'+
 				'</div>'+
-				'<input type="hidden" class="prod-id"><input type="hidden" class="prod-type"><input type="hidden" class="prod-hsn"><input type="hidden" class="prod-gst" value="0"><input type="hidden" class="prod-name"><input type="hidden" class="prod-stock" value="0"><input type="hidden" class="prod-disc" value="0">'+
+				'<input type="hidden" class="prod-id"><input type="hidden" class="prod-type"><input type="hidden" class="prod-hsn"><input type="hidden" class="prod-gst" value=""><input type="hidden" class="prod-name"><input type="hidden" class="prod-stock" value=""><input type="hidden" class="prod-disc" value=""><input type="hidden" class="line-gst-amount" value="">'+
 			'</td>'+
 			'<td><input type="number" min="0" step="0.001" class="form-control form-control-sm qty" value="1"></td>'+
-			'<td><input type="number" min="0" step="0.01" class="form-control form-control-sm rate" value="0"></td>'+
-			'<td><span class="taxable-lbl">₹0.00</span></td>'+
+			'<td><input type="number" min="0" step="0.01" class="form-control form-control-sm rate" value="" placeholder=""></td>'+
+			'<td><span class="taxable-lbl"></span></td>'+
+			'<td><input type="text" class="form-control form-control-sm gst-pct-lbl po-disabled-field" value="" placeholder="" disabled readonly tabindex="-1"></td>'+
+			'<td><input type="text" class="form-control form-control-sm gst-amt-lbl po-disabled-field" value="" placeholder="" disabled readonly tabindex="-1"></td>'+
 			'<td><div class="po-actions">'+
 				'<button type="button" class="btn btn-success btn-sm btn-add" title="Add row"><i class="isax isax-add"></i></button>'+
 				'<button type="button" class="btn btn-danger btn-sm btn-del" title="Remove row"><i class="isax isax-trash"></i></button>'+
@@ -1383,18 +1403,28 @@
 		applyProductsToPo(selected);
 	});
 
+	function syncLineGstDisplay(tr, gstPct, gstAmt){
+		var gstPctEl = tr.querySelector('.gst-pct-lbl');
+		var gstAmtEl = tr.querySelector('.gst-amt-lbl');
+		var gstHidden = tr.querySelector('.line-gst-amount');
+		if (gstPctEl) gstPctEl.value = blankIfZero(gstPct);
+		if (gstAmtEl) gstAmtEl.value = blankIfZero(gstAmt);
+		if (gstHidden) gstHidden.value = gstAmt ? num(gstAmt) : '';
+	}
+
 	function clearProduct(tr){
 		tr.querySelector('.prod-search').value = '';
 		tr.querySelector('.prod-id').value = '';
 		tr.querySelector('.prod-type').value = '';
 		tr.querySelector('.prod-hsn').value = '';
-		tr.querySelector('.prod-gst').value = 0;
+		tr.querySelector('.prod-gst').value = '';
 		tr.querySelector('.prod-name').value = '';
-		tr.querySelector('.prod-stock').value = 0;
-		tr.querySelector('.prod-disc').value = 0;
-		tr.querySelector('.rate').value = 0;
+		tr.querySelector('.prod-stock').value = '';
+		tr.querySelector('.prod-disc').value = '';
+		tr.querySelector('.rate').value = '';
 		tr.querySelector('.qty').value = 1;
-		tr.querySelector('.taxable-lbl').textContent = money(0);
+		tr.querySelector('.taxable-lbl').textContent = '';
+		syncLineGstDisplay(tr, 0, 0);
 		hideProductDd();
 		if (tr._syncClearBtn) tr._syncClearBtn();
 		setActive(tr);
@@ -1406,12 +1436,15 @@
 		tr.querySelector('.prod-id').value = p.id || '';
 		tr.querySelector('.prod-type').value = p.product_type || '';
 		tr.querySelector('.prod-hsn').value = p.hsn || '';
-		tr.querySelector('.prod-gst').value = p.gst_percent || 0;
+		var gstPct = Number(p.gst_percent)||0;
+		tr.querySelector('.prod-gst').value = gstPct ? String(gstPct) : '';
 		tr.querySelector('.prod-name').value = p.product_name || '';
-		tr.querySelector('.prod-stock').value = p.stock || 0;
-		tr.querySelector('.rate').value = 0;
+		tr.querySelector('.prod-stock').value = p.stock || '';
+		tr.querySelector('.rate').value = '';
+		syncLineGstDisplay(tr, gstPct, 0);
 		if (tr._syncClearBtn) tr._syncClearBtn();
 		setActive(tr);
+		recalc();
 		if (openModal) {
 			setTimeout(function(){ openHistory(tr); }, 50);
 		}
@@ -1432,22 +1465,24 @@
 
 	function updatePreview(tr){
 		if (!tr) return;
-		var qty = Number(tr.querySelector('.qty').value)||0;
-		var rate = Number(tr.querySelector('.rate').value)||0;
-		var gst = Number(tr.querySelector('.prod-gst').value)||0;
-		var disc = Number(tr.querySelector('.prod-disc').value)||0;
+		var qty = fieldNum(tr.querySelector('.qty'));
+		var rate = fieldNum(tr.querySelector('.rate'));
+		var gst = fieldNum(tr.querySelector('.prod-gst'));
+		var disc = fieldNum(tr.querySelector('.prod-disc'));
 		var basic = qty * rate;
 		var taxable = Math.max(0, basic - disc);
 		var gstAmt = taxable * gst / 100;
+		tr.querySelector('.taxable-lbl').textContent = blankMoneyIfZero(taxable);
+		syncLineGstDisplay(tr, gst, gstAmt);
 		document.getElementById('pvHsn').textContent = tr.querySelector('.prod-hsn').value || '-';
-		document.getElementById('pvGst').textContent = gst;
-		document.getElementById('pvRate').textContent = num(rate);
-		document.getElementById('pvQty').textContent = qty;
-		document.getElementById('pvBasic').textContent = num(basic);
-		document.getElementById('pvDisc').textContent = num(disc);
-		document.getElementById('pvTaxable').textContent = num(taxable);
-		document.getElementById('pvGstAmt').textContent = num(gstAmt);
-		document.getElementById('pvTotal').textContent = num(taxable + gstAmt);
+		document.getElementById('pvGst').textContent = blankIfZero(gst);
+		document.getElementById('pvRate').textContent = blankIfZero(rate);
+		document.getElementById('pvQty').textContent = qty ? String(qty) : '';
+		document.getElementById('pvBasic').textContent = blankIfZero(basic);
+		document.getElementById('pvDisc').textContent = blankIfZero(disc);
+		document.getElementById('pvTaxable').textContent = blankIfZero(taxable);
+		document.getElementById('pvGstAmt').textContent = blankIfZero(gstAmt);
+		document.getElementById('pvTotal').textContent = blankIfZero(taxable + gstAmt);
 	}
 
 	function collectLines(){
@@ -1455,14 +1490,15 @@
 		Array.prototype.forEach.call(document.querySelectorAll('#poLines tbody tr'), function(tr){
 			var name = tr.querySelector('.prod-name').value || tr.querySelector('.prod-search').value;
 			if (!name) return;
-			var qty = Number(tr.querySelector('.qty').value)||0;
-			var rate = Number(tr.querySelector('.rate').value)||0;
-			var gst = Number(tr.querySelector('.prod-gst').value)||0;
-			var disc = Number(tr.querySelector('.prod-disc').value)||0;
+			var qty = fieldNum(tr.querySelector('.qty'));
+			var rate = fieldNum(tr.querySelector('.rate'));
+			var gst = fieldNum(tr.querySelector('.prod-gst'));
+			var disc = fieldNum(tr.querySelector('.prod-disc'));
 			var basic = qty * rate;
 			var taxable = Math.max(0, basic - disc);
-			var gstAmt = taxable * gst / 100;
-			tr.querySelector('.taxable-lbl').textContent = money(taxable);
+			var gstAmt = Math.round((taxable * gst / 100) * 100) / 100;
+			tr.querySelector('.taxable-lbl').textContent = blankMoneyIfZero(taxable);
+			syncLineGstDisplay(tr, gst, gstAmt);
 			lines.push({
 				tr: tr,
 				product_id: tr.querySelector('.prod-id').value || null,
@@ -1487,28 +1523,30 @@
 		lines.forEach(function(l){
 			qty += l.qty; rateSum += l.rate; basic += l.basic; taxable += l.taxable; gstTotal += l.gst_amount;
 		});
-		document.getElementById('footQty').textContent = qty;
-		document.getElementById('footRate').textContent = num(rateSum);
-		document.getElementById('footTaxable').textContent = money(taxable);
-		document.getElementById('sumBasic').textContent = money(basic);
-		document.getElementById('sumTaxable').textContent = money(taxable);
+		document.getElementById('footQty').textContent = qty ? String(qty) : '';
+		document.getElementById('footRate').textContent = blankIfZero(rateSum);
+		document.getElementById('footTaxable').textContent = blankMoneyIfZero(taxable);
+		var footGst = document.getElementById('footGstAmt');
+		if (footGst) footGst.textContent = blankMoneyIfZero(gstTotal);
+		document.getElementById('sumBasic').textContent = blankMoneyIfZero(basic) || money(0);
+		document.getElementById('sumTaxable').textContent = blankMoneyIfZero(taxable) || money(0);
 
 		var sameState = !companyStateId || !vendorStateId || companyStateId === vendorStateId;
 		var cgst=0, sgst=0, igst=0;
 		if (sameState) { cgst = gstTotal/2; sgst = gstTotal - cgst; }
 		else { igst = gstTotal; }
-		document.getElementById('sumCgst').textContent = money(cgst);
-		document.getElementById('sumSgst').textContent = money(sgst);
-		document.getElementById('sumIgst').textContent = money(igst);
+		document.getElementById('sumCgst').textContent = blankMoneyIfZero(cgst) || money(0);
+		document.getElementById('sumSgst').textContent = blankMoneyIfZero(sgst) || money(0);
+		document.getElementById('sumIgst').textContent = blankMoneyIfZero(igst) || money(0);
 
-		var dPct = Number(document.getElementById('discount_percent').value)||0;
-		var dAmt = Number(document.getElementById('discount_amount').value)||0;
+		var dPct = fieldNum(document.getElementById('discount_percent'));
+		var dAmt = fieldNum(document.getElementById('discount_amount'));
 		if (dPct > 0 && document.activeElement !== document.getElementById('discount_amount')) {
 			dAmt = taxable * dPct / 100;
-			document.getElementById('discount_amount').value = num(dAmt);
+			document.getElementById('discount_amount').value = blankIfZero(dAmt);
 		}
 		var after = Math.max(0, taxable - dAmt);
-		var other = Number(document.getElementById('other_charges_amount').value)||0;
+		var other = fieldNum(document.getElementById('other_charges_amount'));
 		var sub = after + gstTotal + other;
 		var roundOff = 0;
 		if (document.getElementById('apply_round_off').checked) {
@@ -1516,10 +1554,10 @@
 			roundOff = rounded - sub;
 			sub = rounded;
 		}
-		document.getElementById('effDiscount').textContent = num(dAmt);
-		document.getElementById('effOther').textContent = num(other);
-		document.getElementById('roundOffAmt').textContent = num(roundOff);
-		document.getElementById('effRound').textContent = num(roundOff);
+		document.getElementById('effDiscount').textContent = blankIfZero(dAmt);
+		document.getElementById('effOther').textContent = blankIfZero(other);
+		document.getElementById('roundOffAmt').textContent = blankIfZero(roundOff);
+		document.getElementById('effRound').textContent = blankIfZero(roundOff);
 		document.getElementById('grandTotal').textContent = money(sub);
 		if (activeRow) updatePreview(activeRow);
 	}
