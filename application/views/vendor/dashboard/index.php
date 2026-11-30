@@ -142,6 +142,73 @@ $vendor_name = isset($current_vendor['name']) ? htmlspecialchars($current_vendor
 	</div>
 </div>
 
+<!-- Delivery pending (not delivered yet) — website + POS -->
+<?php
+$delivery_pending = isset($delivery_pending) && is_array($delivery_pending) ? $delivery_pending : array('store' => 0, 'school' => 0, 'home' => 0);
+?>
+<div style="border-bottom: 1px solid #e0e0e0; padding-bottom: 10px;">
+	<div class="card-header py-2">
+		<h6 class="mb-0 fs-14">
+			<i class="isax isax-truck me-2"></i>Delivery
+		</h6>
+	</div>
+	<div class="card-body">
+		<div class="row g-2">
+			<div class="col-xl" style="flex: 0 0 calc(33.33% - 0.4rem); max-width: calc(33.33% - 0.4rem);">
+				<a href="<?php echo base_url('orders/undelivered?delivery_type=store'); ?>" class="text-decoration-none">
+					<div class="card border-primary order-counter-card" style="cursor: pointer;">
+						<div class="card-body">
+							<div class="d-flex align-items-center justify-content-between">
+								<div class="flex-grow-1">
+									<p class="mb-0 text-truncate text-gray-9 fs-12">At Store</p>
+									<h6 class="fs-16 fw-semibold mb-0"><?php echo number_format((int) (isset($delivery_pending['store']) ? $delivery_pending['store'] : 0)); ?></h6>
+								</div>
+								<span class="avatar avatar-32 avatar-rounded bg-primary-subtle text-primary flex-shrink-0 ms-2">
+									<i class="isax isax-shop fs-16"></i>
+								</span>
+							</div>
+						</div>
+					</div>
+				</a>
+			</div>
+			<div class="col-xl" style="flex: 0 0 calc(33.33% - 0.4rem); max-width: calc(33.33% - 0.4rem);">
+				<a href="<?php echo base_url('orders/undelivered?delivery_type=school'); ?>" class="text-decoration-none">
+					<div class="card border-info order-counter-card" style="cursor: pointer;">
+						<div class="card-body">
+							<div class="d-flex align-items-center justify-content-between">
+								<div class="flex-grow-1">
+									<p class="mb-0 text-truncate text-gray-9 fs-12">At School</p>
+									<h6 class="fs-16 fw-semibold mb-0"><?php echo number_format((int) (isset($delivery_pending['school']) ? $delivery_pending['school'] : 0)); ?></h6>
+								</div>
+								<span class="avatar avatar-32 avatar-rounded bg-info-subtle text-info-emphasis flex-shrink-0 ms-2">
+									<i class="isax isax-building fs-16"></i>
+								</span>
+							</div>
+						</div>
+					</div>
+				</a>
+			</div>
+			<div class="col-xl" style="flex: 0 0 calc(33.33% - 0.4rem); max-width: calc(33.33% - 0.4rem);">
+				<a href="<?php echo base_url('orders/undelivered?delivery_type=home'); ?>" class="text-decoration-none">
+					<div class="card border-warning order-counter-card" style="cursor: pointer;">
+						<div class="card-body">
+							<div class="d-flex align-items-center justify-content-between">
+								<div class="flex-grow-1">
+									<p class="mb-0 text-truncate text-gray-9 fs-12">At Home</p>
+									<h6 class="fs-16 fw-semibold mb-0"><?php echo number_format((int) (isset($delivery_pending['home']) ? $delivery_pending['home'] : 0)); ?></h6>
+								</div>
+								<span class="avatar avatar-32 avatar-rounded bg-warning-subtle text-warning-emphasis flex-shrink-0 ms-2">
+									<i class="isax isax-home-2 fs-16"></i>
+								</span>
+							</div>
+						</div>
+					</div>
+				</a>
+			</div>
+		</div>
+	</div>
+</div>
+
 <!-- Products Section (aggregated across all product types) -->
 <div style="border-bottom: 1px solid #e0e0e0; padding-bottom: 10px;">
 	<div class="card-header py-2">

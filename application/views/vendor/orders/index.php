@@ -139,6 +139,14 @@
     padding: 0.35em 0.65em;
     border-radius: 4px;
    }
+   /* Collect at Store */
+   .badge-deliver-store {
+      background-color: #1565c0 !important;
+      border: 1px solid #0d47a1;
+      color: #fff !important;
+      padding: 0.35em 0.65em;
+      border-radius: 4px;
+   }
    /* Deliver at Address - outline style */
    .badge-address {
       background-color: rgb(239 30 54 / 9%) !important;
@@ -173,6 +181,7 @@
    elseif ($order_status == 'ready_for_shipment') $orders_page_title = 'Ready for Shipment';
    elseif ($order_status == 'out_for_delivery') $orders_page_title = 'Out for Delivery';
    elseif ($order_status == 'delivered') $orders_page_title = 'Delivered';
+   elseif ($order_status == 'undelivered') $orders_page_title = 'Not Delivered Yet';
    elseif ($order_status == 'return') $orders_page_title = 'Return';
    elseif ($order_status == 'cancelled') $orders_page_title = 'Cancelled';
    elseif ($order_status == 'failed_payment') $orders_page_title = 'Failed Payment';
@@ -643,7 +652,7 @@
                                     <td class="text-nowrap"><?php
                                         $dm = isset($item['delivery_mode']) ? $item['delivery_mode'] : ($is_deliver_at_school ? 'school' : 'home');
                                         if ($dm === 'store') {
-                                            echo '<span class="badge badge-pill badge-deliver-school" style="background:#e3f2fd;border-color:#1976d2;color:#1565c0;">Collect at Store</span>';
+                                            echo '<span class="badge badge-pill badge-deliver-store">Collect at Store</span>';
                                         } elseif ($dm === 'school' || $is_deliver_at_school) {
                                             echo '<span class="badge badge-pill badge-deliver-school">Deliver at School</span>';
                                         } else {

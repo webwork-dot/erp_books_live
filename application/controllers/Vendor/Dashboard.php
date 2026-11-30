@@ -83,6 +83,9 @@ class Dashboard extends Vendor_base
 		$filter_return = array('order_status' => 'return');
 		$data['individual_orders']['delivered'] = $this->Order_model->get_paginated_orders_count($vendor_id, $filter_delivered);
 		$data['individual_orders']['return'] = $this->Order_model->get_paginated_orders_count($vendor_id, $filter_return);
+
+		// Undelivered delivery destination counts (website + POS)
+		$data['delivery_pending'] = $this->Order_model->get_undelivered_delivery_counts($vendor_id);
 		
 		// Feature-based statistics (dynamic based on enabled features)
 		$data['feature_stats'] = array();

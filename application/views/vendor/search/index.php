@@ -93,6 +93,7 @@
 	.search-orders .label-success { background-color: #28a745 !important; color: white; }
 	.search-orders .label-danger { background-color: #dc3545 !important; color: white; }
 	.search-orders .badge-deliver-school { background-color: #ef1e36; color: #fff !important; padding: 0.35em 0.65em; border-radius: 4px; }
+	.search-orders .badge-deliver-store { background-color: #1565c0 !important; border: 1px solid #0d47a1; color: #fff !important; padding: 0.35em 0.65em; border-radius: 4px; }
 	.search-orders .badge-address { background-color: rgba(239, 30, 54, 0.31) !important; border: 1px solid #ef1e36; color: #ef1e36 !important; padding: 0.35em 0.65em; border-radius: 4px; }
 	.search-orders .badge-payment-school { background-color: #ef1e36; color: #fff !important; padding: 0.35em 0.65em; border-radius: 4px; }
 	.search-orders .badge-payment-cod { background-color: rgba(0, 123, 255, 0.39) !important; border: 1px solid #007bff; color: #007bff !important; padding: 0.35em 0.65em; border-radius: 4px; }
@@ -190,7 +191,7 @@
 									<td class="text-nowrap"><?php 
 										$dm = isset($order['delivery_mode']) ? $order['delivery_mode'] : ($is_deliver_at_school ? 'school' : 'home');
 										if ($dm === 'store') {
-											echo '<span class="badge badge-pill badge-deliver-school" style="background:#e3f2fd;border-color:#1976d2;color:#1565c0;">Collect at Store</span>';
+											echo '<span class="badge badge-pill badge-deliver-store">Collect at Store</span>';
 										} elseif ($dm === 'school' || $is_deliver_at_school) {
 											echo '<span class="badge badge-pill badge-deliver-school">Deliver at School</span>';
 										} else {

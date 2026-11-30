@@ -204,6 +204,7 @@ $route['orders/processing'] = 'Vendor/orders/index/processing';
 $route['orders/out_for_delivery'] = 'Vendor/orders/index/out_for_delivery';
 $route['orders/ready_for_shipment'] = 'Vendor/orders/index/ready_for_shipment';
 $route['orders/delivered'] = 'Vendor/orders/index/delivered';
+$route['orders/undelivered'] = 'Vendor/orders/index/undelivered';
 $route['orders/return'] = 'Vendor/orders/index/return';
 $route['orders/export'] = 'Vendor/orders/export_orders';
 $route['orders/failed-payment'] = 'Vendor/orders/pending_orders';

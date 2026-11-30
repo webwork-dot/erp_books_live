@@ -24,6 +24,132 @@ class Order_model extends CI_Model
 		// Use default database connection (will be switched to vendor database by Vendor_base)
 		// Do not load separate connection - use $this->db which is switched to vendor database
 	}
+
+	/**
+	 * SQL fragment classifying delivery: store | school | home/address.
+	 * Uses delivery_type (POS: pickup/school/delivery), delivery_mode, is_deliver_at_school, remark.
+	 *
+	 * @param	string	$type	store|school|home|address
+	 * @param	string	$alias	Table alias (default d)
+	 * @return	string	AND (...) clause, or empty string
+	 */
+	public function build_delivery_type_sql($type, $alias = 'd')
+	{
+		$type = strtolower(trim((string) $type));
+		if ($type === 'address') {
+			$type = 'home';
+		}
+		if (!in_array($type, array('store', 'school', 'home'), true)) {
+			return '';
+		}
+
+		$a = preg_replace('/[^a-zA-Z0-9_]/', '', $alias);
+		if ($a === '') {
+			$a = 'd';
+		}
+
+		$has_delivery_type = $this->db->field_exists('delivery_type', 'tbl_order_details');
+		$has_delivery_mode = $this->db->field_exists('delivery_mode', 'tbl_order_details');
+		$has_school_flag = $this->db->field_exists('is_deliver_at_school', 'tbl_order_details');
+		$has_remark = $this->db->field_exists('remark', 'tbl_order_details');
+
+		$parts = array();
+
+		if ($type === 'school') {
+			if ($has_delivery_type) {
+				$parts[] = "LOWER(TRIM(COALESCE({$a}.delivery_type, ''))) = 'school'";
+			}
+			if ($has_delivery_mode) {
+				$parts[] = "LOWER(TRIM(COALESCE({$a}.delivery_mode, ''))) = 'school'";
+			}
+			if ($has_school_flag) {
+				$parts[] = "COALESCE({$a}.is_deliver_at_school, 0) = 1";
+			}
+			if ($has_remark) {
+				$parts[] = "{$a}.remark LIKE '%delivery=school%'";
+			}
+		} elseif ($type === 'store') {
+			if ($has_delivery_type) {
+				$parts[] = "LOWER(TRIM(COALESCE({$a}.delivery_type, ''))) IN ('pickup','store')";
+			}
+			if ($has_delivery_mode) {
+				$parts[] = "LOWER(TRIM(COALESCE({$a}.delivery_mode, ''))) = 'store'";
+			}
+			if ($has_remark) {
+				$parts[] = "{$a}.remark LIKE '%delivery=store%'";
+			}
+		} else {
+			// home: explicit home/delivery, or legacy website (not school / not store)
+			$explicit = array();
+			if ($has_delivery_type) {
+				$explicit[] = "LOWER(TRIM(COALESCE({$a}.delivery_type, ''))) IN ('delivery','home')";
+			}
+			if ($has_delivery_mode) {
+				$explicit[] = "LOWER(TRIM(COALESCE({$a}.delivery_mode, ''))) = 'home'";
+			}
+			if ($has_remark) {
+				$explicit[] = "{$a}.remark LIKE '%delivery=home%'";
+			}
+
+			$not_school = array();
+			if ($has_delivery_type) {
+				$not_school[] = "LOWER(TRIM(COALESCE({$a}.delivery_type, ''))) NOT IN ('school','pickup','store')";
+			}
+			if ($has_delivery_mode) {
+				$not_school[] = "LOWER(TRIM(COALESCE({$a}.delivery_mode, ''))) NOT IN ('school','store')";
+			}
+			if ($has_school_flag) {
+				$not_school[] = "COALESCE({$a}.is_deliver_at_school, 0) = 0";
+			}
+			if ($has_remark) {
+				$not_school[] = "({$a}.remark IS NULL OR ({$a}.remark NOT LIKE '%delivery=school%' AND {$a}.remark NOT LIKE '%delivery=store%'))";
+			}
+
+			if (!empty($explicit)) {
+				$parts[] = '(' . implode(' OR ', $explicit) . ')';
+			}
+			if (!empty($not_school)) {
+				// Legacy / website home when nothing marks school or store
+				$parts[] = '(' . implode(' AND ', $not_school) . ')';
+			}
+		}
+
+		if (empty($parts)) {
+			return '';
+		}
+		return ' AND (' . implode(' OR ', $parts) . ')';
+	}
+
+	/**
+	 * Undelivered order counts by delivery destination (website + POS).
+	 * Excludes delivered (4), cancelled (5), return (7).
+	 *
+	 * @param	int	$vendor_id	Vendor ID (tenant DB already switched)
+	 * @return	array{store:int,school:int,home:int}
+	 */
+	public function get_undelivered_delivery_counts($vendor_id = 0)
+	{
+		$counts = array('store' => 0, 'school' => 0, 'home' => 0);
+		$pay_ok = "(d.payment_status='success' OR d.payment_status='cod' OR d.payment_status='payment_at_school' OR d.payment_status='payment_at_scho' OR d.payment_method='cod' OR d.payment_method='payment_at_school' OR d.payment_method='payment_at_scho' OR (d.source='pos' AND (d.payment_status='pending' OR d.payment_method='pending')))";
+		$undelivered = "d.order_status IN ('1','2','3','6')";
+
+		foreach (array('store', 'school', 'home') as $type) {
+			$delivery_sql = $this->build_delivery_type_sql($type, 'd');
+			if ($delivery_sql === '') {
+				continue;
+			}
+			$sql = "SELECT COUNT(DISTINCT d.id) AS cnt
+				FROM tbl_order_details d
+				INNER JOIN tbl_order_items oi ON oi.order_id = d.id
+				WHERE {$pay_ok}
+					AND {$undelivered}
+					{$delivery_sql}";
+			$row = $this->db->query($sql)->row();
+			$counts[$type] = isset($row->cnt) ? (int) $row->cnt : 0;
+		}
+
+		return $counts;
+	}
 	
 	/**
 	 * Get orders by vendor with filters
@@ -458,6 +584,8 @@ class Order_model extends CI_Model
 				$order_status_filter = " AND d.order_status='4'";
 		} elseif ($order_status == 'return') {
 				$order_status_filter = " AND d.order_status='7'";
+		} elseif ($order_status == 'undelivered') {
+				$order_status_filter = " AND d.order_status IN ('1','2','3','6')";
 		} else {
 				$order_status_filter = " AND d.order_status='0'";
 		}
@@ -538,24 +666,11 @@ class Order_model extends CI_Model
 			}
 		endif;
 
-		// Delivery type filter: home/address | school | store
+		// Delivery type filter: home/address | school | store (website + POS)
 		$delivery_type_filter = "";
-		if (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] != "") :
-			$has_delivery_mode = $this->db->field_exists('delivery_mode', 'tbl_order_details');
-			if ($filter_data['delivery_type'] == 'school') {
-				$delivery_type_filter = $has_delivery_mode
-					? " AND (d.delivery_mode = 'school' OR (COALESCE(d.delivery_mode, '') = '' AND COALESCE(d.is_deliver_at_school, 0) = 1))"
-					: " AND COALESCE(d.is_deliver_at_school, 0) = 1";
-			} elseif ($filter_data['delivery_type'] == 'store') {
-				$delivery_type_filter = $has_delivery_mode
-					? " AND d.delivery_mode = 'store'"
-					: " AND 1=0";
-			} elseif ($filter_data['delivery_type'] == 'address' || $filter_data['delivery_type'] == 'home') {
-				$delivery_type_filter = $has_delivery_mode
-					? " AND (d.delivery_mode = 'home' OR ((d.delivery_mode IS NULL OR d.delivery_mode = '') AND (d.is_deliver_at_school IS NULL OR d.is_deliver_at_school = 0)))"
-					: " AND (d.is_deliver_at_school IS NULL OR d.is_deliver_at_school = 0)";
-			}
-		endif;
+		if (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] != "") {
+			$delivery_type_filter = $this->build_delivery_type_sql($filter_data['delivery_type'], 'd');
+		}
 
 		if (isset($filter_data['date_range']) && $filter_data['date_range'] != "") :
 				$order_date = explode(' - ', $filter_data['date_range']);
@@ -627,6 +742,8 @@ class Order_model extends CI_Model
 				$order_status_filter = " AND d.order_status='4'";
 		} elseif ($order_status == 'return') {
 				$order_status_filter = " AND d.order_status='7'";
+		} elseif ($order_status == 'undelivered') {
+				$order_status_filter = " AND d.order_status IN ('1','2','3','6')";
 		} else {
 				$order_status_filter = " AND d.order_status='0'";
 		}
@@ -698,24 +815,11 @@ class Order_model extends CI_Model
 			}
 		endif;
 
-		// Delivery type filter: home/address | school | store
+		// Delivery type filter: home/address | school | store (website + POS)
 		$delivery_type_filter = "";
-		if (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] != "") :
-			$has_delivery_mode = $this->db->field_exists('delivery_mode', 'tbl_order_details');
-			if ($filter_data['delivery_type'] == 'school') {
-				$delivery_type_filter = $has_delivery_mode
-					? " AND (d.delivery_mode = 'school' OR (COALESCE(d.delivery_mode, '') = '' AND COALESCE(d.is_deliver_at_school, 0) = 1))"
-					: " AND COALESCE(d.is_deliver_at_school, 0) = 1";
-			} elseif ($filter_data['delivery_type'] == 'store') {
-				$delivery_type_filter = $has_delivery_mode
-					? " AND d.delivery_mode = 'store'"
-					: " AND 1=0";
-			} elseif ($filter_data['delivery_type'] == 'address' || $filter_data['delivery_type'] == 'home') {
-				$delivery_type_filter = $has_delivery_mode
-					? " AND (d.delivery_mode = 'home' OR ((d.delivery_mode IS NULL OR d.delivery_mode = '') AND (d.is_deliver_at_school IS NULL OR d.is_deliver_at_school = 0)))"
-					: " AND (d.is_deliver_at_school IS NULL OR d.is_deliver_at_school = 0)";
-			}
-		endif;
+		if (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] != "") {
+			$delivery_type_filter = $this->build_delivery_type_sql($filter_data['delivery_type'], 'd');
+		}
 
 		if (isset($filter_data['date_range']) && $filter_data['date_range'] != "") :
 				$order_date = explode(' - ', $filter_data['date_range']);
@@ -733,6 +837,12 @@ class Order_model extends CI_Model
 
 		// Build column list dynamically so we can safely include optional shipping fields
 		$cols = 'd.id, d.checkout_type, d.payment_method, d.razorpay_order_id, d.payment_id, d.processing_date, d.shipment_date, d.delivery_date, d.return_date, d.tracking_id, d.shipping_label, d.track_url, d.courier, d.order_type, d.order_token, d.order_unique_id, d.user_name, d.user_phone, d.order_status, d.payment_status, d.order_date, d.invoice_no, d.invoice_url, d.coupon_code, d.source, d.is_deliver_at_school, d.ready_to_ship, d.ready_to_ship_time';
+		if ($this->db->field_exists('remark', 'tbl_order_details')) {
+			$cols .= ', d.remark';
+		}
+		if ($this->db->field_exists('delivery_type', 'tbl_order_details')) {
+			$cols .= ', d.delivery_type';
+		}
 		if ($this->db->field_exists('delivery_mode', 'tbl_order_details')) {
 			$cols .= ', d.delivery_mode';
 		}
@@ -890,7 +1000,25 @@ class Order_model extends CI_Model
 				$is_deliver_at_school = (isset($item['is_deliver_at_school']) && (int)$item['is_deliver_at_school'] === 1);
 				$delivery_mode = isset($item['delivery_mode']) ? strtolower(trim((string)$item['delivery_mode'])) : '';
 				if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store'), true)) {
-					$delivery_mode = $is_deliver_at_school ? 'school' : 'home';
+					$delivery_mode = '';
+					if (!empty($item['delivery_type'])) {
+						$dt = strtolower(trim((string)$item['delivery_type']));
+						if ($dt === 'pickup' || $dt === 'store') $delivery_mode = 'store';
+						elseif ($dt === 'school') $delivery_mode = 'school';
+						elseif ($dt === 'delivery' || $dt === 'home') $delivery_mode = 'home';
+					}
+				}
+				if ($delivery_mode === '' && $is_deliver_at_school) {
+					$delivery_mode = 'school';
+				}
+				if ($delivery_mode === '' && !empty($item['remark']) && preg_match('/delivery=(school|store|home)/i', (string)$item['remark'], $dm_m)) {
+					$delivery_mode = strtolower($dm_m[1]);
+				}
+				if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store'), true)) {
+					$delivery_mode = 'home';
+				}
+				if ($delivery_mode === 'school') {
+					$is_deliver_at_school = true;
 				}
 
 				// Resolve courier name from master table when erp_courier_id is available
