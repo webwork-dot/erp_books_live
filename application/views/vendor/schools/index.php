@@ -180,9 +180,14 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 												</button>
 											</li>
 											<li>
-												<button type="button" class="dropdown-item qr-school-btn" data-school-id="<?php echo (int)$school['id']; ?>">
-													<i class="isax isax-scan-barcode me-2"></i>Download QR Codes
+												<button type="button" class="dropdown-item qr-school-btn" data-school-id="<?php echo (int)$school['id']; ?>" title="QR opens the books / products list for this school">
+													<i class="isax isax-scan-barcode me-2"></i>Download Books List QR
 												</button>
+											</li>
+											<li>
+												<a class="dropdown-item" href="<?php echo base_url('schools/download_bookset_qr/' . (int)$school['id']); ?>">
+													<i class="isax isax-book me-2"></i>Download Bookset QR
+												</a>
 											</li>
 											<li>
 												<button type="button" class="dropdown-item view-school-btn" data-school-id="<?php echo (int)$school['id']; ?>">
@@ -347,7 +352,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 	<div class="modal-dialog modal-lg modal-dialog-scrollable">
 		<div class="modal-content">
 			<div class="modal-header py-2">
-				<h6 class="modal-title mb-0" id="qrCodeModalLabel">Download QR Codes</h6>
+				<h6 class="modal-title mb-0" id="qrCodeModalLabel">Download Books List QR Code</h6>
 				<button type="button" class="btn-close btn-close-sm" data-bs-dismiss="modal" aria-label="Close"></button>
 			</div>
 			<div class="modal-body py-3" id="qrCodeContent" style="max-height: 70vh; overflow-y: auto;">
