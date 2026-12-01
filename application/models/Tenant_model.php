@@ -1555,13 +1555,71 @@ class Tenant_model extends CI_Model
 			);
 		}
 
+		if ($mysqli_table_exists('erp_purchase_activity_log')) {
+			$alters['erp_purchase_activity_log'] = array(
+				'entity_label' => "ALTER TABLE `erp_purchase_activity_log` ADD COLUMN `entity_label` VARCHAR(255) DEFAULT NULL",
+				'action_label' => "ALTER TABLE `erp_purchase_activity_log` ADD COLUMN `action_label` VARCHAR(255) DEFAULT NULL",
+				'actor_id' => "ALTER TABLE `erp_purchase_activity_log` ADD COLUMN `actor_id` INT UNSIGNED DEFAULT NULL",
+				'actor_name' => "ALTER TABLE `erp_purchase_activity_log` ADD COLUMN `actor_name` VARCHAR(150) DEFAULT NULL",
+				'meta_json' => "ALTER TABLE `erp_purchase_activity_log` ADD COLUMN `meta_json` TEXT DEFAULT NULL",
+				'ip_address' => "ALTER TABLE `erp_purchase_activity_log` ADD COLUMN `ip_address` VARCHAR(45) DEFAULT NULL"
+			);
+		}
+
 		if ($mysqli_table_exists('erp_purchase_orders')) {
 			$alters['erp_purchase_orders'] = array(
+				'vendor_id' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `vendor_id` INT UNSIGNED NOT NULL DEFAULT 0",
+				'po_no' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `po_no` VARCHAR(50) NOT NULL DEFAULT ''",
+				'fy_label' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `fy_label` VARCHAR(10) NOT NULL DEFAULT ''",
+				'po_seq' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `po_seq` INT UNSIGNED NOT NULL DEFAULT 1",
+				'company_id' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `company_id` INT UNSIGNED NOT NULL DEFAULT 0",
+				'warehouse_id' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `warehouse_id` INT UNSIGNED NOT NULL DEFAULT 0",
+				'purchase_vendor_id' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `purchase_vendor_id` INT UNSIGNED NOT NULL DEFAULT 0",
+				'po_date' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `po_date` DATE NULL DEFAULT NULL",
+				'expected_date' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `expected_date` DATE NULL DEFAULT NULL",
+				'without_gst' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `without_gst` TINYINT(1) NOT NULL DEFAULT 0",
+				'direct_purchase' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `direct_purchase` TINYINT(1) NOT NULL DEFAULT 0",
+				'notes' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `notes` TEXT DEFAULT NULL",
+				'discount_percent' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `discount_percent` DECIMAL(10,2) NOT NULL DEFAULT 0.00",
+				'discount_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `discount_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+				'transport_percent' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `transport_percent` DECIMAL(10,2) NOT NULL DEFAULT 0.00",
+				'transport_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `transport_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+				'other_charges_desc' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `other_charges_desc` VARCHAR(255) DEFAULT NULL",
+				'other_charges_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `other_charges_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+				'round_off' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `round_off` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+				'apply_round_off' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `apply_round_off` TINYINT(1) NOT NULL DEFAULT 0",
+				'basic_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `basic_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+				'taxable_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `taxable_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+				'cgst_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `cgst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+				'sgst_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `sgst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+				'igst_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `igst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+				'grand_total' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `grand_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+				'status' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'draft'",
 				'invoice_pdf_path' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL"
 			);
 		}
 
+		if ($mysqli_table_exists('erp_purchase_order_items')) {
+			$alters['erp_purchase_order_items'] = array(
+				'line_no' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `line_no` INT UNSIGNED NOT NULL DEFAULT 1",
+				'product_id' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `product_id` INT UNSIGNED DEFAULT NULL",
+				'product_type' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `product_type` VARCHAR(50) DEFAULT NULL",
+				'product_name' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `product_name` VARCHAR(500) NOT NULL DEFAULT ''",
+				'hsn' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `hsn` VARCHAR(50) DEFAULT NULL",
+				'gst_percent' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `gst_percent` DECIMAL(8,2) NOT NULL DEFAULT 0.00",
+				'qty' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `qty` DECIMAL(14,3) NOT NULL DEFAULT 1.000",
+				'rate' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `rate` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+				'discount' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `discount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+				'basic_amount' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `basic_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+				'taxable_amount' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `taxable_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+				'gst_amount' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `gst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+				'line_total' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `line_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00"
+			);
+		}
+
 		if ($mysqli_table_exists('erp_purchase_receipts')) {
+			// Upgrade legacy receipt_number/receipt_date schema → current PR schema.
+			// No AFTER clauses that depend on columns which may be missing.
 			$alters['erp_purchase_receipts'] = array(
 				'vendor_id' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `vendor_id` INT UNSIGNED NOT NULL DEFAULT 0",
 				'po_id' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `po_id` INT UNSIGNED NOT NULL DEFAULT 0",
@@ -1580,6 +1638,18 @@ class Tenant_model extends CI_Model
 				'notes' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `notes` TEXT DEFAULT NULL",
 				'status' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'posted'",
 				'invoice_pdf_path' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL"
+			);
+		}
+
+		if ($mysqli_table_exists('erp_purchase_receipt_items')) {
+			$alters['erp_purchase_receipt_items'] = array(
+				'po_item_id' => "ALTER TABLE `erp_purchase_receipt_items` ADD COLUMN `po_item_id` INT UNSIGNED NOT NULL DEFAULT 0",
+				'product_id' => "ALTER TABLE `erp_purchase_receipt_items` ADD COLUMN `product_id` INT UNSIGNED DEFAULT NULL",
+				'product_type' => "ALTER TABLE `erp_purchase_receipt_items` ADD COLUMN `product_type` VARCHAR(50) DEFAULT NULL",
+				'product_name' => "ALTER TABLE `erp_purchase_receipt_items` ADD COLUMN `product_name` VARCHAR(500) NOT NULL DEFAULT ''",
+				'ordered_qty' => "ALTER TABLE `erp_purchase_receipt_items` ADD COLUMN `ordered_qty` DECIMAL(14,3) NOT NULL DEFAULT 0.000",
+				'receive_qty' => "ALTER TABLE `erp_purchase_receipt_items` ADD COLUMN `receive_qty` DECIMAL(14,3) NOT NULL DEFAULT 0.000",
+				'rate' => "ALTER TABLE `erp_purchase_receipt_items` ADD COLUMN `rate` DECIMAL(14,2) NOT NULL DEFAULT 0.00"
 			);
 		}
 
@@ -1602,6 +1672,73 @@ class Tenant_model extends CI_Model
 				} catch (Exception $e) {
 					log_message('error', 'ensurePurchaseInExtraColumns ' . $table . '.' . $col . ': ' . $e->getMessage());
 				}
+			}
+		}
+
+		// Backfill legacy → current column names (safe no-ops when legacy cols absent).
+		$backfills = array();
+		if ($mysqli_table_exists('erp_purchase_orders')) {
+			if ($mysqli_column_exists('erp_purchase_orders', 'po_number') && $mysqli_column_exists('erp_purchase_orders', 'po_no')) {
+				$backfills[] = "UPDATE `erp_purchase_orders` SET `po_no` = `po_number` WHERE (`po_no` IS NULL OR `po_no` = '') AND `po_number` IS NOT NULL AND `po_number` <> ''";
+			}
+			if ($mysqli_column_exists('erp_purchase_orders', 'remarks') && $mysqli_column_exists('erp_purchase_orders', 'notes')) {
+				$backfills[] = "UPDATE `erp_purchase_orders` SET `notes` = `remarks` WHERE (`notes` IS NULL OR `notes` = '') AND `remarks` IS NOT NULL AND `remarks` <> ''";
+			}
+			if ($mysqli_column_exists('erp_purchase_orders', 'po_date')) {
+				$backfills[] = "UPDATE `erp_purchase_orders` SET `po_date` = CURDATE() WHERE `po_date` IS NULL";
+			}
+		}
+		if ($mysqli_table_exists('erp_purchase_order_items')) {
+			if ($mysqli_column_exists('erp_purchase_order_items', 'item_ref_id') && $mysqli_column_exists('erp_purchase_order_items', 'product_id')) {
+				$backfills[] = "UPDATE `erp_purchase_order_items` SET `product_id` = `item_ref_id` WHERE `product_id` IS NULL AND `item_ref_id` IS NOT NULL";
+			}
+			if ($mysqli_column_exists('erp_purchase_order_items', 'item_type') && $mysqli_column_exists('erp_purchase_order_items', 'product_type')) {
+				$backfills[] = "UPDATE `erp_purchase_order_items` SET `product_type` = `item_type` WHERE (`product_type` IS NULL OR `product_type` = '') AND `item_type` IS NOT NULL AND `item_type` <> ''";
+			}
+			if ($mysqli_column_exists('erp_purchase_order_items', 'item_name') && $mysqli_column_exists('erp_purchase_order_items', 'product_name')) {
+				$backfills[] = "UPDATE `erp_purchase_order_items` SET `product_name` = `item_name` WHERE (`product_name` IS NULL OR `product_name` = '') AND `item_name` IS NOT NULL AND `item_name` <> ''";
+			}
+			if ($mysqli_column_exists('erp_purchase_order_items', 'unit_price') && $mysqli_column_exists('erp_purchase_order_items', 'rate')) {
+				$backfills[] = "UPDATE `erp_purchase_order_items` SET `rate` = `unit_price` WHERE (`rate` IS NULL OR `rate` = 0) AND `unit_price` IS NOT NULL AND `unit_price` <> 0";
+			}
+			if ($mysqli_column_exists('erp_purchase_order_items', 'gst_pct') && $mysqli_column_exists('erp_purchase_order_items', 'gst_percent')) {
+				$backfills[] = "UPDATE `erp_purchase_order_items` SET `gst_percent` = `gst_pct` WHERE (`gst_percent` IS NULL OR `gst_percent` = 0) AND `gst_pct` IS NOT NULL AND `gst_pct` <> 0";
+			}
+		}
+		if ($mysqli_table_exists('erp_purchase_receipts')) {
+			if ($mysqli_column_exists('erp_purchase_receipts', 'receipt_date') && $mysqli_column_exists('erp_purchase_receipts', 'received_date')) {
+				$backfills[] = "UPDATE `erp_purchase_receipts` SET `received_date` = `receipt_date` WHERE `received_date` IS NULL AND `receipt_date` IS NOT NULL";
+			}
+			if ($mysqli_column_exists('erp_purchase_receipts', 'received_date')) {
+				$backfills[] = "UPDATE `erp_purchase_receipts` SET `received_date` = CURDATE() WHERE `received_date` IS NULL";
+			}
+			if ($mysqli_column_exists('erp_purchase_receipts', 'receipt_number') && $mysqli_column_exists('erp_purchase_receipts', 'pr_no')) {
+				$backfills[] = "UPDATE `erp_purchase_receipts` SET `pr_no` = `receipt_number` WHERE (`pr_no` IS NULL OR `pr_no` = '') AND `receipt_number` IS NOT NULL AND `receipt_number` <> ''";
+			}
+			if ($mysqli_column_exists('erp_purchase_receipts', 'remarks') && $mysqli_column_exists('erp_purchase_receipts', 'notes')) {
+				$backfills[] = "UPDATE `erp_purchase_receipts` SET `notes` = `remarks` WHERE (`notes` IS NULL OR `notes` = '') AND `remarks` IS NOT NULL AND `remarks` <> ''";
+			}
+		}
+		if ($mysqli_table_exists('erp_purchase_receipt_items')) {
+			if ($mysqli_column_exists('erp_purchase_receipt_items', 'item_ref_id') && $mysqli_column_exists('erp_purchase_receipt_items', 'product_id')) {
+				$backfills[] = "UPDATE `erp_purchase_receipt_items` SET `product_id` = `item_ref_id` WHERE `product_id` IS NULL AND `item_ref_id` IS NOT NULL";
+			}
+			if ($mysqli_column_exists('erp_purchase_receipt_items', 'item_type') && $mysqli_column_exists('erp_purchase_receipt_items', 'product_type')) {
+				$backfills[] = "UPDATE `erp_purchase_receipt_items` SET `product_type` = `item_type` WHERE (`product_type` IS NULL OR `product_type` = '') AND `item_type` IS NOT NULL AND `item_type` <> ''";
+			}
+			if ($mysqli_column_exists('erp_purchase_receipt_items', 'item_name') && $mysqli_column_exists('erp_purchase_receipt_items', 'product_name')) {
+				$backfills[] = "UPDATE `erp_purchase_receipt_items` SET `product_name` = `item_name` WHERE (`product_name` IS NULL OR `product_name` = '') AND `item_name` IS NOT NULL AND `item_name` <> ''";
+			}
+			if ($mysqli_column_exists('erp_purchase_receipt_items', 'qty_received') && $mysqli_column_exists('erp_purchase_receipt_items', 'receive_qty')) {
+				$backfills[] = "UPDATE `erp_purchase_receipt_items` SET `receive_qty` = `qty_received` WHERE (`receive_qty` IS NULL OR `receive_qty` = 0) AND `qty_received` IS NOT NULL AND `qty_received` <> 0";
+			}
+			if ($mysqli_column_exists('erp_purchase_receipt_items', 'unit_price') && $mysqli_column_exists('erp_purchase_receipt_items', 'rate')) {
+				$backfills[] = "UPDATE `erp_purchase_receipt_items` SET `rate` = `unit_price` WHERE (`rate` IS NULL OR `rate` = 0) AND `unit_price` IS NOT NULL AND `unit_price` <> 0";
+			}
+		}
+		foreach ($backfills as $sql) {
+			if (!$connection->query($sql)) {
+				log_message('error', 'ensurePurchaseInExtraColumns backfill: ' . $connection->error);
 			}
 		}
 	}

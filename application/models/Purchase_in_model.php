@@ -233,8 +233,11 @@ class Purchase_in_model extends CI_Model
 			$this->db->query($sql);
 		}
 
+		$this->ensureActivityLogExtraColumns();
 		$this->ensurePurchaseOrderExtraColumns();
+		$this->ensurePurchaseOrderItemExtraColumns();
 		$this->ensureReceiptExtraColumns();
+		$this->ensureReceiptItemExtraColumns();
 		$this->ensurePurchaseVendorBankColumns();
 		$this->ensurePurchaseOrderInvoiceColumns();
 		$this->ensureSiteSettingsPoColumns();
@@ -243,50 +246,23 @@ class Purchase_in_model extends CI_Model
 	}
 
 	/**
-	 * Older live DBs may have a stub erp_purchase_orders without po_no etc.
+	 * Add missing columns on an existing table (no AFTER — safe on legacy schemas).
+	 *
+	 * @param string $table
+	 * @param array  $cols map of column => ALTER TABLE ... ADD COLUMN ...
 	 */
-	protected function ensurePurchaseOrderExtraColumns()
+	protected function ensureMissingColumns($table, array $cols)
 	{
-		if (!$this->db->table_exists('erp_purchase_orders')) {
+		if ($table === '' || empty($cols) || !$this->db->table_exists($table)) {
 			return;
 		}
-		$cols = array(
-			'vendor_id' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `vendor_id` INT UNSIGNED NOT NULL DEFAULT 0",
-			'po_no' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `po_no` VARCHAR(50) NOT NULL DEFAULT ''",
-			'fy_label' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `fy_label` VARCHAR(10) NOT NULL DEFAULT ''",
-			'po_seq' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `po_seq` INT UNSIGNED NOT NULL DEFAULT 1",
-			'company_id' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `company_id` INT UNSIGNED NOT NULL DEFAULT 0",
-			'warehouse_id' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `warehouse_id` INT UNSIGNED NOT NULL DEFAULT 0",
-			'purchase_vendor_id' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `purchase_vendor_id` INT UNSIGNED NOT NULL DEFAULT 0",
-			'po_date' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `po_date` DATE NULL DEFAULT NULL",
-			'expected_date' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `expected_date` DATE NULL DEFAULT NULL",
-			'without_gst' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `without_gst` TINYINT(1) NOT NULL DEFAULT 0",
-			'direct_purchase' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `direct_purchase` TINYINT(1) NOT NULL DEFAULT 0",
-			'notes' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `notes` TEXT DEFAULT NULL",
-			'discount_percent' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `discount_percent` DECIMAL(10,2) NOT NULL DEFAULT 0.00",
-			'discount_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `discount_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
-			'transport_percent' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `transport_percent` DECIMAL(10,2) NOT NULL DEFAULT 0.00",
-			'transport_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `transport_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
-			'other_charges_desc' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `other_charges_desc` VARCHAR(255) DEFAULT NULL",
-			'other_charges_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `other_charges_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
-			'round_off' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `round_off` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
-			'apply_round_off' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `apply_round_off` TINYINT(1) NOT NULL DEFAULT 0",
-			'basic_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `basic_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
-			'taxable_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `taxable_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
-			'cgst_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `cgst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
-			'sgst_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `sgst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
-			'igst_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `igst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
-			'grand_total' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `grand_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
-			'status' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'draft'",
-			'invoice_pdf_path' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL"
-		);
 		foreach ($cols as $col => $sql) {
 			try {
-				if (!$this->db->field_exists($col, 'erp_purchase_orders')) {
+				if (!$this->db->field_exists($col, $table)) {
 					$this->db->query($sql);
 				}
 			} catch (Exception $e) {
-				log_message('error', 'ensurePurchaseOrderExtraColumns ' . $col . ': ' . $e->getMessage());
+				log_message('error', 'ensureMissingColumns ' . $table . '.' . $col . ': ' . $e->getMessage());
 			}
 		}
 	}
@@ -313,19 +289,131 @@ class Purchase_in_model extends CI_Model
 
 	protected function ensurePurchaseVendorBankColumns()
 	{
-		if (!$this->db->table_exists('erp_purchase_vendors')) {
+		$this->ensureMissingColumns('erp_purchase_vendors', array(
+			'bank_name' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_name` VARCHAR(150) DEFAULT NULL",
+			'bank_ifsc' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_ifsc` VARCHAR(30) DEFAULT NULL",
+			'bank_account_no' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_account_no` VARCHAR(50) DEFAULT NULL",
+			'bank_branch' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_branch` VARCHAR(150) DEFAULT NULL"
+		));
+	}
+
+	protected function ensureActivityLogExtraColumns()
+	{
+		$this->ensureMissingColumns('erp_purchase_activity_log', array(
+			'entity_label' => "ALTER TABLE `erp_purchase_activity_log` ADD COLUMN `entity_label` VARCHAR(255) DEFAULT NULL",
+			'action_label' => "ALTER TABLE `erp_purchase_activity_log` ADD COLUMN `action_label` VARCHAR(255) DEFAULT NULL",
+			'actor_id' => "ALTER TABLE `erp_purchase_activity_log` ADD COLUMN `actor_id` INT UNSIGNED DEFAULT NULL",
+			'actor_name' => "ALTER TABLE `erp_purchase_activity_log` ADD COLUMN `actor_name` VARCHAR(150) DEFAULT NULL",
+			'meta_json' => "ALTER TABLE `erp_purchase_activity_log` ADD COLUMN `meta_json` TEXT DEFAULT NULL",
+			'ip_address' => "ALTER TABLE `erp_purchase_activity_log` ADD COLUMN `ip_address` VARCHAR(45) DEFAULT NULL"
+		));
+	}
+
+	protected function ensurePurchaseOrderExtraColumns()
+	{
+		$table = 'erp_purchase_orders';
+		$this->ensureMissingColumns($table, array(
+			'vendor_id' => "ALTER TABLE `{$table}` ADD COLUMN `vendor_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'po_no' => "ALTER TABLE `{$table}` ADD COLUMN `po_no` VARCHAR(50) NOT NULL DEFAULT ''",
+			'fy_label' => "ALTER TABLE `{$table}` ADD COLUMN `fy_label` VARCHAR(10) NOT NULL DEFAULT ''",
+			'po_seq' => "ALTER TABLE `{$table}` ADD COLUMN `po_seq` INT UNSIGNED NOT NULL DEFAULT 1",
+			'company_id' => "ALTER TABLE `{$table}` ADD COLUMN `company_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'warehouse_id' => "ALTER TABLE `{$table}` ADD COLUMN `warehouse_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'purchase_vendor_id' => "ALTER TABLE `{$table}` ADD COLUMN `purchase_vendor_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'po_date' => "ALTER TABLE `{$table}` ADD COLUMN `po_date` DATE NULL DEFAULT NULL",
+			'expected_date' => "ALTER TABLE `{$table}` ADD COLUMN `expected_date` DATE NULL DEFAULT NULL",
+			'without_gst' => "ALTER TABLE `{$table}` ADD COLUMN `without_gst` TINYINT(1) NOT NULL DEFAULT 0",
+			'direct_purchase' => "ALTER TABLE `{$table}` ADD COLUMN `direct_purchase` TINYINT(1) NOT NULL DEFAULT 0",
+			'notes' => "ALTER TABLE `{$table}` ADD COLUMN `notes` TEXT DEFAULT NULL",
+			'discount_percent' => "ALTER TABLE `{$table}` ADD COLUMN `discount_percent` DECIMAL(10,2) NOT NULL DEFAULT 0.00",
+			'discount_amount' => "ALTER TABLE `{$table}` ADD COLUMN `discount_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'transport_percent' => "ALTER TABLE `{$table}` ADD COLUMN `transport_percent` DECIMAL(10,2) NOT NULL DEFAULT 0.00",
+			'transport_amount' => "ALTER TABLE `{$table}` ADD COLUMN `transport_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'other_charges_desc' => "ALTER TABLE `{$table}` ADD COLUMN `other_charges_desc` VARCHAR(255) DEFAULT NULL",
+			'other_charges_amount' => "ALTER TABLE `{$table}` ADD COLUMN `other_charges_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'round_off' => "ALTER TABLE `{$table}` ADD COLUMN `round_off` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'apply_round_off' => "ALTER TABLE `{$table}` ADD COLUMN `apply_round_off` TINYINT(1) NOT NULL DEFAULT 0",
+			'basic_amount' => "ALTER TABLE `{$table}` ADD COLUMN `basic_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'taxable_amount' => "ALTER TABLE `{$table}` ADD COLUMN `taxable_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'cgst_amount' => "ALTER TABLE `{$table}` ADD COLUMN `cgst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'sgst_amount' => "ALTER TABLE `{$table}` ADD COLUMN `sgst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'igst_amount' => "ALTER TABLE `{$table}` ADD COLUMN `igst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'grand_total' => "ALTER TABLE `{$table}` ADD COLUMN `grand_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'status' => "ALTER TABLE `{$table}` ADD COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'draft'",
+			'invoice_pdf_path' => "ALTER TABLE `{$table}` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL"
+		));
+
+		if (!$this->db->table_exists($table)) {
 			return;
 		}
-		$cols = array(
-			'bank_name' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_name` VARCHAR(150) DEFAULT NULL AFTER `state_code`",
-			'bank_ifsc' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_ifsc` VARCHAR(30) DEFAULT NULL AFTER `bank_name`",
-			'bank_account_no' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_account_no` VARCHAR(50) DEFAULT NULL AFTER `bank_ifsc`",
-			'bank_branch' => "ALTER TABLE `erp_purchase_vendors` ADD COLUMN `bank_branch` VARCHAR(150) DEFAULT NULL AFTER `bank_account_no`"
-		);
-		foreach ($cols as $col => $sql) {
-			if (!$this->db->field_exists($col, 'erp_purchase_vendors')) {
-				$this->db->query($sql);
-			}
+		if ($this->db->field_exists('po_number', $table) && $this->db->field_exists('po_no', $table)) {
+			$this->db->query(
+				"UPDATE `{$table}` SET `po_no` = `po_number`
+				 WHERE (`po_no` IS NULL OR `po_no` = '') AND `po_number` IS NOT NULL AND `po_number` <> ''"
+			);
+		}
+		if ($this->db->field_exists('remarks', $table) && $this->db->field_exists('notes', $table)) {
+			$this->db->query(
+				"UPDATE `{$table}` SET `notes` = `remarks`
+				 WHERE (`notes` IS NULL OR `notes` = '') AND `remarks` IS NOT NULL AND `remarks` <> ''"
+			);
+		}
+		if ($this->db->field_exists('po_date', $table)) {
+			$this->db->query("UPDATE `{$table}` SET `po_date` = CURDATE() WHERE `po_date` IS NULL");
+		}
+	}
+
+	protected function ensurePurchaseOrderItemExtraColumns()
+	{
+		$table = 'erp_purchase_order_items';
+		$this->ensureMissingColumns($table, array(
+			'line_no' => "ALTER TABLE `{$table}` ADD COLUMN `line_no` INT UNSIGNED NOT NULL DEFAULT 1",
+			'product_id' => "ALTER TABLE `{$table}` ADD COLUMN `product_id` INT UNSIGNED DEFAULT NULL",
+			'product_type' => "ALTER TABLE `{$table}` ADD COLUMN `product_type` VARCHAR(50) DEFAULT NULL",
+			'product_name' => "ALTER TABLE `{$table}` ADD COLUMN `product_name` VARCHAR(500) NOT NULL DEFAULT ''",
+			'hsn' => "ALTER TABLE `{$table}` ADD COLUMN `hsn` VARCHAR(50) DEFAULT NULL",
+			'gst_percent' => "ALTER TABLE `{$table}` ADD COLUMN `gst_percent` DECIMAL(8,2) NOT NULL DEFAULT 0.00",
+			'qty' => "ALTER TABLE `{$table}` ADD COLUMN `qty` DECIMAL(14,3) NOT NULL DEFAULT 1.000",
+			'rate' => "ALTER TABLE `{$table}` ADD COLUMN `rate` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'discount' => "ALTER TABLE `{$table}` ADD COLUMN `discount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'basic_amount' => "ALTER TABLE `{$table}` ADD COLUMN `basic_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'taxable_amount' => "ALTER TABLE `{$table}` ADD COLUMN `taxable_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'gst_amount' => "ALTER TABLE `{$table}` ADD COLUMN `gst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'line_total' => "ALTER TABLE `{$table}` ADD COLUMN `line_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00"
+		));
+
+		if (!$this->db->table_exists($table)) {
+			return;
+		}
+		if ($this->db->field_exists('item_ref_id', $table) && $this->db->field_exists('product_id', $table)) {
+			$this->db->query(
+				"UPDATE `{$table}` SET `product_id` = `item_ref_id`
+				 WHERE `product_id` IS NULL AND `item_ref_id` IS NOT NULL"
+			);
+		}
+		if ($this->db->field_exists('item_type', $table) && $this->db->field_exists('product_type', $table)) {
+			$this->db->query(
+				"UPDATE `{$table}` SET `product_type` = `item_type`
+				 WHERE (`product_type` IS NULL OR `product_type` = '') AND `item_type` IS NOT NULL AND `item_type` <> ''"
+			);
+		}
+		if ($this->db->field_exists('item_name', $table) && $this->db->field_exists('product_name', $table)) {
+			$this->db->query(
+				"UPDATE `{$table}` SET `product_name` = `item_name`
+				 WHERE (`product_name` IS NULL OR `product_name` = '') AND `item_name` IS NOT NULL AND `item_name` <> ''"
+			);
+		}
+		if ($this->db->field_exists('unit_price', $table) && $this->db->field_exists('rate', $table)) {
+			$this->db->query(
+				"UPDATE `{$table}` SET `rate` = `unit_price`
+				 WHERE (`rate` IS NULL OR `rate` = 0) AND `unit_price` IS NOT NULL AND `unit_price` <> 0"
+			);
+		}
+		if ($this->db->field_exists('gst_pct', $table) && $this->db->field_exists('gst_percent', $table)) {
+			$this->db->query(
+				"UPDATE `{$table}` SET `gst_percent` = `gst_pct`
+				 WHERE (`gst_percent` IS NULL OR `gst_percent` = 0) AND `gst_pct` IS NOT NULL AND `gst_pct` <> 0"
+			);
 		}
 	}
 
@@ -415,39 +503,113 @@ class Purchase_in_model extends CI_Model
 		$this->Product_model->ensure_cost_price_columns();
 	}
 
+	/**
+	 * Upgrade legacy erp_purchase_receipts (receipt_number / receipt_date schema)
+	 * to the current PR schema used by Purchase In.
+	 * Avoid AFTER clauses that reference columns which may not exist yet.
+	 */
 	protected function ensureReceiptExtraColumns()
 	{
-		if (!$this->db->table_exists('erp_purchase_receipts')) {
+		$table = 'erp_purchase_receipts';
+		$this->ensureMissingColumns($table, array(
+			'vendor_id' => "ALTER TABLE `{$table}` ADD COLUMN `vendor_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'po_id' => "ALTER TABLE `{$table}` ADD COLUMN `po_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'pr_no' => "ALTER TABLE `{$table}` ADD COLUMN `pr_no` VARCHAR(50) NOT NULL DEFAULT ''",
+			'fy_label' => "ALTER TABLE `{$table}` ADD COLUMN `fy_label` VARCHAR(10) NOT NULL DEFAULT ''",
+			'pr_seq' => "ALTER TABLE `{$table}` ADD COLUMN `pr_seq` INT UNSIGNED NOT NULL DEFAULT 1",
+			'company_id' => "ALTER TABLE `{$table}` ADD COLUMN `company_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'warehouse_id' => "ALTER TABLE `{$table}` ADD COLUMN `warehouse_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'purchase_vendor_id' => "ALTER TABLE `{$table}` ADD COLUMN `purchase_vendor_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'invoice_no' => "ALTER TABLE `{$table}` ADD COLUMN `invoice_no` VARCHAR(100) DEFAULT NULL",
+			'received_date' => "ALTER TABLE `{$table}` ADD COLUMN `received_date` DATE NULL DEFAULT NULL",
+			'transport_percent' => "ALTER TABLE `{$table}` ADD COLUMN `transport_percent` DECIMAL(10,2) NOT NULL DEFAULT 0.00",
+			'transport_amount' => "ALTER TABLE `{$table}` ADD COLUMN `transport_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'items_total' => "ALTER TABLE `{$table}` ADD COLUMN `items_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'grand_total' => "ALTER TABLE `{$table}` ADD COLUMN `grand_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+			'notes' => "ALTER TABLE `{$table}` ADD COLUMN `notes` TEXT DEFAULT NULL",
+			'status' => "ALTER TABLE `{$table}` ADD COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'posted'",
+			'invoice_pdf_path' => "ALTER TABLE `{$table}` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL"
+		));
+
+		if (!$this->db->table_exists($table)) {
 			return;
 		}
-		// No AFTER clauses — live DBs may have older/minimal receipt schemas.
-		$cols = array(
-			'vendor_id' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `vendor_id` INT UNSIGNED NOT NULL DEFAULT 0",
-			'po_id' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `po_id` INT UNSIGNED NOT NULL DEFAULT 0",
-			'pr_no' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `pr_no` VARCHAR(50) NOT NULL DEFAULT ''",
-			'fy_label' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `fy_label` VARCHAR(10) NOT NULL DEFAULT ''",
-			'pr_seq' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `pr_seq` INT UNSIGNED NOT NULL DEFAULT 1",
-			'company_id' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `company_id` INT UNSIGNED NOT NULL DEFAULT 0",
-			'warehouse_id' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `warehouse_id` INT UNSIGNED NOT NULL DEFAULT 0",
-			'purchase_vendor_id' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `purchase_vendor_id` INT UNSIGNED NOT NULL DEFAULT 0",
-			'invoice_no' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `invoice_no` VARCHAR(100) DEFAULT NULL",
-			'received_date' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `received_date` DATE NULL DEFAULT NULL",
-			'transport_percent' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `transport_percent` DECIMAL(10,2) NOT NULL DEFAULT 0.00",
-			'transport_amount' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `transport_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
-			'items_total' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `items_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
-			'grand_total' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `grand_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
-			'notes' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `notes` TEXT DEFAULT NULL",
-			'status' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'posted'",
-			'invoice_pdf_path' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL"
-		);
-		foreach ($cols as $col => $sql) {
-			try {
-				if (!$this->db->field_exists($col, 'erp_purchase_receipts')) {
-					$this->db->query($sql);
-				}
-			} catch (Exception $e) {
-				log_message('error', 'ensureReceiptExtraColumns ' . $col . ': ' . $e->getMessage());
-			}
+
+		// Backfill from legacy column names when present.
+		if ($this->db->field_exists('receipt_date', $table) && $this->db->field_exists('received_date', $table)) {
+			$this->db->query(
+				"UPDATE `{$table}` SET `received_date` = `receipt_date`
+				 WHERE `received_date` IS NULL AND `receipt_date` IS NOT NULL"
+			);
+		}
+		if ($this->db->field_exists('received_date', $table)) {
+			$this->db->query(
+				"UPDATE `{$table}` SET `received_date` = CURDATE() WHERE `received_date` IS NULL"
+			);
+		}
+		if ($this->db->field_exists('receipt_number', $table) && $this->db->field_exists('pr_no', $table)) {
+			$this->db->query(
+				"UPDATE `{$table}` SET `pr_no` = `receipt_number`
+				 WHERE (`pr_no` IS NULL OR `pr_no` = '') AND `receipt_number` IS NOT NULL AND `receipt_number` <> ''"
+			);
+		}
+		if ($this->db->field_exists('remarks', $table) && $this->db->field_exists('notes', $table)) {
+			$this->db->query(
+				"UPDATE `{$table}` SET `notes` = `remarks`
+				 WHERE (`notes` IS NULL OR `notes` = '') AND `remarks` IS NOT NULL AND `remarks` <> ''"
+			);
+		}
+	}
+
+	/**
+	 * Upgrade legacy erp_purchase_receipt_items to current PR item schema.
+	 */
+	protected function ensureReceiptItemExtraColumns()
+	{
+		$table = 'erp_purchase_receipt_items';
+		$this->ensureMissingColumns($table, array(
+			'po_item_id' => "ALTER TABLE `{$table}` ADD COLUMN `po_item_id` INT UNSIGNED NOT NULL DEFAULT 0",
+			'product_id' => "ALTER TABLE `{$table}` ADD COLUMN `product_id` INT UNSIGNED DEFAULT NULL",
+			'product_type' => "ALTER TABLE `{$table}` ADD COLUMN `product_type` VARCHAR(50) DEFAULT NULL",
+			'product_name' => "ALTER TABLE `{$table}` ADD COLUMN `product_name` VARCHAR(500) NOT NULL DEFAULT ''",
+			'ordered_qty' => "ALTER TABLE `{$table}` ADD COLUMN `ordered_qty` DECIMAL(14,3) NOT NULL DEFAULT 0.000",
+			'receive_qty' => "ALTER TABLE `{$table}` ADD COLUMN `receive_qty` DECIMAL(14,3) NOT NULL DEFAULT 0.000",
+			'rate' => "ALTER TABLE `{$table}` ADD COLUMN `rate` DECIMAL(14,2) NOT NULL DEFAULT 0.00"
+		));
+
+		if (!$this->db->table_exists($table)) {
+			return;
+		}
+
+		if ($this->db->field_exists('item_ref_id', $table) && $this->db->field_exists('product_id', $table)) {
+			$this->db->query(
+				"UPDATE `{$table}` SET `product_id` = `item_ref_id`
+				 WHERE `product_id` IS NULL AND `item_ref_id` IS NOT NULL"
+			);
+		}
+		if ($this->db->field_exists('item_type', $table) && $this->db->field_exists('product_type', $table)) {
+			$this->db->query(
+				"UPDATE `{$table}` SET `product_type` = `item_type`
+				 WHERE (`product_type` IS NULL OR `product_type` = '') AND `item_type` IS NOT NULL AND `item_type` <> ''"
+			);
+		}
+		if ($this->db->field_exists('item_name', $table) && $this->db->field_exists('product_name', $table)) {
+			$this->db->query(
+				"UPDATE `{$table}` SET `product_name` = `item_name`
+				 WHERE (`product_name` IS NULL OR `product_name` = '') AND `item_name` IS NOT NULL AND `item_name` <> ''"
+			);
+		}
+		if ($this->db->field_exists('qty_received', $table) && $this->db->field_exists('receive_qty', $table)) {
+			$this->db->query(
+				"UPDATE `{$table}` SET `receive_qty` = `qty_received`
+				 WHERE (`receive_qty` IS NULL OR `receive_qty` = 0) AND `qty_received` IS NOT NULL AND `qty_received` <> 0"
+			);
+		}
+		if ($this->db->field_exists('unit_price', $table) && $this->db->field_exists('rate', $table)) {
+			$this->db->query(
+				"UPDATE `{$table}` SET `rate` = `unit_price`
+				 WHERE (`rate` IS NULL OR `rate` = 0) AND `unit_price` IS NOT NULL AND `unit_price` <> 0"
+			);
 		}
 	}
 
