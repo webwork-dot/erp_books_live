@@ -1,176 +1,117 @@
-<!-- Start Breadcrumb -->
-<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
-	<div>
-		<h6><a href="<?php echo base_url('products/bookset?tab=without_product'); ?>"><i class="isax isax-arrow-left me-2"></i>Edit Bookset</a></h6>
+<link rel="stylesheet" href="<?php echo base_url('assets/css/bookset-form.css'); ?>">
+<?php echo form_open(base_url('products/bookset/edit/' . $bookset['id']), array('id' => 'bookset-without-products-form', 'class' => 'bookset-form')); ?>
+<?php
+$bookset_actions_html = '
+	<a href="' . base_url('products/bookset?tab=without_product') . '" class="btn btn-outline-secondary btn-sm">
+		<i class="isax isax-close-circle me-1"></i>Cancel
+	</a>
+	<button type="submit" class="btn btn-primary btn-sm">
+		<i class="isax isax-tick-circle me-1"></i>Update Bookset
+	</button>
+';
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'Edit Bookset',
+	'subtitle' => 'Home · Products · Bookset',
+	'back_url' => base_url('products/bookset?tab=without_product'),
+	'actions_html' => $bookset_actions_html
+));
+?>
+
+<div class="be-panel">
+	<div class="be-panel-head">
+		<h6>Bookset Information</h6>
 	</div>
-</div>
-<!-- End Breadcrumb -->
+	<div class="be-panel-body">
+		<?php if (validation_errors()): ?>
+			<div class="alert alert-danger alert-dismissible fade show" role="alert">
+				<strong>Please fix the following errors:</strong>
+				<ul class="mb-0 mt-2">
+					<?php echo validation_errors('<li>', '</li>'); ?>
+				</ul>
+				<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+			</div>
+		<?php endif; ?>
 
-<style>
-	.packages-container {
-		padding-right: 10px;
-	}
-	.package-card {
-		transition: all 0.3s ease;
-		box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-	}
-	
-	.package-card .card-header {
-		font-size: 0.9rem;
-		font-weight: 600;
-	}
-	.package-card .form-label {
-		font-size: 0.85rem;
-		margin-bottom: 0.25rem;
-	}
-	.package-status-badge {
-		font-size: 0.75rem;
-		padding: 0.25rem 0.5rem;
-	}
-	/* Validation error styling */
-	.is-invalid {
-		border-color: #dc3545 !important;
-	}
-	.invalid-feedback {
-		display: block;
-		width: 100%;
-		margin-top: 0.25rem;
-		font-size: 0.875rem;
-		color: #dc3545;
-	}
-	.select2-container--default .select2-selection.is-invalid {
-		border-color: #dc3545 !important;
-	}
-</style>
-
-<?php echo form_open(base_url('products/bookset/edit/' . $bookset['id']), array('id' => 'bookset-without-products-form')); ?>
-
-<div class="container-fluid px-0">
-<!-- Bookset Basic Information -->
-<div class="row mb-3">
-	<div class="col-12">
-		<div class="card">
-			<div class="card-body">
-				<h2 class="border-bottom pb-3 mb-3">Bookset Information</h2>
-					
-					<?php if (validation_errors()): ?>
-						<div class="alert alert-danger alert-dismissible fade show" role="alert">
-							<strong>Please fix the following errors:</strong>
-							<ul class="mb-0 mt-2">
-								<?php echo validation_errors('<li>', '</li>'); ?>
-							</ul>
-							<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-						</div>
-					<?php endif; ?>
-					
-					<div class="row gx-3">
-						<div class="col-lg-4 col-md-6">
-							<div class="mb-3">
-								<label class="form-label">School <span class="text-danger">*</span></label>
-								<select name="school_id" id="school_id" class="select" required>
-									<option value="">Select School</option>
-									<?php if (!empty($schools)): ?>
-										<?php foreach ($schools as $school): ?>
-											<option value="<?php echo $school['id']; ?>" <?php echo (isset($bookset['school_id']) && $bookset['school_id'] == $school['id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($school['school_name']); ?></option>
-										<?php endforeach; ?>
-									<?php endif; ?>
-								</select>
-								<?php echo form_error('school_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-							</div>
-						</div>
-						<div class="col-lg-4 col-md-6">
-							<div class="mb-3">
-								<label class="form-label">Board <span class="text-danger">*</span></label>
-								<select name="board_id" id="board_id" class="select" required>
-									<option value="">Select School First</option>
-								</select>
-								<?php echo form_error('board_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-							</div>
-						</div>
-						<div class="col-lg-4 col-md-6">
-							<div class="mb-3">
-								<label class="form-label">Grade <span class="text-danger">*</span></label>
-								<select name="grade_id" id="grade_id" class="select" required>
-									<option value="">Select Grade</option>
-									<?php if (!empty($grades)): ?>
-										<?php foreach ($grades as $grade): ?>
-											<option value="<?php echo $grade['id']; ?>" <?php echo (isset($bookset['grade_id']) && $bookset['grade_id'] == $grade['id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($grade['name']); ?></option>
-										<?php endforeach; ?>
-									<?php endif; ?>
-								</select>
-								<?php echo form_error('grade_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-							</div>
-						</div>
-					</div>
+		<div class="row gx-3">
+			<div class="col-lg-4 col-md-6">
+				<div class="mb-3">
+					<label class="form-label">School <span class="text-danger">*</span></label>
+					<select name="school_id" id="school_id" class="select" required>
+						<option value="">Select School</option>
+						<?php if (!empty($schools)): ?>
+							<?php foreach ($schools as $school): ?>
+								<option value="<?php echo $school['id']; ?>" <?php echo (isset($bookset['school_id']) && $bookset['school_id'] == $school['id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($school['school_name']); ?></option>
+							<?php endforeach; ?>
+						<?php endif; ?>
+					</select>
+					<?php echo form_error('school_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+				</div>
+			</div>
+			<div class="col-lg-4 col-md-6">
+				<div class="mb-3">
+					<label class="form-label">Board <span class="text-danger">*</span></label>
+					<select name="board_id" id="board_id" class="select" required>
+						<option value="">Select School First</option>
+					</select>
+					<?php echo form_error('board_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+				</div>
+			</div>
+			<div class="col-lg-4 col-md-6">
+				<div class="mb-3">
+					<label class="form-label">Grade <span class="text-danger">*</span></label>
+					<select name="grade_id" id="grade_id" class="select" required>
+						<option value="">Select Grade</option>
+						<?php if (!empty($grades)): ?>
+							<?php foreach ($grades as $grade): ?>
+								<option value="<?php echo $grade['id']; ?>" <?php echo (isset($bookset['grade_id']) && $bookset['grade_id'] == $grade['id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($grade['name']); ?></option>
+							<?php endforeach; ?>
+						<?php endif; ?>
+					</select>
+					<?php echo form_error('grade_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
 				</div>
 			</div>
 		</div>
 	</div>
 </div>
 
-<!-- Edit Packages -->
-<div class="row mb-3">
-	<div class="col-12">
-		<div class="card">
-			<div class="card-body">
-				<div class="d-flex justify-content-between align-items-center mb-4">
-					<h2 class="mb-0">Edit Packages</h2>
-					<button type="button" class="btn btn-primary btn-sm" id="add_package_btn">
-						<i class="isax isax-add"></i> Add Package
-					</button>
-				</div>
-				<div id="packages_area" class="packages-container">
-					<!-- Packages will be added here dynamically -->
-				</div>
-			</div>
+<div class="be-panel">
+	<div class="be-panel-head">
+		<h6>Packages</h6>
+		<button type="button" class="btn btn-primary btn-sm" id="add_package_btn">
+			<i class="isax isax-add"></i> Add Package
+		</button>
+	</div>
+	<div class="be-panel-body">
+		<div id="packages_area" class="packages-container">
+			<!-- Packages will be added here dynamically -->
 		</div>
 	</div>
 </div>
 
-<!-- Final Bookset Details -->
-<div class="row mb-3">
-	<div class="col-12">
-		<div class="card">
-			<div class="card-body">
-				<h2 class="border-bottom pb-3 mb-3">Final Bookset Details</h2>
-					
-					<div class="row gx-3">
-						<div class="col-lg-6 col-md-6">
-							<div class="mb-3">
-								<label class="form-label">Mandatory Packages <span class="text-danger" id="mandatory_packages_required_indicator" style="display: none;">*</span></label>
-								<div class="input-group">
-									<input type="number" name="mandatory_packages" id="mandatory_packages" class="form-control" min="0" style="max-width: 80px;" value="<?php echo isset($bookset['mandatory_packages']) ? $bookset['mandatory_packages'] : 0; ?>">
-									<span class="input-group-text bg-transparent border-start-0">is mandatory out of <strong id="mandatory_optional_total_text" class="mx-1">0</strong> mandatory + optional packages</span>
-								</div>
-								<small class="text-muted">Enter the number of mandatory packages required (only applicable when there are mandatory+optional packages)</small>
-							</div>
-						</div>
-						<div class="col-lg-6 col-md-6">
-							<div class="mb-3">
-								<label class="form-label">Status <span class="text-danger">*</span></label>
-								<select name="status" id="status" class="select" required>
-									<option value="active" <?php echo (isset($bookset['status']) && $bookset['status'] == 'active') ? 'selected' : ''; ?>>Active</option>
-									<option value="inactive" <?php echo (isset($bookset['status']) && $bookset['status'] == 'inactive') ? 'selected' : ''; ?>>Inactive</option>
-								</select>
-							</div>
-						</div>
-					</div>
-					
-					<!-- Hidden inputs for packages data -->
-					<input type="hidden" name="packages_data" id="packages_data" value="">
-					
-				<div class="row mt-4">
-					<div class="col-12 text-end">
-						<button type="submit" class="btn btn-primary">
-							<i class="isax isax-save"></i> Update Bookset
-						</button>
-					</div>
+<div class="be-panel be-final-panel">
+	<div class="be-panel-head">
+		<h6>Final Bookset Details</h6>
+	</div>
+	<div class="be-panel-body">
+		<div class="be-final-grid">
+			<div class="be-final-main">
+				<div class="be-final-field">
+					<label class="form-label mb-0">Mandatory packages <span class="text-danger" id="mandatory_packages_required_indicator" style="display: none;">*</span></label>
+					<input type="number" name="mandatory_packages" id="mandatory_packages" class="form-control form-control-sm" min="0" value="<?php echo isset($bookset['mandatory_packages']) ? $bookset['mandatory_packages'] : 0; ?>">
+					<span class="be-mandatory-meta">required out of <strong id="mandatory_optional_total_text">0</strong> Mandatory + Optional packages</span>
 				</div>
-				</div>
+				<span class="be-mandatory-help">Customer must pick this many packages from those marked “Mandatory + Optional”.</span>
+			</div>
+			<div class="be-final-field">
+				<label class="form-label mb-0">Status <span class="text-danger">*</span></label>
+				<select name="status" id="status" class="select" required>
+					<option value="active" <?php echo (isset($bookset['status']) && $bookset['status'] == 'active') ? 'selected' : ''; ?>>Active</option>
+					<option value="inactive" <?php echo (isset($bookset['status']) && $bookset['status'] == 'inactive') ? 'selected' : ''; ?>>Inactive</option>
+				</select>
 			</div>
 		</div>
+		<input type="hidden" name="packages_data" id="packages_data" value="">
 	</div>
-</div>
 </div>
 
 <?php echo form_close(); ?>
@@ -198,20 +139,29 @@
 		console.log('Existing packages loaded:', packages);
 		console.log('Total packages:', packages.length);
 		
+		var presetSchoolId = '<?php echo isset($bookset['school_id']) ? (int)$bookset['school_id'] : 0; ?>';
+		var presetBoardId = <?php echo isset($bookset['board_id']) ? (int)$bookset['board_id'] : 0; ?>;
+
 		// Initialize Select2 FIRST so school/board values are properly read and displayed
 		if ($('.select').length > 0) {
 			$('.select').select2();
 		}
+
+		// Force school preselect (covers inactive schools re-injected into options)
+		if (presetSchoolId && $('#school_id option[value="' + presetSchoolId + '"]').length) {
+			$('#school_id').val(presetSchoolId).trigger('change.select2');
+		}
 		
 		// Pre-load boards when school is selected (use val() after Select2 init for correct value)
-		var schoolId = $('#school_id').val();
+		var schoolId = $('#school_id').val() || presetSchoolId;
 		if (schoolId) {
-			loadBoards(schoolId);
+			loadBoards(schoolId, presetBoardId);
 		}
 		
 		// Load boards when school is selected
-		function loadBoards(schoolId) {
+		function loadBoards(schoolId, preferredBoardId) {
 			var $boardSelect = $('#board_id');
+			preferredBoardId = preferredBoardId || 0;
 			
 			if (!schoolId) {
 				if ($boardSelect.length && $boardSelect.hasClass('select2-hidden-accessible')) {
@@ -238,19 +188,32 @@
 					
 					if (response.status === 'success' && response.boards && response.boards.length > 0) {
 						$boardSelect.empty().append('<option value="">Select Board</option>');
+						var boardFound = false;
 						response.boards.forEach(function(board) {
-							var selected = (board.id == <?php echo isset($bookset['board_id']) ? $bookset['board_id'] : 0; ?>) ? 'selected' : '';
+							var selected = (preferredBoardId && String(board.id) === String(preferredBoardId)) ? 'selected' : '';
+							if (selected) {
+								boardFound = true;
+							}
 							$boardSelect.append('<option value="' + board.id + '" ' + selected + '>' + board.board_name + '</option>');
 						});
+						if (preferredBoardId && !boardFound) {
+							$boardSelect.append('<option value="' + preferredBoardId + '" selected>Board #' + preferredBoardId + '</option>');
+						}
 					} else {
 						$boardSelect.empty().append('<option value="">No boards available</option>');
+						if (preferredBoardId) {
+							$boardSelect.append('<option value="' + preferredBoardId + '" selected>Board #' + preferredBoardId + '</option>');
+						}
 					}
 					
 					if ($boardSelect.hasClass('select')) {
 						$boardSelect.select2();
 					}
-					
-					$boardSelect.trigger('change');
+					if (preferredBoardId) {
+						$boardSelect.val(String(preferredBoardId)).trigger('change.select2');
+					} else {
+						$boardSelect.trigger('change');
+					}
 				},
 				error: function() {
 					if ($boardSelect.length && $boardSelect.hasClass('select2-hidden-accessible')) {
@@ -295,8 +258,8 @@
 							<span class="badge bg-danger rounded-pill">Package ${packageIndex + 1}</span>
 							<span class="package-status-badge badge bg-secondary" data-package-id="${packageCounter}">Incomplete</span>
 						</div>
-						<button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removePackage(${packageCounter})" title="Remove Package">
-							<i class="isax isax-trash"></i>
+						<button type="button" class="btn btn-sm btn-outline-danger" onclick="removePackage(${packageCounter})" title="Remove Package">
+							<i class="isax isax-trash me-1"></i> Delete
 						</button>
 					</div>
 					<div class="card-body p-3">

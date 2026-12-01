@@ -10007,6 +10007,40 @@ class Products extends Vendor_base
 				: $b['school_name'];
 			return strcasecmp($a_name, $b_name);
 		});
+
+		// Keep currently assigned school/branch in the dropdown even if inactive
+		$current_school_id = isset($bookset['school_id']) ? (int)$bookset['school_id'] : 0;
+		if ($current_school_id > 0) {
+			$has_current_school = false;
+			foreach ($all_schools as $school_row) {
+				if ((int)$school_row['id'] === $current_school_id) {
+					$has_current_school = true;
+					break;
+				}
+			}
+			if (!$has_current_school) {
+				$this->db->select('erp_schools.id, erp_schools.school_name, erp_schools.state_id, erp_schools.city_id, states.name as state_name, cities.name as city_name, "school" as type');
+				$this->db->from('erp_schools');
+				$this->db->join('states', 'states.id = erp_schools.state_id', 'left');
+				$this->db->join('cities', 'cities.id = erp_schools.city_id', 'left');
+				$this->db->where('erp_schools.id', $current_school_id);
+				$this->db->where('erp_schools.vendor_id', $this->current_vendor['id']);
+				$current_school = $this->db->get()->row_array();
+				if (empty($current_school)) {
+					$this->db->select('erp_school_branches.id, erp_school_branches.branch_name as school_name, erp_school_branches.state_id, erp_school_branches.city_id, states.name as state_name, cities.name as city_name, "branch" as type, erp_schools.school_name as parent_school_name');
+					$this->db->from('erp_school_branches');
+					$this->db->join('erp_schools', 'erp_schools.id = erp_school_branches.school_id', 'left');
+					$this->db->join('states', 'states.id = erp_school_branches.state_id', 'left');
+					$this->db->join('cities', 'cities.id = erp_school_branches.city_id', 'left');
+					$this->db->where('erp_school_branches.id', $current_school_id);
+					$this->db->where('erp_school_branches.vendor_id', $this->current_vendor['id']);
+					$current_school = $this->db->get()->row_array();
+				}
+				if (!empty($current_school)) {
+					array_unshift($all_schools, $current_school);
+				}
+			}
+		}
 		
 		$data['schools'] = $all_schools;
 		
@@ -10018,6 +10052,27 @@ class Products extends Vendor_base
 		$this->db->where('status', 'active');
 		$this->db->order_by('name', 'ASC');
 		$data['grades'] = $this->db->get('erp_textbook_grades')->result_array();
+
+		// Keep currently assigned grade visible even if inactive
+		$current_grade_id = isset($bookset['grade_id']) ? (int)$bookset['grade_id'] : 0;
+		if ($current_grade_id > 0) {
+			$has_current_grade = false;
+			foreach ($data['grades'] as $grade_row) {
+				if ((int)$grade_row['id'] === $current_grade_id) {
+					$has_current_grade = true;
+					break;
+				}
+			}
+			if (!$has_current_grade) {
+				$current_grade = $this->db->get_where('erp_textbook_grades', array(
+					'id' => $current_grade_id,
+					'vendor_id' => $this->current_vendor['id']
+				))->row_array();
+				if (!empty($current_grade)) {
+					array_unshift($data['grades'], $current_grade);
+				}
+			}
+		}
 		
 		$data['bookset'] = $bookset;
 		$data['existing_packages'] = $packages_with_products;

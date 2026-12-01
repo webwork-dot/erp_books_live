@@ -1,189 +1,126 @@
-<!-- Start Breadcrumb -->
-<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
-	<div>
-		<h6><a href="<?php echo base_url('products/bookset?tab=without_product'); ?>"><i class="isax isax-arrow-left me-2"></i>Add Bookset without Products</a></h6>
+<link rel="stylesheet" href="<?php echo base_url('assets/css/bookset-form.css'); ?>">
+<?php echo form_open(base_url('products/bookset/package/add_without_products'), array('id' => 'bookset-without-products-form', 'class' => 'bookset-form')); ?>
+<?php
+$bookset_actions_html = '
+	<a href="' . base_url('products/bookset?tab=without_product') . '" class="btn btn-outline-secondary btn-sm">
+		<i class="isax isax-close-circle me-1"></i>Cancel
+	</a>
+	<button type="submit" class="btn btn-primary btn-sm">
+		<i class="isax isax-tick-circle me-1"></i>Save Bookset
+	</button>
+';
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'Add Bookset without Products',
+	'subtitle' => 'Home · Products · Bookset',
+	'back_url' => base_url('products/bookset?tab=without_product'),
+	'actions_html' => $bookset_actions_html
+));
+?>
+
+<div class="be-panel">
+	<div class="be-panel-head">
+		<h6>Bookset Information</h6>
 	</div>
-</div>
-<!-- End Breadcrumb -->
+	<div class="be-panel-body">
+		<?php if (validation_errors()): ?>
+			<div class="alert alert-danger alert-dismissible fade show" role="alert">
+				<strong>Please fix the following errors:</strong>
+				<ul class="mb-0 mt-2">
+					<?php echo validation_errors('<li>', '</li>'); ?>
+				</ul>
+				<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+			</div>
+		<?php endif; ?>
 
-<style>
-	.packages-container {
-		padding-right: 10px;
-		position: relative;
-		display: block;
-	}
-	.package-card {
-		transition: all 0.3s ease;
-		box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-	}
-	
-	.package-card .card-header {
-		font-size: 0.9rem;
-		font-weight: 600;
-	}
-	.package-card .form-label {
-		font-size: 0.85rem;
-		margin-bottom: 0.25rem;
-	}
-	.package-status-badge {
-		font-size: 0.75rem;
-		padding: 0.25rem 0.5rem;
-	}
-	/* Validation error styling */
-	.is-invalid {
-		border-color: #dc3545 !important;
-	}
-	.invalid-feedback {
-		display: block;
-		width: 100%;
-		margin-top: 0.25rem;
-		font-size: 0.875rem;
-		color: #dc3545;
-	}
-	.select2-container--default .select2-selection.is-invalid {
-		border-color: #dc3545 !important;
-	}
-</style>
-
-<?php echo form_open(base_url('products/bookset/package/add_without_products'), array('id' => 'bookset-without-products-form')); ?>
-
-<div class="container-fluid px-0">
-<!-- Bookset Basic Information -->
-<div class="row mb-3">
-	<div class="col-12">
-		<div class="card">
-			<div class="card-body">
-				<h2 class="border-bottom pb-3 mb-3">Bookset Information</h2>
-					
-					<?php if (validation_errors()): ?>
-						<div class="alert alert-danger alert-dismissible fade show" role="alert">
-							<strong>Please fix the following errors:</strong>
-							<ul class="mb-0 mt-2">
-								<?php echo validation_errors('<li>', '</li>'); ?>
-							</ul>
-							<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-						</div>
-					<?php endif; ?>
-					
-					<div class="row gx-3">
-						<div class="col-lg-4 col-md-6">
-							<div class="mb-3">
-								<label class="form-label">School <span class="text-danger">*</span></label>
-								<select name="school_id" id="school_id" class="select" required>
-									<option value="">Select School</option>
-									<?php if (!empty($schools)): ?>
-										<?php foreach ($schools as $school): ?>
-											<option value="<?php echo $school['id']; ?>"><?php echo htmlspecialchars($school['school_name']); ?></option>
-										<?php endforeach; ?>
-									<?php endif; ?>
-								</select>
-								<?php echo form_error('school_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-							</div>
-						</div>
-						<div class="col-lg-4 col-md-6">
-							<div class="mb-3">
-								<label class="form-label">Board <span class="text-danger">*</span></label>
-								<select name="board_id" id="board_id" class="select" required>
-									<option value="">Select School First</option>
-								</select>
-								<?php echo form_error('board_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-							</div>
-						</div>
-						<div class="col-lg-4 col-md-6">
-							<div class="mb-3">
-								<label class="form-label">Grade <span class="text-danger">*</span></label>
-								<select name="grade_id" id="grade_id" class="select" required>
-									<option value="">Select Grade</option>
-									<?php if (!empty($grades)): ?>
-										<?php foreach ($grades as $grade): ?>
-											<option value="<?php echo $grade['id']; ?>"><?php echo htmlspecialchars($grade['name']); ?></option>
-										<?php endforeach; ?>
-									<?php endif; ?>
-								</select>
-								<?php echo form_error('grade_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-							</div>
-						</div>
-					</div>
+		<div class="row gx-3">
+			<div class="col-lg-4 col-md-6">
+				<div class="mb-3">
+					<label class="form-label">School <span class="text-danger">*</span></label>
+					<select name="school_id" id="school_id" class="select" required>
+						<option value="">Select School</option>
+						<?php if (!empty($schools)): ?>
+							<?php foreach ($schools as $school): ?>
+								<option value="<?php echo $school['id']; ?>"><?php echo htmlspecialchars($school['school_name']); ?></option>
+							<?php endforeach; ?>
+						<?php endif; ?>
+					</select>
+					<?php echo form_error('school_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+				</div>
+			</div>
+			<div class="col-lg-4 col-md-6">
+				<div class="mb-3">
+					<label class="form-label">Board <span class="text-danger">*</span></label>
+					<select name="board_id" id="board_id" class="select" required>
+						<option value="">Select School First</option>
+					</select>
+					<?php echo form_error('board_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+				</div>
+			</div>
+			<div class="col-lg-4 col-md-6">
+				<div class="mb-3">
+					<label class="form-label">Grade <span class="text-danger">*</span></label>
+					<select name="grade_id" id="grade_id" class="select" required>
+						<option value="">Select Grade</option>
+						<?php if (!empty($grades)): ?>
+							<?php foreach ($grades as $grade): ?>
+								<option value="<?php echo $grade['id']; ?>"><?php echo htmlspecialchars($grade['name']); ?></option>
+							<?php endforeach; ?>
+						<?php endif; ?>
+					</select>
+					<?php echo form_error('grade_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
 				</div>
 			</div>
 		</div>
 	</div>
 </div>
 
-<!-- Add Packages -->
-<div class="row mb-3">
-	<div class="col-12">
-		<div class="card">
-			<div class="card-body">
-				<h2 class="mb-4">Add Packages</h2>
+<div class="be-panel">
+	<div class="be-panel-head">
+		<h6>Packages</h6>
+		<span class="be-panel-hint">Add priced packages one by one</span>
+	</div>
+	<div class="be-panel-body">
+		<div id="packages_area" class="packages-container row g-3">
+			<!-- Packages will be added here dynamically -->
+		</div>
 
-				<div id="packages_area" class="packages-container row g-3">
-					<!-- Packages will be added here dynamically -->
-				</div>
+		<div id="initial_add_package" class="be-empty-packages" style="display: block;">
+			<button type="button" class="btn btn-primary" id="add_first_package_btn">
+				<i class="isax isax-add"></i> Add First Package
+			</button>
+			<small>Click to add your first package. Additional packages can be added from each package.</small>
+		</div>
 
-				<!-- Initial Add Package Button -->
-				<div id="initial_add_package" class="mt-3 text-center" style="display: block;">
-					<button type="button" class="btn btn-primary btn-lg" id="add_first_package_btn">
-						<i class="isax isax-add"></i> Add First Package
-					</button>
-					<div class="mt-2">
-						<small class="text-muted">Click to add your first package. Additional packages can be added from each package's bottom.</small>
-					</div>
-				</div>
-
-				<!-- Hidden when packages exist -->
-				<div id="packages_help_text" class="mt-3 text-center" style="display: none;">
-					<small class="text-muted">Packages will be added one by one. Each package has an "Add Next Package" button at the bottom.</small>
-				</div>
-			</div>
+		<div id="packages_help_text" class="mt-2 text-center" style="display: none;">
+			<small class="text-muted">Each package has an “Add Next Package” action at the bottom.</small>
 		</div>
 	</div>
 </div>
 
-<!-- Final Bookset Details -->
-<div class="row mb-3">
-	<div class="col-12">
-		<div class="card">
-			<div class="card-body">
-				<h2 class="border-bottom pb-3 mb-3">Final Bookset Details</h2>
-					
-					<div class="row gx-3">
-						<div class="col-lg-6 col-md-6">
-							<div class="mb-3">
-								<label class="form-label">Mandatory Packages <span class="text-danger" id="mandatory_packages_required_indicator" style="display: none;">*</span></label>
-								<div class="input-group">
-									<input type="number" name="mandatory_packages" id="mandatory_packages" class="form-control" min="0" style="max-width: 80px;" value="0">
-									<span class="input-group-text bg-transparent border-start-0">is mandatory out of <strong id="mandatory_optional_total_text" class="mx-1">0</strong> mandatory + optional packages</span>
-								</div>
-								<small class="text-muted">Enter the number of mandatory packages required (only applicable when there are mandatory+optional packages)</small>
-							</div>
-						</div>
-						<div class="col-lg-6 col-md-6">
-							<div class="mb-3">
-								<label class="form-label">Status <span class="text-danger">*</span></label>
-								<select name="status" id="status" class="select" required>
-									<option value="active">Active</option>
-									<option value="inactive">Inactive</option>
-								</select>
-							</div>
-						</div>
-					</div>
-					
-					<!-- Hidden inputs for packages data -->
-					<input type="hidden" name="packages_data" id="packages_data" value="">
-					
-				<div class="row mt-4">
-					<div class="col-12 text-end">
-						<button type="submit" class="btn btn-primary">
-							<i class="isax isax-save"></i> Save Bookset
-						</button>
-					</div>
+<div class="be-panel be-final-panel">
+	<div class="be-panel-head">
+		<h6>Final Bookset Details</h6>
+	</div>
+	<div class="be-panel-body">
+		<div class="be-final-grid">
+			<div class="be-final-main">
+				<div class="be-final-field">
+					<label class="form-label mb-0">Mandatory packages <span class="text-danger" id="mandatory_packages_required_indicator" style="display: none;">*</span></label>
+					<input type="number" name="mandatory_packages" id="mandatory_packages" class="form-control form-control-sm" min="0" value="0">
+					<span class="be-mandatory-meta">required out of <strong id="mandatory_optional_total_text">0</strong> Mandatory + Optional packages</span>
 				</div>
-				</div>
+				<span class="be-mandatory-help">Customer must pick this many packages from those marked “Mandatory + Optional”.</span>
+			</div>
+			<div class="be-final-field">
+				<label class="form-label mb-0">Status <span class="text-danger">*</span></label>
+				<select name="status" id="status" class="select" required>
+					<option value="active">Active</option>
+					<option value="inactive">Inactive</option>
+				</select>
 			</div>
 		</div>
+		<input type="hidden" name="packages_data" id="packages_data" value="">
 	</div>
-</div>
 </div>
 
 <?php echo form_close(); ?>
@@ -285,7 +222,7 @@
 							<span class="package-status-badge badge bg-secondary" data-package-id="${packageCounter}">Incomplete</span>
 						</div>
 						<button type="button" class="btn btn-sm btn-outline-danger" onclick="removePackage(${packageCounter})" title="Remove Package">
-							<i class="isax isax-trash me-1"></i> Delete Package
+							<i class="isax isax-trash me-1"></i> Delete
 						</button>
 					</div>
 					<div class="card-body p-3">
@@ -331,13 +268,12 @@
 								<input type="text" class="form-control form-control-sm package-note-input" data-package-id="${packageCounter}" placeholder="Optional note">
 							</div>
 						</div>
+					</div>
 
-						<!-- Add Package Button at bottom of each package -->
-						<div class="text-center mt-3 pt-3 border-top">
-							<button type="button" class="btn btn-primary btn-sm add-next-package-btn" data-package-id="${packageCounter}">
-								<i class="isax isax-add"></i> Add Next Package
-							</button>
-						</div>
+					<div class="be-add-next text-center">
+						<button type="button" class="btn btn-sm add-next-package-btn" data-package-id="${packageCounter}">
+							<i class="isax isax-add"></i> Add Next Package
+						</button>
 					</div>
 				</div>
 				</div>

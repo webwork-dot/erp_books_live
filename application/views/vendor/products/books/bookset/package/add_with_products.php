@@ -1,224 +1,140 @@
-<!-- Start Breadcrumb -->
-<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
-	<div>
-		<h6><a href="<?php echo base_url('products/bookset?tab=with_product'); ?>"><i class="isax isax-arrow-left me-2"></i>Add Bookset with Products</a></h6>
+<link rel="stylesheet" href="<?php echo base_url('assets/css/bookset-form.css'); ?>">
+<?php echo form_open(base_url('products/bookset/package/add_with_products'), array('id' => 'bookset-with-products-form', 'class' => 'bookset-form')); ?>
+<?php
+$bookset_actions_html = '
+	<a href="' . base_url('products/bookset?tab=with_product') . '" class="btn btn-outline-secondary btn-sm">
+		<i class="isax isax-close-circle me-1"></i>Cancel
+	</a>
+	<button type="submit" class="btn btn-primary btn-sm">
+		<i class="isax isax-tick-circle me-1"></i>Save Bookset
+	</button>
+';
+$this->load->view('vendor/layouts/partials/page_topbar', array(
+	'title' => 'Add Bookset with Products',
+	'subtitle' => 'Home · Products · Bookset',
+	'back_url' => base_url('products/bookset?tab=with_product'),
+	'actions_html' => $bookset_actions_html
+));
+?>
+
+<div class="be-panel">
+	<div class="be-panel-head">
+		<h6>Bookset Information</h6>
 	</div>
-</div>
-<!-- End Breadcrumb -->
+	<div class="be-panel-body">
+		<?php if (validation_errors()): ?>
+			<div class="alert alert-danger alert-dismissible fade show" role="alert">
+				<strong>Please fix the following errors:</strong>
+				<ul class="mb-0 mt-2">
+					<?php echo validation_errors('<li>', '</li>'); ?>
+				</ul>
+				<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+			</div>
+		<?php endif; ?>
 
-<style>
-
-	.badge {
-		margin-left:8px;
-	}
-	.packages-container {
-		padding-right: 10px;
-		position: relative;
-		display: block;
-	}
-	.package-card {
-		transition: all 0.3s ease;
-		box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-	}
-	.package-card .card-header {
-		font-size: 0.9rem;
-		font-weight: 600;
-	}
-	.package-card .form-label {
-		font-size: 0.85rem;
-		margin-bottom: 0.25rem;
-	}
-	.package-card .table {
-		font-size: 0.875rem;
-	}
-	.package-card .table th {
-		font-size: 0.8rem;
-		font-weight: 600;
-		padding: 0.5rem;
-	}
-	.package-card .table td {
-		padding: 0.5rem;
-		vertical-align: middle;
-	}
-	.package-status-badge {
-		font-size: 0.75rem;
-		padding: 0.25rem 0.5rem;
-	}
-	.package-products-table .form-control-sm {
-		font-size: 0.8rem;
-		padding: 0.25rem 0.5rem;
-	}
-	/* Validation error styling */
-	.is-invalid {
-		border-color: #dc3545 !important;
-	}
-	.invalid-feedback {
-		display: block;
-		width: 100%;
-		margin-top: 0.25rem;
-		font-size: 0.875rem;
-		color: #dc3545;
-	}
-	.select2-container--default .select2-selection.is-invalid {
-		border-color: #dc3545 !important;
-	}
-</style>
-
-<?php echo form_open(base_url('products/bookset/package/add_with_products'), array('id' => 'bookset-with-products-form')); ?>
-
-<div class="container-fluid px-0">
-<!-- Bookset Basic Information -->
-<div class="row mb-3">
-	<div class="col-12">
-		<div class="card">
-			<div class="card-body">
-				<h2 class="border-bottom pb-3 mb-3">Bookset Information</h2>
-					
-					<?php if (validation_errors()): ?>
-						<div class="alert alert-danger alert-dismissible fade show" role="alert">
-							<strong>Please fix the following errors:</strong>
-							<ul class="mb-0 mt-2">
-								<?php echo validation_errors('<li>', '</li>'); ?>
-							</ul>
-							<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-						</div>
-					<?php endif; ?>
-					
-					<div class="row gx-3">
-						<div class="col-lg-4 col-md-6">
-							<div class="mb-3">
-								<label class="form-label">School <span class="text-danger">*</span></label>
-								<select name="school_id" id="school_id" class="select" required>
-									<option value="">Select School</option>
-									<?php if (!empty($schools)): ?>
-										<?php foreach ($schools as $school): ?>
-											<?php 
-											if (!empty($school['type']) && $school['type'] == 'branch' && !empty($school['parent_school_name'])) {
-												// Branch format: Parent School Name - Branch Name
-												$displayText = htmlspecialchars($school['parent_school_name']) . ' - ' . htmlspecialchars($school['school_name']);
-											} else {
-												// School format: just the school name
-												$displayText = htmlspecialchars($school['school_name']);
-											}
-											?>
-											<option value="<?php echo $school['id']; ?>" data-type="<?php echo isset($school['type']) ? $school['type'] : 'school'; ?>">
-												<?php echo $displayText; ?>
-											</option>
-										<?php endforeach; ?>
-									<?php endif; ?>
-								</select>
-								<?php echo form_error('school_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-							</div>
-						</div>
-						<div class="col-lg-4 col-md-6">
-							<div class="mb-3">
-								<label class="form-label">Board <span class="text-danger">*</span></label>
-								<select name="board_id" id="board_id" class="select" required>
-									<option value="">Select School First</option>
-								</select>
-								<?php echo form_error('board_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-							</div>
-						</div>
-						<div class="col-lg-4 col-md-6">
-							<div class="mb-3">
-								<label class="form-label">Grade <span class="text-danger">*</span></label>
-								<div class="input-group flex-nowrap">
-									<select name="grade_id" id="grade_id" class="select" required>
-										<option value="">Select Grade</option>
-										<?php if (!empty($grades)): ?>
-											<?php foreach ($grades as $grade): ?>
-												<option value="<?php echo $grade['id']; ?>"><?php echo htmlspecialchars($grade['name']); ?></option>
-											<?php endforeach; ?>
-										<?php endif; ?>
-									</select>
-									<button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#addGradeModal" style="padding: 0.4rem 1rem;">
-										<i class="isax isax-add"></i> Add
-									</button>
-								</div>
-								<?php echo form_error('grade_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-							</div>
-						</div>
-					</div>
+		<div class="row gx-3">
+			<div class="col-lg-4 col-md-6">
+				<div class="mb-3">
+					<label class="form-label">School <span class="text-danger">*</span></label>
+					<select name="school_id" id="school_id" class="select" required>
+						<option value="">Select School</option>
+						<?php if (!empty($schools)): ?>
+							<?php foreach ($schools as $school): ?>
+								<?php
+								if (!empty($school['type']) && $school['type'] == 'branch' && !empty($school['parent_school_name'])) {
+									$displayText = htmlspecialchars($school['parent_school_name']) . ' - ' . htmlspecialchars($school['school_name']);
+								} else {
+									$displayText = htmlspecialchars($school['school_name']);
+								}
+								?>
+								<option value="<?php echo $school['id']; ?>" data-type="<?php echo isset($school['type']) ? $school['type'] : 'school'; ?>">
+									<?php echo $displayText; ?>
+								</option>
+							<?php endforeach; ?>
+						<?php endif; ?>
+					</select>
+					<?php echo form_error('school_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
 				</div>
 			</div>
-		</div>
-	</div>
-</div>
-
-<!-- Add Packages -->
-<div class="row mb-3">
-	<div class="col-12">
-		<div class="card">
-			<div class="card-body">
-				<h2 class="mb-4">Add Packages</h2>
-
-				<div id="packages_area" class="packages-container row g-3">
-					<!-- Packages will be added here dynamically -->
-				</div>
-
-				<!-- Initial Add Package Button -->
-				<div id="initial_add_package" class="mt-3 text-center" style="display: block;">
-					<button type="button" class="btn btn-primary btn-lg" id="add_first_package_btn">
-						<i class="isax isax-add"></i> Add First Package
-					</button>
-					<div class="mt-2">
-						<small class="text-muted">Click to add your first package. Additional packages can be added from each package's bottom.</small>
-					</div>
-				</div>
-
-				<!-- Hidden when packages exist -->
-				<div id="packages_help_text" class="mt-3 text-center" style="display: none;">
-					<small class="text-muted">Packages will be added one by one. Each package has an "Add Next Package" button at the bottom.</small>
+			<div class="col-lg-4 col-md-6">
+				<div class="mb-3">
+					<label class="form-label">Board <span class="text-danger">*</span></label>
+					<select name="board_id" id="board_id" class="select" required>
+						<option value="">Select School First</option>
+					</select>
+					<?php echo form_error('board_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
 				</div>
 			</div>
-		</div>
-	</div>
-</div>
-
-<!-- Final Bookset Details -->
-<div class="row mb-3">
-	<div class="col-12">
-		<div class="card">
-			<div class="card-body">
-				<h2 class="border-bottom pb-3 mb-3">Final Bookset Details</h2>
-					
-					<div class="row gx-3">
-						<div class="col-lg-6 col-md-6">
-							<div class="mb-3">
-								<label class="form-label">Mandatory Packages <span class="text-danger" id="mandatory_packages_required_indicator" style="display: none;">*</span></label>
-								<div class="input-group">
-									<input type="number" name="mandatory_packages" id="mandatory_packages" class="form-control" min="0" style="max-width: 80px;" value="0">
-									<span class="input-group-text bg-transparent border-start-0">is mandatory out of <strong id="mandatory_optional_total_text" class="mx-1">0</strong> mandatory + optional packages</span>
-								</div>
-								<small class="text-muted">Enter the number of mandatory packages required (only applicable when there are mandatory+optional packages)</small>
-							</div>
-						</div>
-						<div class="col-lg-6 col-md-6">
-							<div class="mb-3">
-								<label class="form-label">Status <span class="text-danger">*</span></label>
-								<select name="status" id="status" class="select" required>
-									<option value="active">Active</option>
-									<option value="inactive">Inactive</option>
-								</select>
-							</div>
-						</div>
-					</div>
-					
-					<!-- Hidden inputs for packages data -->
-					<input type="hidden" name="packages_data" id="packages_data" value="">
-					
-				<div class="row mt-4">
-					<div class="col-12 text-end">
-						<button type="submit" class="btn btn-primary">
-							<i class="isax isax-save"></i> Save Bookset
+			<div class="col-lg-4 col-md-6">
+				<div class="mb-3">
+					<label class="form-label">Grade <span class="text-danger">*</span></label>
+					<div class="input-group flex-nowrap">
+						<select name="grade_id" id="grade_id" class="select" required>
+							<option value="">Select Grade</option>
+							<?php if (!empty($grades)): ?>
+								<?php foreach ($grades as $grade): ?>
+									<option value="<?php echo $grade['id']; ?>"><?php echo htmlspecialchars($grade['name']); ?></option>
+								<?php endforeach; ?>
+							<?php endif; ?>
+						</select>
+						<button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#addGradeModal" style="padding: 0.4rem 1rem;">
+							<i class="isax isax-add"></i> Add
 						</button>
 					</div>
-				</div>
+					<?php echo form_error('grade_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
 				</div>
 			</div>
 		</div>
 	</div>
 </div>
+
+<div class="be-panel">
+	<div class="be-panel-head">
+		<h6>Packages</h6>
+		<span class="be-panel-hint">Add packages with products one by one</span>
+	</div>
+	<div class="be-panel-body">
+		<div id="packages_area" class="packages-container row g-3">
+			<!-- Packages will be added here dynamically -->
+		</div>
+
+		<div id="initial_add_package" class="be-empty-packages" style="display: block;">
+			<button type="button" class="btn btn-primary" id="add_first_package_btn">
+				<i class="isax isax-add"></i> Add First Package
+			</button>
+			<small>Click to add your first package. Additional packages can be added from each package.</small>
+		</div>
+
+		<div id="packages_help_text" class="mt-2 text-center" style="display: none;">
+			<small class="text-muted">Each package has an “Add Next Package” action at the bottom.</small>
+		</div>
+	</div>
+</div>
+
+<div class="be-panel be-final-panel">
+	<div class="be-panel-head">
+		<h6>Final Bookset Details</h6>
+	</div>
+	<div class="be-panel-body">
+		<div class="be-final-grid">
+			<div class="be-final-main">
+				<div class="be-final-field">
+					<label class="form-label mb-0">Mandatory packages <span class="text-danger" id="mandatory_packages_required_indicator" style="display: none;">*</span></label>
+					<input type="number" name="mandatory_packages" id="mandatory_packages" class="form-control form-control-sm" min="0" value="0">
+					<span class="be-mandatory-meta">required out of <strong id="mandatory_optional_total_text">0</strong> Mandatory + Optional packages</span>
+				</div>
+				<span class="be-mandatory-help">Customer must pick this many packages from those marked “Mandatory + Optional”.</span>
+			</div>
+			<div class="be-final-field">
+				<label class="form-label mb-0">Status <span class="text-danger">*</span></label>
+				<select name="status" id="status" class="select" required>
+					<option value="active">Active</option>
+					<option value="inactive">Inactive</option>
+				</select>
+			</div>
+		</div>
+		<input type="hidden" name="packages_data" id="packages_data" value="">
+	</div>
 </div>
 
 <?php echo form_close(); ?>
@@ -396,7 +312,7 @@
 							<span class="package-status-badge badge bg-secondary" data-package-id="${packageCounter}">Incomplete</span>
 						</div>
 						<button type="button" class="btn btn-sm btn-outline-danger" onclick="removePackage(${packageCounter})" title="Remove Package">
-							<i class="isax isax-trash me-1"></i> Delete Package
+							<i class="isax isax-trash me-1"></i> Delete
 						</button>
 					</div>
 					<div class="card-body p-3">
@@ -436,23 +352,28 @@
 							</div>
 						</div>
 						
-						<div class="mb-3">
-							<label class="form-label small fw-semibold mb-1">Select Products <span class="text-danger">*</span></label>
-							<select class="form-select form-select-sm package-product-select" data-package-id="${packageCounter}" multiple>
-								<option value="">Select Category First</option>
-							</select>
-							<small class="text-muted">Select multiple products</small>
+						<div class="be-product-picker mb-3" data-package-id="${packageCounter}">
+							<div class="be-product-picker-head">
+								<label class="form-label small fw-semibold">Products <span class="text-danger">*</span></label>
+								<span class="be-product-count">None added</span>
+							</div>
+							<div class="be-product-picker-control">
+								<select class="form-select package-product-select" data-package-id="${packageCounter}">
+									<option value="">Select category first</option>
+								</select>
+							</div>
+							<div class="be-product-picker-hint">Search and pick a product to add it to the list below.</div>
 						</div>
 						
 						<div class="table-responsive">
 							<table class="table table-sm table-bordered table-hover mb-0 package-products-table" data-package-id="${packageCounter}">
 								<thead class="table-light">
 									<tr>
-										<th style="width: 25%;">Product Name</th>
-										<th style="width: 25%;">Display Name</th>
+										<th style="width: 30%;">Product Name</th>
+										<th style="width: 30%;">Display Name</th>
 										<th style="width: 15%;">Quantity</th>
-										<th style="width: 20%;">Discounted MRP</th>
-										<th style="width: 15%;">Action</th>
+										<th style="width: 18%;">Discounted MRP</th>
+										<th class="be-action-col">Action</th>
 									</tr>
 								</thead>
 								<tbody class="package-products-tbody" data-package-id="${packageCounter}">
@@ -466,9 +387,8 @@
 						</div>
 					</div>
 
-					<!-- Add Package Button at bottom of each package -->
-					<div class="text-center mt-3 pt-3 border-top">
-						<button type="button" class="btn btn-primary btn-sm add-next-package-btn" data-package-id="${packageCounter}">
+					<div class="be-add-next text-center">
+						<button type="button" class="btn btn-sm add-next-package-btn" data-package-id="${packageCounter}">
 							<i class="isax isax-add"></i> Add Next Package
 						</button>
 					</div>
@@ -487,11 +407,9 @@
 			
 			// Initialize Select2 for the new package dropdowns
 			$('.package-type-select[data-package-id="' + packageCounter + '"]').select2();
-			$('.package-product-select[data-package-id="' + packageCounter + '"]').select2({
-				placeholder: 'Select Products',
-				allowClear: true
-			});
+			initPackageProductSelect($('.package-product-select[data-package-id="' + packageCounter + '"]'));
 			$('.package-isit-select[data-package-id="' + packageCounter + '"]').select2();
+			updateProductPickerCount(packageCounter);
 			
 			// Initialize package object with products array
 			packages.push({
@@ -553,10 +471,79 @@
 			});
 		}
 		
+		function productSelect2Options() {
+			return {
+				placeholder: 'Search products to add…',
+				allowClear: true,
+				width: '100%',
+				dropdownCssClass: 'be-product-select-dropdown'
+			};
+		}
+
+		function initPackageProductSelect($select) {
+			if (!$select || !$select.length) {
+				return;
+			}
+			if ($select.hasClass('select2-hidden-accessible')) {
+				$select.select2('destroy');
+			}
+			$select.select2(productSelect2Options());
+		}
+
+		function getAddedProductKeys(packageObj) {
+			var keys = {};
+			if (!packageObj || !packageObj.products) {
+				return keys;
+			}
+			packageObj.products.forEach(function(product) {
+				var key = product.id || (product.product_type + '_' + product.product_id);
+				if (key) {
+					keys[String(key)] = true;
+				}
+			});
+			return keys;
+		}
+
+		function markAddedProductsInSelect(packageId) {
+			var packageObj = packages.find(function(p) { return p.id === packageId; });
+			var $select = $('.package-product-select[data-package-id="' + packageId + '"]');
+			if (!$select.length) {
+				return;
+			}
+			var added = getAddedProductKeys(packageObj);
+			$select.find('option').each(function() {
+				var value = $(this).val();
+				if (!value) {
+					return;
+				}
+				$(this).prop('disabled', !!added[String(value)]);
+			});
+		}
+
+		function updateProductPickerCount(packageId) {
+			var packageObj = packages.find(function(p) { return p.id === packageId; });
+			var count = (packageObj && packageObj.products) ? packageObj.products.length : 0;
+			var $count = $('.be-product-picker[data-package-id="' + packageId + '"] .be-product-count');
+			$count.toggleClass('has-items', count > 0);
+			$count.text(count === 0 ? 'None added' : (count + ' added'));
+		}
+
+		function refreshProductSelectState(packageId, keepOpen) {
+			var $select = $('.package-product-select[data-package-id="' + packageId + '"]');
+			markAddedProductsInSelect(packageId);
+			initPackageProductSelect($select);
+			$select.val(null).trigger('change.select2');
+			updateProductPickerCount(packageId);
+			if (keepOpen) {
+				$select.select2('open');
+			}
+		}
+
 		// Update package status badge
 		function updatePackageStatus(packageId) {
 			var packageObj = packages.find(function(p) { return p.id === packageId; });
 			var $badge = $('.package-status-badge[data-package-id="' + packageId + '"]');
+			updateProductPickerCount(packageId);
 			
 			if (!packageObj) {
 				$badge.removeClass('bg-success bg-warning').addClass('bg-secondary').text('Incomplete');
@@ -634,6 +621,7 @@
 			$field.removeClass('is-invalid');
 			$field.next('.invalid-feedback').remove();
 			$field.closest('.mb-3').find('.invalid-feedback').remove();
+			$field.closest('.be-product-picker').find('.invalid-feedback').remove();
 			$field.closest('td').find('.invalid-feedback').remove();
 			// For Select2
 			if ($field.hasClass('select2-hidden-accessible')) {
@@ -658,14 +646,8 @@
 				} else {
 					// Clear products if category is cleared
 					var $select = $('.package-product-select[data-package-id="' + packageId + '"]');
-					if ($select.hasClass('select2-hidden-accessible')) {
-						$select.select2('destroy');
-					}
-					$select.empty().append('<option value="">Select Category First</option>');
-					$select.select2({
-						placeholder: 'Select Products',
-						allowClear: true
-					});
+					$select.empty().append('<option value="">Select category first</option>');
+					initPackageProductSelect($select);
 					if (packageObj) {
 						packageObj.products = [];
 					}
@@ -684,47 +666,55 @@
 				}
 			});
 			
-			// Product selection (multiple)
+			// Product picker — search & add one at a time
 			$('.package-product-select[data-package-id="' + packageId + '"]').on('change', function() {
 				clearFieldError($(this));
-				var selectedProducts = $(this).val(); // Array of selected product IDs
+				var selectedId = $(this).val();
 				var packageObj = packages.find(function(p) { return p.id === packageId; });
-				
-				if (!packageObj) return;
-				
-				// Get all available products for this package
-				var availableProducts = {};
-				$(this).find('option').each(function() {
-					var productId = $(this).val();
-					if (productId && $(this).data('product-data')) {
-						availableProducts[productId] = $(this).data('product-data');
-					}
-				});
-				
-				// Update products array
-				packageObj.products = [];
-				if (selectedProducts && selectedProducts.length > 0) {
-					selectedProducts.forEach(function(productId) {
-						if (availableProducts[productId]) {
-							var productData = availableProducts[productId];
-							packageObj.products.push({
-								product_id: productData.product_id,
-								product_type: productData.product_type,
-								product_name: productData.product_name,
-								type_names: productData.type_names || '',
-								display_name: productData.product_name,
-								quantity: 1,
-								discounted_mrp: productData.selling_price || 0,
-								packaging_weight: productData.packaging_weight || 0
-							});
-						}
-					});
+				if (!packageObj || !selectedId) {
+					return;
 				}
-				
-				// Render products table
+
+				var $option = $(this).find('option[value="' + selectedId + '"]');
+				var productData = $option.data('product-data');
+				if (!productData) {
+					$(this).val(null).trigger('change.select2');
+					return;
+				}
+
+				var productKey = String(productData.id || (productData.product_type + '_' + productData.product_id));
+				var alreadyAdded = (packageObj.products || []).some(function(product) {
+					var key = String(product.id || (product.product_type + '_' + product.product_id));
+					return key === productKey;
+				});
+				if (alreadyAdded) {
+					if (typeof toastr !== 'undefined') {
+						toastr.info('Product already added.', 'Products');
+					}
+					refreshProductSelectState(packageId, true);
+					return;
+				}
+
+				if (!packageObj.products) {
+					packageObj.products = [];
+				}
+				packageObj.products.push({
+					id: productKey,
+					product_id: productData.product_id,
+					product_type: productData.product_type,
+					product_name: productData.product_name,
+					type_names: productData.type_names || '',
+					display_name: productData.product_name,
+					quantity: 1,
+					discounted_mrp: productData.selling_price || 0,
+					packaging_weight: productData.packaging_weight || 0,
+					gst: productData.gst != null ? productData.gst : 0
+				});
+
 				renderPackageProducts(packageId);
-				updatePackageWeight(packageId); // Recalculate weight when products are added
+				updatePackageWeight(packageId);
 				updatePackageStatus(packageId);
+				refreshProductSelectState(packageId, true);
 			});
 			
 			// Is It
@@ -760,13 +750,10 @@
 		// Load products for package based on category (all products with is_set=1)
 		function loadProductsForPackage(packageId, category) {
 			var $select = $('.package-product-select[data-package-id="' + packageId + '"]');
-			
-			// Check if Select2 is initialized and destroy it
-			if ($select.hasClass('select2-hidden-accessible')) {
-				$select.select2('destroy');
-			}
-			
-			$select.empty().append('<option value="">Loading...</option>');
+			var packageObj = packages.find(function(p) { return p.id === packageId; });
+
+			$select.empty().append('<option value="">Loading…</option>');
+			initPackageProductSelect($select);
 			
 			$.ajax({
 				url: '<?php echo base_url("products/bookset/package/get_products_by_type"); ?>',
@@ -778,7 +765,7 @@
 				},
 				dataType: 'json',
 				success: function(response) {
-					$select.empty();
+					$select.empty().append('<option value=""></option>');
 					if (response && response.success && response.products) {
 						response.products.forEach(function(product) {
 							var displayText = product.product_name;
@@ -796,19 +783,17 @@
 							$select.append($option);
 						});
 					}
-					// Reinitialize Select2 with multiple selection
-					$select.select2({
-						placeholder: 'Select Products',
-						allowClear: true
-					});
+					if (packageObj) {
+						packageObj.products = [];
+					}
+					renderPackageProducts(packageId);
+					updatePackageStatus(packageId);
+					refreshProductSelectState(packageId, false);
 				},
 				error: function() {
 					$select.empty().append('<option value="">Error loading products</option>');
-					// Reinitialize Select2
-					$select.select2({
-						placeholder: 'Select Products',
-						allowClear: true
-					});
+					initPackageProductSelect($select);
+					updateProductPickerCount(packageId);
 				}
 			});
 		}
@@ -854,11 +839,12 @@
 								min="0.01" 
 								required>
 						</td>
-						<td>
-							<button type="button" class="btn btn-sm btn-danger remove-product-btn"
+						<td class="be-action-col">
+							<button type="button" class="btn btn-sm btn-outline-danger remove-product-btn"
 								data-package-id="${packageId}"
-								data-product-index="${index}">
-								<i class="isax isax-trash me-1"></i> Delete
+								data-product-index="${index}"
+								title="Remove product">
+								<i class="isax isax-trash"></i>
 							</button>
 						</td>
 					</tr>
@@ -911,18 +897,11 @@
 				var packageObj = packages.find(function(p) { return p.id === packageId; });
 				var index = parseInt($(this).data('product-index'));
 				if (packageObj && packageObj.products && packageObj.products[index]) {
-					var productId = packageObj.products[index].product_type + '_' + packageObj.products[index].product_id;
 					packageObj.products.splice(index, 1);
-					
-					// Update Select2 to remove the product
-					var $select = $('.package-product-select[data-package-id="' + packageId + '"]');
-					var currentVal = $select.val() || [];
-					currentVal = currentVal.filter(function(id) { return id !== productId; });
-					$select.val(currentVal).trigger('change');
-
 					renderPackageProducts(packageId);
-					updatePackageWeight(packageId); // Recalculate weight when product is removed
+					updatePackageWeight(packageId);
 					updatePackageStatus(packageId);
+					refreshProductSelectState(packageId, false);
 				}
 			});
 		}
@@ -1157,7 +1136,7 @@
 					if ($productSelect.hasClass('select2-hidden-accessible')) {
 						$productSelect.next('.select2-container').find('.select2-selection').addClass('is-invalid');
 					}
-					$productSelect.closest('.mb-3').find('label').after('<div class="invalid-feedback d-block">Please select at least one product</div>');
+					$productSelect.closest('.be-product-picker').append('<div class="invalid-feedback d-block">Please add at least one product</div>');
 					packageErrors.push('Products');
 					if (!firstErrorElement) firstErrorElement = $productSelect;
 				} else {
