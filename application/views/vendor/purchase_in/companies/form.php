@@ -58,15 +58,10 @@
 					<label class="form-label">GST Name</label>
 					<input type="text" name="gst_name" class="form-control form-control-sm" value="<?php echo htmlspecialchars((string)$v('gst_name')); ?>">
 				</div>
-				<div class="mb-2">
+				<div class="mb-0">
 					<label class="form-label">GST No.</label>
 					<input type="text" name="gst_no" class="form-control form-control-sm" value="<?php echo htmlspecialchars((string)$v('gst_no')); ?>">
 				</div>
-				<div class="mb-0">
-					<label class="form-label">FSSAI No.</label>
-					<input type="text" name="fssai_no" class="form-control form-control-sm" value="<?php echo htmlspecialchars((string)$v('fssai_no')); ?>">
-				</div>
-			</div>
 		</div>
 	</div>
 

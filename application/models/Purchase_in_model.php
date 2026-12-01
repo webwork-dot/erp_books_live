@@ -253,6 +253,8 @@ class Purchase_in_model extends CI_Model
 
 	/**
 	 * Add missing columns on an existing table (no AFTER — safe on legacy schemas).
+	 * Clears CI field-name cache around checks/ALTERs so a later ADD in the same
+	 * request does not hit Error 1060 (Duplicate column name).
 	 *
 	 * @param string $table
 	 * @param array  $cols map of column => ALTER TABLE ... ADD COLUMN ...
@@ -264,8 +266,23 @@ class Purchase_in_model extends CI_Model
 		}
 		foreach ($cols as $col => $sql) {
 			try {
-				if (!$this->db->field_exists($col, $table)) {
-					$this->db->query($sql);
+				if (isset($this->db->data_cache['field_names'][$table])) {
+					unset($this->db->data_cache['field_names'][$table]);
+				}
+				if ($this->db->field_exists($col, $table)) {
+					continue;
+				}
+				$db_debug = $this->db->db_debug;
+				$this->db->db_debug = FALSE;
+				$ok = $this->db->query($sql);
+				$err = $this->db->error();
+				$this->db->db_debug = $db_debug;
+				if (isset($this->db->data_cache['field_names'][$table])) {
+					unset($this->db->data_cache['field_names'][$table]);
+				}
+				// 1060 = Duplicate column name — treat as already applied
+				if (!$ok && !empty($err['code']) && (int) $err['code'] !== 1060) {
+					log_message('error', 'ensureMissingColumns ' . $table . '.' . $col . ': ' . (isset($err['message']) ? $err['message'] : 'query failed'));
 				}
 			} catch (Exception $e) {
 				log_message('error', 'ensureMissingColumns ' . $table . '.' . $col . ': ' . $e->getMessage());
@@ -425,13 +442,11 @@ class Purchase_in_model extends CI_Model
 
 	protected function ensurePurchaseOrderInvoiceColumns()
 	{
-		if ($this->db->table_exists('erp_purchase_orders') && !$this->db->field_exists('invoice_pdf_path', 'erp_purchase_orders')) {
-			try {
-				$this->db->query("ALTER TABLE `erp_purchase_orders` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL");
-			} catch (Exception $e) {
-				log_message('error', 'ensurePurchaseOrderInvoiceColumns: ' . $e->getMessage());
-			}
-		}
+		// invoice_pdf_path is also listed in ensurePurchaseOrderExtraColumns();
+		// keep a single idempotent path so CI field-cache cannot double-ADD.
+		$this->ensureMissingColumns('erp_purchase_orders', array(
+			'invoice_pdf_path' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL"
+		));
 		// Receipt invoice_pdf_path is handled in ensureReceiptExtraColumns()
 	}
 
