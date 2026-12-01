@@ -325,15 +325,30 @@
 				<input type="hidden" id="posDeliverMode" value="">
 
 				<div class="posb-checkout-steps" id="posCheckoutSteps" aria-hidden="true" data-max-step="3">
-					<span class="posb-checkout-step-dot is-active" data-step-dot="1">1</span>
+					<div class="posb-checkout-step is-active" data-step-dot="1">
+						<span class="posb-checkout-step-dot">1</span>
+						<span class="posb-checkout-step-label" data-step-label>Type</span>
+					</div>
 					<span class="posb-checkout-step-line" data-step-line="2"></span>
-					<span class="posb-checkout-step-dot" data-step-dot="2">2</span>
+					<div class="posb-checkout-step" data-step-dot="2">
+						<span class="posb-checkout-step-dot">2</span>
+						<span class="posb-checkout-step-label" data-step-label>Details</span>
+					</div>
 					<span class="posb-checkout-step-line" data-step-line="3"></span>
-					<span class="posb-checkout-step-dot" data-step-dot="3">3</span>
+					<div class="posb-checkout-step" data-step-dot="3">
+						<span class="posb-checkout-step-dot">3</span>
+						<span class="posb-checkout-step-label" data-step-label>Summary</span>
+					</div>
 					<span class="posb-checkout-step-line" data-step-line="4" hidden></span>
-					<span class="posb-checkout-step-dot" data-step-dot="4" hidden>4</span>
+					<div class="posb-checkout-step" data-step-dot="4" hidden>
+						<span class="posb-checkout-step-dot">4</span>
+						<span class="posb-checkout-step-label" data-step-label>Pay</span>
+					</div>
 					<span class="posb-checkout-step-line" data-step-line="5" hidden></span>
-					<span class="posb-checkout-step-dot" data-step-dot="5" hidden>5</span>
+					<div class="posb-checkout-step" data-step-dot="5" hidden>
+						<span class="posb-checkout-step-dot">5</span>
+						<span class="posb-checkout-step-label" data-step-label>Done</span>
+					</div>
 				</div>
 
 				<div class="posb-checkout-pane is-active" id="posCheckoutStep1" data-checkout-pane="1">
@@ -825,11 +840,10 @@
 	display: none !important;
 }
 .posb-order-review .posb-cart-line:not(.is-bookset) .posb-cart-line-bot {
-	display: flex !important;
+	display: grid !important;
 	pointer-events: auto;
 	align-items: center;
-	gap: 0.35rem;
-	margin-top: 0.35rem;
+	column-gap: 0.35rem;
 }
 .posb-order-review .posb-cart-line:not(.is-bookset) .posb-qty {
 	pointer-events: auto;
@@ -840,7 +854,11 @@
 .posb-cart-stock {
 	display: inline-flex;
 	vertical-align: middle;
-	margin-left: 0.25rem;
+	margin: 0;
+	flex: 0 0 auto;
+}
+.posb-cart-stock-row {
+	display: none;
 }
 .posb-cart-qty-pill {
 	display: none;
@@ -1281,6 +1299,7 @@
 	font-size: 0.8rem;
 	color: var(--posb-text);
 	line-height: 1.25;
+	text-transform: capitalize;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -1326,22 +1345,32 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 0.15rem;
-	font-size: 0.62rem;
+	font-size: 0.6rem;
 	font-weight: 700;
-	padding: 0.08rem 0.38rem;
+	padding: 0.06rem 0.34rem;
 	border-radius: 999px;
 	background: #ecfdf5;
 	color: #047857;
 	white-space: nowrap;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .posb-stock.low { background: #fff7ed; color: #c2410c; }
 .posb-stock.out {
 	background: #fef2f2;
 	color: #b91c1c;
-	letter-spacing: 0.02em;
-	text-transform: uppercase;
-	font-size: 0.58rem;
-	padding: 0.1rem 0.42rem;
+	letter-spacing: 0.01em;
+	text-transform: none;
+	font-size: 0.6rem;
+	padding: 0.06rem 0.34rem;
+}
+.posb-cart-line-bot .posb-cart-stock {
+	justify-self: start;
+	min-width: 0;
+}
+.posb-cart-line-bot .posb-cart-remove {
+	justify-self: end;
 }
 .posb-badge {
 	display: inline-block;
@@ -1768,31 +1797,74 @@
 }
 .posb-cart-line {
 	display: grid;
-	grid-template-columns: 1fr auto;
-	gap: 0.35rem 0.65rem;
-	padding: 0.7rem 0.9rem;
+	grid-template-columns: 56px minmax(0, 1fr) auto;
+	grid-template-rows: auto auto;
+	grid-template-areas:
+		"thumb name amt"
+		"thumb bot  bot";
+	column-gap: 0.55rem;
+	row-gap: 0.35rem;
+	align-items: start;
+	padding: 0.65rem 0.75rem;
 	border-bottom: 1px solid #eef2f7;
 }
-.posb-cart-main { display: flex; gap: 0.55rem; align-items: flex-start; min-width: 0; }
+.posb-cart-line.is-short {
+	background: linear-gradient(90deg, #fff7ed 0%, #fff 48%);
+}
+.posb-cart-line.is-oos {
+	background: linear-gradient(90deg, #fef2f2 0%, #fff 48%);
+}
+.posb-cart-line:not(.is-bookset) > .posb-cart-thumb {
+	grid-area: thumb;
+	align-self: stretch;
+	width: 56px;
+	height: auto;
+	min-height: 56px;
+	flex: none;
+}
+.posb-cart-line:not(.is-bookset) > .posb-cart-name { grid-area: name; min-width: 0; }
+.posb-cart-line:not(.is-bookset) > .posb-cart-amt { grid-area: amt; }
+.posb-cart-line:not(.is-bookset) > .posb-cart-line-bot { grid-area: bot; }
+.posb-cart-main { display: flex; gap: 0.45rem; align-items: flex-start; min-width: 0; }
 .posb-cart-thumb {
-	width: 40px;
-	height: 40px;
-	border-radius: 8px;
+	width: 56px;
+	height: 56px;
+	border-radius: 9px;
 	overflow: hidden;
 	border: 1px solid var(--posb-border);
 	background: #f1f5f9;
-	flex: 0 0 40px;
+	flex: 0 0 56px;
 }
 .posb-cart-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .posb-cart-line-top { display: contents; }
-.posb-cart-name { font-size: 0.82rem; font-weight: 650; line-height: 1.3; }
-.posb-cart-meta { font-size: 0.68rem; color: var(--posb-muted); }
+.posb-cart-copy { min-width: 0; flex: 1; }
+.posb-cart-name {
+	font-size: 0.8rem;
+	font-weight: 650;
+	line-height: 1.3;
+	text-transform: capitalize;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+.posb-cart-line:not(.is-bookset) .posb-cart-meta { display: none; }
+.posb-cart-amt {
+	font-size: 0.82rem;
+	font-weight: 750;
+	color: var(--posb-text);
+	white-space: nowrap;
+	align-self: start;
+	line-height: 1.3;
+	justify-self: end;
+}
 .posb-cart-line-bot {
-	grid-column: 1 / -1;
-	display: flex;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
 	align-items: center;
-	justify-content: space-between;
-	gap: 0.5rem;
+	column-gap: 0.4rem;
+	min-width: 0;
+	width: 100%;
 }
 .posb-cart-group {
 	border-bottom: 1px solid #e8eef5;
@@ -1831,7 +1903,12 @@
 	padding: 0.55rem 0.85rem 0.65rem;
 	border-bottom: 1px solid #f1f5f9;
 	grid-template-columns: 1fr auto;
+	grid-template-rows: auto;
+	grid-template-areas: none;
 	background: #fff;
+}
+.posb-cart-line.is-bookset > .posb-cart-line-bot {
+	grid-column: 1 / -1;
 }
 .posb-cart-line.is-bookset .posb-cart-main { gap: 0; }
 .posb-cart-pkg-name {
@@ -1901,45 +1978,104 @@
 	padding-top: 0.1rem;
 }
 .posb-qty {
-	display: inline-flex;
-	align-items: center;
-	border: 1px solid var(--posb-border);
+	display: inline-grid;
+	grid-template-columns: 28px 34px 28px;
+	align-items: stretch;
+	border: 1px solid #dbe3ee;
 	border-radius: 8px;
 	overflow: hidden;
 	background: #fff;
+	flex: 0 0 auto;
+	height: 30px;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 .posb-qty button {
 	border: 0;
-	background: var(--posb-soft);
+	margin: 0;
+	padding: 0;
+	background: #f1f5f9;
 	width: 28px;
-	height: 28px;
+	height: 100%;
+	font-size: 0.95rem;
 	font-weight: 700;
-	color: var(--posb-text);
+	line-height: 1;
+	color: #334155;
 	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	transition: background .12s ease, color .12s ease;
+}
+.posb-qty button:hover {
+	background: #e2e8f0;
+	color: #0f172a;
+}
+.posb-qty button:active {
+	background: #cbd5e1;
+}
+.posb-qty button[data-qty-dec] {
+	border-right: 1px solid #e2e8f0;
+}
+.posb-qty button[data-qty-inc] {
+	border-left: 1px solid #e2e8f0;
 }
 .posb-qty input {
-	width: 42px;
+	width: 100%;
+	min-width: 0;
 	border: 0;
+	margin: 0;
+	padding: 0;
 	text-align: center;
-	font-size: 0.8rem;
-	font-weight: 650;
-	height: 28px;
+	font-size: 0.78rem;
+	font-weight: 750;
+	color: var(--posb-text);
+	height: 100%;
 	outline: none;
+	background: #fff;
+	-moz-appearance: textfield;
+	appearance: textfield;
 }
-.posb-cart-amt { font-weight: 700; font-size: 0.86rem; }
+.posb-qty input::-webkit-outer-spin-button,
+.posb-qty input::-webkit-inner-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
+}
+.posb-qty input:focus {
+	background: #f8fafc;
+}
 .posb-cart-remove {
 	border: 0;
 	background: transparent;
 	color: #dc2626;
-	font-size: 0.72rem;
+	width: 28px;
+	height: 28px;
 	padding: 0;
 	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 7px;
+	font-size: 0.95rem;
+	line-height: 1;
+	transition: background .12s ease, color .12s ease;
+}
+.posb-cart-remove:hover {
+	background: #fef2f2;
+	color: #b91c1c;
+}
+.posb-cart-remove i {
+	font-size: 0.95rem;
+	line-height: 1;
 }
 .posb-mode {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 0.35rem;
+	gap: 0.4rem;
 	margin-bottom: 0.45rem;
+	padding: 0.1rem 0;
+	min-width: 0;
+	width: 100%;
+	box-sizing: border-box;
 }
 .posb-mode-btn {
 	--mode-bg: #eef2ff;
@@ -1947,11 +2083,13 @@
 	--mode-muted: #6366f1;
 	--mode-border: #c7d2fe;
 	--mode-solid: #4f46e5;
+	--mode-solid-deep: #4338ca;
 	--mode-solid-shadow: rgba(79, 70, 229, 0.28);
 	appearance: none;
+	position: relative;
 	width: 100%;
 	min-width: 0;
-	border: 1px solid var(--mode-border);
+	border: 1.5px solid var(--mode-border);
 	background: var(--mode-bg);
 	border-radius: 10px;
 	padding: 0.45rem 0.25rem 0.4rem;
@@ -1964,11 +2102,21 @@
 	text-align: center;
 	color: var(--mode-fg);
 	box-shadow: none;
-	transition: background .14s ease, border-color .14s ease, box-shadow .14s ease, transform .14s ease;
+	opacity: 1;
+	transform: none;
+	transition: background .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease, opacity .16s ease, filter .16s ease;
 }
 .posb-mode-btn:hover {
 	border-color: var(--mode-solid);
 	box-shadow: 0 1px 5px rgba(15, 23, 42, 0.05);
+}
+.posb-mode:has(.posb-mode-btn.active) .posb-mode-btn:not(.active) {
+	opacity: 0.55;
+	filter: grayscale(0.15);
+}
+.posb-mode:has(.posb-mode-btn.active) .posb-mode-btn:not(.active):hover {
+	opacity: 0.85;
+	filter: none;
 }
 .posb-mode-ico {
 	flex: 0 0 auto;
@@ -1982,6 +2130,7 @@
 	color: var(--mode-solid);
 	font-size: 0.78rem;
 	box-shadow: 0 0 0 1px color-mix(in srgb, var(--mode-solid) 28%, transparent);
+	transition: background .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease;
 }
 .posb-mode-copy {
 	display: flex;
@@ -2016,40 +2165,62 @@
 	--mode-fg: #065f46;
 	--mode-muted: #059669;
 	--mode-border: #a7f3d0;
-	--mode-solid: #10b981;
-	--mode-solid-shadow: rgba(16, 185, 129, 0.3);
+	--mode-solid: #059669;
+	--mode-solid-deep: #047857;
+	--mode-solid-shadow: rgba(5, 150, 105, 0.35);
 }
 .posb-mode-order {
 	--mode-bg: #fff7ed;
 	--mode-fg: #9a3412;
 	--mode-muted: #ea580c;
 	--mode-border: #fdba74;
-	--mode-solid: #f97316;
-	--mode-solid-shadow: rgba(249, 115, 22, 0.3);
+	--mode-solid: #ea580c;
+	--mode-solid-deep: #c2410c;
+	--mode-solid-shadow: rgba(234, 88, 12, 0.35);
 }
 .posb-mode-pay {
 	--mode-bg: #eff6ff;
 	--mode-fg: #1e3a8a;
 	--mode-muted: #2563eb;
 	--mode-border: #93c5fd;
-	--mode-solid: #3b82f6;
-	--mode-solid-shadow: rgba(59, 130, 246, 0.3);
+	--mode-solid: #2563eb;
+	--mode-solid-deep: #1d4ed8;
+	--mode-solid-shadow: rgba(37, 99, 235, 0.35);
 }
 .posb-mode-btn.active {
-	background: var(--mode-solid);
-	border-color: var(--mode-solid);
+	background: linear-gradient(180deg, var(--mode-solid) 0%, var(--mode-solid-deep) 100%);
+	border-color: var(--mode-solid-deep);
 	color: #fff;
-	box-shadow: 0 6px 16px var(--mode-solid-shadow);
-	transform: translateY(-1px);
+	opacity: 1;
+	filter: none;
+	box-shadow:
+		inset 0 0 0 2px rgba(255, 255, 255, 0.55),
+		0 4px 12px var(--mode-solid-shadow);
+	transform: none;
+	z-index: 1;
 }
 .posb-mode-btn.active .posb-mode-ico {
-	background: rgba(255, 255, 255, 0.2);
-	color: #fff;
-	box-shadow: none;
+	background: #fff;
+	color: var(--mode-solid-deep);
+	box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+	transform: scale(1.05);
 }
 .posb-mode-btn.active strong,
 .posb-mode-btn.active small {
 	color: #fff;
+}
+.posb-mode-btn.active small {
+	opacity: 0.92;
+}
+.posb-mode-btn.active::after {
+	content: "";
+	position: absolute;
+	top: 0.32rem;
+	right: 0.32rem;
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 999px;
+	background: #fff;
 }
 .posb-mode-hint {
 	font-size: 0.68rem;
@@ -2108,10 +2279,17 @@
 }
 .posb-checkout-steps {
 	display: flex;
-	align-items: center;
-	gap: 0.45rem;
-	margin-bottom: 0.55rem;
+	align-items: flex-start;
+	gap: 0.2rem;
+	margin-bottom: 0.65rem;
+	padding: 0.35rem 0.4rem 0.4rem;
+	border: 1px solid #e8eef5;
+	border-radius: 10px;
+	background: linear-gradient(180deg, #fff 0%, #f8fafc 100%);
 	flex: 0 0 auto;
+	min-width: 0;
+	width: 100%;
+	box-sizing: border-box;
 }
 .posb-checkout-pane.is-active {
 	flex: 1 1 auto;
@@ -2134,34 +2312,72 @@
 	padding: 0;
 	margin-bottom: 0.3rem;
 }
+.posb-checkout-step {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.18rem;
+	min-width: 0;
+	flex: 0 0 auto;
+	max-width: 3.6rem;
+}
 .posb-checkout-step-dot {
-	width: 1.35rem;
-	height: 1.35rem;
+	width: 1.45rem;
+	height: 1.45rem;
 	border-radius: 999px;
-	border: 1px solid var(--posb-border);
+	border: 1.5px solid #dbe3ee;
 	background: #fff;
-	color: var(--posb-muted);
+	color: #94a3b8;
 	font-size: 0.68rem;
 	font-weight: 750;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	line-height: 1;
+	transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
 }
-.posb-checkout-step-dot.is-active {
+.posb-checkout-step-label {
+	font-size: 0.58rem;
+	font-weight: 700;
+	letter-spacing: 0.01em;
+	color: #94a3b8;
+	line-height: 1.1;
+	text-align: center;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 100%;
+	text-transform: capitalize;
+}
+.posb-checkout-step.is-active .posb-checkout-step-dot {
 	background: var(--posb-accent);
 	border-color: var(--posb-accent);
 	color: #fff;
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--posb-accent) 18%, transparent);
 }
-.posb-checkout-step-dot.is-done {
+.posb-checkout-step.is-active .posb-checkout-step-label {
+	color: var(--posb-accent);
+}
+.posb-checkout-step.is-done .posb-checkout-step-dot {
 	background: color-mix(in srgb, var(--posb-accent) 14%, #fff);
 	border-color: var(--posb-accent);
 	color: var(--posb-accent);
 }
+.posb-checkout-step.is-done .posb-checkout-step-label {
+	color: #64748b;
+}
 .posb-checkout-step-line {
-	flex: 1;
-	height: 1px;
+	flex: 1 1 auto;
+	min-width: 0.35rem;
+	height: 2px;
+	margin-top: 0.68rem;
+	border-radius: 999px;
 	background: #e2e8f0;
+	align-self: flex-start;
+	transition: background .15s ease;
+}
+.posb-checkout-step-line.is-done {
+	background: color-mix(in srgb, var(--posb-accent) 55%, #e2e8f0);
 }
 .posb-checkout-pane[hidden] { display: none !important; }
 .posb-checkout-chosen {
@@ -2272,8 +2488,8 @@
 }
 .posb-customer-hint.is-match { color: #15803d; }
 .posb-customer-hint.is-new { color: var(--posb-accent); }
-.posb-checkout-steps[data-max-step="3"] [data-step-dot="4"],
-.posb-checkout-steps[data-max-step="3"] [data-step-line="4"] {
+.posb-checkout-steps [data-step-dot][hidden],
+.posb-checkout-steps [data-step-line][hidden] {
 	display: none !important;
 }
 .posb-customer.is-hidden,
@@ -3132,6 +3348,9 @@
 				if (item.qty_available !== null && item.qty_available !== undefined && item.qty_available !== '') {
 					cart[i].qty_available = item.qty_available;
 				}
+				if (item.stock_by_location) {
+					cart[i].stock_by_location = item.stock_by_location;
+				}
 				if (item.makeable_qty !== null && item.makeable_qty !== undefined) {
 					cart[i].makeable_qty = item.makeable_qty;
 				}
@@ -3151,14 +3370,64 @@
 		return '';
 	}
 
-	function productStockBadge(qty) {
-		if (qty === null || qty === undefined || qty === '') {
+	/** Resolve stock for the selected warehouse + best other location. */
+	function resolveLineStockInfo(line) {
+		var rows = (line && line.stock_by_location) ? line.stock_by_location : [];
+		var selectedId = Number(locId()) || 0;
+		var atSelected = null;
+		var bestOther = null;
+		var total = 0;
+		rows.forEach(function (r) {
+			var q = Number(r.qty) || 0;
+			total += q;
+			if (selectedId > 0 && Number(r.location_id) === selectedId) {
+				atSelected = { qty: q, name: r.name || 'Selected warehouse' };
+			} else if (q > 0 && (!bestOther || q > bestOther.qty)) {
+				bestOther = { qty: q, name: r.name || 'Other location' };
+			}
+		});
+		if (atSelected === null) {
+			if (line && line.qty_available !== null && line.qty_available !== undefined && line.qty_available !== '') {
+				atSelected = { qty: Number(line.qty_available) || 0, name: 'Selected warehouse' };
+			} else if (selectedId <= 0) {
+				atSelected = { qty: total, name: 'All locations' };
+			} else {
+				atSelected = { qty: 0, name: 'Selected warehouse' };
+			}
+		}
+		return { atSelected: atSelected, bestOther: bestOther, total: total };
+	}
+
+	function productStockBadge(qtyOrLine, cartQty) {
+		var info = null;
+		var n;
+		if (qtyOrLine && typeof qtyOrLine === 'object') {
+			info = resolveLineStockInfo(qtyOrLine);
+			n = info.atSelected ? Number(info.atSelected.qty) : NaN;
+			cartQty = cartQty != null ? cartQty : (Number(qtyOrLine.qty) || 1);
+		} else {
+			n = Number(qtyOrLine);
+			cartQty = cartQty != null ? Number(cartQty) : 1;
+		}
+		if (n === null || n === undefined || isNaN(n)) {
 			return '<span class="posb-stock out" title="Stock n/a">n/a</span>';
 		}
-		var n = Number(qty);
-		if (isNaN(n)) return '<span class="posb-stock out">n/a</span>';
-		if (n <= 0) return '<span class="posb-stock out" title="Out of stock">Out of stock</span>';
-		return '<span class="posb-stock ' + stockClass(n) + '" title="' + n + ' in warehouse">' + n + ' in stock</span>';
+		var need = Math.max(1, Number(cartQty) || 1);
+		if (n <= 0) {
+			if (info && info.bestOther && info.bestOther.qty > 0) {
+				var otherName = String(info.bestOther.name || 'other');
+				if (otherName.length > 14) otherName = otherName.slice(0, 12) + '…';
+				return '<span class="posb-stock low" title="None in selected warehouse; ' +
+					escapeHtml(info.bestOther.name) + ' has ' + info.bestOther.qty +
+					'">' + escapeHtml(otherName) + ': ' + info.bestOther.qty + '</span>';
+			}
+			return '<span class="posb-stock out" title="No stock in selected warehouse">Out of stock</span>';
+		}
+		if (need > n) {
+			return '<span class="posb-stock low" title="Cart qty ' + need + ' exceeds available ' + n +
+				'">Only ' + n + '</span>';
+		}
+		return '<span class="posb-stock ' + stockClass(n) + '" title="' + n + ' in selected warehouse">' + n + ' left</span>';
 	}
 
 	function computeMakeableQty(components) {
@@ -3215,23 +3484,24 @@
 	}
 
 	function renderProductCartLine(line, idx) {
-				var lineTotal = line.unit_price * line.qty - (line.discount || 0);
-				var thumb = line.image_url || urls.placeholder;
-		var stockHtml = productStockBadge(line.qty_available);
-		return '<div class="posb-cart-line">' +
-					'<div class="posb-cart-main">' +
-						'<div class="posb-cart-thumb"><img src="' + escapeHtml(thumb) + '" alt="" onerror="this.onerror=null;this.src=\'' + urls.placeholder + '\';"></div>' +
-						'<div><div class="posb-cart-name">' + escapeHtml(line.name) + '</div>' +
-				'<div class="posb-cart-meta">' + escapeHtml(line.meta || line.line_type) + ' · ' + money(line.unit_price) +
-					' <span class="posb-cart-stock">' + stockHtml + '</span>' +
-					'<span class="posb-cart-qty-pill">×' + line.qty + '</span>' +
-				'</div></div>' +
-					'</div>' +
-					'<div class="posb-cart-amt">' + money(lineTotal) + '</div>' +
-					'<div class="posb-cart-line-bot">' +
+		var lineTotal = line.unit_price * line.qty - (line.discount || 0);
+		var thumb = line.image_url || urls.placeholder;
+		var info = resolveLineStockInfo(line);
+		var avail = info.atSelected ? Number(info.atSelected.qty) : 0;
+		var need = Math.max(1, Number(line.qty) || 1);
+		var stateCls = '';
+		if (avail <= 0 && !(info.bestOther && info.bestOther.qty > 0)) stateCls = ' is-oos';
+		else if (avail <= 0 || need > avail) stateCls = ' is-short';
+		var stockHtml = productStockBadge(line, line.qty);
+		return '<div class="posb-cart-line' + stateCls + '" title="' + escapeHtml(line.name) + '">' +
+			'<div class="posb-cart-thumb"><img src="' + escapeHtml(thumb) + '" alt="" onerror="this.onerror=null;this.src=\'' + urls.placeholder + '\';"></div>' +
+			'<div class="posb-cart-name">' + displayTitle(line.name) + '</div>' +
+			'<div class="posb-cart-amt">' + money(lineTotal) + '</div>' +
+			'<div class="posb-cart-line-bot">' +
 				renderCartLineQty(idx, line.qty) +
-						'<button type="button" class="posb-cart-remove" data-remove="' + idx + '">Remove</button>' +
-					'</div></div>';
+				'<span class="posb-cart-stock">' + stockHtml + '</span>' +
+				'<button type="button" class="posb-cart-remove" data-remove="' + idx + '" title="Remove" aria-label="Remove"><i class="isax isax-trash"></i></button>' +
+			'</div></div>';
 	}
 
 	function renderBooksetComponentList(line) {
@@ -3268,7 +3538,7 @@
 		metaBits.push('<span class="posb-cart-qty-pill">×' + line.qty + '</span>');
 		var removeHtml = isCollectMode()
 			? ''
-			: '<div class="posb-cart-line-bot"><button type="button" class="posb-cart-remove" data-remove="' + idx + '">Remove</button></div>';
+			: '<div class="posb-cart-line-bot"><button type="button" class="posb-cart-remove" data-remove="' + idx + '" title="Remove" aria-label="Remove"><i class="isax isax-trash"></i></button></div>';
 		return '<div class="posb-cart-line is-bookset">' +
 			'<div class="posb-cart-main">' +
 				'<div class="min-w-0">' +
@@ -3910,24 +4180,38 @@
 			});
 	}
 
+	function checkoutStepShortLabel(paneKind) {
+		if (paneKind === 'type') return 'Type';
+		if (paneKind === 'details') return isCollectMode() ? 'Delivery' : 'Details';
+		if (paneKind === 'address') return 'Address';
+		if (paneKind === 'payment') return 'Pay';
+		if (paneKind === 'summary') return 'Done';
+		return 'Step';
+	}
+
 	function syncCheckoutStepDots(activeStep) {
-		var max = checkoutMaxStep();
+		var panes = getCheckoutFlowPanes();
+		var max = panes.length;
 		var stepsEl = document.getElementById('posCheckoutSteps');
 		if (stepsEl) stepsEl.setAttribute('data-max-step', String(max));
-		document.querySelectorAll('[data-step-dot]').forEach(function (dot) {
+		document.querySelectorAll('#posCheckoutSteps [data-step-dot]').forEach(function (dot) {
 			var n = parseInt(dot.getAttribute('data-step-dot'), 10);
 			var show = n <= max;
 			dot.hidden = !show;
 			if (show) {
 				dot.classList.toggle('is-active', n === activeStep);
 				dot.classList.toggle('is-done', n < activeStep);
+				var label = dot.querySelector('[data-step-label]');
+				if (label) label.textContent = checkoutStepShortLabel(panes[n - 1]);
 			} else {
 				dot.classList.remove('is-active', 'is-done');
 			}
 		});
-		document.querySelectorAll('[data-step-line]').forEach(function (line) {
+		document.querySelectorAll('#posCheckoutSteps [data-step-line]').forEach(function (line) {
 			var n = parseInt(line.getAttribute('data-step-line'), 10);
-			line.hidden = !(n <= max);
+			var show = n <= max;
+			line.hidden = !show;
+			line.classList.toggle('is-done', show && n <= activeStep);
 		});
 	}
 
@@ -4664,6 +4948,11 @@
 		});
 	}
 
+	/* Lowercase so CSS text-transform:capitalize works on ALL-CAPS titles */
+	function displayTitle(s) {
+		return escapeHtml(String(s || '').toLowerCase());
+	}
+
 	function emptySearchHtml(msg, sub) {
 		return '<div class="posb-empty"><div class="posb-empty-icon"><i class="isax isax-box"></i></div>' +
 			'<div class="fw-semibold">' + escapeHtml(msg) + '</div>' +
@@ -4701,7 +4990,7 @@
 				'<div class="posb-item-body">' +
 					'<div class="posb-item-top">' +
 						'<div class="posb-item-copy">' +
-							'<div class="posb-item-name" title="' + escapeHtml(it.product_name) + '">' + escapeHtml(it.product_name) + '</div>' +
+							'<div class="posb-item-name" title="' + escapeHtml(it.product_name) + '">' + displayTitle(it.product_name) + '</div>' +
 							'<div class="posb-item-meta">' +
 								'<span class="posb-badge">' + escapeHtml(it.type) + '</span>' +
 								(metaBits.length ? '<span>' + metaBits.join(' · ') + '</span>' : '') +
@@ -4867,13 +5156,14 @@
 			line_type: 'product',
 			product_id: it.id,
 			name: it.product_name,
-			meta: (it.type || '') + (it.sku ? ' · ' + it.sku : ''),
+			meta: it.type || '',
 			qty: 1,
 			unit_price: Number(it.selling_price) || 0,
 			discount: 0,
 			gst: Number(it.gst) || 0,
 			image_url: it.image_url || '',
-			qty_available: (it.qty_available !== null && it.qty_available !== undefined) ? it.qty_available : null
+			qty_available: (it.qty_available !== null && it.qty_available !== undefined) ? it.qty_available : null,
+			stock_by_location: it.stock_by_location || []
 		});
 	}
 
@@ -5074,7 +5364,7 @@
 						'<div class="posb-item-body" style="width:100%">' +
 							'<div class="posb-item-top">' +
 								'<div class="posb-item-copy">' +
-									'<div class="posb-item-name" title="' + escapeHtml(it.bookset_name) + '">' + escapeHtml(it.bookset_name) + '</div>' +
+									'<div class="posb-item-name" title="' + escapeHtml(it.bookset_name) + '">' + displayTitle(it.bookset_name) + '</div>' +
 									'<div class="posb-item-meta">' +
 										'<span class="posb-badge">' + kind + '</span>' +
 										(metaBits.length ? '<span>' + metaBits.join(' · ') + '</span>' : '') +

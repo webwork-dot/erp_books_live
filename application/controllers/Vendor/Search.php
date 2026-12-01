@@ -170,6 +170,212 @@ class Search extends Vendor_base
 	}
 
 	/**
+	 * Live header search suggestions (JSON)
+	 *
+	 * @return	void
+	 */
+	public function suggest()
+	{
+		$query = trim((string) $this->input->get('q'));
+		$scope = strtolower(trim((string) $this->input->get('scope')));
+		$allowed_scopes = array('all', 'orders', 'customers', 'schools', 'products');
+		if (!in_array($scope, $allowed_scopes, true)) {
+			$scope = 'all';
+		}
+
+		$response = array(
+			'ok' => true,
+			'query' => $query,
+			'scope' => $scope,
+			'orders' => array(),
+			'customers' => array(),
+			'schools' => array(),
+			'products' => array(),
+			'total' => 0
+		);
+
+		if (strlen($query) < 2) {
+			$this->output
+				->set_content_type('application/json')
+				->set_output(json_encode($response));
+			return;
+		}
+
+		$vendor_id = isset($this->current_vendor['id']) ? (int) $this->current_vendor['id'] : 0;
+		$status_labels = array(
+			'1' => 'New Order',
+			'2' => 'Processing',
+			'3' => 'Out for Delivery',
+			'4' => 'Delivered',
+			'6' => 'Ready for Shipment',
+			'7' => 'Return / Refund',
+			'8' => 'Cancelled',
+			'9' => 'Failed Payment'
+		);
+
+		if ($scope === 'all' || $scope === 'orders') {
+			try {
+				$cols = 'id, order_unique_id, user_name, user_phone, order_status';
+				if ($this->db->field_exists('ship_order_id', 'tbl_order_details')) {
+					$cols .= ', ship_order_id';
+				}
+				if ($this->db->field_exists('awb_no', 'tbl_order_details')) {
+					$cols .= ', awb_no';
+				}
+				$this->db->select($cols);
+				$this->db->from('tbl_order_details');
+				$this->db->where('order_status !=', '5');
+				$this->db->group_start();
+				$this->db->like('order_unique_id', $query);
+				$this->db->or_like('user_phone', $query);
+				$this->db->or_like('user_name', $query);
+				if ($this->db->field_exists('ship_order_id', 'tbl_order_details')) {
+					$this->db->or_like('ship_order_id', $query);
+				}
+				if ($this->db->field_exists('awb_no', 'tbl_order_details')) {
+					$this->db->or_like('awb_no', $query);
+				}
+				$this->db->group_end();
+				$this->db->order_by('id', 'DESC');
+				$this->db->limit(6);
+				$order_rows = $this->db->get()->result_array();
+				foreach ($order_rows as $row) {
+					$status_key = (string) ($row['order_status'] ?? '');
+					$meta_bits = array();
+					if (!empty($row['user_phone'])) {
+						$meta_bits[] = $row['user_phone'];
+					}
+					if (!empty($row['ship_order_id'])) {
+						$meta_bits[] = 'Ship #' . $row['ship_order_id'];
+					}
+					if (!empty($row['awb_no'])) {
+						$meta_bits[] = 'AWB ' . $row['awb_no'];
+					}
+					$response['orders'][] = array(
+						'id' => (int) $row['id'],
+						'title' => $row['order_unique_id'],
+						'subtitle' => !empty($row['user_name']) ? $row['user_name'] : 'Order',
+						'meta' => implode(' · ', $meta_bits),
+						'status' => isset($status_labels[$status_key]) ? $status_labels[$status_key] : 'Order',
+						'url' => base_url('orders/view/' . $row['order_unique_id'])
+					);
+				}
+			} catch (Exception $e) {
+				log_message('error', 'Search suggest orders: ' . $e->getMessage());
+			}
+		}
+
+		if ($scope === 'all' || $scope === 'customers') {
+			try {
+				$this->db->select('users.id, users.username, users.firm_name, users.email, users.phone_number');
+				$this->db->from('users');
+				if ($this->db->field_exists('vendor_id', 'users')) {
+					$this->db->where('users.vendor_id', $vendor_id);
+				}
+				$this->db->group_start();
+				$this->db->like('users.username', $query);
+				$this->db->or_like('users.firm_name', $query);
+				$this->db->or_like('users.email', $query);
+				$this->db->or_like('users.phone_number', $query);
+				$this->db->group_end();
+				$this->db->limit(5);
+				$customer_rows = $this->db->get()->result_array();
+				foreach ($customer_rows as $row) {
+					$name = !empty($row['firm_name']) ? $row['firm_name'] : ($row['username'] ?? 'Customer');
+					$meta_bits = array();
+					if (!empty($row['phone_number'])) {
+						$meta_bits[] = $row['phone_number'];
+					}
+					if (!empty($row['email'])) {
+						$meta_bits[] = $row['email'];
+					}
+					$response['customers'][] = array(
+						'id' => (int) $row['id'],
+						'title' => $name,
+						'subtitle' => 'Customer',
+						'meta' => implode(' · ', $meta_bits),
+						'url' => base_url('customers')
+					);
+				}
+			} catch (Exception $e) {
+				log_message('error', 'Search suggest customers: ' . $e->getMessage());
+			}
+		}
+
+		if ($scope === 'all' || $scope === 'schools') {
+			try {
+				$this->db->select('erp_schools.id, erp_schools.school_name, erp_schools.school_board, erp_schools.admin_email');
+				$this->db->from('erp_schools');
+				$this->db->where('erp_schools.vendor_id', $vendor_id);
+				$this->db->group_start();
+				$this->db->like('erp_schools.school_name', $query);
+				$this->db->or_like('erp_schools.school_board', $query);
+				$this->db->or_like('erp_schools.admin_email', $query);
+				$this->db->group_end();
+				$this->db->limit(5);
+				$school_rows = $this->db->get()->result_array();
+				foreach ($school_rows as $row) {
+					$meta_bits = array();
+					if (!empty($row['school_board'])) {
+						$meta_bits[] = $row['school_board'];
+					}
+					if (!empty($row['admin_email'])) {
+						$meta_bits[] = $row['admin_email'];
+					}
+					$response['schools'][] = array(
+						'id' => (int) $row['id'],
+						'title' => $row['school_name'],
+						'subtitle' => 'School',
+						'meta' => implode(' · ', $meta_bits),
+						'url' => base_url('schools/edit/' . $row['id'])
+					);
+				}
+			} catch (Exception $e) {
+				log_message('error', 'Search suggest schools: ' . $e->getMessage());
+			}
+		}
+
+		if ($scope === 'all' || $scope === 'products') {
+			try {
+				$this->db->select('id, product_name, sku, isbn');
+				$this->db->from('erp_textbooks');
+				$this->db->where('vendor_id', $vendor_id);
+				$this->db->group_start();
+				$this->db->like('product_name', $query);
+				$this->db->or_like('sku', $query);
+				$this->db->or_like('isbn', $query);
+				$this->db->group_end();
+				$this->db->limit(5);
+				$product_rows = $this->db->get()->result_array();
+				foreach ($product_rows as $row) {
+					$meta_bits = array();
+					if (!empty($row['sku'])) {
+						$meta_bits[] = 'SKU ' . $row['sku'];
+					}
+					if (!empty($row['isbn'])) {
+						$meta_bits[] = 'ISBN ' . $row['isbn'];
+					}
+					$response['products'][] = array(
+						'id' => (int) $row['id'],
+						'title' => $row['product_name'],
+						'subtitle' => 'Textbook',
+						'meta' => implode(' · ', $meta_bits),
+						'url' => base_url('products/textbook/edit/' . $row['id'])
+					);
+				}
+			} catch (Exception $e) {
+				log_message('error', 'Search suggest products: ' . $e->getMessage());
+			}
+		}
+
+		$response['total'] = count($response['orders']) + count($response['customers']) + count($response['schools']) + count($response['products']);
+
+		$this->output
+			->set_content_type('application/json')
+			->set_output(json_encode($response));
+	}
+
+	/**
 	 * Export filtered orders to CSV
 	 */
 	public function export()

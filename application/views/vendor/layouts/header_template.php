@@ -198,6 +198,15 @@
 	background-color: var(--vendor-primary-dark) !important;
 	border-color: var(--vendor-primary-dark) !important;
 }
+[data-sidebarbg="custom"] .header .header-action-pos {
+	background: var(--vendor-primary) !important;
+	border-color: var(--vendor-primary-dark) !important;
+	box-shadow: 0 4px 10px color-mix(in srgb, var(--vendor-primary) 28%, transparent) !important;
+}
+[data-sidebarbg="custom"] .header .header-action-pos:hover {
+	background: var(--vendor-primary-dark) !important;
+	border-color: var(--vendor-primary-dark) !important;
+}
 [data-sidebarbg="custom"] .badge-primary,
 [data-sidebarbg="custom"] .badge-info {
 	background-color: var(--vendor-primary) !important;
@@ -217,6 +226,15 @@
 </head>
 
 <body <?php echo $body_attr; ?> autocomplete="off">
+	<script>
+	(function () {
+		try {
+			if (localStorage.getItem('vendorSidebarCollapsed') === '1') {
+				document.body.classList.add('mini-sidebar');
+			}
+		} catch (e) {}
+	})();
+	</script>
 
 	<!-- Begin Wrapper -->
 	<div class="main-wrapper">		
@@ -241,6 +259,15 @@
 					<a href="<?php echo base_url('dashboard'); ?>" class="dark-logo">
 						<img src="<?php echo $logo_url; ?>" alt="Logo" onerror="this.src='<?php echo $logo_white_fallback; ?>'">
 					</a>
+					<a href="javascript:void(0);" id="toggle_btn" class="vendor-sidebar-toggle" title="Collapse sidebar" aria-label="Collapse sidebar">
+						<span class="vendor-sidebar-toggle-ico" aria-hidden="true">
+							<svg viewBox="0 0 20 20" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg">
+								<rect x="2.25" y="3.25" width="15.5" height="13.5" rx="2.2" stroke="currentColor" stroke-width="1.8"/>
+								<path d="M7.75 3.25v13.5" stroke="currentColor" stroke-width="1.8"/>
+								<path class="vendor-sidebar-toggle-chev" d="M13 7L10.25 10 13 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+							</svg>
+						</span>
+					</a>
 				</div>
 
 				<!-- Sidebar Menu Toggle Button -->
@@ -253,76 +280,83 @@
 				</a>
 
 				<div class="header-user">
-					<div class="nav user-menu nav-list d-flex align-items-center w-100">
-						<div class="me-auto d-flex align-items-center" id="header-search">
-
-							<!-- Breadcrumb -->
-							<?php /*
-							<nav aria-label="breadcrumb">
-								<ol class="breadcrumb breadcrumb-divide mb-0">
-									<?php 
-									$vendor_domain = isset($current_vendor['domain']) ? $current_vendor['domain'] : '';
-									// Extract base domain if it's a subdomain
-									if (!empty($vendor_domain) && strpos($vendor_domain, '.') !== false) {
-										$parts = explode('.', $vendor_domain);
-										if (count($parts) >= 2 && $parts[0] === 'master') {
-											array_shift($parts);
-											$vendor_domain = implode('.', $parts);
-										}
-									}
-									$this->load->helper('common');
-									$home_url = base_url('dashboard');
-									?>
-									<li class="breadcrumb-item d-flex align-items-center"><a href="<?php echo $home_url; ?>"><i class="isax isax-home-2 me-1"></i>Home</a></li>
-									<?php if (isset($breadcrumb) && is_array($breadcrumb)): ?>
-										<?php foreach ($breadcrumb as $item): ?>
-											<li class="breadcrumb-item <?php echo isset($item['active']) && $item['active'] ? 'active' : ''; ?>" <?php echo isset($item['active']) && $item['active'] ? 'aria-current="page"' : ''; ?>>
-												<?php if (isset($item['active']) && $item['active']): ?>
-													<?php echo htmlspecialchars($item['label']); ?>
-												<?php else: ?>
-													<?php 
-													$item_url = '#';
-													if (isset($item['url']) && !empty($item['url'])) {
-														// If URL already contains http/https, use as is
-														if (strpos($item['url'], 'http') === 0) {
-															$item_url = $item['url'];
-														} else {
-															// Use base_url for all URLs
-															$item_url = base_url($item['url']);
-														}
-													}
-													?>
-													<a href="<?php echo $item_url; ?>"><?php echo htmlspecialchars($item['label']); ?></a>
-												<?php endif; ?>
-											</li>
-										<?php endforeach; ?>
-									<?php else: ?>
-										<li class="breadcrumb-item active" aria-current="page"><?php echo isset($title) ? htmlspecialchars($title) : 'Dashboard'; ?></li>
-									<?php endif; ?>
-								</ol>
-							</nav>
-							*/ ?>
-
+					<?php
+					date_default_timezone_set('Asia/Kolkata');
+					$header_vendor_name = isset($current_vendor['name']) ? $current_vendor['name'] : 'Vendor';
+					$header_welcome_date = date('D, d M Y');
+					$header_welcome_time = date('h:i A');
+					$this->load->helper('common');
+					$search_url = base_url('search');
+					?>
+					<div class="nav user-menu nav-list d-flex align-items-center w-100 header-toolbar">
+						<div class="header-welcome me-auto d-none d-lg-flex" id="header-welcome">
+							<span class="header-welcome-label">Welcome,</span>
+							<span class="header-welcome-name"><?php echo htmlspecialchars($header_vendor_name); ?></span>
+							<span class="header-welcome-sep" aria-hidden="true"></span>
+							<span class="header-welcome-datetime" title="India Standard Time">
+								<i class="isax isax-calendar-1" aria-hidden="true"></i>
+								<span class="header-welcome-date"><?php echo htmlspecialchars($header_welcome_date); ?></span>
+								<span class="header-welcome-dot" aria-hidden="true">·</span>
+								<span class="header-welcome-time" id="header-ist-clock"><?php echo htmlspecialchars($header_welcome_time); ?></span>
+								<span class="header-welcome-tz">IST</span>
+							</span>
 						</div>
 
-						<!-- Search - centered, wider -->
-						<div class="d-flex align-items-center justify-content-center flex-grow-1 px-3">
-							<div class="input-icon-end position-relative" style="width: 100%; min-width: 320px; max-width: 420px;">
-								<?php 
-								$this->load->helper('common');
-								$search_url = base_url('search');
-								?>
-								<form method="get" action="<?php echo $search_url; ?>" class="d-flex">
-									<input type="text" name="q" class="form-control" placeholder="Order #, Shipping #, AWB, or Phone..." value="<?php echo isset($_GET['q']) ? htmlspecialchars($_GET['q']) : ''; ?>">
-									<span class="input-icon-addon">
-										<i class="isax isax-search-normal"></i>
-									</span>
-								</form>
-							</div>
+						<!-- Search -->
+						<div class="header-search-wrap d-flex align-items-center justify-content-center flex-grow-1 px-2 px-lg-3">
+							<form method="get" action="<?php echo $search_url; ?>" class="header-search-form" role="search" id="headerSearchForm" data-suggest-url="<?php echo base_url('search/suggest'); ?>" autocomplete="off">
+								<span class="header-search-icon" aria-hidden="true">
+									<i class="isax isax-search-normal-1"></i>
+								</span>
+								<input
+									type="text"
+									name="q"
+									id="headerSearchInput"
+									class="form-control header-search-input"
+									placeholder="Search orders, phone, AWB, customers..."
+									value="<?php echo isset($_GET['q']) ? htmlspecialchars($_GET['q']) : ''; ?>"
+									aria-label="Global search"
+									aria-autocomplete="list"
+									aria-controls="headerSearchDropdown"
+									aria-expanded="false"
+									autocomplete="off"
+									spellcheck="false"
+								>
+								<button type="button" class="header-search-clear" id="headerSearchClear" title="Clear" aria-label="Clear search" hidden>
+									<i class="isax isax-close-circle"></i>
+								</button>
+								<div class="header-search-dropdown" id="headerSearchDropdown" hidden>
+									<div class="header-search-scopes" role="tablist" aria-label="Search type">
+										<button type="button" class="header-search-scope is-active" data-scope="all" role="tab" aria-selected="true">All</button>
+										<button type="button" class="header-search-scope" data-scope="orders" role="tab" aria-selected="false">Orders</button>
+										<button type="button" class="header-search-scope" data-scope="customers" role="tab" aria-selected="false">Customers</button>
+										<button type="button" class="header-search-scope" data-scope="schools" role="tab" aria-selected="false">Schools</button>
+										<button type="button" class="header-search-scope" data-scope="products" role="tab" aria-selected="false">Products</button>
+									</div>
+									<div class="header-search-body" id="headerSearchBody">
+										<div class="header-search-empty">
+											<div class="header-search-empty-title">Quick search</div>
+											<div class="header-search-hints">
+												<span><i class="isax isax-receipt-item"></i> Order #</span>
+												<span><i class="isax isax-call"></i> Phone</span>
+												<span><i class="isax isax-truck-fast"></i> AWB / Ship #</span>
+												<span><i class="isax isax-user"></i> Customer</span>
+											</div>
+											<div class="header-search-empty-note">Type at least 2 characters</div>
+										</div>
+									</div>
+									<div class="header-search-footer" id="headerSearchFooter" hidden>
+										<button type="submit" class="header-search-footer-btn">
+											<span>View all results</span>
+											<i class="isax isax-arrow-right-3"></i>
+										</button>
+									</div>
+								</div>
+							</form>
 						</div>
 						<!-- /Search -->
 
-						<div class="d-flex align-items-center">
+						<div class="header-actions d-flex align-items-center">
 							<?php
 							$header_pos_books_enabled = false;
 							if (isset($enabled_features) && is_array($enabled_features)) {
@@ -341,49 +375,64 @@
 							}
 							?>
 							<?php if ($header_pos_books_enabled): ?>
-								<a href="<?php echo base_url('pos-books'); ?>" class="btn btn-primary btn-sm me-3" title="POS Counter">
-									<i class="isax isax-shop me-1"></i>POS Counter
+								<a href="<?php echo base_url('pos-books'); ?>" class="header-action-btn header-action-pos" title="Open POS Counter">
+									<span class="header-action-btn-icon"><i class="isax isax-shop"></i></span>
+									<span class="header-action-btn-label d-none d-sm-inline">POS Counter</span>
 								</a>
 							<?php endif; ?>
 							<!-- User Dropdown -->
+							<?php
+							$user_logo = '';
+							if (isset($current_vendor['logo']) && !empty($current_vendor['logo']) && file_exists(FCPATH . $current_vendor['logo'])) {
+								$user_logo = base_url($current_vendor['logo']);
+							}
+							$vendor_name = $header_vendor_name;
+							$vendor_email = isset($current_vendor['email']) ? $current_vendor['email'] : '';
+							$logout_url = base_url('logout');
+							?>
 							<div class="dropdown profile-dropdown">
-								<a href="javascript:void(0);" class="dropdown-toggle d-flex align-items-center" data-bs-toggle="dropdown" data-bs-auto-close="outside">
-									<?php 
-									// Get vendor logo or use default user icon
-									$user_logo = '';
-									if (isset($current_vendor['logo']) && !empty($current_vendor['logo']) && file_exists(FCPATH . $current_vendor['logo'])) {
-										$user_logo = base_url($current_vendor['logo']);
-									}
-									?>
-									<?php if (!empty($user_logo)): ?>
-										<span class="avatar avatar-md online">
-											<img src="<?php echo $user_logo; ?>" alt="User" class="img-fluid rounded-circle" style="width: 40px; height: 40px; object-fit: contain;">
+								<button type="button" class="profile-dropdown-toggle dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Account menu">
+									<span class="profile-dropdown-avatar">
+										<?php if (!empty($user_logo)): ?>
+											<img src="<?php echo $user_logo; ?>" alt="">
+										<?php else: ?>
+											<span class="profile-dropdown-avatar-fallback"><i class="isax isax-user"></i></span>
+										<?php endif; ?>
+									</span>
+									<span class="profile-dropdown-meta d-none d-md-flex">
+										<span class="profile-dropdown-name"><?php echo htmlspecialchars($vendor_name); ?></span>
+									</span>
+									<span class="profile-dropdown-caret" aria-hidden="true"></span>
+								</button>
+								<div class="dropdown-menu dropdown-menu-end profile-dropdown-menu">
+									<div class="profile-dropdown-head">
+										<span class="profile-dropdown-avatar profile-dropdown-avatar-lg">
+											<?php if (!empty($user_logo)): ?>
+												<img src="<?php echo $user_logo; ?>" alt="">
+											<?php else: ?>
+												<span class="profile-dropdown-avatar-fallback"><i class="isax isax-user"></i></span>
+											<?php endif; ?>
 										</span>
-									<?php else: ?>
-									<span class="avatar avatar-md online">
-										<svg width="40" height="40" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="img-fluid rounded-circle" style="color: #6c757d;">
-											<path d="M12 12C14.7614 12 17 9.76142 17 7C17 4.23858 14.7614 2 12 2C9.23858 2 7 4.23858 7 7C7 9.76142 9.23858 12 12 12Z" fill="currentColor"/>
-											<path d="M12.0002 14.5C6.99016 14.5 2.91016 17.86 2.91016 22C2.91016 22.28 3.13016 22.5 3.41016 22.5H20.5902C20.8702 22.5 21.0902 22.28 21.0902 22C21.0902 17.86 17.0102 14.5 12.0002 14.5Z" fill="currentColor"/>
-										</svg>
-									</span>
-									<?php endif; ?>
-									<span class="ms-2 d-none d-md-block">
-										<span class="d-block fw-semibold"><?php echo isset($current_vendor['name']) ? htmlspecialchars($current_vendor['name']) : 'Vendor'; ?></span>
-										<span class="d-block text-gray-9 fs-13"><?php echo isset($current_vendor['email']) ? htmlspecialchars($current_vendor['email']) : ''; ?></span>
-									</span>
-								</a>
-								<div class="dropdown-menu dropdown-menu-end p-2">
-									<a class="dropdown-item d-flex align-items-center" href="javascript:void(0);" data-bs-toggle="modal" data-bs-target="#profileModal">
-										<i class="isax isax-profile-circle me-2"></i>Profile Information
+										<div class="profile-dropdown-head-text">
+											<div class="profile-dropdown-head-name"><?php echo htmlspecialchars($vendor_name); ?></div>
+											<?php if ($vendor_email !== ''): ?>
+												<div class="profile-dropdown-head-email"><?php echo htmlspecialchars($vendor_email); ?></div>
+											<?php endif; ?>
+										</div>
+									</div>
+									<div class="profile-dropdown-divider"></div>
+									<a class="dropdown-item profile-dropdown-item" href="javascript:void(0);" data-bs-toggle="modal" data-bs-target="#profileModal">
+										<span class="profile-dropdown-item-icon"><i class="isax isax-profile-circle"></i></span>
+										<span>Profile Information</span>
 									</a>
-									<a class="dropdown-item d-flex align-items-center" href="<?php echo base_url('site-settings'); ?>">
-										<i class="isax isax-setting-2 me-2"></i>Site Settings
+									<a class="dropdown-item profile-dropdown-item" href="<?php echo base_url('site-settings'); ?>">
+										<span class="profile-dropdown-item-icon"><i class="isax isax-setting-2"></i></span>
+										<span>Site Settings</span>
 									</a>
-									<?php 
-									$logout_url = base_url('logout');
-									?>
-									<a class="dropdown-item d-flex align-items-center" href="<?php echo $logout_url; ?>">
-										<i class="isax isax-logout me-2"></i>Sign Out
+									<div class="profile-dropdown-divider"></div>
+									<a class="dropdown-item profile-dropdown-item profile-dropdown-logout" href="<?php echo $logout_url; ?>">
+										<span class="profile-dropdown-item-icon"><i class="isax isax-logout"></i></span>
+										<span>Sign Out</span>
 									</a>
 								</div>
 							</div>
@@ -391,6 +440,241 @@
 						</div>
 					</div>
 				</div>
+				<script>
+				(function () {
+					var el = document.getElementById('header-ist-clock');
+					if (el) {
+						var fmt = new Intl.DateTimeFormat('en-IN', {
+							timeZone: 'Asia/Kolkata',
+							hour: '2-digit',
+							minute: '2-digit',
+							hour12: true
+						});
+						var tick = function () {
+							el.textContent = fmt.format(new Date()).replace(/\u202f/g, ' ').toUpperCase();
+						};
+						tick();
+						setInterval(tick, 30000);
+					}
+
+					var form = document.getElementById('headerSearchForm');
+					var input = document.getElementById('headerSearchInput');
+					var dropdown = document.getElementById('headerSearchDropdown');
+					var body = document.getElementById('headerSearchBody');
+					var footer = document.getElementById('headerSearchFooter');
+					var clearBtn = document.getElementById('headerSearchClear');
+					if (!form || !input || !dropdown || !body) return;
+
+					var suggestUrl = form.getAttribute('data-suggest-url') || '';
+					var scope = 'all';
+					var timer = null;
+					var reqId = 0;
+					var open = false;
+					var activeIndex = -1;
+					var icons = {
+						orders: 'isax-receipt-item',
+						customers: 'isax-user',
+						schools: 'isax-teacher',
+						products: 'isax-book'
+					};
+					var labels = {
+						orders: 'Orders',
+						customers: 'Customers',
+						schools: 'Schools',
+						products: 'Products'
+					};
+
+					function setOpen(next) {
+						open = !!next;
+						dropdown.hidden = !open;
+						form.classList.toggle('is-open', open);
+						input.setAttribute('aria-expanded', open ? 'true' : 'false');
+					}
+
+					function syncClear() {
+						if (!clearBtn) return;
+						clearBtn.hidden = !input.value;
+					}
+
+					function escapeHtml(str) {
+						return String(str == null ? '' : str)
+							.replace(/&/g, '&amp;')
+							.replace(/</g, '&lt;')
+							.replace(/>/g, '&gt;')
+							.replace(/"/g, '&quot;')
+							.replace(/'/g, '&#39;');
+					}
+
+					function emptyState(message) {
+						return '' +
+							'<div class="header-search-empty">' +
+								'<div class="header-search-empty-title">Quick search</div>' +
+								'<div class="header-search-hints">' +
+									'<span><i class="isax isax-receipt-item"></i> Order #</span>' +
+									'<span><i class="isax isax-call"></i> Phone</span>' +
+									'<span><i class="isax isax-truck-fast"></i> AWB / Ship #</span>' +
+									'<span><i class="isax isax-user"></i> Customer</span>' +
+								'</div>' +
+								'<div class="header-search-empty-note">' + escapeHtml(message || 'Type at least 2 characters') + '</div>' +
+							'</div>';
+					}
+
+					function renderLoading() {
+						body.innerHTML = '<div class="header-search-loading"><span class="header-search-spinner"></span> Searching…</div>';
+						if (footer) footer.hidden = true;
+						activeIndex = -1;
+					}
+
+					function renderResults(data, q) {
+						var sections = ['orders', 'customers', 'schools', 'products'];
+						var html = '';
+						var flat = [];
+						sections.forEach(function (key) {
+							var items = (data && data[key]) ? data[key] : [];
+							if (!items.length) return;
+							html += '<div class="header-search-group">';
+							html += '<div class="header-search-group-title">' + escapeHtml(labels[key]) + '</div>';
+							items.forEach(function (item) {
+								var idx = flat.length;
+								flat.push(item.url);
+								html += '<a class="header-search-item" href="' + escapeHtml(item.url) + '" data-index="' + idx + '" role="option">';
+								html += '<span class="header-search-item-icon"><i class="isax ' + icons[key] + '"></i></span>';
+								html += '<span class="header-search-item-main">';
+								html += '<span class="header-search-item-title">' + escapeHtml(item.title || '') + '</span>';
+								if (item.subtitle || item.meta) {
+									html += '<span class="header-search-item-sub">' + escapeHtml([item.subtitle, item.meta].filter(Boolean).join(' · ')) + '</span>';
+								}
+								html += '</span>';
+								if (item.status) {
+									html += '<span class="header-search-item-badge">' + escapeHtml(item.status) + '</span>';
+								}
+								html += '</a>';
+							});
+							html += '</div>';
+						});
+
+						if (!html) {
+							body.innerHTML = emptyState('No matches for “' + q + '”');
+							if (footer) footer.hidden = false;
+							activeIndex = -1;
+							return;
+						}
+
+						body.innerHTML = html;
+						if (footer) footer.hidden = false;
+						activeIndex = -1;
+					}
+
+					function markActive(index) {
+						var items = body.querySelectorAll('.header-search-item');
+						items.forEach(function (node) { node.classList.remove('is-active'); });
+						if (index < 0 || index >= items.length) {
+							activeIndex = -1;
+							return;
+						}
+						activeIndex = index;
+						items[index].classList.add('is-active');
+						items[index].scrollIntoView({ block: 'nearest' });
+					}
+
+					function fetchSuggest() {
+						var q = input.value.trim();
+						syncClear();
+						if (q.length < 2) {
+							body.innerHTML = emptyState();
+							if (footer) footer.hidden = true;
+							return;
+						}
+						if (!suggestUrl) return;
+						var myId = ++reqId;
+						renderLoading();
+						var url = suggestUrl + '?q=' + encodeURIComponent(q) + '&scope=' + encodeURIComponent(scope);
+						fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+							.then(function (res) { return res.json(); })
+							.then(function (data) {
+								if (myId !== reqId) return;
+								renderResults(data || {}, q);
+							})
+							.catch(function () {
+								if (myId !== reqId) return;
+								body.innerHTML = emptyState('Could not load suggestions');
+								if (footer) footer.hidden = false;
+							});
+					}
+
+					function scheduleFetch() {
+						clearTimeout(timer);
+						timer = setTimeout(fetchSuggest, 220);
+					}
+
+					input.addEventListener('focus', function () {
+						setOpen(true);
+						if (input.value.trim().length >= 2) fetchSuggest();
+						else {
+							body.innerHTML = emptyState();
+							if (footer) footer.hidden = true;
+						}
+					});
+
+					input.addEventListener('input', function () {
+						setOpen(true);
+						scheduleFetch();
+					});
+
+					if (clearBtn) {
+						clearBtn.addEventListener('click', function () {
+							input.value = '';
+							syncClear();
+							body.innerHTML = emptyState();
+							if (footer) footer.hidden = true;
+							input.focus();
+							setOpen(true);
+						});
+					}
+
+					form.querySelectorAll('.header-search-scope').forEach(function (btn) {
+						btn.addEventListener('click', function () {
+							form.querySelectorAll('.header-search-scope').forEach(function (b) {
+								b.classList.remove('is-active');
+								b.setAttribute('aria-selected', 'false');
+							});
+							btn.classList.add('is-active');
+							btn.setAttribute('aria-selected', 'true');
+							scope = btn.getAttribute('data-scope') || 'all';
+							setOpen(true);
+							fetchSuggest();
+						});
+					});
+
+					input.addEventListener('keydown', function (e) {
+						if (e.key === 'Escape') {
+							setOpen(false);
+							input.blur();
+							return;
+						}
+						var items = body.querySelectorAll('.header-search-item');
+						if (!items.length) return;
+						if (e.key === 'ArrowDown') {
+							e.preventDefault();
+							setOpen(true);
+							markActive(activeIndex < items.length - 1 ? activeIndex + 1 : 0);
+						} else if (e.key === 'ArrowUp') {
+							e.preventDefault();
+							setOpen(true);
+							markActive(activeIndex > 0 ? activeIndex - 1 : items.length - 1);
+						} else if (e.key === 'Enter' && activeIndex >= 0 && items[activeIndex]) {
+							e.preventDefault();
+							window.location.href = items[activeIndex].getAttribute('href');
+						}
+					});
+
+					document.addEventListener('click', function (e) {
+						if (!form.contains(e.target)) setOpen(false);
+					});
+
+					syncClear();
+				})();
+				</script>
 
 			</div>
 		</div>

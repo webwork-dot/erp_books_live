@@ -10,6 +10,11 @@
 		@media (min-width: 992px) {
 			.footer-responsive {
 				margin-left: 200px;
+				transition: margin-left 0.2s ease;
+			}
+			.mini-sidebar .footer-responsive,
+			.mini-sidebar.expand-menu .footer-responsive {
+				margin-left: 72px;
 			}
 		}
 	</style>
@@ -35,6 +40,38 @@
 <!-- Custom JS -->
 <script src="<?php echo base_url('assets/template/js/script.js'); ?>"></script>
 <script src="<?php echo base_url('assets/template/js/disable-autocomplete.js'); ?>"></script>
+<script>
+(function ($) {
+	if (!$ || !$.fn) return;
+	function syncVendorSidebarState() {
+		try {
+			localStorage.setItem('vendorSidebarCollapsed', $('body').hasClass('mini-sidebar') ? '1' : '0');
+		} catch (e) {}
+		var btn = document.getElementById('toggle_btn');
+		if (btn) {
+			var collapsed = $('body').hasClass('mini-sidebar');
+			btn.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+			btn.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+			btn.classList.toggle('active', !collapsed);
+		}
+	}
+	// Theme opens mini-sidebar on hover via document mouseover — disable that.
+	$(document).off('mouseover');
+	$(document).on('mouseover.vendorNoHoverExpand mouseenter.vendorNoHoverExpand', function () {
+		if ($('body').hasClass('expand-menu')) {
+			$('body').removeClass('expand-menu');
+		}
+	});
+	$(document).on('click', '#toggle_btn', function () {
+		$('body').removeClass('expand-menu');
+		setTimeout(syncVendorSidebarState, 120);
+	});
+	$(function () {
+		$('body').removeClass('expand-menu');
+		syncVendorSidebarState();
+	});
+})(window.jQuery);
+</script>
 <script>
 var csrfName = '<?php echo $this->security->get_csrf_token_name(); ?>';
 var csrfHash = '<?php echo $this->security->get_csrf_hash(); ?>';

@@ -1,19 +1,696 @@
 <style>
-  .order-page .card {
-    border: 1px solid #e5e5e5;
-    border-radius: 8px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  .order-page {
+    --ov-border: #e5e9f0;
+    --ov-muted: #64748b;
+    --ov-text: #0f172a;
+    --ov-surface: #f7f9fc;
+    --ov-accent: var(--vendor-primary, #25404C);
+    --ov-accent-soft: color-mix(in srgb, var(--ov-accent) 10%, #fff);
+    --ov-radius: 14px;
+    --ov-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
+    padding: 0.85rem 0.35rem 1.75rem;
   }
 
-  .order-page .card-header {
-    background: #fafafa;
+  .order-page .ov-topbar {
+    margin-bottom: 1rem !important;
+    gap: 0.65rem;
+  }
+
+  .order-page .ov-topbar .btn {
+    border-radius: 999px;
     font-weight: 600;
-    border-bottom: 1px solid #e5e5e5;
-    padding: 12px 15px;
+    padding: 0.4rem 0.9rem;
+  }
+
+  .order-page .ov-layout > [class*="col-"] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .order-page .card {
+    border: 1px solid var(--ov-border);
+    border-radius: var(--ov-radius);
+    box-shadow: var(--ov-shadow);
+    background: #fff;
+    overflow: hidden;
+    margin-bottom: 0 !important;
+  }
+
+  .order-page .card-body {
+    padding: 1rem 1.1rem;
+  }
+
+  .order-page .ov-card-header,
+  .order-page .card-header.ov-card-header {
+    background: #fff;
+    font-weight: 700;
+    font-size: 0.84rem;
+    color: var(--ov-text);
+    border-bottom: 1px solid var(--ov-border);
+    padding: 0.85rem 1.1rem;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .order-page .ov-card-header h6 {
+    margin: 0;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  .order-page .ov-card-header i {
+    width: 1.55rem;
+    height: 1.55rem;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--ov-accent-soft);
+    color: var(--ov-accent);
+    font-size: 0.78rem;
+  }
+
+  .order-page .ov-order-header {
+    background:
+      linear-gradient(135deg, color-mix(in srgb, var(--ov-accent) 8%, #fff) 0%, #fff 42%, #fff 100%);
+    border-color: color-mix(in srgb, var(--ov-accent) 16%, var(--ov-border));
+  }
+
+  .order-page .ov-order-header .card-body {
+    padding: 0.75rem 1rem;
+  }
+
+  .order-page .ov-order-header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    flex-wrap: wrap;
+  }
+
+  .order-page .ov-order-title-row {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.65rem;
+    min-width: 0;
+  }
+
+  .order-page .ov-order-kicker {
+    display: none;
+  }
+
+  .order-page .ov-order-header h5 {
+    font-size: 1.15rem;
+    font-weight: 750;
+    color: var(--ov-text);
+    letter-spacing: -0.02em;
+    margin: 0;
+    line-height: 1.25;
+  }
+
+  .order-page .ov-order-date {
+    color: var(--ov-muted);
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+
+  .order-page .ov-order-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    flex: 1 1 auto;
+  }
+
+  .order-page .ov-order-header-actions .btn {
+    border-radius: 999px;
+    font-weight: 700;
+    padding: 0.32rem 0.75rem;
+    font-size: 0.78rem;
+  }
+
+  .order-page .ov-order-header .badge {
+    padding: 0.32em 0.62em;
+    font-size: 0.68rem;
+  }
+
+  .order-page .ov-order-meta {
+    display: contents;
+  }
+
+  .order-page .ov-order-badges {
+    gap: 0.4rem;
+    justify-content: flex-end;
+    max-width: 100%;
+  }
+
+  .order-page .badge {
+    padding: 0.42em 0.72em;
+    font-size: 0.72rem;
+    font-weight: 700;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    line-height: 1.2;
+  }
+
+  .order-page .ov-badge-source-pos {
+    background: color-mix(in srgb, var(--ov-accent) 92%, #000) !important;
+    color: #fff !important;
+  }
+
+  .order-page .ov-badge-source-app {
+    background: #0f766e !important;
+    color: #fff !important;
+  }
+
+  .order-page .ov-badge-source-web {
+    background: #475569 !important;
+    color: #fff !important;
+  }
+
+  .order-page .ov-badge-type {
+    background: var(--ov-accent-soft) !important;
+    color: var(--ov-accent) !important;
+    border-color: color-mix(in srgb, var(--ov-accent) 24%, var(--ov-border)) !important;
+  }
+
+  .order-page .badge-address {
+    background: #eff6ff !important;
+    border-color: #bfdbfe !important;
+    color: #1d4ed8 !important;
+  }
+
+  .order-page .badge-payment-school,
+  .order-page .badge-deliver-school {
+    background: #fff7ed !important;
+    border-color: #fed7aa !important;
+    color: #c2410c !important;
+    font-size: 0.72rem !important;
+    border-radius: 999px;
+  }
+
+  .order-page .badge-deliver-store {
+    background: #eff6ff !important;
+    border-color: #93c5fd !important;
+    color: #1d4ed8 !important;
+    font-size: 0.72rem !important;
+    border-radius: 999px;
+    padding: 0.42em 0.72em;
+  }
+
+  .order-page .badge-danger,
+  .order-page .bg-danger {
+    background: #fef2f2 !important;
+    border: 1px solid #fecaca !important;
+    color: #b91c1c !important;
+  }
+
+  .order-page .badge-success,
+  .order-page .bg-success {
+    background: #ecfdf5 !important;
+    border: 1px solid #a7f3d0 !important;
+    color: #047857 !important;
+  }
+
+  .order-page .badge-warning,
+  .order-page .bg-warning {
+    background: #fffbeb !important;
+    border: 1px solid #fde68a !important;
+    color: #b45309 !important;
+  }
+
+  .order-page .badge-info,
+  .order-page .bg-info {
+    background: #eff6ff !important;
+    border: 1px solid #bfdbfe !important;
+    color: #1d4ed8 !important;
+  }
+
+  .order-page .ov-products-card .ov-card-header {
+    justify-content: space-between;
+  }
+
+  .order-page .ov-products-count {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--ov-muted);
+    background: var(--ov-surface);
+    border: 1px solid var(--ov-border);
+    border-radius: 999px;
+    padding: 0.2rem 0.55rem;
   }
 
   .order-page table td {
     vertical-align: middle;
+  }
+
+  .order-page .ov-products-table {
+    margin: 0;
+  }
+
+  .order-page .ov-products-table thead th {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ov-muted);
+    border-bottom: 1px solid var(--ov-border);
+    padding: 0.7rem 1rem;
+    background: var(--ov-surface) !important;
+  }
+
+  .order-page .ov-products-table tbody td {
+    padding: 0.95rem 1rem;
+    border-bottom: 1px solid #eef2f7;
+    font-size: 0.875rem;
+    color: var(--ov-text);
+  }
+
+  .order-page .ov-products-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .order-page .ov-products-table tbody tr:hover td {
+    background: #fbfdff;
+  }
+
+  .order-page .ov-bookset-panel {
+    padding: 0.7rem 1rem;
+    border-bottom: 1px solid var(--ov-border);
+    background: color-mix(in srgb, var(--ov-accent) 4%, #fff);
+  }
+
+  .order-page .ov-bookset-panel-main {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .order-page .ov-bookset-student {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+  }
+
+  .order-page .ov-bookset-panel-icon {
+    width: 2.15rem;
+    height: 2.15rem;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--ov-accent-soft);
+    color: var(--ov-accent);
+    flex-shrink: 0;
+    font-size: 0.85rem;
+  }
+
+  .order-page .ov-bookset-student-text {
+    min-width: 0;
+  }
+
+  .order-page .ov-bookset-student-text .label {
+    display: block;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ov-muted);
+    margin-bottom: 0.05rem;
+  }
+
+  .order-page .ov-bookset-student-text strong {
+    display: block;
+    font-size: 0.92rem;
+    font-weight: 750;
+    color: var(--ov-text);
+    line-height: 1.25;
+  }
+
+  .order-page .ov-bookset-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+    flex: 1 1 220px;
+  }
+
+  .order-page .ov-bookset-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    max-width: 100%;
+    padding: 0.28rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--ov-border);
+    background: #fff;
+    font-size: 0.74rem;
+    color: #334155;
+    line-height: 1.2;
+  }
+
+  .order-page .ov-bookset-chip i {
+    font-size: 0.68rem;
+    color: var(--ov-accent);
+    opacity: 0.85;
+  }
+
+  .order-page .ov-bookset-chip em {
+    font-style: normal;
+    font-weight: 700;
+    color: var(--ov-muted);
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .order-page .ov-bookset-chip b {
+    font-weight: 700;
+    color: var(--ov-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 220px;
+  }
+
+  .order-page .ov-bookset-thumb {
+    width: 56px;
+    height: 56px;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--ov-accent) 20%, var(--ov-border));
+    background: var(--ov-accent-soft);
+    color: var(--ov-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+  }
+
+  .order-page .ov-bookset-sku {
+    background: var(--ov-accent-soft);
+    border-bottom: 1px solid color-mix(in srgb, var(--ov-accent) 18%, var(--ov-border));
+    font-weight: 700;
+    font-size: 0.78rem;
+    padding: 0.7rem 1rem !important;
+    color: var(--ov-accent);
+  }
+
+  .order-page .ov-package-head {
+    background: #f1f5f9;
+    border-bottom: 1px solid var(--ov-border);
+    font-weight: 700;
+    font-size: 0.8rem;
+    padding: 0.65rem 1rem !important;
+    color: var(--ov-text);
+  }
+
+  .order-page .ov-package-head.is-empty {
+    background: color-mix(in srgb, var(--ov-accent) 7%, #fff);
+    border-left: 3px solid var(--ov-accent);
+  }
+
+  .order-page td.ov-package-head.is-empty .ov-package-price {
+    float: right;
+    font-weight: 750;
+    color: var(--ov-accent);
+    white-space: nowrap;
+  }
+
+  .order-page td.ov-package-head.is-empty::after {
+    content: '';
+    display: table;
+    clear: both;
+  }
+
+  .order-page .ov-nested-product td:nth-child(2) {
+    padding-left: 1.15rem;
+    border-left: 2px solid color-mix(in srgb, var(--ov-accent) 22%, transparent);
+  }
+
+  .order-page .product-image {
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+    border: 1px solid var(--ov-border);
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+
+  .order-page .product-image--placeholder {
+    background: var(--ov-surface);
+    width: 56px;
+    height: 56px;
+    border-radius: 10px;
+    border: 1px dashed #cbd5e1;
+    color: #94a3b8;
+  }
+
+  .order-page .ov-product-main {
+    min-width: 0;
+  }
+
+  .order-page .ov-product-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--ov-text);
+    margin: 0 0 0.3rem;
+    line-height: 1.35;
+  }
+
+  .order-page .ov-meta-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin: 0.3rem 0;
+  }
+
+  .order-page .ov-meta-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    background: var(--ov-surface);
+    border: 1px solid var(--ov-border);
+    border-radius: 999px;
+    padding: 0.18rem 0.55rem;
+    font-size: 0.7rem;
+    color: #475569;
+  }
+
+  .order-page .ov-meta-chip i {
+    font-size: 0.62rem;
+    opacity: 0.75;
+  }
+
+  .order-page .ov-meta-chip strong {
+    color: var(--ov-text);
+    font-weight: 700;
+  }
+
+  .order-page .ov-school-line {
+    font-size: 0.74rem;
+    color: var(--ov-muted);
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.2rem;
+  }
+
+  .order-page .ov-price-cell {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .order-page .ov-price-cell small {
+    font-size: 0.7rem;
+    font-weight: 500;
+  }
+
+  .order-page .ov-sku-cell,
+  .order-page .ov-qty-cell {
+    font-variant-numeric: tabular-nums;
+    color: #334155;
+  }
+
+  .order-page .ov-qty-pill {
+    display: inline-flex;
+    min-width: 1.8rem;
+    height: 1.8rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--ov-surface);
+    border: 1px solid var(--ov-border);
+    font-weight: 700;
+    font-size: 0.8rem;
+  }
+
+  .order-page .ov-totals-footer {
+    background: linear-gradient(180deg, #fbfdff 0%, var(--ov-surface) 100%) !important;
+    border-top: 1px solid var(--ov-border);
+    padding: 1rem 1.2rem 1.15rem;
+  }
+
+  .order-page .ov-totals-row {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 1.5rem;
+    margin-top: 0.45rem;
+  }
+
+  .order-page .ov-totals-row:first-child {
+    margin-top: 0;
+  }
+
+  .order-page .ov-totals-label {
+    color: var(--ov-muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  .order-page .ov-totals-value {
+    min-width: 7.5rem;
+    text-align: right;
+    font-weight: 700;
+    color: var(--ov-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .order-page .ov-totals-grand {
+    margin-top: 0.75rem;
+    padding-top: 0.85rem;
+    border-top: 1px dashed #dbe3ee;
+  }
+
+  .order-page .ov-totals-grand .ov-totals-label,
+  .order-page .ov-totals-grand .ov-totals-value {
+    color: var(--ov-text);
+    font-size: 1rem;
+    font-weight: 750;
+  }
+
+  .order-page .ov-info-panel {
+    padding: 0.75rem 0.85rem;
+    border-radius: 10px;
+    border: 1px solid var(--ov-border);
+    background: var(--ov-surface);
+    font-size: 0.84rem;
+  }
+
+  .order-page .ov-info-panel--store {
+    border-color: color-mix(in srgb, #2563eb 28%, var(--ov-border));
+    background: #eff6ff;
+  }
+
+  .order-page .ov-info-panel--student {
+    border-color: color-mix(in srgb, #d97706 28%, var(--ov-border));
+    background: #fffbeb;
+  }
+
+  .order-page .ov-child-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--ov-accent-soft);
+    color: var(--ov-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .order-page .sticky-sidebar {
+    position: sticky;
+    top: 1rem;
+  }
+
+  .order-page .sticky-sidebar .card-body {
+    font-size: 0.875rem;
+  }
+
+  .order-page .ov-alert-pending {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    border-radius: 12px;
+    padding: 0.85rem 0.95rem;
+    margin-bottom: 0;
+  }
+
+  .order-page .ov-alert-pending strong {
+    display: block;
+    margin-bottom: 0.15rem;
+  }
+
+  .order-page .ov-action-cta {
+    border-radius: 12px;
+    font-weight: 700;
+    padding: 0.8rem 1rem;
+    box-shadow: 0 8px 18px color-mix(in srgb, #16a34a 22%, transparent);
+  }
+
+  .order-page .ov-shipper-grid {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 0.55rem;
+    align-items: center;
+  }
+
+  .order-page .ov-shipper-or {
+    font-size: 0.72rem;
+    font-weight: 750;
+    color: var(--ov-muted);
+    text-align: center;
+  }
+
+  .order-page .ov-shipper-grid .btn {
+    border-radius: 12px;
+    font-weight: 700;
+    white-space: normal;
+    min-height: 3.1rem;
+  }
+
+  .order-page .ov-dl-list {
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  .order-page .ov-dl-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    align-items: baseline;
+  }
+
+  .order-page .ov-dl-row span:first-child {
+    color: var(--ov-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .order-page .ov-dl-row span:last-child {
+    text-align: right;
+    font-weight: 650;
+    color: var(--ov-text);
+  }
+
+  .order-page .ov-person-name {
+    font-weight: 750;
+    color: var(--ov-text);
+    margin-bottom: 0.15rem;
+  }
+
+  .order-page .ov-person-meta {
+    color: var(--ov-muted);
+    font-size: 0.82rem;
   }
 
   .timeline-item {
@@ -51,69 +728,28 @@
     background: #ffc107;
   }
 
-  .order-page .sticky-sidebar {
-    position: sticky;
-    top: 20px;
-  }
-
-  .order-page .product-image {
-    width: 80px;
-    height: 80px;
-    object-fit: cover;
-    border: 1px solid #eee;
-    border-radius: 4px;
-  }
-
-  .order-page .badge {
-    padding: 6px 12px;
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  .order-page .card-body .row {
-    margin-left: 0;
-    margin-right: 0;
-  }
-
-  .order-page .card-body .row>[class*="col-"] {
-    padding-left: 5px;
-    padding-right: 5px;
-  }
-
-  .badge-payment-school,
-  .badge-deliver-school {
-    background-color: #ef1e1e29 !important;
-    border: 1px solid #ef1e1e;
-    color: #ef1e1e !important;
-    font-size: 14px !important;
-    border-radius: 4px;
-  }
-
-  .badge-deliver-store {
-    background-color: #1565c0 !important;
-    border: 1px solid #0d47a1;
-    color: #fff !important;
-    font-size: 14px !important;
-    border-radius: 4px;
-    padding: 0.35em 0.65em;
-  }
-
-  .btn-outline-warning {
+  .order-page .btn-outline-warning {
     color: var(--warning);
-    background-color: var(--white);
+    background-color: #fff;
     border-color: var(--warning) !important;
   }
 
-  .btn-outline-secondary {
-    color: #ef1e1e !important;
-    background-color: var(--white);
-    border-color: #ef1e1e !important;
+  .order-page .btn-outline-secondary {
+    color: #475569 !important;
+    background-color: #fff;
+    border-color: #cbd5e1 !important;
   }
 
-  .btn-outline-secondary:hover {
-    color: rgb(255, 255, 255) !important;
-    background-color: #ef1e1e !important;
-    border-color: #ef1e1e !important;
+  .order-page .btn-outline-secondary:hover {
+    color: #0f172a !important;
+    background-color: #f8fafc !important;
+    border-color: #94a3b8 !important;
+  }
+
+  @media (max-width: 991.98px) {
+    .order-page .sticky-sidebar {
+      position: static;
+    }
   }
 </style>
 
@@ -374,10 +1010,10 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
 }
 ?>
 
-<div class="container-fluid order-page" style="padding: 20px;">
+<div class="container-fluid order-page">
   <!-- BACK BUTTON, TIMELINE & MOVE BACK -->
-  <div class="mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <div class="d-flex gap-2">
+  <div class="erp-page-topbar ov-topbar">
+    <div class="erp-page-topbar-left">
       <a href="<?php echo base_url('orders'); ?>" class="btn btn-secondary btn-sm">
         <i class="fa fa-arrow-left"></i> Back to Orders
       </a>
@@ -393,7 +1029,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
         </button>
       <?php endif; ?>
     </div>
-    <div class="d-flex gap-2">
+    <div class="erp-page-topbar-right">
       <?php if ($order_data[0]->payment_status == 'success'): ?>
         <?php if ($os == '2' || $os == 2): ?>
           <button type="button" class="btn btn-outline-secondary btn-sm"
@@ -420,76 +1056,145 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
     </div>
   </div>
 
-  <div class="row">
+  <div class="row ov-layout g-3">
 
     <!-- LEFT SIDE (70%) -->
-    <div class="col-md-8">
+    <div class="col-lg-8">
 
       <!-- ORDER HEADER -->
-      <div class="card mb-3">
-        <div class="card-body d-flex justify-content-between align-items-center">
-          <div>
-            <h5 class="mb-1">Order #<?= $order_data[0]->order_unique_id ?></h5>
-            <small class="text-muted"><?= date('D, M d, Y, h:i A', strtotime($order_data[0]->order_date)); ?></small>
-            <?php if ((string) $order_data[0]->order_status === '5' && !empty($cancellation_reason)): ?>
-              <div class="mt-1"><small><strong>Cancellation Reason:</strong>
-                  <?= htmlspecialchars($cancellation_reason) ?></small></div>
-            <?php endif; ?>
-
-          </div>
-          <div class="d-flex align-items-center gap-2 flex-wrap">
-            <span class="badge <?= $status_badge ?>">Order Status: <?= $status_text ?></span>
-            <?php if (isset($order_type) && $order_type == 'bookset'): ?>
-              <span class="badge badge-info">Bookset Order</span>
+      <div class="card ov-order-header">
+        <div class="card-body">
+          <div class="ov-order-header-top">
+            <div class="ov-order-title-row">
+              <h5>Order #<?= $order_data[0]->order_unique_id ?></h5>
+              <span class="ov-order-date"><?= date('D, M d, Y · h:i A', strtotime($order_data[0]->order_date)); ?></span>
+            </div>
+            <div class="ov-order-header-actions">
+              <span class="badge <?= $status_badge ?>"><?= $status_text ?></span>
               <?php
-            endif; ?>
-            <?php if (isset($is_payment_at_school) && $is_payment_at_school): ?>
-              <span class="badge badge-pill badge-payment-school">Payment at School</span>
-              <?php
-            endif; ?>
-            <?php
-              $view_delivery_mode = isset($delivery_mode) ? $delivery_mode : ((isset($is_deliver_at_school) && $is_deliver_at_school) ? 'school' : 'home');
-              if ($view_delivery_mode === 'store'): ?>
-              <span class="badge badge-pill badge-deliver-store">Collect at Store</span>
-            <?php elseif ($view_delivery_mode === 'school' || (isset($is_deliver_at_school) && $is_deliver_at_school)): ?>
-              <span class="badge badge-pill badge-deliver-school">Deliver at School</span>
-            <?php else: ?>
-              <span class="badge badge-pill badge-address">Deliver at Home</span>
-            <?php endif; ?>
-            <?php if ($order_data[0]->payment_status == 'success' && $order_data[0]->order_status != 5): ?>
-              <?php if (!empty($order_data[0]->invoice_url) && file_exists(FCPATH . $order_data[0]->invoice_url)): ?>
-                <a href="<?php echo base_url($order_data[0]->invoice_url); ?>" class="btn btn-sm btn-success"
-                  target="_blank">
-                  <i class="fa fa-download"></i> Invoice
-                </a>
+                $header_source = isset($order_data[0]->source) ? strtolower(trim((string) $order_data[0]->source)) : '';
+                if ($header_source === 'pos'): ?>
+                <span class="badge ov-badge-source-pos">POS</span>
+              <?php elseif ($header_source === 'app'): ?>
+                <span class="badge ov-badge-source-app">App</span>
               <?php else: ?>
-                <a href="<?php echo base_url('orders/download_invoice/' . $order_data[0]->order_unique_id); ?>"
-                  class="btn btn-sm btn-success" target="_blank">
-                  <i class="fa fa-download"></i> Invoice
-                </a>
+                <span class="badge ov-badge-source-web">Website</span>
               <?php endif; ?>
-            <?php endif; ?>
+              <?php if (isset($order_type) && $order_type == 'bookset'): ?>
+                <span class="badge ov-badge-type">Bookset</span>
+              <?php elseif (isset($order_type) && $order_type == 'uniform'): ?>
+                <span class="badge ov-badge-type">Uniform</span>
+              <?php else: ?>
+                <span class="badge ov-badge-type">Individual</span>
+              <?php endif; ?>
+              <?php if (isset($is_payment_at_school) && $is_payment_at_school): ?>
+                <span class="badge badge-pill badge-payment-school">Payment at School</span>
+              <?php endif; ?>
+              <?php
+                $view_delivery_mode = isset($delivery_mode) ? $delivery_mode : ((isset($is_deliver_at_school) && $is_deliver_at_school) ? 'school' : 'home');
+                if ($view_delivery_mode === 'store'): ?>
+                <span class="badge badge-pill badge-deliver-store">Collect at Store</span>
+              <?php elseif ($view_delivery_mode === 'school' || (isset($is_deliver_at_school) && $is_deliver_at_school)): ?>
+                <span class="badge badge-pill badge-deliver-school">Deliver at School</span>
+              <?php else: ?>
+                <span class="badge badge-pill badge-address">Deliver at Home</span>
+              <?php endif; ?>
+              <?php if ($order_data[0]->payment_status == 'success' && $order_data[0]->order_status != 5): ?>
+                <?php if (!empty($order_data[0]->invoice_url) && file_exists(FCPATH . $order_data[0]->invoice_url)): ?>
+                  <a href="<?php echo base_url($order_data[0]->invoice_url); ?>" class="btn btn-sm btn-success"
+                    target="_blank">
+                    <i class="fa fa-download"></i> Invoice
+                  </a>
+                <?php else: ?>
+                  <a href="<?php echo base_url('orders/download_invoice/' . $order_data[0]->order_unique_id); ?>"
+                    class="btn btn-sm btn-success" target="_blank">
+                    <i class="fa fa-download"></i> Invoice
+                  </a>
+                <?php endif; ?>
+              <?php endif; ?>
+            </div>
           </div>
+          <?php if ((string) $order_data[0]->order_status === '5' && !empty($cancellation_reason)): ?>
+            <div class="mt-2"><small><strong>Cancellation Reason:</strong>
+                <?= htmlspecialchars($cancellation_reason) ?></small></div>
+          <?php endif; ?>
         </div>
       </div>
 
 
 
       <!-- PRODUCTS CARD -->
-      <div class="card">
-        <div class="card-header">
-          <b>Products (<?= $_total_qty ?> Items)</b>
+      <div class="card ov-products-card">
+        <div class="card-header ov-card-header">
+          <span><i class="fa fa-box"></i> <?= (isset($order_type) && $order_type == 'bookset') ? 'Bookset' : 'Products' ?></span>
+          <span class="ov-products-count"><?= (int) $_total_qty ?> item<?= ((int) $_total_qty === 1) ? '' : 's' ?></span>
         </div>
+        <?php if (isset($order_type) && $order_type == 'bookset' && !empty($bookset_info)):
+          $ov_student_name = trim(
+            (isset($bookset_info->f_name) ? $bookset_info->f_name : '') . ' ' .
+            (isset($bookset_info->m_name) ? $bookset_info->m_name : '') . ' ' .
+            (isset($bookset_info->s_name) ? $bookset_info->s_name : '')
+          );
+          ?>
+          <div class="ov-bookset-panel">
+            <div class="ov-bookset-panel-main">
+              <div class="ov-bookset-student">
+                <span class="ov-bookset-panel-icon"><i class="fa fa-user"></i></span>
+                <div class="ov-bookset-student-text">
+                  <span class="label">Student</span>
+                  <strong><?= $ov_student_name !== '' ? htmlspecialchars($ov_student_name) : '—' ?></strong>
+                </div>
+              </div>
+              <div class="ov-bookset-chips">
+                <?php if (!empty($bookset_info->school_name)): ?>
+                  <span class="ov-bookset-chip" title="<?= htmlspecialchars($bookset_info->school_name) ?>">
+                    <i class="fa fa-school"></i>
+                    <em>School</em>
+                    <b><?= htmlspecialchars($bookset_info->school_name) ?></b>
+                  </span>
+                <?php endif; ?>
+                <?php if (!empty($bookset_info->grade_name)): ?>
+                  <span class="ov-bookset-chip">
+                    <i class="fa fa-graduation-cap"></i>
+                    <em>Grade</em>
+                    <b><?= htmlspecialchars($bookset_info->grade_name) ?></b>
+                  </span>
+                <?php endif; ?>
+                <?php if (!empty($bookset_info->board_name)): ?>
+                  <span class="ov-bookset-chip">
+                    <i class="fa fa-book"></i>
+                    <em>Board</em>
+                    <b><?= htmlspecialchars($bookset_info->board_name) ?></b>
+                  </span>
+                <?php endif; ?>
+                <?php if (!empty($bookset_info->roll_number)): ?>
+                  <span class="ov-bookset-chip">
+                    <i class="fa fa-id-badge"></i>
+                    <em>Roll</em>
+                    <b><?= htmlspecialchars($bookset_info->roll_number) ?></b>
+                  </span>
+                <?php endif; ?>
+                <?php if (!empty($bookset_info->dob)): ?>
+                  <span class="ov-bookset-chip">
+                    <i class="fa fa-calendar"></i>
+                    <em>DOB</em>
+                    <b><?= date('d-m-Y', strtotime($bookset_info->dob)) ?></b>
+                  </span>
+                <?php endif; ?>
+              </div>
+            </div>
+          </div>
+        <?php endif; ?>
         <div class="card-body p-0">
           <div class="table-responsive">
-            <table class="table table-hover mb-0">
-              <thead class="table-light">
+            <table class="table table-hover mb-0 ov-products-table">
+              <thead>
                 <tr>
-                  <th style="width: 100px;"></th>
+                  <th style="width: 72px;"></th>
                   <th>Product</th>
-                  <th width="100" class="text-center">SKU</th>
-                  <th width="80" class="text-center">Qty</th>
-                  <th width="120" class="text-end">Price</th>
+                  <th width="110" class="text-center">SKU</th>
+                  <th width="72" class="text-center">Qty</th>
+                  <th width="130" class="text-end">Price</th>
                 </tr>
               </thead>
               <tbody>
@@ -506,7 +1211,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       if (!empty($item->product_sku)) {
                         ?>
                         <tr>
-                          <td colspan="5" style="background-color: #e8f4f8; font-weight: bold; padding: 10px;">
+                          <td colspan="5" class="ov-bookset-sku">
                             Bookset SKU: <?= htmlspecialchars($item->product_sku) ?>
                           </td>
                         </tr>
@@ -518,10 +1223,10 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                         $pkg_has_products = !empty($package['books']);
                         ?>
                         <tr>
-                          <td colspan="5" style="background-color: #f0f0f0; font-weight: bold; padding: 10px;">
-                            Package: <?= htmlspecialchars($package['package_name']) ?>
+                          <td colspan="5" class="ov-package-head<?= !$pkg_has_products ? ' is-empty' : '' ?>">
+                            <span>Package: <?= htmlspecialchars($package['package_name']) ?></span>
                             <?php if (!$pkg_has_products): ?>
-                              (<?= $currency_code . ' ' . number_format($package['package_price'], 2) ?>)
+                              <span class="ov-package-price"><?= $currency_code . ' ' . number_format($package['package_price'], 2) ?></span>
                               <?php
                             endif; ?>
                           </td>
@@ -589,7 +1294,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                             }
                           }
                           ?>
-                          <tr>
+                          <tr class="ov-product-row ov-nested-product">
                             <td>
                               <?php if (!empty($product_image)):
                                 $stored_path = trim($product_image);
@@ -607,15 +1312,17 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                               endif; ?>
                             </td>
                             <td>
-                              <strong><?= htmlspecialchars($book['product_name']) ?></strong><br>
-                              <?php if (!empty($book['isbn'])): ?>
-                                <small class="text-muted">ISBN: <?= htmlspecialchars($book['isbn']) ?></small>
-                                <?php
-                              endif; ?>
+                              <div class="ov-product-main">
+                                <div class="ov-product-title"><?= htmlspecialchars($book['product_name']) ?></div>
+                                <?php if (!empty($book['isbn'])): ?>
+                                  <span class="ov-meta-chip">ISBN: <strong><?= htmlspecialchars($book['isbn']) ?></strong></span>
+                                  <?php
+                                endif; ?>
+                              </div>
                             </td>
                             <td class="text-center"><?= !empty($book['sku']) ? htmlspecialchars($book['sku']) : '-' ?></td>
-                            <td class="text-center"><?= (int) $book['quantity'] ?></td>
-                            <td class="text-end">
+                            <td class="text-center ov-qty-cell"><span class="ov-qty-pill"><?= (int) $book['quantity'] ?></span></td>
+                            <td class="text-end ov-price-cell">
                               <?php
                               $book_unit = (float)$book['unit_price'];
                               $book_qty = (int)$book['quantity'];
@@ -701,7 +1408,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                     if (!empty($bookset_sku)) {
                       ?>
                       <tr>
-                        <td colspan="5" style="background-color: #e8f4f8; font-weight: bold; padding: 10px;">
+                        <td colspan="5" class="ov-bookset-sku">
                           Bookset SKU: <?= htmlspecialchars($bookset_sku) ?>
                         </td>
                       </tr>
@@ -713,10 +1420,10 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       $pkg_has_products = !empty($package_data['products']);
                       ?>
                       <tr>
-                        <td colspan="5" style="background-color: #f0f0f0; font-weight: bold; padding: 10px;">
-                          Package: <?= htmlspecialchars($package_data['package_name']) ?>
+                        <td colspan="5" class="ov-package-head<?= !$pkg_has_products ? ' is-empty' : '' ?>">
+                          <span>Package: <?= htmlspecialchars($package_data['package_name']) ?></span>
                           <?php if (!$pkg_has_products): ?>
-                            (<?= $currency_code . ' ' . number_format($package_data['package_price'], 2) ?>)
+                            <span class="ov-package-price"><?= $currency_code . ' ' . number_format($package_data['package_price'], 2) ?></span>
                             <?php
                           endif; ?>
                         </td>
@@ -782,7 +1489,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                           }
                         }
                         ?>
-                        <tr>
+                        <tr class="ov-product-row ov-nested-product">
                           <td>
                             <?php if (!empty($product_image)):
                               $stored_path = trim($product_image);
@@ -796,24 +1503,23 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                                 onerror="this.onerror=null; this.src='<?php echo base_url('assets/template/img/placeholder-image.png'); ?>';" />
                               <?php
                             else: ?>
-                              <div class="product-image d-flex align-items-center justify-content-center"
-                                style="background: #f5f5f5;">
+                              <div class="product-image product-image--placeholder d-flex align-items-center justify-content-center">
                                 <i class="fa fa-image text-muted"></i>
                               </div>
                               <?php
                             endif; ?>
                           </td>
                           <td>
-                            <div>
-                              <b><?= htmlspecialchars($bookset_product->product_name) ?></b>
-                              <br><small class="text-muted">Type: <?= ucfirst($bookset_product->product_type) ?></small>
+                            <div class="ov-product-main">
+                              <div class="ov-product-title"><?= htmlspecialchars($bookset_product->product_name) ?></div>
+                              <span class="ov-meta-chip">Type: <strong><?= ucfirst($bookset_product->product_type) ?></strong></span>
                             </div>
                           </td>
                           <td class="text-center">
                             <?= !empty($bookset_product->product_sku) ? htmlspecialchars($bookset_product->product_sku) : '-' ?>
                           </td>
                           <td class="text-center"><?= $bookset_product->quantity ?></td>
-                          <td class="text-end">
+                          <td class="text-end ov-price-cell">
                             <?php
                             // Calculate unit price with fallbacks (GST-inclusive)
                             $display_unit_price = 0;
@@ -848,41 +1554,65 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       }
                     }
                   } // Close fallback if (!$bookset_found && !empty($bookset_products))
-                
-                  // Display bookset information (student details) if available
-                  if (!empty($bookset_info)) {
-                    ?>
-                    <tr>
-                      <td colspan="5" style="background-color: #e8f4f8; padding: 15px;">
-                        <strong>Bookset Information:</strong><br>
-                        <?php if (!empty($bookset_info->school_name)): ?>
-                          <strong>School:</strong> <?= htmlspecialchars($bookset_info->school_name) ?><br>
-                          <?php
-                        endif; ?>
-                        <?php if (!empty($bookset_info->grade_name)): ?>
-                          <strong>Grade:</strong> <?= htmlspecialchars($bookset_info->grade_name) ?><br>
-                          <?php
-                        endif; ?>
-                        <?php if (!empty($bookset_info->board_name)): ?>
-                          <strong>Board:</strong> <?= htmlspecialchars($bookset_info->board_name) ?><br>
-                          <?php
-                        endif; ?>
-                        <?php if (!empty($bookset_info->f_name) || !empty($bookset_info->m_name) || !empty($bookset_info->s_name)): ?>
-                          <strong>Student Name:</strong>
-                          <?= trim(htmlspecialchars((isset($bookset_info->f_name) ? $bookset_info->f_name : '') . ' ' . (isset($bookset_info->m_name) ? $bookset_info->m_name : '') . ' ' . (isset($bookset_info->s_name) ? $bookset_info->s_name : ''))) ?><br>
-                          <?php
-                        endif; ?>
-                        <?php if (!empty($bookset_info->roll_number)): ?>
-                          <strong>Roll Number:</strong> <?= htmlspecialchars($bookset_info->roll_number) ?><br>
-                          <?php
-                        endif; ?>
-                        <?php if (!empty($bookset_info->dob)): ?>
-                          <strong>Date of Birth:</strong> <?= date('d-m-Y', strtotime($bookset_info->dob)) ?>
-                          <?php
-                        endif; ?>
-                      </td>
-                    </tr>
-                    <?php
+
+                  // No package/product lines — show the bookset order item itself
+                  if (!$bookset_found && empty($bookset_products)) {
+                    $bookset_line_shown = false;
+                    foreach ($items_arr as $bs_item) {
+                      if (!isset($bs_item->order_type) || $bs_item->order_type !== 'bookset') {
+                        continue;
+                      }
+                      $bs_name = !empty($bs_item->product_name) ? $bs_item->product_name : 'Bookset';
+                      $bs_sku = !empty($bs_item->product_sku) ? $bs_item->product_sku : '-';
+                      $bs_qty = isset($bs_item->product_qty) ? (int) $bs_item->product_qty : 1;
+                      if ($bs_qty <= 0) {
+                        $bs_qty = 1;
+                      }
+                      $bs_price = 0;
+                      if (isset($bs_item->total_price) && (float) $bs_item->total_price > 0) {
+                        $bs_price = (float) $bs_item->total_price;
+                      } elseif (isset($bs_item->product_price) && (float) $bs_item->product_price > 0) {
+                        $bs_price = (float) $bs_item->product_price * $bs_qty;
+                      } elseif ($_total_price > 0) {
+                        $bs_price = (float) $_total_price;
+                      } elseif (!empty($order_data[0]->payable_amt)) {
+                        $bs_price = (float) $order_data[0]->payable_amt - (isset($order_data[0]->delivery_charge) ? (float) $order_data[0]->delivery_charge : 0);
+                      }
+                      $bs_unit = $bs_qty > 0 ? ($bs_price / $bs_qty) : $bs_price;
+                      $bookset_line_shown = true;
+                      ?>
+                      <tr class="ov-product-row">
+                        <td>
+                          <div class="ov-bookset-thumb"><i class="fa fa-book"></i></div>
+                        </td>
+                        <td>
+                          <div class="ov-product-main">
+                            <div class="ov-product-title"><?= htmlspecialchars($bs_name) ?></div>
+                            <div class="ov-meta-chips">
+                              <span class="ov-meta-chip">Type: <strong>Bookset package</strong></span>
+                            </div>
+                          </div>
+                        </td>
+                        <td class="text-center ov-sku-cell"><?= htmlspecialchars($bs_sku) ?></td>
+                        <td class="text-center ov-qty-cell"><span class="ov-qty-pill"><?= $bs_qty ?></span></td>
+                        <td class="text-end ov-price-cell">
+                          <?= $currency_code . ' ' . number_format($bs_unit, 2) ?>
+                          <br><small class="text-muted">Incl. GST</small>
+                          <?php if ($bs_qty > 1): ?>
+                            <br><small class="text-muted">(<?= $currency_code . ' ' . number_format($bs_price, 2) ?> total)</small>
+                          <?php endif; ?>
+                        </td>
+                      </tr>
+                      <?php
+                      break;
+                    }
+                    if (!$bookset_line_shown) {
+                      ?>
+                      <tr>
+                        <td colspan="5" class="text-center text-muted py-4">No bookset products found for this order.</td>
+                      </tr>
+                      <?php
+                    }
                   }
                 } // Close main bookset if condition
                 else {
@@ -989,7 +1719,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       }
                     }
                     ?>
-                    <tr>
+                    <tr class="ov-product-row">
                       <td>
                         <?php if (!empty($product_image)):
                           $stored_path = trim($product_image);
@@ -1003,54 +1733,53 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                             onerror="this.onerror=null; this.src='<?php echo base_url('assets/template/img/placeholder-image.png'); ?>';" />
                           <?php
                         else: ?>
-                          <div class="product-image d-flex align-items-center justify-content-center"
-                            style="background: #f5f5f5;">
+                          <div class="product-image product-image--placeholder d-flex align-items-center justify-content-center">
                             <i class="fa fa-image text-muted"></i>
                           </div>
                           <?php
                         endif; ?>
                       </td>
                       <td>
-                        <div class="product-details-ui">
-                          <h6 class="mb-1" style="font-size: 15px; font-weight: 600; color: #333;">
+                        <div class="ov-product-main product-details-ui">
+                          <h6 class="ov-product-title">
                             <?= isset($val->product_title) ? htmlspecialchars($val->product_title) : (isset($val->product_name) ? htmlspecialchars($val->product_name) : 'N/A') ?>
                           </h6>
                           
                           <?php if (isset($val->is_variation) && $val->is_variation == 1 && isset($val->variation_name) && $val->variation_name != '' && empty($val->class_name) && empty($val->size_name)): ?>
-                            <div class="mb-1"><span class="badge" style="background: #f8f9fa; border: 1px solid #e9ecef; color: #495057; font-weight: normal;"><?= htmlspecialchars($val->variation_name) ?></span></div>
+                            <div class="ov-meta-chips"><span class="ov-meta-chip"><?= htmlspecialchars($val->variation_name) ?></span></div>
                           <?php endif; ?>
                           
-                          <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; margin-top: 6px;">
+                          <div class="ov-meta-chips">
                             <?php if (!empty($val->class_name)): ?>
-                              <span style="background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 4px; padding: 2px 8px; font-size: 12px; color: #495057;">
-                                <i class="fa fa-graduation-cap text-muted" style="margin-right: 4px;"></i> Class: <strong style="color: #212529;"><?= htmlspecialchars($val->class_name) ?></strong>
+                              <span class="ov-meta-chip">
+                                <i class="fa fa-graduation-cap"></i> Class: <strong><?= htmlspecialchars($val->class_name) ?></strong>
                               </span>
                             <?php endif; ?>
                             
                             <?php if (!empty($val->size_name)): ?>
-                              <span style="background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 4px; padding: 2px 8px; font-size: 12px; color: #495057;">
-                                <i class="fa fa-arrows-alt text-muted" style="margin-right: 4px;"></i> Size: <strong style="color: #212529;"><?= htmlspecialchars($val->size_name) ?></strong>
+                              <span class="ov-meta-chip">
+                                <i class="fa fa-arrows-alt"></i> Size: <strong><?= htmlspecialchars($val->size_name) ?></strong>
                               </span>
                             <?php endif; ?>
                             
                             <?php if (((isset($product_type) && $product_type == 'uniform') || (isset($val->is_variation) && $val->is_variation == 1)) && !empty($val->hsn)): ?>
-                              <span style="background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 4px; padding: 2px 8px; font-size: 12px; color: #495057;">
-                                <i class="fa fa-tag text-muted" style="margin-right: 4px;"></i> HSN: <strong style="color: #212529;"><?= htmlspecialchars($val->hsn) ?></strong>
+                              <span class="ov-meta-chip">
+                                <i class="fa fa-tag"></i> HSN: <strong><?= htmlspecialchars($val->hsn) ?></strong>
                               </span>
                             <?php endif; ?>
                           </div>
                           
                           <?php if (!empty($val->school_name)): ?>
-                            <div class="text-muted" style="font-size: 12px; display: flex; align-items: center;">
-                              <i class="fa fa-university text-secondary" style="margin-right: 6px;"></i> <?= htmlspecialchars($val->school_name) ?>
+                            <div class="ov-school-line">
+                              <i class="fa fa-university"></i> <?= htmlspecialchars($val->school_name) ?>
                             </div>
                           <?php endif; ?>
                         </div>
                       </td>
-                      <td class="text-center"><?= isset($val->product_sku) ? htmlspecialchars($val->product_sku) : '-' ?>
+                      <td class="text-center ov-sku-cell"><?= isset($val->product_sku) ? htmlspecialchars($val->product_sku) : '-' ?>
                       </td>
-                      <td class="text-center"><?= isset($val->product_qty) ? $val->product_qty : '1' ?></td>
-                      <td class="text-end">
+                      <td class="text-center ov-qty-cell"><span class="ov-qty-pill"><?= isset($val->product_qty) ? $val->product_qty : '1' ?></span></td>
+                      <td class="text-end ov-price-cell">
                         <?= $currency_code . ' ' . number_format(isset($val->product_price) ? $val->product_price : 0, 2) ?>
                         <?php
                         $row_total = isset($val->total_price) && $val->total_price > 0 
@@ -1074,77 +1803,49 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           </div>
 
           <!-- Order Summary Footer -->
-          <div class="card-footer bg-light">
-            <div class="row">
-              <div class="col-md-8 text-end">
-                <strong>Subtotal (Incl. GST):</strong>
-              </div>
-              <div class="col-md-4 text-end">
-                <strong><?= $currency_code . ' ' . number_format($_total_price, 2) ?></strong>
-              </div>
+          <div class="card-footer ov-totals-footer">
+            <div class="ov-totals-row">
+              <span class="ov-totals-label">Subtotal (Incl. GST)</span>
+              <span class="ov-totals-value"><?= $currency_code . ' ' . number_format($_total_price, 2) ?></span>
             </div>
             <?php if ($_total_tax > 0): ?>
-              <div class="row mt-2">
-                <div class="col-md-8 text-end">
-                  <strong>GST (Included):</strong>
-                </div>
-                <div class="col-md-4 text-end">
-                  <strong><?= $currency_code . ' ' . number_format($_total_tax, 2) ?></strong>
-                </div>
+              <div class="ov-totals-row">
+                <span class="ov-totals-label">GST (Included)</span>
+                <span class="ov-totals-value"><?= $currency_code . ' ' . number_format($_total_tax, 2) ?></span>
               </div>
-              <?php
-            endif; ?>
+            <?php endif; ?>
             <?php if (!empty($order_data[0]->coupon_code) && isset($order_data[0]->discount_amt) && $order_data[0]->discount_amt > 0): ?>
-              <div class="row mt-2">
-                <div class="col-md-8 text-end">
-                  <strong>Coupon (<?= htmlspecialchars($order_data[0]->coupon_code) ?>):</strong>
-                </div>
-                <div class="col-md-4 text-end">
-                  <strong>- <?= $currency_code . ' ' . number_format($order_data[0]->discount_amt, 2) ?></strong>
-                </div>
+              <div class="ov-totals-row">
+                <span class="ov-totals-label">Coupon (<?= htmlspecialchars($order_data[0]->coupon_code) ?>)</span>
+                <span class="ov-totals-value">- <?= $currency_code . ' ' . number_format($order_data[0]->discount_amt, 2) ?></span>
               </div>
-              <?php
-            endif; ?>
-            <div class="row mt-2">
-              <div class="col-md-8 text-end">
-                <strong>Delivery Charge:</strong>
-              </div>
-              <div class="col-md-4 text-end">
-                <strong><?= isset($order_data[0]->delivery_charge) && $order_data[0]->delivery_charge > 0 ? '+ ' . $currency_code . ' ' . number_format($order_data[0]->delivery_charge, 2) : 'Free' ?></strong>
-              </div>
+            <?php endif; ?>
+            <div class="ov-totals-row">
+              <span class="ov-totals-label">Delivery Charge</span>
+              <span class="ov-totals-value"><?= isset($order_data[0]->delivery_charge) && $order_data[0]->delivery_charge > 0 ? '+ ' . $currency_code . ' ' . number_format($order_data[0]->delivery_charge, 2) : 'Free' ?></span>
             </div>
             <?php if (isset($order_data[0]->wallet_amount) && $order_data[0]->wallet_amount > 0): ?>
-              <div class="row mt-2">
-                <div class="col-md-8 text-end">
-                  <strong>Wallet Used:</strong>
-                </div>
-                <div class="col-md-4 text-end">
-                  <strong>- <?= $currency_code . ' ' . number_format($order_data[0]->wallet_amount, 2) ?></strong>
-                </div>
+              <div class="ov-totals-row">
+                <span class="ov-totals-label">Wallet Used</span>
+                <span class="ov-totals-value">- <?= $currency_code . ' ' . number_format($order_data[0]->wallet_amount, 2) ?></span>
               </div>
-              <?php
-            endif; ?>
-            <hr>
-            <div class="row">
-              <div class="col-md-8 text-end">
-                <h5 class="mb-0"><strong>Total (Incl. GST + Delivery):</strong></h5>
-              </div>
-              <div class="col-md-4 text-end">
-                <h5 class="mb-0"><strong>
-                    <?php
-                    // Inclusive prices already contain GST — do not add tax again
-                    $calculated_total = $_total_price + (isset($order_data[0]->delivery_charge) ? (float) $order_data[0]->delivery_charge : 0);
-                    $calculated_total -= (isset($order_data[0]->discount_amt) ? (float) $order_data[0]->discount_amt : 0);
-                    $calculated_total -= (isset($order_data[0]->wallet_amount) ? (float) $order_data[0]->wallet_amount : 0);
+            <?php endif; ?>
+            <div class="ov-totals-row ov-totals-grand">
+              <span class="ov-totals-label">Total</span>
+              <span class="ov-totals-value">
+                <?php
+                // Inclusive prices already contain GST — do not add tax again
+                $calculated_total = $_total_price + (isset($order_data[0]->delivery_charge) ? (float) $order_data[0]->delivery_charge : 0);
+                $calculated_total -= (isset($order_data[0]->discount_amt) ? (float) $order_data[0]->discount_amt : 0);
+                $calculated_total -= (isset($order_data[0]->wallet_amount) ? (float) $order_data[0]->wallet_amount : 0);
 
-                    // Use payable_amt if available, otherwise use calculated total
-                    $final_total = isset($order_data[0]->payable_amt) && $order_data[0]->payable_amt > 0
-                      ? (float) $order_data[0]->payable_amt
-                      : $calculated_total;
-                    echo $currency_code . ' ' . number_format($final_total, 2);
-                    ?>
-                  </strong></h5>
-              </div>
+                // Use payable_amt if available, otherwise use calculated total
+                $final_total = isset($order_data[0]->payable_amt) && $order_data[0]->payable_amt > 0
+                  ? (float) $order_data[0]->payable_amt
+                  : $calculated_total;
+                echo $currency_code . ' ' . number_format($final_total, 2);
+                ?>
+              </span>
             </div>
           </div>
         </div>
@@ -1152,12 +1853,12 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
     </div>
 
     <!-- RIGHT PANEL (30%) - Sticky -->
-    <div class="col-md-4 sticky-sidebar">
+    <div class="col-lg-4 sticky-sidebar">
 
       <!-- ORDER ACTIONS CARD -->
-      <div class="card mb-3">
-        <div class="card-header bg-light">
-          <h6 class="mb-0"><i class="fa fa-cog"></i> <strong>Order Actions</strong></h6>
+      <div class="card">
+        <div class="card-header ov-card-header">
+          <i class="fa fa-bolt"></i> Order Actions
         </div>
         <div class="card-body">
           <?php
@@ -1182,20 +1883,19 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
               || $view_pay_method === 'pending'
             );
             ?>
-            <div class="alert alert-danger border-0 mb-0">
-              <i class="fa fa-exclamation-triangle me-2"></i>
-              <strong>Payment Pending/Failed</strong><br>
+            <div class="ov-alert-pending">
+              <strong><i class="fa fa-exclamation-triangle me-1"></i> Payment Pending/Failed</strong>
               This order cannot be processed until payment is marked as success.
             </div>
             <?php if ($is_pos_pending): ?>
             <div class="d-grid mt-3">
-              <a class="btn btn-success btn-lg" href="<?php echo base_url('pos-books?collect=' . rawurlencode((string)$order_data[0]->order_unique_id)); ?>">
+              <a class="btn btn-success btn-lg ov-action-cta" href="<?php echo base_url('pos-books?collect=' . rawurlencode((string)$order_data[0]->order_unique_id)); ?>">
                 <i class="fa fa-cash-register me-2"></i> Mark Payment in POS
               </a>
             </div>
             <?php else: ?>
             <div class="d-grid mt-3">
-              <button class="btn btn-success btn-lg btn-mark-success-detail" data-id="<?php echo $order_data[0]->order_unique_id; ?>">
+              <button class="btn btn-success btn-lg ov-action-cta btn-mark-success-detail" data-id="<?php echo $order_data[0]->order_unique_id; ?>">
                 <i class="fa fa-check me-2"></i> Mark Payment as Success
               </button>
             </div>
@@ -1208,27 +1908,20 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
               <?php if (empty($courier)): ?>
                 <!-- Shipper Selection -->
                 <div class="mb-3">
-                  <p class="text-muted mb-3 text-center"><strong>Select Shipping Method</strong><br />
-                    <small class="text-muted mb-3 text-center">Assign a shipper to deliver your order</small>
+                  <p class="text-muted mb-3 text-center mb-2"><strong>Select Shipping Method</strong><br />
+                    <small class="text-muted">Assign a shipper to deliver your order</small>
                   </p>
 
-                  <div class="row" style="margin: 0;">
-                    <div class="col-5" style="padding: 5px;">
-                      <button type="button" class="btn btn-outline-primary btn-lg w-100"
-                        onclick="selectShipper('<?= $order_data[0]->id ?>', 'manual', this)" style="width: 100%;">
-                        <i class="fa fa-truck"></i> Self Delivery
-                      </button>
-                    </div>
-                    <div class="col-2 text-center"
-                      style="padding: 5px; display: flex; align-items: center; justify-content: center;">
-                      <span class="text-muted" style="font-weight: bold;">OR</span>
-                    </div>
-                    <div class="col-5" style="padding: 5px;">
-                      <button type="button" class="btn btn-outline-info btn-lg w-100" data-bs-toggle="modal"
-                        data-bs-target="#thirdPartyShippingModal" style="width: 100%;">
-                        <i class="fa fa-shipping-fast"></i> 3rd Party
-                      </button>
-                    </div>
+                  <div class="ov-shipper-grid">
+                    <button type="button" class="btn btn-outline-primary"
+                      onclick="selectShipper('<?= $order_data[0]->id ?>', 'manual', this)">
+                      <i class="fa fa-truck"></i> Self Delivery
+                    </button>
+                    <span class="ov-shipper-or">OR</span>
+                    <button type="button" class="btn btn-outline-info" data-bs-toggle="modal"
+                      data-bs-target="#thirdPartyShippingModal">
+                      <i class="fa fa-shipping-fast"></i> 3rd Party
+                    </button>
                   </div>
                 </div>
                 <?php
@@ -1489,9 +2182,9 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
       <?php if ($show_courier_block): ?>
         <?php $shipping_no = isset($order_data[0]->ship_order_id) ? trim($order_data[0]->ship_order_id) : ''; ?>
         <!-- COURIER INFORMATION CARD (Self Delivery) - Compact -->
-        <div class="card mb-3">
-          <div class="card-header py-2">
-            <b class="small"><i class="fa fa-truck me-1"></i>Courier</b>
+        <div class="card">
+          <div class="card-header ov-card-header">
+            <i class="fa fa-truck"></i> Courier
           </div>
           <div class="card-body py-2 small">
             <div class="d-flex flex-wrap gap-2 align-items-center">
@@ -1534,9 +2227,9 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
       endif; ?>
 
       <!-- PACKAGE WEIGHT & BOOKSET INFO CARD -->
-      <div class="card mb-3">
-        <div class="card-header">
-          <b>Package Information</b>
+      <div class="card">
+        <div class="card-header ov-card-header">
+          <i class="fa fa-weight"></i> Package Information
         </div>
         <div class="card-body">
           <?php
@@ -1574,10 +2267,15 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
 
           // Display bookset information if order is bookset
           if (isset($order_type) && $order_type == 'bookset' && !empty($bookset_info)) {
+            $side_student = trim(
+              (isset($bookset_info->f_name) ? $bookset_info->f_name : '') . ' ' .
+              (isset($bookset_info->m_name) ? $bookset_info->m_name : '') . ' ' .
+              (isset($bookset_info->s_name) ? $bookset_info->s_name : '')
+            );
             ?>
             <hr class="my-3">
-            <div>
-              <strong class="mb-2 d-block">Bookset Details:</strong>
+            <div class="ov-info-panel ov-info-panel--student">
+              <strong class="mb-2 d-block">Bookset Details</strong>
               <?php if (!empty($bookset_info->school_name)): ?>
                 <div class="mb-2">
                   <i class="fa fa-school me-2 text-info"></i>
@@ -1596,6 +2294,20 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 <div class="mb-2">
                   <i class="fa fa-graduation-cap me-2 text-warning"></i>
                   <strong>Grade:</strong> <?= htmlspecialchars($bookset_info->grade_name) ?>
+                </div>
+                <?php
+              endif; ?>
+              <?php if ($side_student !== ''): ?>
+                <div class="mb-2">
+                  <i class="fa fa-user me-2 text-primary"></i>
+                  <strong>Student:</strong> <?= htmlspecialchars($side_student) ?>
+                </div>
+                <?php
+              endif; ?>
+              <?php if (!empty($bookset_info->roll_number)): ?>
+                <div class="mb-2">
+                  <i class="fa fa-id-card me-2 text-muted"></i>
+                  <strong>Roll:</strong> <?= htmlspecialchars($bookset_info->roll_number) ?>
                 </div>
                 <?php
               endif; ?>
@@ -1649,7 +2361,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
             <hr class="my-3">
             <div>
               <strong class="mb-2 d-block">Collect at Store:</strong>
-              <div class="mb-2 p-2 rounded" style="background:#e3f2fd;border:1px solid #90caf9;">
+              <div class="mb-2 ov-info-panel ov-info-panel--store">
                 <i class="fa fa-store me-2 text-primary"></i>
                 <?= nl2br(htmlspecialchars(!empty($store_address) ? $store_address : 'Store address not recorded')) ?>
                 <?php if (!empty($store_pincode)): ?>
@@ -1689,7 +2401,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
               <strong class="mb-2 d-block">Student Details (Deliver at School):</strong>
               <?php if (!empty($uniform_student_details)): ?>
                 <?php foreach ($uniform_student_details as $stu): ?>
-                  <div class="mb-3 p-2 rounded" style="background: #fff3cd; border: 1px solid #ffc107;">
+                  <div class="mb-3 ov-info-panel ov-info-panel--student">
                     <?php if (!empty($stu->f_name)): ?>
                       <div><strong>Name:</strong> <?= htmlspecialchars($stu->f_name) ?></div><?php
                     endif; ?>
@@ -1720,9 +2432,9 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
 
       <!-- SOURCE INFO CARD -->
       <?php if (isset($order_data[0]->source) && $order_data[0]->source == 'app'): ?>
-        <div class="card mb-3">
-          <div class="card-header">
-            <b><i class="fa fa-info-circle me-1"></i>App Source Details</b>
+        <div class="card">
+          <div class="card-header ov-card-header">
+            <i class="fa fa-mobile"></i> App Source Details
           </div>
           <div class="card-body">
             <div class="d-flex flex-column gap-2">
@@ -1747,15 +2459,13 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
       <?php endif; ?>
 
       <!-- CUSTOMER CARD -->
-      <div class="card mb-3">
-        <div class="card-header">
-          <b>Customer</b>
+      <div class="card">
+        <div class="card-header ov-card-header">
+          <i class="fa fa-user"></i> Customer
         </div>
         <div class="card-body">
-          <div>
-            <b><?= htmlspecialchars(isset($address_arr[0]->name) ? $address_arr[0]->name : $order_data[0]->user_name) ?></b>
-          </div>
-          <div class="text-muted">
+          <div class="ov-person-name"><?= htmlspecialchars(isset($address_arr[0]->name) ? $address_arr[0]->name : $order_data[0]->user_name) ?></div>
+          <div class="ov-person-meta">
             <?= htmlspecialchars(isset($address_arr[0]->mobile_no) ? $address_arr[0]->mobile_no : $order_data[0]->user_phone) ?>
           </div>
         </div>
@@ -1763,15 +2473,14 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
 
       <?php if (!empty($children_data)): ?>
         <!-- CHILDREN DETAILS CARD -->
-        <div class="card mb-3">
-          <div class="card-header">
-            <b><i class="fa fa-child me-1"></i>Children Details</b>
+        <div class="card">
+          <div class="card-header ov-card-header">
+            <i class="fa fa-child"></i> Children Details
           </div>
           <div class="card-body p-0">
             <?php foreach ($children_data as $i => $child): ?>
               <div class="d-flex align-items-center px-3 py-2 <?= $i > 0 ? 'border-top' : '' ?>">
-                <div class="me-3 text-center"
-                  style="width:32px;height:32px;border-radius:50%;background:#e8f0fb;display:flex;align-items:center;justify-content:center;">
+                <div class="me-3 ov-child-avatar text-center">
                   <small class="fw-bold text-primary"><?= $i + 1 ?></small>
                 </div>
                 <div>
@@ -1793,9 +2502,10 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
       endif; ?>
 
       <!-- ADDRESS CARD -->
-      <div class="card mb-3">
-        <div class="card-header">
-          <b><?php
+      <div class="card">
+        <div class="card-header ov-card-header">
+          <i class="fa fa-map-marker-alt"></i>
+          <?php
             $addr_card_title = 'Billing & Shipping Address';
             if (isset($delivery_mode)) {
               if ($delivery_mode === 'store') $addr_card_title = 'Customer / Collect at Store';
@@ -1803,12 +2513,12 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
               elseif ($delivery_mode === 'home') $addr_card_title = 'Shipping Address';
             }
             echo htmlspecialchars($addr_card_title);
-          ?></b>
+          ?>
         </div>
         <div class="card-body">
           <?php if (isset($delivery_mode) && $delivery_mode === 'store'): ?>
             <div class="mb-2">
-              <span class="badge" style="background:#e3f2fd;border:1px solid #90caf9;color:#1565c0;">Collect at Store</span>
+              <span class="badge badge-pill badge-deliver-store">Collect at Store</span>
             </div>
             <div><b><?= htmlspecialchars($order_data[0]->user_name) ?></b></div>
             <div class="text-muted"><?= htmlspecialchars($order_data[0]->user_phone) ?></div>
@@ -1865,67 +2575,65 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
       </div>
 
       <!-- PAYMENT CARD -->
-      <div class="card mb-3">
-        <div class="card-header">
-          <b>Payment</b>
+      <div class="card">
+        <div class="card-header ov-card-header">
+          <i class="fa fa-credit-card"></i> Payment
         </div>
-        <div class="card-body small">
-          <?php if (isset($is_payment_at_school) && $is_payment_at_school): ?>
-            <div><span class="badge badge-payment-school"><?= htmlspecialchars($payment_method_display) ?></span></div>
-            <?php
-          else: ?>
-            <div><b><?= htmlspecialchars($payment_method_display) ?></b></div>
-            <?php
-          endif; ?>
-          <div class="text-muted"><?= date('D, M d, Y, h:i A', strtotime($order_data[0]->order_date)); ?></div>
-
-          <?php if (!empty($order_data[0]->payment_id)): ?>
-            <div class="mt-2">
-              <small class="text-muted"><strong>Payment ID:</strong></small>
-              <div class="text-break"><?= htmlspecialchars($order_data[0]->payment_id) ?></div>
+        <div class="card-body">
+          <div class="ov-dl-list">
+            <div class="ov-dl-row">
+              <span>Method</span>
+              <span>
+                <?php if (isset($is_payment_at_school) && $is_payment_at_school): ?>
+                  <span class="badge badge-payment-school"><?= htmlspecialchars($payment_method_display) ?></span>
+                <?php else: ?>
+                  <?= htmlspecialchars($payment_method_display) ?>
+                <?php endif; ?>
+              </span>
             </div>
-            <?php
-          endif; ?>
-
-          <?php if (!empty($order_data[0]->razorpay_order_id)): ?>
-            <div class="mt-2">
-              <small class="text-muted"><strong>Razorpay Order ID:</strong></small>
-              <div class="text-break"><?= htmlspecialchars($order_data[0]->razorpay_order_id) ?></div>
+            <div class="ov-dl-row">
+              <span>Date</span>
+              <span><?= date('d M Y, h:i A', strtotime($order_data[0]->order_date)); ?></span>
             </div>
-            <?php
-          endif; ?>
-
-          <?php if (!empty($order_data[0]->invoice_no)): ?>
-            <div class="mt-2">
-              <small class="text-muted"><strong>Invoice #:</strong></small>
-              <div><?= htmlspecialchars($order_data[0]->invoice_no) ?></div>
-            </div>
-            <?php
-          endif; ?>
-
-          <?php if (!empty($order_data[0]->txn_id)): ?>
-            <div class="mt-2">
-              <small class="text-muted"><strong>Tran. ID:</strong></small>
-              <div class="text-break"><?= htmlspecialchars($order_data[0]->txn_id) ?></div>
-            </div>
-            <?php
-          endif; ?>
-
-          <div class="mt-3">
-            <h5 class="mb-0"><b>
+            <?php if (!empty($order_data[0]->payment_id)): ?>
+              <div class="ov-dl-row">
+                <span>Payment ID</span>
+                <span class="text-break"><?= htmlspecialchars($order_data[0]->payment_id) ?></span>
+              </div>
+            <?php endif; ?>
+            <?php if (!empty($order_data[0]->razorpay_order_id)): ?>
+              <div class="ov-dl-row">
+                <span>Razorpay Order</span>
+                <span class="text-break"><?= htmlspecialchars($order_data[0]->razorpay_order_id) ?></span>
+              </div>
+            <?php endif; ?>
+            <?php if (!empty($order_data[0]->invoice_no)): ?>
+              <div class="ov-dl-row">
+                <span>Invoice #</span>
+                <span><?= htmlspecialchars($order_data[0]->invoice_no) ?></span>
+              </div>
+            <?php endif; ?>
+            <?php if (!empty($order_data[0]->txn_id)): ?>
+              <div class="ov-dl-row">
+                <span>Tran. ID</span>
+                <span class="text-break"><?= htmlspecialchars($order_data[0]->txn_id) ?></span>
+              </div>
+            <?php endif; ?>
+            <div class="ov-dl-row ov-totals-grand" style="margin-top:0.35rem;padding-top:0.65rem;">
+              <span>Amount</span>
+              <span>
                 <?php
-                // Calculate total: Subtotal + Tax + Delivery - Discount - Wallet
-                $payment_total = $_total_price + $_total_tax + (isset($order_data[0]->delivery_charge) ? (float) $order_data[0]->delivery_charge : 0);
+                // Prices are GST-inclusive — do not add $_total_tax again
+                $payment_total = $_total_price + (isset($order_data[0]->delivery_charge) ? (float) $order_data[0]->delivery_charge : 0);
                 $payment_total -= (isset($order_data[0]->discount_amt) ? (float) $order_data[0]->discount_amt : 0);
                 $payment_total -= (isset($order_data[0]->wallet_amount) ? (float) $order_data[0]->wallet_amount : 0);
-
-                // Use payable_amt if available, otherwise use calculated total
                 $final_payment = isset($order_data[0]->payable_amt) && $order_data[0]->payable_amt > 0
                   ? (float) $order_data[0]->payable_amt
                   : $payment_total;
                 echo $currency_code . ' ' . number_format($final_payment, 2);
                 ?>
-              </b></h5>
+              </span>
+            </div>
           </div>
         </div>
       </div>

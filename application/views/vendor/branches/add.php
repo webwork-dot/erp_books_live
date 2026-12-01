@@ -1,58 +1,99 @@
-<!-- Start Header -->
-<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
-	<div>
-		<h6>Add New Branch</h6>
-	</div>
-	<div>
-		<a href="<?php echo base_url('branches'); ?>" class="btn btn-outline-secondary">
-			<i class="isax isax-arrow-left me-1"></i>Back to List
+<style>
+.branch-form .branch-section-title { color: var(--vendor-primary, #6f42c1); font-size: 0.88rem; font-weight: 650; margin: 0; }
+.branch-form .form-label { font-size: 0.75rem; font-weight: 600; margin-bottom: 0.15rem; }
+.branch-form .card { border: 1px solid #e6ebf2; border-radius: 10px; }
+.branch-form .card-body { padding: 0.8rem 0.95rem !important; }
+.branch-form textarea.form-control { min-height: 48px; }
+.branch-form .select2-container { width: 100% !important; }
+.branch-form .br-head {
+	display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+	margin-bottom: 0.55rem; padding-bottom: 0.45rem; border-bottom: 1px solid #eef2f7;
+}
+.branch-form .br-field { margin-bottom: 0.5rem; }
+.branch-form .br-field:last-child { margin-bottom: 0; }
+.branch-form .branch-cols { align-items: stretch; }
+.branch-form .branch-cols > [class*="col-"] { display: flex; }
+.branch-form .branch-cols .card { width: 100%; }
+.branch-form .branch-page-head {
+	display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;
+	margin-bottom: 0.65rem;
+}
+.branch-form .branch-page-head-left { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.branch-form .branch-page-actions { display: flex; align-items: center; gap: 0.5rem; }
+</style>
+
+<?php echo form_open(base_url('branches/add'), array('id' => 'branchForm', 'class' => 'branch-form', 'autocomplete' => 'off')); ?>
+
+<div class="branch-page-head">
+	<div class="branch-page-head-left">
+		<a href="<?php echo base_url('branches'); ?>" class="page-back-btn" title="Back" aria-label="Back">
+			<i class="isax isax-arrow-left-2"></i>
 		</a>
+		<div>
+			<h6 class="mb-0">Add New Branch</h6>
+			<small class="text-muted">Link a branch to a school</small>
+		</div>
+	</div>
+	<div class="branch-page-actions">
+		<a href="<?php echo base_url('branches'); ?>" class="btn btn-outline-secondary btn-sm">
+			<i class="isax isax-close-circle me-1"></i>Cancel
+		</a>
+		<button type="submit" class="btn btn-primary btn-sm">
+			<i class="isax isax-tick-circle me-1"></i>Create Branch
+		</button>
 	</div>
 </div>
-<!-- End Header -->
 
-<?php echo form_open(base_url('branches/add'), array('id' => 'branchForm')); ?>
-
-<div class="row">
-	<!-- Branch Information -->
-	<div class="col-md-12">
-		<div class="card mb-3">
-			<div class="card-header">
-				<h6 class="mb-0">Branch Information</h6>
-			</div>
+<div class="row g-2 branch-cols">
+	<div class="col-lg-6">
+		<div class="card h-100">
 			<div class="card-body">
-				<div class="row">
-					<div class="col-md-6 mb-3">
-						<label class="form-label">Select School <span class="text-danger">*</span></label>
-						<select name="school_id" id="school_id" class="form-select" required>
-							<option value="">Select School</option>
-							<?php if (!empty($schools)): ?>
-								<?php foreach ($schools as $school): ?>
-									<option value="<?php echo $school['id']; ?>" <?php echo set_select('school_id', $school['id']); ?>>
-										<?php echo htmlspecialchars($school['school_name']); ?>
-									</option>
-								<?php endforeach; ?>
-							<?php endif; ?>
-						</select>
-						<?php echo form_error('school_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-					</div>
-					
-					<div class="col-md-6 mb-3">
-						<label class="form-label">Branch Name <span class="text-danger">*</span></label>
-						<input type="text" name="branch_name" class="form-control" value="<?php echo set_value('branch_name'); ?>" required>
-						<?php echo form_error('branch_name', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-					</div>
-					
-					<div class="col-md-12 mb-3">
-						<label class="form-label">Address <span class="text-danger">*</span></label>
-						<textarea name="address" class="form-control" rows="3" required><?php echo set_value('address'); ?></textarea>
-						<?php echo form_error('address', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-					</div>
-					
-					<div class="col-md-4 mb-3">
+				<div class="br-head">
+					<div class="branch-section-title"><i class="isax isax-building-3 me-1"></i>Branch Information</div>
+				</div>
+
+				<div class="br-field">
+					<label class="form-label">Select School <span class="text-danger">*</span></label>
+					<select name="school_id" id="school_id" class="form-select form-select-sm no-select2" required data-placeholder="Select School">
+						<option value=""></option>
+						<?php if (!empty($schools)): ?>
+							<?php foreach ($schools as $school): ?>
+								<option value="<?php echo $school['id']; ?>" <?php echo set_select('school_id', $school['id']); ?>>
+									<?php echo htmlspecialchars($school['school_name']); ?>
+								</option>
+							<?php endforeach; ?>
+						<?php endif; ?>
+					</select>
+					<?php echo form_error('school_id', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
+				</div>
+
+				<div class="br-field mb-0">
+					<label class="form-label">Branch Name <span class="text-danger">*</span></label>
+					<input type="text" name="branch_name" class="form-control form-control-sm" value="<?php echo set_value('branch_name'); ?>" placeholder="Enter branch name" required>
+					<?php echo form_error('branch_name', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="col-lg-6">
+		<div class="card h-100">
+			<div class="card-body">
+				<div class="br-head">
+					<div class="branch-section-title"><i class="isax isax-location me-1"></i>Location</div>
+				</div>
+
+				<div class="br-field">
+					<label class="form-label">Address <span class="text-danger">*</span></label>
+					<textarea name="address" class="form-control form-control-sm" rows="2" placeholder="Street address" required><?php echo set_value('address'); ?></textarea>
+					<?php echo form_error('address', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
+				</div>
+
+				<div class="row g-2 br-field">
+					<div class="col-md-6">
 						<label class="form-label">State <span class="text-danger">*</span></label>
-						<select name="state_id" id="state_id" class="form-select" required>
-							<option value="">Select State</option>
+						<select name="state_id" id="state_id" class="form-select form-select-sm no-select2" required data-placeholder="Select State">
+							<option value=""></option>
 							<?php if (!empty($states)): ?>
 								<?php foreach ($states as $state): ?>
 									<option value="<?php echo $state['id']; ?>" <?php echo set_select('state_id', $state['id']); ?>>
@@ -61,80 +102,88 @@
 								<?php endforeach; ?>
 							<?php endif; ?>
 						</select>
-						<?php echo form_error('state_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+						<?php echo form_error('state_id', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
 					</div>
-					
-					<div class="col-md-4 mb-3">
+					<div class="col-md-6">
 						<label class="form-label">City <span class="text-danger">*</span></label>
-						<select name="city_id" id="city_id" class="form-select" required>
-							<option value="">Select City</option>
+						<select name="city_id" id="city_id" class="form-select form-select-sm no-select2" required data-placeholder="Select City" disabled>
+							<option value=""></option>
 						</select>
-						<?php echo form_error('city_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+						<?php echo form_error('city_id', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
 					</div>
-					
-					<div class="col-md-4 mb-3">
-						<label class="form-label">Pincode <span class="text-danger">*</span></label>
-						<input type="text" name="pincode" class="form-control" value="<?php echo set_value('pincode'); ?>" maxlength="10" required>
-						<?php echo form_error('pincode', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-					</div>
+				</div>
+
+				<div class="br-field mb-0">
+					<label class="form-label">Pincode <span class="text-danger">*</span></label>
+					<input type="text" name="pincode" class="form-control form-control-sm" value="<?php echo set_value('pincode'); ?>" maxlength="10" placeholder="6-digit pincode" required>
+					<?php echo form_error('pincode', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
 				</div>
 			</div>
 		</div>
 	</div>
 </div>
 
-<!-- Form Actions -->
-<div class="d-flex justify-content-end gap-2">
-	<a href="<?php echo base_url('branches'); ?>" class="btn btn-outline-secondary">Cancel</a>
-	<button type="submit" class="btn btn-primary">
-		<i class="isax isax-add me-1"></i>Create Branch
-	</button>
-</div>
-
 <?php echo form_close(); ?>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-	// Handle state change to load cities
-	document.getElementById('state_id').addEventListener('change', function() {
-		var stateId = this.value;
-		var citySelect = document.getElementById('city_id');
-		
-		if (stateId) {
-			// Show loading
-			citySelect.innerHTML = '<option value="">Loading cities...</option>';
-			citySelect.disabled = true;
-			
-			// Fetch cities via AJAX (using GET to avoid CSRF issues)
-			fetch('<?php echo base_url('branches/get_cities?state_id='); ?>' + stateId, {
-				method: 'GET',
-				headers: {
-					'Content-Type': 'application/json',
-				}
-			})
-			.then(response => response.json())
-			.then(data => {
-				citySelect.innerHTML = '<option value="">Select City</option>';
-				if (data && data.length > 0) {
-					data.forEach(function(city) {
-						var option = document.createElement('option');
-						option.value = city.id;
-						option.textContent = city.name;
-						citySelect.appendChild(option);
-					});
-				}
-				citySelect.disabled = false;
-			})
-			.catch(error => {
-				console.error('Error:', error);
-				citySelect.innerHTML = '<option value="">Error loading cities</option>';
-				citySelect.disabled = false;
-			});
-		} else {
-			citySelect.innerHTML = '<option value="">Select City</option>';
-			citySelect.disabled = true;
+(function ($) {
+	function initBranchSelect($el, opts) {
+		if (!$.fn.select2 || !$el.length) return;
+		if ($el.data('select2')) {
+			$el.select2('destroy');
 		}
-	});
-});
-</script>
+		$el.select2($.extend({
+			theme: 'bootstrap-5',
+			width: '100%',
+			placeholder: $el.data('placeholder') || 'Select',
+			allowClear: true,
+			minimumResultsForSearch: 8
+		}, opts || {}));
+	}
 
+	function loadCities(stateId, selectedCityId) {
+		var $city = $('#city_id');
+		if (!stateId) {
+			$city.prop('disabled', true).html('<option value=""></option>');
+			initBranchSelect($city, { placeholder: 'Select City' });
+			return;
+		}
+
+		$city.prop('disabled', true).html('<option value="">Loading...</option>');
+		initBranchSelect($city, { placeholder: 'Loading...' });
+
+		$.ajax({
+			url: '<?php echo base_url('branches/get_cities?state_id='); ?>' + encodeURIComponent(stateId),
+			method: 'GET',
+			dataType: 'json'
+		}).done(function (data) {
+			var html = '<option value=""></option>';
+			if (data && data.length) {
+				$.each(data, function (_, city) {
+					var sel = (String(selectedCityId || '') === String(city.id)) ? ' selected' : '';
+					html += '<option value="' + city.id + '"' + sel + '>' + $('<div>').text(city.name).html() + '</option>';
+				});
+			}
+			$city.html(html).prop('disabled', false);
+			initBranchSelect($city, { placeholder: 'Select City' });
+		}).fail(function () {
+			$city.html('<option value=""></option>').prop('disabled', false);
+			initBranchSelect($city, { placeholder: 'Error loading cities' });
+		});
+	}
+
+	$(function () {
+		initBranchSelect($('#school_id'), { placeholder: 'Select School' });
+		initBranchSelect($('#state_id'), { placeholder: 'Select State' });
+		initBranchSelect($('#city_id'), { placeholder: 'Select City' });
+
+		$('#state_id').on('change', function () {
+			loadCities($(this).val());
+		});
+
+		<?php if (set_value('state_id')): ?>
+		loadCities('<?php echo set_value('state_id'); ?>', '<?php echo set_value('city_id'); ?>');
+		<?php endif; ?>
+	});
+})(jQuery);
+</script>

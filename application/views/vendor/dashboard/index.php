@@ -155,36 +155,6 @@
 }
 </style>
 
-<!-- Welcome Section -->
-<?php
-// Set timezone to IST
-date_default_timezone_set('Asia/Kolkata');
-$ist_date = date('l, d M Y');
-$ist_time = date('h:i A');
-$vendor_name = isset($current_vendor['name']) ? htmlspecialchars($current_vendor['name']) : 'Vendor';
-?>
-<div class="card mb-2">
-	<div class="card-body">
-		<div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-			<div class="d-flex align-items-center flex-wrap gap-3">
-				<span class="text-muted">Welcome,</span>
-				<span class="fw-semibold"><?php echo $vendor_name; ?></span>
-			</div>
-			<div class="d-flex align-items-center flex-wrap gap-3">
-				<button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#profileModal">
-					<i class="isax isax-profile-circle me-1"></i>Profile
-				</button>
-				<span class="d-flex align-items-center text-muted fs-13">
-					<i class="isax isax-calendar5 me-1"></i><?php echo $ist_date; ?>
-				</span>
-				<span class="d-flex align-items-center text-muted fs-13">
-					<i class="isax isax-clock5 me-1"></i><?php echo $ist_time; ?> IST
-				</span>
-			</div>
-		</div>
-	</div>
-</div>
-
 <?php
 if (!function_exists('dashboard_inr')) {
 	function dashboard_inr($amount) {

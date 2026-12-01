@@ -1,212 +1,287 @@
-<!-- Start Header -->
-<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-2 mb-2">
-	<div>
-		<h6 class="mb-0 fs-14">Add New School</h6>
-	</div>
-	<div>
-		<a href="<?php echo base_url('schools'); ?>" class="btn btn-outline-secondary btn-sm">
-			<i class="isax isax-arrow-left me-1"></i>Back
+<style>
+.school-form .school-section-title { color: var(--vendor-primary, #6f42c1); font-size: 0.88rem; font-weight: 650; margin: 0; }
+.school-form .form-label { font-size: 0.75rem; font-weight: 600; margin-bottom: 0.15rem; }
+.school-form .card { border: 1px solid #e6ebf2; border-radius: 10px; }
+.school-form .card-body { padding: 0.8rem 0.95rem !important; }
+.school-form textarea.form-control { min-height: 48px; }
+.school-form .select2-container { width: 100% !important; }
+.school-form .si-head {
+	display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+	margin-bottom: 0.55rem; padding-bottom: 0.45rem; border-bottom: 1px solid #eef2f7;
+}
+.school-form .si-head .form-check { margin: 0; min-height: auto; padding-left: 2.1rem; }
+.school-form .si-head .form-check-label { font-size: 0.75rem; font-weight: 600; color: #495057; }
+.school-form .si-field { margin-bottom: 0.5rem; }
+.school-form .si-field:last-child { margin-bottom: 0; }
+.school-form .select2-container--bootstrap-5 .select2-selection--multiple {
+	min-height: 31px; padding: 2px 6px; display: flex; align-items: center; flex-wrap: wrap; gap: 3px;
+}
+.school-form .select2-container--bootstrap-5 .select2-selection--multiple .select2-selection__rendered {
+	display: flex; flex-wrap: wrap; gap: 3px; padding: 0; margin: 0; max-height: 52px; overflow-y: auto;
+}
+.school-form .select2-container--bootstrap-5 .select2-selection--multiple .select2-selection__choice {
+	margin: 0; padding: 1px 6px; font-size: 0.7rem; line-height: 1.3; border-radius: 4px;
+	background: #f3eefc; border-color: #ddd0f5; color: #5b2d91;
+}
+.school-form .select2-container--bootstrap-5 .select2-selection--multiple .select2-selection__choice__remove {
+	margin-right: 3px; color: #7a5aa8;
+}
+.school-form .select2-container--bootstrap-5 .select2-selection--multiple .select2-search--inline {
+	float: none; margin: 0; flex: 1 1 70px; min-width: 70px;
+}
+.school-form .select2-container--bootstrap-5 .select2-selection--multiple .select2-search--inline .select2-search__field {
+	margin: 0; padding: 0; height: 20px; min-height: 20px; line-height: 20px; font-size: 0.78rem;
+}
+.school-form .school-cols { align-items: stretch; }
+.school-form .school-cols > [class*="col-"] { display: flex; }
+.school-form .school-cols .card { width: 100%; }
+.school-form .school-page-head {
+	display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;
+	margin-bottom: 0.65rem;
+}
+.school-form .school-page-head-left { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.school-form .school-page-actions { display: flex; align-items: center; gap: 0.5rem; }
+.school-form .si-inline-toggle {
+	display: flex; align-items: center; height: 100%; min-height: 31px; padding-top: 1.15rem;
+}
+.school-form .si-inline-toggle .form-check { margin: 0; min-height: auto; padding-left: 2.1rem; }
+.school-form .si-inline-toggle .form-check-label { font-size: 0.75rem; font-weight: 600; }
+.school-form .si-image-box {
+	display: flex; align-items: center; gap: 0.75rem;
+	padding: 0.55rem; border: 1px dashed #d5dbe6; border-radius: 10px; background: #fafbfd;
+	transition: border-color .15s ease, background .15s ease;
+}
+.school-form .si-image-box.is-dragover { border-color: var(--vendor-primary, #6f42c1); background: #f6f1fc; }
+.school-form .si-image-box.has-file { border-style: solid; border-color: #e3e8f0; background: #fff; }
+.school-form .si-image-preview {
+	width: 64px; height: 64px; flex-shrink: 0; border-radius: 8px; overflow: hidden;
+	background: #eef1f6; display: flex; align-items: center; justify-content: center;
+	color: #9aa3b2; font-size: 1.25rem; position: relative;
+}
+.school-form .si-image-preview img {
+	width: 100%; height: 100%; object-fit: cover; display: none;
+}
+.school-form .si-image-box.has-file .si-image-preview img { display: block; }
+.school-form .si-image-box.has-file .si-image-preview .si-image-placeholder { display: none; }
+.school-form .si-image-meta { flex: 1 1 auto; min-width: 0; }
+.school-form .si-image-meta .si-image-title { font-size: 0.78rem; font-weight: 650; color: #343a40; margin: 0; }
+.school-form .si-image-meta .si-image-hint { font-size: 0.68rem; color: #8a94a6; margin: 0.1rem 0 0; }
+.school-form .si-image-meta .si-image-name {
+	font-size: 0.72rem; color: #5b2d91; margin: 0.2rem 0 0; white-space: nowrap;
+	overflow: hidden; text-overflow: ellipsis; display: none;
+}
+.school-form .si-image-box.has-file .si-image-name { display: block; }
+.school-form .si-image-actions { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
+.school-form .si-image-actions .btn { padding: 0.2rem 0.55rem; font-size: 0.72rem; }
+.school-form .si-image-file { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+</style>
+
+<?php echo form_open_multipart(base_url('schools/add'), array('id' => 'schoolForm', 'class' => 'school-form', 'autocomplete' => 'off')); ?>
+
+<div class="school-page-head">
+	<div class="school-page-head-left">
+		<a href="<?php echo base_url('schools'); ?>" class="page-back-btn" title="Back" aria-label="Back">
+			<i class="isax isax-arrow-left-2"></i>
 		</a>
+		<div>
+			<h6 class="mb-0">Add New School</h6>
+			<small class="text-muted">Create a school or branch</small>
+		</div>
+	</div>
+	<div class="school-page-actions">
+		<a href="<?php echo base_url('schools'); ?>" class="btn btn-outline-secondary btn-sm">
+			<i class="isax isax-close-circle me-1"></i>Cancel
+		</a>
+		<button type="submit" class="btn btn-primary btn-sm" id="submitBtn">
+			<i class="isax isax-tick-circle me-1"></i><span id="submitBtnLabel">Create School</span>
+		</button>
 	</div>
 </div>
-<!-- End Header -->
 
-<?php echo form_open_multipart(base_url('schools/add'), array('id' => 'schoolForm')); ?>
-
-<div class="row">
+<div class="row g-2 school-cols">
 	<!-- School Information -->
-	<div class="col-md-12">
-		<div class="card mb-2">
-			<div class="card-header py-2">
-				<h6 class="mb-0 fs-14">School Information</h6>
-			</div>
-			<div class="card-body p-2" id="school-info-section">
-				<div class="row g-2">
-					<div class="col-xl-3 col-lg-4 col-md-6 mb-2" id="parent_school_container" style="display: none;">
-						<label class="form-label fs-13 mb-1">Parent School <span class="text-danger">*</span></label>
-						<select name="parent_school_id" id="parent_school_id" class="form-select form-select-sm">
-							<option value="" selected disabled>Select Parent School</option>
-							<?php if (!empty($parent_schools)): ?>
-								<?php foreach ($parent_schools as $school): ?>
-									<option value="<?php echo $school['id']; ?>" <?php echo set_select('parent_school_id', $school['id']); ?>>
-										<?php echo htmlspecialchars($school['school_name']); ?>
-									</option>
-								<?php endforeach; ?>
-							<?php endif; ?>
-						</select>
-						<?php echo form_error('parent_school_id', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
+	<div class="col-lg-6">
+		<div class="card h-100">
+			<div class="card-body">
+				<div class="si-head">
+					<div class="school-section-title"><i class="isax isax-teacher me-1"></i>School Information</div>
+					<div class="form-check form-switch">
+						<input class="form-check-input border-primary" type="checkbox" name="is_branch" id="is_branch" value="1" <?php echo set_checkbox('is_branch', '1'); ?>>
+						<label class="form-check-label" for="is_branch">Add as Branch</label>
 					</div>
-					
-					<div class="col-xl-3 col-lg-4 col-md-6 mb-2">
-						<label class="form-label fs-13 mb-1" id="name_label">School Name <span class="text-danger">*</span></label>
-						<input type="text" name="school_name" id="school_name" class="form-control form-control-sm" value="<?php echo set_value('school_name'); ?>" required>
-						<?php echo form_error('school_name', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
+				</div>
+
+				<div class="si-field" id="parent_school_container" style="display: none;">
+					<label class="form-label">Parent School <span class="text-danger">*</span></label>
+					<select name="parent_school_id" id="parent_school_id" class="form-select form-select-sm no-select2" data-placeholder="Select Parent School">
+						<option value=""></option>
+						<?php if (!empty($parent_schools)): ?>
+							<?php foreach ($parent_schools as $school): ?>
+								<option value="<?php echo $school['id']; ?>" <?php echo set_select('parent_school_id', $school['id']); ?>>
+									<?php echo htmlspecialchars($school['school_name']); ?>
+								</option>
+							<?php endforeach; ?>
+						<?php endif; ?>
+					</select>
+					<?php echo form_error('parent_school_id', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
+				</div>
+
+				<div class="si-field">
+					<label class="form-label" id="name_label">School Name <span class="text-danger">*</span></label>
+					<input type="text" name="school_name" id="school_name" class="form-control form-control-sm" value="<?php echo set_value('school_name'); ?>" placeholder="Enter school name" required>
+					<?php echo form_error('school_name', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
+				</div>
+
+				<div class="si-field" id="board_field_wrap">
+					<div class="d-flex align-items-center justify-content-between mb-1">
+						<label class="form-label mb-0">School Board <span class="text-danger">*</span></label>
+						<button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fs-12" data-bs-toggle="modal" data-bs-target="#addBoardModal">
+							<i class="isax isax-add-circle me-1"></i>Add board
+						</button>
 					</div>
-					
-					<div class="col-xl-3 col-lg-4 col-md-6 mb-2">
-						<label class="form-label fs-13 mb-1">School Board <span class="text-danger">*</span></label>
-						<div class="d-flex gap-1 align-items-start">
-							<div class="flex-grow-1">
-								<select name="school_board[]" id="school_board" class="form-select form-select-sm" multiple required>
-									<?php if (!empty($boards)): ?>
-										<?php foreach ($boards as $board): ?>
-											<option value="<?php echo $board['id']; ?>" <?php echo set_select('school_board[]', $board['id']); ?>>
-												<?php echo htmlspecialchars($board['board_name']); ?>
-											</option>
-										<?php endforeach; ?>
-									<?php endif; ?>
-								</select>
-								<small class="text-muted fs-12">Multiple boards</small>
-								<?php echo form_error('school_board', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
-							</div>
-							<button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addBoardModal" style="padding: 4px 8px;">
-								<i class="isax isax-add"></i>
-							</button>
-						</div>
-					</div>
-					
-					<div class="col-xl-3 col-lg-4 col-md-6 mb-2">
-						<label class="form-label fs-13 mb-1">Total Strength</label>
-						<input type="number" name="total_strength" class="form-control form-control-sm" value="<?php echo set_value('total_strength'); ?>" min="0">
+					<select name="school_board[]" id="school_board" class="form-select form-select-sm no-select2" multiple data-placeholder="Select one or more boards" required>
+						<?php if (!empty($boards)): ?>
+							<?php foreach ($boards as $board): ?>
+								<option value="<?php echo $board['id']; ?>" <?php echo set_select('school_board[]', $board['id']); ?>>
+									<?php echo htmlspecialchars($board['board_name']); ?>
+								</option>
+							<?php endforeach; ?>
+						<?php endif; ?>
+					</select>
+					<?php echo form_error('school_board', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
+				</div>
+
+				<div class="row g-2 si-field" id="meta_fields_wrap">
+					<div class="col-4">
+						<label class="form-label">Total Strength</label>
+						<input type="number" name="total_strength" class="form-control form-control-sm" value="<?php echo set_value('total_strength'); ?>" min="0" placeholder="e.g. 1200">
 						<?php echo form_error('total_strength', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
 					</div>
-					
-					<div class="col-xl-3 col-lg-4 col-md-6 mb-2">
-						<label class="form-label fs-13 mb-1">Affiliation No.</label>
-						<input type="text" name="affiliation_no" class="form-control form-control-sm" value="<?php echo set_value('affiliation_no'); ?>">
+					<div class="col-4">
+						<label class="form-label">Affiliation No.</label>
+						<input type="text" name="affiliation_no" class="form-control form-control-sm" value="<?php echo set_value('affiliation_no'); ?>" placeholder="Optional">
 						<?php echo form_error('affiliation_no', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
 					</div>
-
-					<div class="col-xl-3 col-lg-4 col-md-6 mb-2 d-flex align-items-end">
-						<div class="form-check form-switch mb-2">
-							<input class="form-check-input border-primary" type="checkbox" name="is_private_bookset" id="is_private_bookset" value="1" <?php echo set_checkbox('is_private_bookset', '1'); ?>>
-							<label class="form-check-label fs-13" for="is_private_bookset">Private Bookset</label>
-							<small class="d-block text-muted">Hide from public listings; unique URL still works</small>
+					<div class="col-4" id="private_bookset_wrap">
+						<div class="si-inline-toggle">
+							<div class="form-check form-switch">
+								<input class="form-check-input border-primary" type="checkbox" name="is_private_bookset" id="is_private_bookset" value="1" <?php echo set_checkbox('is_private_bookset', '1'); ?>>
+								<label class="form-check-label" for="is_private_bookset" title="Hidden from public list; direct URL still works">Private Bookset</label>
+							</div>
 						</div>
 					</div>
-					
-					<div class="col-md-12 mb-2">
-						<label class="form-label fs-13 mb-1">School Description</label>
-						<textarea name="school_description" class="form-control form-control-sm" rows="2"><?php echo set_value('school_description'); ?></textarea>
-						<?php echo form_error('school_description', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
+				</div>
+
+				<div class="si-field" id="description_wrap">
+					<label class="form-label">School Description</label>
+					<textarea name="school_description" class="form-control form-control-sm" rows="2" placeholder="Short description (optional)"><?php echo set_value('school_description'); ?></textarea>
+					<?php echo form_error('school_description', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
+				</div>
+
+				<div class="si-field mb-0" id="images-section">
+					<label class="form-label">School Image</label>
+					<div class="si-image-box" id="schoolImageBox">
+						<div class="si-image-preview" id="schoolImagePreview">
+							<i class="isax isax-gallery si-image-placeholder"></i>
+							<img src="" alt="Preview" id="schoolImageThumb">
+						</div>
+						<div class="si-image-meta">
+							<p class="si-image-title">Upload school image</p>
+							<p class="si-image-hint">JPG, PNG, GIF, WEBP · Max 5MB</p>
+							<p class="si-image-name" id="schoolImageName"></p>
+						</div>
+						<div class="si-image-actions">
+							<label for="school_image" class="btn btn-outline-primary btn-sm mb-0" id="schoolImageBrowse">Choose</label>
+							<button type="button" class="btn btn-outline-secondary btn-sm" id="schoolImageClear" style="display:none;" title="Remove">
+								<i class="isax isax-trash"></i>
+							</button>
+						</div>
+						<input type="file" name="school_image" id="school_image" class="si-image-file" accept="image/*">
 					</div>
 				</div>
 			</div>
 		</div>
 	</div>
-	
-	<!-- Address Information -->
-	<div class="col-md-12">
-		<div class="card mb-2">
-			<div class="card-header py-2">
-				<h6 class="mb-0 fs-14">Address Information</h6>
+
+	<!-- Right: Admin + Address -->
+	<div class="col-lg-6">
+		<div class="d-flex flex-column gap-2 w-100 h-100">
+			<div class="card" id="admin-section">
+				<div class="card-body">
+					<div class="si-head">
+						<div class="school-section-title"><i class="isax isax-profile-2user me-1"></i>Admin Login Details</div>
+					</div>
+					<div class="row g-2">
+						<div class="col-sm-6">
+							<label class="form-label">Admin Name</label>
+							<input type="text" name="admin_name" class="form-control form-control-sm" value="<?php echo set_value('admin_name'); ?>" placeholder="Full name">
+							<?php echo form_error('admin_name', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
+						</div>
+						<div class="col-sm-6">
+							<label class="form-label">Admin Phone</label>
+							<input type="text" name="admin_phone" class="form-control form-control-sm" value="<?php echo set_value('admin_phone'); ?>" placeholder="Phone number">
+							<?php echo form_error('admin_phone', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
+						</div>
+						<div class="col-sm-6">
+							<label class="form-label">Admin Email</label>
+							<input type="email" name="admin_email" class="form-control form-control-sm" value="<?php echo set_value('admin_email'); ?>" placeholder="email@example.com">
+							<?php echo form_error('admin_email', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
+						</div>
+						<div class="col-sm-6">
+							<label class="form-label">Admin Password</label>
+							<div class="position-relative">
+								<input type="password" name="admin_password" id="admin_password" class="form-control form-control-sm" placeholder="Min 6 characters">
+								<span class="position-absolute end-0 top-50 translate-middle-y pe-2" style="cursor: pointer;" onclick="togglePassword('admin_password')">
+									<i class="isax isax-eye fs-14" id="admin_password-eye"></i>
+								</span>
+							</div>
+							<?php echo form_error('admin_password', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
+						</div>
+					</div>
+				</div>
 			</div>
-			<div class="card-body p-2">
-				<div class="row g-2">
-					<div class="col-md-12 mb-2">
-						<label class="form-label fs-13 mb-1">Address <span class="text-danger">*</span></label>
+
+			<div class="card flex-grow-1">
+				<div class="card-body">
+					<div class="si-head">
+						<div class="school-section-title"><i class="isax isax-location me-1"></i>Address Information</div>
+					</div>
+
+					<div class="si-field">
+						<label class="form-label">Address <span class="text-danger">*</span></label>
 						<textarea name="address" class="form-control form-control-sm" rows="2" required><?php echo set_value('address'); ?></textarea>
 						<?php echo form_error('address', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
 					</div>
-					
-					<div class="col-xl-4 col-lg-4 col-md-6 mb-2">
-						<label class="form-label fs-13 mb-1">State <span class="text-danger">*</span></label>
-						<select name="state_id" id="state_id" class="form-select form-select-sm" required onchange="loadCities(this.value)">
-							<option value="">Select State</option>
-							<?php foreach ($states as $state): ?>
-								<option value="<?php echo $state['id']; ?>" <?php echo set_select('state_id', $state['id']); ?>>
-									<?php echo htmlspecialchars($state['name']); ?>
-								</option>
-							<?php endforeach; ?>
-						</select>
-						<?php echo form_error('state_id', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
+
+					<div class="row g-2 si-field">
+						<div class="col-md-6">
+							<label class="form-label">State <span class="text-danger">*</span></label>
+							<select name="state_id" id="state_id" class="form-select form-select-sm no-select2" required data-placeholder="Select State">
+								<option value=""></option>
+								<?php foreach ($states as $state): ?>
+									<option value="<?php echo $state['id']; ?>" <?php echo set_select('state_id', $state['id']); ?>>
+										<?php echo htmlspecialchars($state['name']); ?>
+									</option>
+								<?php endforeach; ?>
+							</select>
+							<?php echo form_error('state_id', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
+						</div>
+						<div class="col-md-6">
+							<label class="form-label">City <span class="text-danger">*</span></label>
+							<select name="city_id" id="city_id" class="form-select form-select-sm no-select2" required data-placeholder="Select City" disabled>
+								<option value=""></option>
+							</select>
+							<?php echo form_error('city_id', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
+						</div>
 					</div>
-					
-					<div class="col-xl-4 col-lg-4 col-md-6 mb-2">
-						<label class="form-label fs-13 mb-1">City <span class="text-danger">*</span></label>
-						<select name="city_id" id="city_id" class="form-select form-select-sm" required>
-							<option value="">Select State First</option>
-						</select>
-						<?php echo form_error('city_id', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
-					</div>
-					
-					<div class="col-xl-4 col-lg-4 col-md-6 mb-2">
-						<label class="form-label fs-13 mb-1">Pincode <span class="text-danger">*</span></label>
+
+					<div class="si-field mb-0">
+						<label class="form-label">Pincode <span class="text-danger">*</span></label>
 						<input type="text" name="pincode" class="form-control form-control-sm" value="<?php echo set_value('pincode'); ?>" pattern="[0-9]{6}" maxlength="10" required>
 						<?php echo form_error('pincode', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
 					</div>
 				</div>
 			</div>
-		</div>
-	</div>
-	
-	<!-- Admin Login Details -->
-	<div class="col-md-12" id="admin-section">
-		<div class="card mb-2">
-			<div class="card-header py-2">
-				<h6 class="mb-0 fs-14">Admin Login Details</h6>
-			</div>
-			<div class="card-body p-2">
-				<div class="row g-2">
-					<div class="col-xl-3 col-lg-4 col-md-6 mb-2">
-						<label class="form-label fs-13 mb-1">Admin Name</label>
-						<input type="text" name="admin_name" class="form-control form-control-sm" value="<?php echo set_value('admin_name'); ?>">
-						<?php echo form_error('admin_name', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
-					</div>
-					
-					<div class="col-xl-3 col-lg-4 col-md-6 mb-2">
-						<label class="form-label fs-13 mb-1">Admin Phone</label>
-						<input type="text" name="admin_phone" class="form-control form-control-sm" value="<?php echo set_value('admin_phone'); ?>">
-						<?php echo form_error('admin_phone', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
-					</div>
-					
-					<div class="col-xl-3 col-lg-4 col-md-6 mb-2">
-						<label class="form-label fs-13 mb-1">Admin Email</label>
-						<input type="email" name="admin_email" class="form-control form-control-sm" value="<?php echo set_value('admin_email'); ?>">
-						<?php echo form_error('admin_email', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
-					</div>
-					
-					<div class="col-xl-3 col-lg-4 col-md-6 mb-2">
-						<label class="form-label fs-13 mb-1">Admin Password</label>
-						<div class="position-relative">
-							<input type="password" name="admin_password" id="admin_password" class="form-control form-control-sm">
-							<span class="position-absolute end-0 top-50 translate-middle-y pe-2" style="cursor: pointer;" onclick="togglePassword('admin_password')">
-								<i class="isax isax-eye fs-14" id="admin_password-eye"></i>
-							</span>
-						</div>
-						<small class="text-muted fs-12">Min 6 chars</small>
-						<?php echo form_error('admin_password', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
-					</div>
-				</div>
-			</div>
-		</div>
-	</div>
-	
-	<!-- School Images -->
-	<div class="col-md-12" id="images-section">
-		<div class="card mb-2">
-			<div class="card-header py-2">
-				<h6 class="mb-0 fs-14">School Images</h6>
-			</div>
-			<div class="card-body p-2">
-				<div class="mb-2">
-					<label class="form-label fs-13 mb-1">Upload Images</label>
-					<input type="file" name="school_image" class="form-control form-control-sm" accept="image/*">
-					<small class="text-muted fs-12">Multiple images: JPG, PNG, GIF, WEBP (Max 5MB each)</small>
-				</div>
-			</div>
-		</div>
-	</div>
-	
-	<!-- Submit Buttons -->
-	<div class="col-md-12">
-		<div class="d-flex gap-2">
-			<button type="submit" class="btn btn-primary btn-sm">
-				<i class="isax isax-tick-circle me-1"></i>Create School
-			</button>
-			<a href="<?php echo base_url('schools'); ?>" class="btn btn-outline-secondary btn-sm">
-				<i class="isax isax-close-circle me-1"></i>Cancel
-			</a>
 		</div>
 	</div>
 </div>
@@ -217,252 +292,239 @@
 <div class="modal fade" id="addBoardModal" tabindex="-1" aria-labelledby="addBoardModalLabel" aria-hidden="true">
 	<div class="modal-dialog modal-dialog-centered">
 		<div class="modal-content">
-			<div class="modal-header">
-				<h5 class="modal-title" id="addBoardModalLabel">Add New Board</h5>
+			<div class="modal-header py-2">
+				<h6 class="modal-title mb-0" id="addBoardModalLabel">Add New Board</h6>
 				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 			</div>
 			<div class="modal-body">
 				<form id="addBoardForm">
-					<div class="mb-3">
+					<div class="mb-2">
 						<label class="form-label">Board Name <span class="text-danger">*</span></label>
-						<input type="text" name="board_name" id="board_name" class="form-control" required>
-						<div id="board_name_error" class="text-danger fs-13 mt-1" style="display: none;"></div>
+						<input type="text" name="board_name" id="board_name" class="form-control form-control-sm" required>
+						<div id="board_name_error" class="text-danger fs-12 mt-1" style="display: none;"></div>
 					</div>
-					<div class="mb-3">
+					<div class="mb-0">
 						<label class="form-label">Description</label>
-						<textarea name="description" id="board_description" class="form-control" rows="3"></textarea>
+						<textarea name="description" id="board_description" class="form-control form-control-sm" rows="2"></textarea>
 					</div>
 				</form>
 			</div>
-			<div class="modal-footer">
-				<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-				<button type="button" class="btn btn-primary" onclick="saveBoard()">Add Board</button>
+			<div class="modal-footer py-2">
+				<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+				<button type="button" class="btn btn-primary btn-sm" onclick="saveBoard()">Add Board</button>
 			</div>
 		</div>
 	</div>
 </div>
 
 <script>
-// Initialize Select2 for multiple board selection
-$(document).ready(function () {
-	if ($.fn.select2) {
-		$('#school_board').select2({
-			width: '100%'
-		});
-	} else {
-		console.error('Select2 not loaded');
-	}
-	
-	// Handle branch checkbox toggle
-	$('#is_branch').on('change', function() {
-		var isBranch = $(this).is(':checked');
-		var parentContainer = $('#parent_school_container');
-		var schoolBoardRow = $('#school-info-section').find('.row').eq(1); // Second row contains board field
-		var schoolDescriptionRow = $('#school-info-section').find('.row').eq(2); // Third row contains description
-		var adminSection = $('#admin-section');
-		var imagesSection = $('#images-section');
-		
-		if (isBranch) {
-			parentContainer.show();
-			$('#parent_school_id').prop('required', true);
-			// Update label
-			$('#name_label').html('Branch Name <span class="text-danger">*</span>');
-			// Hide school-specific fields
-			schoolBoardRow.hide();
-			schoolDescriptionRow.hide();
-			adminSection.hide();
-			imagesSection.hide();
-			// Remove required from school-specific fields
-			$('#school_board').prop('required', false);
-		} else {
-			parentContainer.hide();
-			$('#parent_school_id').prop('required', false);
-			// Update label
-			$('#name_label').html('School Name <span class="text-danger">*</span>');
-			// Show school-specific fields
-			schoolBoardRow.show();
-			schoolDescriptionRow.show();
-			adminSection.show();
-			imagesSection.show();
-			// Add required back to school-specific fields
-			$('#school_board').prop('required', true);
+(function ($) {
+	function initSchoolSelect($el, opts) {
+		if (!$.fn.select2 || !$el.length) return;
+		if ($el.data('select2')) {
+			$el.select2('destroy');
 		}
-	});
-	
-	// Trigger on page load if checkbox is already checked
-	if ($('#is_branch').is(':checked')) {
-		$('#is_branch').trigger('change');
+		$el.select2($.extend({
+			theme: 'bootstrap-5',
+			width: '100%',
+			placeholder: $el.data('placeholder') || 'Select',
+			allowClear: true,
+			minimumResultsForSearch: 8
+		}, opts || {}));
 	}
-	
-	// Load cities when state changes
-	console.log('Setting up city loading handler...');
-	var stateSelect = $('#state_id');
-	var citySelect = $('#city_id');
-	
-	if (stateSelect.length === 0) {
-		console.error('State select element not found!');
-	} else {
-		console.log('State select element found:', stateSelect.length);
-	}
-	
-	if (citySelect.length === 0) {
-		console.error('City select element not found!');
-	} else {
-		console.log('City select element found:', citySelect.length);
-	}
-	
-	// Handle state change to load cities
-	stateSelect.on('change', function() {
-		console.log('State changed! Value:', $(this).val());
-		var stateId = $(this).val();
-		
-		if (stateId) {
-			// Show loading
-			citySelect.html('<option value="">Loading cities...</option>').prop('disabled', true);
-			
-			// Fetch cities via AJAX (using GET to avoid CSRF issues)
-			var url = '<?php echo base_url('schools/get_cities?state_id='); ?>' + stateId;
-			console.log('Fetching cities from:', url);
-			
-			$.ajax({
-				url: url,
-				method: 'GET',
-				dataType: 'json',
-				success: function(data) {
-					console.log('Cities loaded:', data);
-					citySelect.html('<option value="">Select City</option>');
-					if (data && data.length > 0) {
-						$.each(data, function(index, city) {
-							citySelect.append($('<option>', {
-								value: city.id,
-								text: city.name
-							}));
-						});
-					}
-					citySelect.prop('disabled', false);
-				},
-				error: function(xhr, status, error) {
-					console.error('Error loading cities:', error);
-					console.error('Response:', xhr.responseText);
-					citySelect.html('<option value="">Error loading cities</option>').prop('disabled', false);
-				}
-			});
-		} else {
-			citySelect.html('<option value="">Select City</option>').prop('disabled', true);
-		}
-	});
-	
-	console.log('City loading handler attached');
-});
 
-// Load cities function (called from inline onchange)
-function loadCities(stateId) {
-	console.log('loadCities function called with stateId:', stateId);
-	var citySelect = $('#city_id');
-	
-	if (!stateId) {
-		citySelect.html('<option value="">Select City</option>').prop('disabled', true);
-		return;
-	}
-	
-	// Show loading
-	citySelect.html('<option value="">Loading cities...</option>').prop('disabled', true);
-	
-	// Fetch cities via AJAX
-	var url = '<?php echo base_url('schools/get_cities?state_id='); ?>' + stateId;
-	console.log('Fetching cities from:', url);
-	
-	$.ajax({
-		url: url,
-		method: 'GET',
-		dataType: 'json',
-		success: function(data) {
-			console.log('Cities loaded:', data);
-			citySelect.html('<option value="">Select City</option>');
-			if (data && data.length > 0) {
-				$.each(data, function(index, city) {
-					citySelect.append($('<option>', {
-						value: city.id,
-						text: city.name
-					}));
+	function loadCities(stateId, selectedCityId) {
+		var $city = $('#city_id');
+		if (!stateId) {
+			$city.prop('disabled', true).html('<option value=""></option>');
+			initSchoolSelect($city, { placeholder: 'Select City' });
+			return;
+		}
+
+		$city.prop('disabled', true).html('<option value="">Loading...</option>');
+		initSchoolSelect($city, { placeholder: 'Loading...' });
+
+		$.ajax({
+			url: '<?php echo base_url('schools/get_cities?state_id='); ?>' + encodeURIComponent(stateId),
+			method: 'GET',
+			dataType: 'json'
+		}).done(function (data) {
+			var html = '<option value=""></option>';
+			if (data && data.length) {
+				$.each(data, function (_, city) {
+					var sel = (String(selectedCityId || '') === String(city.id)) ? ' selected' : '';
+					html += '<option value="' + city.id + '"' + sel + '>' + $('<div>').text(city.name).html() + '</option>';
 				});
 			}
-			citySelect.prop('disabled', false);
-		},
-		error: function(xhr, status, error) {
-			console.error('Error loading cities:', error);
-			console.error('Response:', xhr.responseText);
-			citySelect.html('<option value="">Error loading cities</option>').prop('disabled', false);
+			$city.html(html).prop('disabled', false);
+			initSchoolSelect($city, { placeholder: 'Select City' });
+		}).fail(function () {
+			$city.html('<option value=""></option>').prop('disabled', false);
+			initSchoolSelect($city, { placeholder: 'Error loading cities' });
+		});
+	}
+
+	function toggleBranchMode(isBranch) {
+		$('#parent_school_container').toggle(isBranch);
+		$('#parent_school_id').prop('required', isBranch);
+		$('#name_label').html((isBranch ? 'Branch Name' : 'School Name') + ' <span class="text-danger">*</span>');
+		$('#board_field_wrap, #private_bookset_wrap, #description_wrap, #admin-section, #images-section').toggle(!isBranch);
+		$('#school_board').prop('required', !isBranch);
+		$('#submitBtnLabel').text(isBranch ? 'Create Branch' : 'Create School');
+	}
+
+	function clearSchoolImage() {
+		var input = document.getElementById('school_image');
+		var box = document.getElementById('schoolImageBox');
+		var thumb = document.getElementById('schoolImageThumb');
+		var nameEl = document.getElementById('schoolImageName');
+		var clearBtn = document.getElementById('schoolImageClear');
+		if (input) input.value = '';
+		if (thumb) {
+			thumb.src = '';
+			thumb.removeAttribute('src');
 		}
+		if (nameEl) nameEl.textContent = '';
+		if (box) box.classList.remove('has-file', 'is-dragover');
+		if (clearBtn) clearBtn.style.display = 'none';
+	}
+
+	function previewSchoolImage(file) {
+		var box = document.getElementById('schoolImageBox');
+		var thumb = document.getElementById('schoolImageThumb');
+		var nameEl = document.getElementById('schoolImageName');
+		var clearBtn = document.getElementById('schoolImageClear');
+		if (!file) {
+			clearSchoolImage();
+			return;
+		}
+		if (file.size > 5 * 1024 * 1024) {
+			alert('Image must be 5MB or smaller.');
+			clearSchoolImage();
+			return;
+		}
+		var reader = new FileReader();
+		reader.onload = function (e) {
+			thumb.src = e.target.result;
+			nameEl.textContent = file.name;
+			box.classList.add('has-file');
+			clearBtn.style.display = '';
+		};
+		reader.readAsDataURL(file);
+	}
+
+	$(function () {
+		initSchoolSelect($('#parent_school_id'), { placeholder: 'Select Parent School' });
+		initSchoolSelect($('#school_board'), {
+			placeholder: 'Select one or more boards',
+			closeOnSelect: false,
+			allowClear: true
+		});
+		initSchoolSelect($('#state_id'), { placeholder: 'Select State' });
+		initSchoolSelect($('#city_id'), { placeholder: 'Select City' });
+
+		$('#state_id').on('change', function () {
+			loadCities($(this).val());
+		});
+
+		$('#is_branch').on('change', function () {
+			toggleBranchMode($(this).is(':checked'));
+		});
+
+		if ($('#is_branch').is(':checked')) {
+			toggleBranchMode(true);
+		}
+
+		var $box = $('#schoolImageBox');
+		var $input = $('#school_image');
+		$input.on('change', function () {
+			previewSchoolImage(this.files && this.files[0] ? this.files[0] : null);
+		});
+		$('#schoolImageClear').on('click', function (e) {
+			e.preventDefault();
+			clearSchoolImage();
+		});
+		$box.on('dragenter dragover', function (e) {
+			e.preventDefault();
+			e.stopPropagation();
+			$box.addClass('is-dragover');
+		}).on('dragleave drop', function (e) {
+			e.preventDefault();
+			e.stopPropagation();
+			$box.removeClass('is-dragover');
+			if (e.type === 'drop' && e.originalEvent.dataTransfer && e.originalEvent.dataTransfer.files.length) {
+				var file = e.originalEvent.dataTransfer.files[0];
+				if (!file.type || file.type.indexOf('image/') !== 0) {
+					alert('Please drop an image file.');
+					return;
+				}
+				var dt = new DataTransfer();
+				dt.items.add(file);
+				$input[0].files = dt.files;
+				previewSchoolImage(file);
+			}
+		});
+
+		<?php if (set_value('state_id')): ?>
+		loadCities('<?php echo set_value('state_id'); ?>', '<?php echo set_value('city_id'); ?>');
+		<?php endif; ?>
 	});
-}
 
-// Toggle password visibility
-function togglePassword(inputId) {
-	var input = document.getElementById(inputId);
-	var eyeIcon = document.getElementById(inputId + '-eye');
-	
-	if (input.type === 'password') {
-		input.type = 'text';
-		eyeIcon.classList.remove('isax-eye');
-		eyeIcon.classList.add('isax-eye-slash');
-	} else {
-		input.type = 'password';
-		eyeIcon.classList.remove('isax-eye-slash');
-		eyeIcon.classList.add('isax-eye');
-	}
-}
-
-// Save new board
-function saveBoard() {
-	var boardName = document.getElementById('board_name').value.trim();
-	var boardDescription = document.getElementById('board_description').value.trim();
-	var errorDiv = document.getElementById('board_name_error');
-	
-	// Reset error
-	errorDiv.style.display = 'none';
-	errorDiv.textContent = '';
-	
-	if (!boardName) {
-		errorDiv.textContent = 'Board name is required.';
-		errorDiv.style.display = 'block';
-		return;
-	}
-	
-	// AJAX call to add board
-	fetch('<?php echo base_url('schools/add_board'); ?>', {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/x-www-form-urlencoded',
-		},
-		body: 'board_name=' + encodeURIComponent(boardName) + '&description=' + encodeURIComponent(boardDescription) + '&<?php echo $this->security->get_csrf_token_name(); ?>=<?php echo $this->security->get_csrf_hash(); ?>'
-	})
-	.then(response => response.json())
-	.then(data => {
-		if (data.status === 'success') {
-			// Add new option to Select2 dropdown
-			$('#school_board')
-				.append(new Option(data.board.board_name, data.board.id, true, true))
-				.trigger('change');
-			
-			// Close modal and reset form
-			var modal = bootstrap.Modal.getInstance(document.getElementById('addBoardModal'));
-			modal.hide();
-			document.getElementById('addBoardForm').reset();
-			
-			// Show success message
-			alert('Board added successfully!');
+	window.togglePassword = function (inputId) {
+		var input = document.getElementById(inputId);
+		var eyeIcon = document.getElementById(inputId + '-eye');
+		if (!input || !eyeIcon) return;
+		if (input.type === 'password') {
+			input.type = 'text';
+			eyeIcon.classList.remove('isax-eye');
+			eyeIcon.classList.add('isax-eye-slash');
 		} else {
-			errorDiv.textContent = data.message || 'Failed to add board.';
-			errorDiv.style.display = 'block';
+			input.type = 'password';
+			eyeIcon.classList.remove('isax-eye-slash');
+			eyeIcon.classList.add('isax-eye');
 		}
-	})
-	.catch(error => {
-		console.error('Error:', error);
-		errorDiv.textContent = 'An error occurred. Please try again.';
-		errorDiv.style.display = 'block';
-	});
-}
+	};
+
+	window.saveBoard = function () {
+		var boardName = document.getElementById('board_name').value.trim();
+		var boardDescription = document.getElementById('board_description').value.trim();
+		var errorDiv = document.getElementById('board_name_error');
+
+		errorDiv.style.display = 'none';
+		errorDiv.textContent = '';
+
+		if (!boardName) {
+			errorDiv.textContent = 'Board name is required.';
+			errorDiv.style.display = 'block';
+			return;
+		}
+
+		fetch('<?php echo base_url('schools/add_board'); ?>', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+			body: 'board_name=' + encodeURIComponent(boardName)
+				+ '&description=' + encodeURIComponent(boardDescription)
+				+ '&<?php echo $this->security->get_csrf_token_name(); ?>=<?php echo $this->security->get_csrf_hash(); ?>'
+		})
+		.then(function (response) { return response.json(); })
+		.then(function (data) {
+			if (data.status === 'success') {
+				var $board = $('#school_board');
+				var option = new Option(data.board.board_name, data.board.id, true, true);
+				$board.append(option).trigger('change');
+
+				var modal = bootstrap.Modal.getInstance(document.getElementById('addBoardModal'));
+				if (modal) modal.hide();
+				document.getElementById('addBoardForm').reset();
+			} else {
+				errorDiv.textContent = data.message || 'Failed to add board.';
+				errorDiv.style.display = 'block';
+			}
+		})
+		.catch(function () {
+			errorDiv.textContent = 'An error occurred. Please try again.';
+			errorDiv.style.display = 'block';
+		});
+	};
+})(jQuery);
 </script>
-
-

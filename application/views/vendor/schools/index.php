@@ -79,6 +79,24 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 								<i class="isax isax-info-circle"></i>
 							</span>
 						</th>
+						<th class="text-center">
+							School Delivery
+							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="Deliver at school. Change via Actions → Delivery Options.">
+								<i class="isax isax-info-circle"></i>
+							</span>
+						</th>
+						<th class="text-center">
+							Home Delivery
+							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="Deliver at home. Change via Actions → Delivery Options.">
+								<i class="isax isax-info-circle"></i>
+							</span>
+						</th>
+						<th class="text-center">
+							Store Pickup
+							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="Collect at store. Change via Actions → Delivery Options.">
+								<i class="isax isax-info-circle"></i>
+							</span>
+						</th>
 						<th>
 							Status
 							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="Active schools appear in the system and can be used for orders. Inactive schools are disabled.">
@@ -150,6 +168,26 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 											<?php echo (!empty($school['is_private_bookset'])) ? 'checked' : ''; ?>
 											title="Hide from public listings; unique URL still works">
 									</div>
+								</td>
+								<?php
+								$del_school = !empty($school['deliver_at_school']);
+								$del_home = !isset($school['deliver_at_home']) || (int) $school['deliver_at_home'] === 1;
+								$del_store = !empty($school['deliver_at_store']);
+								?>
+								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="school">
+									<span class="school-del-mark <?php echo $del_school ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_school ? 'School delivery ON' : 'School delivery OFF'; ?>">
+										<i class="isax <?php echo $del_school ? 'isax-tick-circle' : 'isax-close-circle'; ?>"></i>
+									</span>
+								</td>
+								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="home">
+									<span class="school-del-mark <?php echo $del_home ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_home ? 'Home delivery ON' : 'Home delivery OFF'; ?>">
+										<i class="isax <?php echo $del_home ? 'isax-tick-circle' : 'isax-close-circle'; ?>"></i>
+									</span>
+								</td>
+								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="store">
+									<span class="school-del-mark <?php echo $del_store ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_store ? 'Store pickup ON' : 'Store pickup OFF'; ?>">
+										<i class="isax <?php echo $del_store ? 'isax-tick-circle' : 'isax-close-circle'; ?>"></i>
+									</span>
 								</td>
 								<td>
 									<div class="form-check form-switch">
@@ -229,7 +267,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 						<?php
 						$empty_action = ob_get_clean();
 						$this->load->view('vendor/layouts/partials/empty_state', array(
-							'colspan' => 11,
+							'colspan' => 14,
 							'icon' => 'building',
 							'message' => 'No schools found.',
 							'action_html' => $empty_action
@@ -459,6 +497,24 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 	width: 100%;
 	font-weight: 500;
 	font-size: 0.8rem;
+}
+.school-del-mark {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.55rem;
+	height: 1.55rem;
+	border-radius: 50%;
+	font-size: 1.05rem;
+	line-height: 1;
+}
+.school-del-mark.is-on {
+	color: #15803d;
+	background: #ecfdf5;
+}
+.school-del-mark.is-off {
+	color: #b91c1c;
+	background: #fef2f2;
 }
 </style>
 
@@ -1128,14 +1184,23 @@ document.addEventListener('DOMContentLoaded', function() {
 				saveBtn.disabled = false;
 				if (res.data && res.data.status === 'success') {
 					var d = res.data.data || {};
-					var s = (typeof d.deliver_at_school !== 'undefined') ? d.deliver_at_school : school;
-					var h = (typeof d.deliver_at_home !== 'undefined') ? d.deliver_at_home : home;
-					var st = (typeof d.deliver_at_store !== 'undefined') ? d.deliver_at_store : store;
+					var s = parseInt((typeof d.deliver_at_school !== 'undefined') ? d.deliver_at_school : school, 10) === 1 ? 1 : 0;
+					var h = parseInt((typeof d.deliver_at_home !== 'undefined') ? d.deliver_at_home : home, 10) === 1 ? 1 : 0;
+					var st = parseInt((typeof d.deliver_at_store !== 'undefined') ? d.deliver_at_store : store, 10) === 1 ? 1 : 0;
 					if (currentDeliveryBtn) {
 						currentDeliveryBtn.setAttribute('data-deliver-school', String(s));
 						currentDeliveryBtn.setAttribute('data-deliver-home', String(h));
 						currentDeliveryBtn.setAttribute('data-deliver-store', String(st));
 					}
+					function setDeliveryMark(key, on, labelOn, labelOff) {
+						var cell = document.querySelector('.school-delivery-cell[data-school-id="' + schoolId + '"][data-deliver-key="' + key + '"]');
+						if (!cell) return;
+						cell.innerHTML = '<span class="school-del-mark ' + (on ? 'is-on' : 'is-off') + '" title="' + (on ? labelOn : labelOff) + '">'
+							+ '<i class="isax ' + (on ? 'isax-tick-circle' : 'isax-close-circle') + '"></i></span>';
+					}
+					setDeliveryMark('school', !!s, 'School delivery ON', 'School delivery OFF');
+					setDeliveryMark('home', !!h, 'Home delivery ON', 'Home delivery OFF');
+					setDeliveryMark('store', !!st, 'Store pickup ON', 'Store pickup OFF');
 					if (deliveryModal) deliveryModal.hide();
 				} else {
 					var msg = (res.data && res.data.message) ? res.data.message : ('Save failed (HTTP ' + res.status + ').');

@@ -212,6 +212,82 @@
 				#sidebar-two .sidebar-footer {
 					flex: 0 0 auto;
 				}
+
+				/* Collapsed (mini) sidebar — icons only; content width expands via theme .mini-sidebar */
+				@media (min-width: 992px) {
+					.mini-sidebar #sidebar-two .sidebar-search {
+						display: none !important;
+					}
+					.mini-sidebar #sidebar-two .sidebar-menu .menu-title {
+						display: none !important;
+					}
+					.mini-sidebar #sidebar-two .sidebar-menu > ul > li > ul > li > a {
+						justify-content: center !important;
+						padding: 0.45rem 0.25rem !important;
+						gap: 0 !important;
+					}
+					.mini-sidebar #sidebar-two .sidebar-menu > ul > li > ul > li > a > span:not(.menu-arrow),
+					.mini-sidebar #sidebar-two .sidebar-menu > ul > li > ul > li > a .menu-arrow {
+						display: none !important;
+					}
+					.mini-sidebar #sidebar-two .sidebar-menu > ul > li > ul > li.submenu > ul {
+						display: none !important;
+					}
+					.mini-sidebar #sidebar-two .sidebar-menu > ul > li > ul > li > a.active,
+					.mini-sidebar #sidebar-two .sidebar-menu > ul > li > ul > li.active > a {
+						border-left-width: 0 !important;
+					}
+					.mini-sidebar #sidebar-two .sidebar-logo .logo {
+						display: none !important;
+					}
+					.mini-sidebar #sidebar-two .sidebar-logo .logo-small {
+						display: flex !important;
+						align-items: center;
+						justify-content: center;
+						width: 100%;
+						height: 100%;
+					}
+					.mini-sidebar #sidebar-two .sidebar-logo .logo-small img {
+						width: 28px !important;
+						height: 28px !important;
+						max-width: 28px !important;
+						max-height: 28px !important;
+						object-fit: contain !important;
+						border-radius: 6px;
+					}
+					/* Keep collapsed even if theme adds .expand-menu on hover */
+					.mini-sidebar.expand-menu .two-col-sidebar,
+					.mini-sidebar.expand-menu #two-col-sidebar {
+						width: 72px !important;
+					}
+					.mini-sidebar.expand-menu .two-col-sidebar .sidebar,
+					.mini-sidebar.expand-menu #sidebar-two {
+						width: 72px !important;
+						left: 0 !important;
+					}
+					.mini-sidebar.expand-menu .header {
+						left: 72px !important;
+					}
+					.mini-sidebar.expand-menu .page-wrapper {
+						margin-left: 72px !important;
+					}
+					.mini-sidebar.expand-menu #sidebar-two .sidebar-search,
+					.mini-sidebar.expand-menu #sidebar-two .sidebar-menu .menu-title,
+					.mini-sidebar.expand-menu #sidebar-two .sidebar-menu > ul > li > ul > li > a > span:not(.menu-arrow),
+					.mini-sidebar.expand-menu #sidebar-two .sidebar-menu > ul > li > ul > li > a .menu-arrow,
+					.mini-sidebar.expand-menu #sidebar-two .sidebar-menu > ul > li > ul > li.submenu > ul,
+					.mini-sidebar.expand-menu #sidebar-two .sidebar-logo .logo {
+						display: none !important;
+					}
+					.mini-sidebar.expand-menu #sidebar-two .sidebar-logo .logo-small {
+						display: flex !important;
+					}
+					.mini-sidebar.expand-menu #sidebar-two .sidebar-menu > ul > li > ul > li > a {
+						justify-content: center !important;
+						padding: 0.45rem 0.25rem !important;
+						gap: 0 !important;
+					}
+				}
 				</style>
 
 				<!-- Start Logo -->
@@ -219,6 +295,9 @@
 					<?php
 						$this->load->helper('common');
 						$logo_url = get_simple_vendor_logo_url();
+						$favicon_small = (isset($current_vendor['favicon']) && !empty($current_vendor['favicon']) && file_exists(FCPATH . $current_vendor['favicon']))
+							? base_url($current_vendor['favicon'])
+							: base_url('assets/template/img/favicon.png');
 					?>
 
 					<a href="<?= base_url('dashboard'); ?>" class="logo">
@@ -228,8 +307,13 @@
 							onerror="this.src='<?= base_url('assets/images/logo.png'); ?>'"
 						>
 					</a>
-
-					
+					<a href="<?= base_url('dashboard'); ?>" class="logo-small" style="display:none;">
+						<img
+							src="<?= htmlspecialchars($favicon_small); ?>"
+							alt="Icon"
+							onerror="this.src='<?= base_url('assets/template/img/favicon.png'); ?>'"
+						>
+					</a>
 				</div>
 
 				<!-- End Logo -->

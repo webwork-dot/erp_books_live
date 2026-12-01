@@ -219,31 +219,68 @@
    ));
    ?>
 
+   <?php
+   $kpi_cards = array(
+      array(
+         'label' => 'Total Order',
+         'value' => $kpi_total,
+         'theme' => 'is-blue',
+         'icon' => 'isax-chart-2',
+         'url' => base_url('orders'),
+         'active' => ($order_status == 'all' || $order_status == '' || empty($order_status)),
+      ),
+      array(
+         'label' => 'New Order',
+         'value' => $kpi_pending,
+         'theme' => 'is-purple',
+         'icon' => 'isax-add-circle',
+         'url' => base_url('orders/pending'),
+         'active' => ($order_status == 'pending'),
+      ),
+      array(
+         'label' => 'Processing',
+         'value' => $kpi_processing,
+         'theme' => 'is-amber',
+         'icon' => 'isax-refresh',
+         'url' => base_url('orders/processing'),
+         'active' => ($order_status == 'processing'),
+      ),
+      array(
+         'label' => 'Ready to Ship',
+         'value' => $kpi_ready,
+         'theme' => 'is-green',
+         'icon' => 'isax-box-tick',
+         'url' => base_url('orders/ready_for_shipment'),
+         'active' => ($order_status == 'ready_for_shipment'),
+      ),
+      array(
+         'label' => 'Out for Delivery',
+         'value' => $kpi_out,
+         'theme' => 'is-teal',
+         'icon' => 'isax-truck-fast',
+         'url' => base_url('orders/out_for_delivery'),
+         'active' => ($order_status == 'out_for_delivery'),
+      ),
+      array(
+         'label' => 'Cancelled / Failed',
+         'value' => $kpi_cancelled + $kpi_failed,
+         'theme' => 'is-red',
+         'icon' => 'isax-close-circle',
+         'url' => base_url('orders/cancelled-orders'),
+         'active' => ($order_status == 'cancelled' || $order_status == 'failed_payment'),
+      ),
+   );
+   ?>
    <div class="erp-kpi-row">
-      <div class="erp-kpi-card is-blue">
-         <div class="erp-kpi-label">Total pipeline</div>
-         <div class="erp-kpi-value"><?php echo number_format($kpi_total); ?></div>
-      </div>
-      <div class="erp-kpi-card is-purple">
-         <div class="erp-kpi-label">New Order</div>
-         <div class="erp-kpi-value"><?php echo number_format($kpi_pending); ?></div>
-      </div>
-      <div class="erp-kpi-card is-amber">
-         <div class="erp-kpi-label">Processing</div>
-         <div class="erp-kpi-value"><?php echo number_format($kpi_processing); ?></div>
-      </div>
-      <div class="erp-kpi-card is-green">
-         <div class="erp-kpi-label">Ready</div>
-         <div class="erp-kpi-value"><?php echo number_format($kpi_ready); ?></div>
-      </div>
-      <div class="erp-kpi-card is-teal">
-         <div class="erp-kpi-label">Out for Delivery</div>
-         <div class="erp-kpi-value"><?php echo number_format($kpi_out); ?></div>
-      </div>
-      <div class="erp-kpi-card is-red">
-         <div class="erp-kpi-label">Cancelled / Failed</div>
-         <div class="erp-kpi-value"><?php echo number_format($kpi_cancelled + $kpi_failed); ?></div>
-      </div>
+      <?php foreach ($kpi_cards as $card): ?>
+         <a href="<?php echo $card['url']; ?>" class="erp-kpi-card <?php echo $card['theme']; ?><?php echo !empty($card['active']) ? ' is-active' : ''; ?>">
+            <div class="erp-kpi-copy">
+               <div class="erp-kpi-label"><?php echo htmlspecialchars($card['label']); ?></div>
+               <div class="erp-kpi-value"><?php echo number_format((int) $card['value']); ?></div>
+            </div>
+            <span class="erp-kpi-icon" aria-hidden="true"><i class="isax <?php echo $card['icon']; ?>"></i></span>
+         </a>
+      <?php endforeach; ?>
    </div>
 
    <?php
