@@ -49,7 +49,7 @@
 
 </head>
 
-<body>
+<body autocomplete="off">
 
 	<!-- Begin Wrapper -->
 	<div class="main-wrapper">		

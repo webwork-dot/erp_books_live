@@ -34,6 +34,7 @@
 
 <!-- Custom JS -->
 <script src="<?php echo base_url('assets/template/js/script.js'); ?>"></script>
+<script src="<?php echo base_url('assets/template/js/disable-autocomplete.js'); ?>"></script>
 <script>
 var csrfName = '<?php echo $this->security->get_csrf_token_name(); ?>';
 var csrfHash = '<?php echo $this->security->get_csrf_hash(); ?>';

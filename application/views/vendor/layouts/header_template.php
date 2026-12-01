@@ -216,7 +216,7 @@
 
 </head>
 
-<body <?php echo $body_attr; ?>>
+<body <?php echo $body_attr; ?> autocomplete="off">
 
 	<!-- Begin Wrapper -->
 	<div class="main-wrapper">		

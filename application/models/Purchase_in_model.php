@@ -242,6 +242,12 @@ class Purchase_in_model extends CI_Model
 		$this->ensurePurchaseOrderInvoiceColumns();
 		$this->ensureSiteSettingsPoColumns();
 		$this->ensureProductCostPriceColumns();
+		// Older PRs posted stock to Main Admin; move those qty onto the PR warehouse.
+		try {
+			$this->reassignPurchaseReceiptStockToWarehouses();
+		} catch (Exception $e) {
+			log_message('error', 'reassignPurchaseReceiptStockToWarehouses: ' . $e->getMessage());
+		}
 		return TRUE;
 	}
 
@@ -499,8 +505,13 @@ class Purchase_in_model extends CI_Model
 
 	protected function ensureProductCostPriceColumns()
 	{
-		$this->load->model('Product_model');
-		$this->Product_model->ensure_cost_price_columns();
+		try {
+			$this->load->model('Product_model');
+			$this->Product_model->ensure_cost_price_columns();
+		} catch (Exception $e) {
+			// Tenant DB user may lack ALTER on erp_products — do not block Purchase In.
+			log_message('error', 'ensureProductCostPriceColumns: ' . $e->getMessage());
+		}
 	}
 
 	/**
@@ -552,12 +563,37 @@ class Purchase_in_model extends CI_Model
 				"UPDATE `{$table}` SET `pr_no` = `receipt_number`
 				 WHERE (`pr_no` IS NULL OR `pr_no` = '') AND `receipt_number` IS NOT NULL AND `receipt_number` <> ''"
 			);
+			// Keep legacy receipt_number in sync so uniq_receipt_number does not collide on ''.
+			$this->db->query(
+				"UPDATE `{$table}` SET `receipt_number` = `pr_no`
+				 WHERE (`receipt_number` IS NULL OR `receipt_number` = '') AND `pr_no` IS NOT NULL AND `pr_no` <> ''"
+			);
 		}
 		if ($this->db->field_exists('remarks', $table) && $this->db->field_exists('notes', $table)) {
 			$this->db->query(
 				"UPDATE `{$table}` SET `notes` = `remarks`
 				 WHERE (`notes` IS NULL OR `notes` = '') AND `remarks` IS NOT NULL AND `remarks` <> ''"
 			);
+		}
+
+		// Legacy unique (vendor_id, receipt_number) breaks inserts when receipt_number defaults to ''.
+		try {
+			$idx = $this->db->query("SHOW INDEX FROM `{$table}` WHERE Key_name = 'uniq_receipt_number'");
+			if ($idx && $idx->num_rows() > 0) {
+				$this->db->query("ALTER TABLE `{$table}` DROP INDEX `uniq_receipt_number`");
+			}
+		} catch (Exception $e) {
+			log_message('error', 'ensureReceiptExtraColumns drop uniq_receipt_number: ' . $e->getMessage());
+		}
+
+		// Prefer current unique key on pr_no.
+		try {
+			$idx = $this->db->query("SHOW INDEX FROM `{$table}` WHERE Key_name = 'uniq_pr_no_vendor'");
+			if ((!$idx || $idx->num_rows() === 0) && $this->db->field_exists('pr_no', $table) && $this->db->field_exists('vendor_id', $table)) {
+				$this->db->query("ALTER TABLE `{$table}` ADD UNIQUE KEY `uniq_pr_no_vendor` (`vendor_id`, `pr_no`)");
+			}
+		} catch (Exception $e) {
+			log_message('error', 'ensureReceiptExtraColumns add uniq_pr_no_vendor: ' . $e->getMessage());
 		}
 	}
 
@@ -1605,24 +1641,55 @@ class Purchase_in_model extends CI_Model
 	public function create_purchase_receipt($header, $items, $owner_vendor_id, $post_stock = TRUE)
 	{
 		$this->db->trans_begin();
-		$this->db->insert('erp_purchase_receipts', $header);
+		// Legacy column still present on older DBs; keep it unique-safe and populated.
+		if ($this->db->field_exists('receipt_number', 'erp_purchase_receipts')
+			&& empty($header['receipt_number'])
+			&& !empty($header['pr_no'])) {
+			$header['receipt_number'] = $header['pr_no'];
+		}
+		if ($this->db->field_exists('receipt_date', 'erp_purchase_receipts')
+			&& empty($header['receipt_date'])
+			&& !empty($header['received_date'])) {
+			$header['receipt_date'] = $header['received_date'];
+		}
+		try {
+			$this->db->insert('erp_purchase_receipts', $header);
+		} catch (Exception $e) {
+			log_message('error', 'create_purchase_receipt insert: ' . $e->getMessage());
+			$this->db->trans_rollback();
+			return 0;
+		}
 		$receipt_id = (int)$this->db->insert_id();
 		if ($receipt_id <= 0) {
 			$this->db->trans_rollback();
 			return 0;
 		}
+
+		$stock_location_id = 0;
+		if ($post_stock) {
+			$stock_location_id = $this->resolve_receipt_stock_location_id($header, (int)$owner_vendor_id);
+		}
+
 		foreach ($items as $item) {
 			$item['receipt_id'] = $receipt_id;
 			$this->db->insert('erp_purchase_receipt_items', $item);
 			if ($post_stock && !empty($item['product_id']) && (float)$item['receive_qty'] > 0) {
-				$this->add_stock_qty(
-					(int)$item['product_id'],
-					(float)$item['receive_qty'],
-					(int)$owner_vendor_id,
-					'purchase_receipt',
-					'PR:' . $header['pr_no'] . ':' . $item['product_id'] . ':' . microtime(TRUE),
-					'Purchase receipt ' . $header['pr_no']
-				);
+				$ext = 'PR:' . $header['pr_no'] . ':' . $item['product_id'] . ':' . str_replace('.', '', uniqid('', TRUE));
+				try {
+					$this->add_stock_qty(
+						(int)$item['product_id'],
+						(float)$item['receive_qty'],
+						(int)$owner_vendor_id,
+						'purchase_receipt',
+						$ext,
+						'Purchase receipt ' . $header['pr_no'],
+						$stock_location_id
+					);
+				} catch (Exception $e) {
+					log_message('error', 'create_purchase_receipt stock: ' . $e->getMessage());
+					$this->db->trans_rollback();
+					return 0;
+				}
 			}
 		}
 		$this->refresh_po_receive_status((int)$header['po_id'], (int)$owner_vendor_id);
@@ -1634,6 +1701,43 @@ class Purchase_in_model extends CI_Model
 		return $receipt_id;
 	}
 
+	/**
+	 * Map Purchase In warehouse_id → inventory_locations row (warehouse type).
+	 * Falls back to Main Admin Stock only if warehouse cannot be resolved.
+	 */
+	public function resolve_receipt_stock_location_id($header, $owner_vendor_id = 0)
+	{
+		$warehouse_id = 0;
+		if (is_array($header) && !empty($header['warehouse_id'])) {
+			$warehouse_id = (int)$header['warehouse_id'];
+		}
+		if ($warehouse_id <= 0) {
+			return $this->get_main_admin_stock_location_id();
+		}
+
+		$warehouse_name = '';
+		if ($owner_vendor_id > 0) {
+			$wh = $this->get_warehouse($warehouse_id, (int)$owner_vendor_id);
+			if (!empty($wh['warehouse_name'])) {
+				$warehouse_name = (string)$wh['warehouse_name'];
+			}
+		}
+		if ($warehouse_name === '' && $this->db->table_exists('erp_purchase_warehouses')) {
+			$row = $this->db->select('warehouse_name')->from('erp_purchase_warehouses')
+				->where('id', $warehouse_id)->limit(1)->get()->row_array();
+			if (!empty($row['warehouse_name'])) {
+				$warehouse_name = (string)$row['warehouse_name'];
+			}
+		}
+
+		$this->load->model('Pos_books_model');
+		$location_id = (int)$this->Pos_books_model->get_or_create_warehouse_location_id($warehouse_id, $warehouse_name);
+		if ($location_id > 0) {
+			return $location_id;
+		}
+		return $this->get_main_admin_stock_location_id();
+	}
+
 	public function get_main_admin_stock_location_id()
 	{
 		if (!$this->db->table_exists('inventory_locations')) {
@@ -1643,7 +1747,11 @@ class Purchase_in_model extends CI_Model
 			->select('id')
 			->from('inventory_locations')
 			->where('location_type', 'admin')
-			->where('location_ref_id', 0)
+			->group_start()
+				->where('location_ref_id', 0)
+				->or_where('location_ref_id IS NULL', NULL, FALSE)
+			->group_end()
+			->order_by('id', 'ASC')
 			->limit(1)
 			->get()
 			->row_array();
@@ -1659,12 +1767,325 @@ class Purchase_in_model extends CI_Model
 		return (int)$this->db->insert_id();
 	}
 
-	public function add_stock_qty($product_id, $qty, $owner_vendor_id, $movement_type, $external_ref, $remarks)
+	/**
+	 * All Main Admin location ids (handles accidental duplicates).
+	 * @return int[]
+	 */
+	protected function get_all_admin_stock_location_ids()
+	{
+		$ids = array();
+		if (!$this->db->table_exists('inventory_locations')) {
+			return $ids;
+		}
+		$rows = $this->db
+			->select('id')
+			->from('inventory_locations')
+			->where('location_type', 'admin')
+			->group_start()
+				->where('location_ref_id', 0)
+				->or_where('location_ref_id IS NULL', NULL, FALSE)
+			->group_end()
+			->order_by('id', 'ASC')
+			->get()
+			->result_array();
+		foreach ($rows as $r) {
+			$ids[] = (int)$r['id'];
+		}
+		if (empty($ids)) {
+			$one = $this->get_main_admin_stock_location_id();
+			if ($one > 0) {
+				$ids[] = $one;
+			}
+		}
+		return $ids;
+	}
+
+	/**
+	 * Move older PR stock that was incorrectly posted to Main Admin onto the PR warehouse.
+	 * Uses receipt line totals (reliable) and also rewrites leftover purchase_receipt movements.
+	 */
+	public function reassignPurchaseReceiptStockToWarehouses()
+	{
+		if (!$this->db->table_exists('inventory_stock_snapshot')
+			|| !$this->db->table_exists('erp_purchase_receipts')
+			|| !$this->db->table_exists('erp_purchase_receipt_items')
+			|| !$this->db->table_exists('inventory_locations')) {
+			return;
+		}
+
+		$admin_ids = $this->get_all_admin_stock_location_ids();
+		if (empty($admin_ids)) {
+			return;
+		}
+
+		$this->load->model('Pos_books_model');
+
+		// Sum received qty per warehouse + product from posted PRs.
+		$rows = $this->db
+			->select('pr.warehouse_id, pr.vendor_id, pri.product_id, SUM(pri.receive_qty) AS qty', FALSE)
+			->from('erp_purchase_receipt_items pri')
+			->join('erp_purchase_receipts pr', 'pr.id = pri.receipt_id', 'inner')
+			->where('pri.product_id >', 0)
+			->where('pri.receive_qty >', 0)
+			->where('pr.warehouse_id >', 0)
+			->group_by(array('pr.warehouse_id', 'pr.vendor_id', 'pri.product_id'))
+			->get()
+			->result_array();
+
+		$loc_cache = array();
+		foreach ($rows as $r) {
+			$warehouse_id = (int)$r['warehouse_id'];
+			$product_id = (int)$r['product_id'];
+			$needed = (float)$r['qty'];
+			$owner_vendor_id = (int)$r['vendor_id'];
+			if ($warehouse_id <= 0 || $product_id <= 0 || $needed <= 0) {
+				continue;
+			}
+			if (!isset($loc_cache[$warehouse_id])) {
+				$loc_cache[$warehouse_id] = $this->resolve_receipt_stock_location_id(
+					array('warehouse_id' => $warehouse_id),
+					$owner_vendor_id
+				);
+			}
+			$warehouse_location_id = (int)$loc_cache[$warehouse_id];
+			if ($warehouse_location_id <= 0 || in_array($warehouse_location_id, $admin_ids, TRUE)) {
+				continue;
+			}
+
+			$already = $this->snapshot_qty_at_location($product_id, $warehouse_location_id);
+			$still_need = $needed - $already;
+			if ($still_need <= 0) {
+				continue;
+			}
+
+			foreach ($admin_ids as $admin_id) {
+				if ($still_need <= 0) {
+					break;
+				}
+				$moved = $this->transfer_stock_qty(
+					$product_id,
+					$still_need,
+					(int)$admin_id,
+					$warehouse_location_id,
+					$owner_vendor_id,
+					'WH' . $warehouse_id
+				);
+				$still_need -= $moved;
+			}
+		}
+
+		// Rewrite leftover purchase_receipt movements still pointing at admin.
+		if ($this->db->table_exists('inventory_stock_movements')) {
+			$movements = $this->db
+				->select('id, external_ref, remarks')
+				->from('inventory_stock_movements')
+				->where('movement_type', 'purchase_receipt')
+				->where_in('location_id', $admin_ids)
+				->where('qty_delta >', 0)
+				->limit(2000)
+				->get()
+				->result_array();
+			foreach ($movements as $mv) {
+				$parts = explode(':', (string)$mv['external_ref']);
+				if (count($parts) < 3 || strtoupper($parts[0]) !== 'PR') {
+					continue;
+				}
+				$pr_no = trim((string)$parts[1]);
+				$pr = $this->db->select('warehouse_id, vendor_id')->from('erp_purchase_receipts')
+					->where('pr_no', $pr_no)->limit(1)->get()->row_array();
+				if (empty($pr['warehouse_id'])) {
+					continue;
+				}
+				$wid = (int)$pr['warehouse_id'];
+				if (!isset($loc_cache[$wid])) {
+					$loc_cache[$wid] = $this->resolve_receipt_stock_location_id(
+						array('warehouse_id' => $wid),
+						isset($pr['vendor_id']) ? (int)$pr['vendor_id'] : 0
+					);
+				}
+				$wlid = (int)$loc_cache[$wid];
+				if ($wlid <= 0 || in_array($wlid, $admin_ids, TRUE)) {
+					continue;
+				}
+				$this->db->where('id', (int)$mv['id'])->update('inventory_stock_movements', array(
+					'location_id' => $wlid,
+					'remarks' => trim((string)$mv['remarks'] . ' [reassigned to warehouse]')
+				));
+			}
+		}
+	}
+
+	/**
+	 * Snapshot qty for a product at a location (book / default-ish variation rows).
+	 */
+	protected function snapshot_qty_at_location($product_id, $location_id)
+	{
+		$product_id = (int)$product_id;
+		$location_id = (int)$location_id;
+		if ($product_id <= 0 || $location_id <= 0 || !$this->db->table_exists('inventory_stock_snapshot')) {
+			return 0.0;
+		}
+		$row = $this->db
+			->select('SUM(qty_available) AS qty', FALSE)
+			->from('inventory_stock_snapshot')
+			->where('location_id', $location_id)
+			->where('item_type', 'book')
+			->where('item_ref_id', $product_id)
+			->group_start()
+				->where('variation_key', 'default')
+				->or_where('variation_key IS NULL', NULL, FALSE)
+				->or_where('variation_key', '')
+			->group_end()
+			->get()
+			->row_array();
+		return $row && $row['qty'] !== NULL ? (float)$row['qty'] : 0.0;
+	}
+
+	/**
+	 * Transfer qty between two inventory locations for a book product.
+	 * Pulls from any matching snapshot rows at the source location.
+	 * @return float qty actually moved
+	 */
+	protected function transfer_stock_qty($product_id, $qty, $from_location_id, $to_location_id, $owner_vendor_id, $pr_no = '')
+	{
+		$product_id = (int)$product_id;
+		$qty = (float)$qty;
+		$from_location_id = (int)$from_location_id;
+		$to_location_id = (int)$to_location_id;
+		if ($product_id <= 0 || $qty <= 0 || $from_location_id <= 0 || $to_location_id <= 0 || $from_location_id === $to_location_id) {
+			return 0.0;
+		}
+
+		$item_type = 'book';
+		$variation_key = 'default';
+		$school_id = 0;
+		$branch_id = 0;
+
+		$from_rows = $this->db
+			->select('id, qty_available, variation_key, school_id, branch_id')
+			->from('inventory_stock_snapshot')
+			->where('location_id', $from_location_id)
+			->where('item_type', $item_type)
+			->where('item_ref_id', $product_id)
+			->group_start()
+				->where('variation_key', 'default')
+				->or_where('variation_key IS NULL', NULL, FALSE)
+				->or_where('variation_key', '')
+			->group_end()
+			->order_by('id', 'ASC')
+			->get()
+			->result_array();
+
+		$remaining = $qty;
+		$moved_total = 0.0;
+		$from_before_total = 0.0;
+		foreach ($from_rows as $fr) {
+			$from_before_total += (float)$fr['qty_available'];
+		}
+
+		foreach ($from_rows as $fr) {
+			if ($remaining <= 0) {
+				break;
+			}
+			$have = (float)$fr['qty_available'];
+			if ($have <= 0) {
+				continue;
+			}
+			$take = min($remaining, $have);
+			$this->db->where('id', (int)$fr['id'])->update('inventory_stock_snapshot', array(
+				'qty_available' => $have - $take
+			));
+			$remaining -= $take;
+			$moved_total += $take;
+		}
+
+		if ($moved_total <= 0) {
+			return 0.0;
+		}
+
+		$to = $this->db
+			->where('location_id', $to_location_id)
+			->where('item_type', $item_type)
+			->where('item_ref_id', $product_id)
+			->where('variation_key', $variation_key)
+			->where('school_id', $school_id)
+			->where('branch_id', $branch_id)
+			->limit(1)
+			->get('inventory_stock_snapshot')
+			->row_array();
+		$to_before = $to ? (float)$to['qty_available'] : 0.0;
+		$to_after = $to_before + $moved_total;
+		if (!empty($to['id'])) {
+			$this->db->where('id', (int)$to['id'])->update('inventory_stock_snapshot', array('qty_available' => $to_after));
+		} else {
+			$this->db->insert('inventory_stock_snapshot', array(
+				'location_id' => $to_location_id,
+				'item_type' => $item_type,
+				'item_ref_id' => $product_id,
+				'variation_key' => $variation_key,
+				'school_id' => $school_id,
+				'branch_id' => $branch_id,
+				'qty_available' => $to_after
+			));
+		}
+
+		if ($this->db->table_exists('inventory_stock_movements')) {
+			// uniq_external_ref requires a distinct value per movement row.
+			$stamp = str_replace('.', '', uniqid('', TRUE));
+			$base = 'PR-REASSIGN:' . $pr_no . ':' . $product_id . ':' . $stamp;
+			$ref_out = substr($base . ':OUT', 0, 120);
+			$ref_in = substr($base . ':IN', 0, 120);
+			try {
+				$this->db->insert('inventory_stock_movements', array(
+					'movement_type' => 'transfer_out',
+					'external_ref' => $ref_out,
+					'location_id' => $from_location_id,
+					'item_type' => $item_type,
+					'item_ref_id' => $product_id,
+					'variation_key' => $variation_key,
+					'school_id' => $school_id,
+					'branch_id' => $branch_id,
+					'qty_delta' => -$moved_total,
+					'qty_before' => $from_before_total,
+					'qty_after' => $from_before_total - $moved_total,
+					'actor_type' => 'system',
+					'actor_id' => (int)$owner_vendor_id,
+					'remarks' => 'Reassign PR stock from Main Admin to warehouse'
+				));
+				$this->db->insert('inventory_stock_movements', array(
+					'movement_type' => 'transfer_in',
+					'external_ref' => $ref_in,
+					'location_id' => $to_location_id,
+					'item_type' => $item_type,
+					'item_ref_id' => $product_id,
+					'variation_key' => $variation_key,
+					'school_id' => $school_id,
+					'branch_id' => $branch_id,
+					'qty_delta' => $moved_total,
+					'qty_before' => $to_before,
+					'qty_after' => $to_after,
+					'actor_type' => 'system',
+					'actor_id' => (int)$owner_vendor_id,
+					'remarks' => 'Reassign PR stock from Main Admin to warehouse'
+				));
+			} catch (Exception $e) {
+				// Snapshot already updated; don't block page load on ledger uniqueness issues.
+				log_message('error', 'transfer_stock_qty movement insert: ' . $e->getMessage());
+			}
+		}
+
+		return $moved_total;
+	}
+
+	public function add_stock_qty($product_id, $qty, $owner_vendor_id, $movement_type, $external_ref, $remarks, $location_id = 0)
 	{
 		if (!$this->db->table_exists('inventory_stock_snapshot') || !$this->db->table_exists('inventory_stock_movements')) {
 			return FALSE;
 		}
-		$location_id = $this->get_main_admin_stock_location_id();
+		$location_id = (int)$location_id;
+		if ($location_id <= 0) {
+			$location_id = $this->get_main_admin_stock_location_id();
+		}
 		if ($location_id <= 0 || $product_id <= 0 || $qty <= 0) {
 			return FALSE;
 		}

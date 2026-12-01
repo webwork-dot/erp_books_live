@@ -4848,12 +4848,14 @@
 				if (!items.length) {
 					box.innerHTML = emptySearchHtml('No products found', q ? 'Try another name, SKU or ISBN' : 'No active products in catalog');
 					box._items = [];
+					refreshCartStockFromResults([]);
 					return;
 				}
 				var hint = (res.count || items.length) + ' products';
 				if (type) hint += ' · ' + type;
 				box.innerHTML = renderProductRows(items, hint);
 				box._items = items;
+				refreshCartStockFromResults(items);
 			})
 			.catch(function () {
 				box.innerHTML = emptySearchHtml('Failed to load products', 'Please try again');
@@ -6250,15 +6252,38 @@
 			doSearch(true);
 		}
 	});
+	function refreshCartStockFromResults(items) {
+		if (!cart.length || !items || !items.length) return;
+		var byId = {};
+		items.forEach(function (it) {
+			if (it && it.id) byId[String(it.id)] = it;
+		});
+		var changed = false;
+		cart.forEach(function (line) {
+			if (!line || line.line_type === 'bookset') return;
+			var it = byId[String(line.product_id || line.id || '')];
+			if (!it) return;
+			var next = (it.qty_available !== null && it.qty_available !== undefined) ? it.qty_available : null;
+			if (line.qty_available !== next) {
+				line.qty_available = next;
+				changed = true;
+			}
+			if (it.stock_by_location) {
+				line.stock_by_location = it.stock_by_location;
+			}
+		});
+		if (changed) renderCart();
+	}
+
 	(function bindLocationChange() {
 		var locEl = document.getElementById('posLocation');
 		if (!locEl) return;
 		locEl.addEventListener('change', function () {
-		doSearch(false);
+			doSearch(false);
 			if (document.getElementById('posTabBooksets') && !document.getElementById('posTabBooksets').classList.contains('d-none')) {
 				if (typeof loadBooksets === 'function') loadBooksets();
 			}
-	});
+		});
 	})();
 
 	document.getElementById('posSearchResults').addEventListener('click', function (e) {

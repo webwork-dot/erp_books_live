@@ -15,6 +15,16 @@ class Pos_books_model extends CI_Model
 			$this->Tenant_model->ensureStockManagementTablesForDatabase($this->db->database);
 		}
 
+		// Purchase receipts used to post into Main Admin Stock; move those onto the PR warehouse.
+		$this->load->model('Purchase_in_model');
+		if (method_exists($this->Purchase_in_model, 'reassignPurchaseReceiptStockToWarehouses')) {
+			try {
+				$this->Purchase_in_model->reassignPurchaseReceiptStockToWarehouses();
+			} catch (Exception $e) {
+				log_message('error', 'POS reassignPurchaseReceiptStockToWarehouses: ' . $e->getMessage());
+			}
+		}
+
 		if ($this->db->table_exists('tbl_order_details')) {
 			if (!$this->db->field_exists('pos_sale_ref', 'tbl_order_details')) {
 				$this->db->query("ALTER TABLE `tbl_order_details` ADD COLUMN `pos_sale_ref` VARCHAR(80) NULL DEFAULT NULL AFTER `order_unique_id`");

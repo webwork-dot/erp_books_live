@@ -46,6 +46,7 @@
 
 	<!-- Custom JS -->
 	<script src="<?php echo base_url('assets/template/js/script.js'); ?>"></script>
+	<script src="<?php echo base_url('assets/template/js/disable-autocomplete.js'); ?>"></script>
 
 	<!-- Initialize Select2 -->
 	<script>

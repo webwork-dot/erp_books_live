@@ -29,6 +29,19 @@
 	$narration = !empty($pr['notes']) ? (string)$pr['notes'] : '';
 	$terms = !empty($site['po_terms']) ? (string)$site['po_terms'] : '';
 	$declaration = !empty($site['po_declaration']) ? (string)$site['po_declaration'] : '';
+	if (trim($narration) === '') {
+		$narration = 'Goods received against the linked Purchase Order as per the quantities shown above. Stock has been recorded at the receiving warehouse.';
+	}
+	if (trim($declaration) === '') {
+		$declaration = "We declare that this Purchase Receipt shows the actual quantity and value of goods received and that all particulars are true and correct to the best of our knowledge.\nSubject to applicable GST rules.";
+	}
+	if (trim($terms) === '') {
+		$terms = "1. Please quote this PR / PO number on all invoices and correspondence.\n"
+			. "2. Received quantities are as inspected at the time of delivery.\n"
+			. "3. Any shortage, damage or discrepancy must be reported promptly.\n"
+			. "4. Payment will be processed as per agreed credit terms after receipt of proper tax invoice.\n"
+			. "5. Any dispute arising out of this receipt shall be subject to the jurisdiction of the buyer's location.";
+	}
 	$sign_src = !empty($signature_src) ? $signature_src : '';
 	$rich = function($html) {
 		$html = trim((string)$html);

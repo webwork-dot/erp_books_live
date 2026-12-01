@@ -135,8 +135,7 @@
 	?>
 	<?php echo $inline_style; ?>
 </head>
-<body>
-<body <?php echo $body_attr; ?>>
+<body <?php echo $body_attr; ?> autocomplete="off">
 			<div class="main-wrapper">
 		<div class="header">
 			<div class="main-header">

@@ -50,7 +50,11 @@ class Product_model extends CI_Model
 				continue;
 			}
 			$after = $this->db->field_exists($after_col, $table) ? " AFTER `{$after_col}`" : '';
-			$this->db->query("ALTER TABLE `{$table}` ADD COLUMN `cost_price` DECIMAL(14,2) NOT NULL DEFAULT 0.00{$after}");
+			try {
+				$this->db->query("ALTER TABLE `{$table}` ADD COLUMN `cost_price` DECIMAL(14,2) NOT NULL DEFAULT 0.00{$after}");
+			} catch (Exception $e) {
+				log_message('error', 'ensure_cost_price_columns ' . $table . ': ' . $e->getMessage());
+			}
 		}
 		$done = TRUE;
 	}

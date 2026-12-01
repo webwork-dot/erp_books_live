@@ -34,6 +34,19 @@
 	$narration = !empty($po['notes']) ? (string)$po['notes'] : '';
 	$terms = !empty($site['po_terms']) ? (string)$site['po_terms'] : '';
 	$declaration = !empty($site['po_declaration']) ? (string)$site['po_declaration'] : '';
+	if (trim($narration) === '') {
+		$narration = 'Goods / materials as per the line items above are ordered for business use. Please supply as per the specifications and delivery schedule mentioned in this Purchase Order.';
+	}
+	if (trim($declaration) === '') {
+		$declaration = "We declare that this Purchase Order shows the actual quantity, rate and value of goods ordered and that all particulars are true and correct to the best of our knowledge.\nSubject to applicable GST rules.";
+	}
+	if (trim($terms) === '') {
+		$terms = "1. Please quote this PO number on all invoices, delivery challans and correspondence.\n"
+			. "2. Delivery must be made as per the agreed schedule at the warehouse mentioned herein.\n"
+			. "3. Goods are subject to inspection; rejected items must be replaced at supplier's cost.\n"
+			. "4. Payment will be processed as per the agreed credit terms after receipt of proper tax invoice.\n"
+			. "5. Any dispute arising out of this order shall be subject to the jurisdiction of the buyer's location.";
+	}
 	$sign_src = !empty($signature_src) ? $signature_src : '';
 	$words = function_exists('rupees_word') ? rupees_word($grand) : ('Rs. ' . $fmt($grand) . ' Only');
 	$rich = function($html) {
