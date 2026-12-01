@@ -117,13 +117,6 @@
 </style>
 
 <div class="st-page">
-	<?php if ($this->session->flashdata('success')): ?>
-		<div class="alert alert-success py-2"><?php echo htmlspecialchars((string)$this->session->flashdata('success')); ?></div>
-	<?php endif; ?>
-	<?php if ($this->session->flashdata('error')): ?>
-		<div class="alert alert-danger py-2"><?php echo htmlspecialchars((string)$this->session->flashdata('error')); ?></div>
-	<?php endif; ?>
-
 	<?php if (count($warehouses) < 2): ?>
 		<div class="alert alert-warning py-2 mb-2">
 			Add at least two Purchase In warehouses to transfer stock between them.

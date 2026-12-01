@@ -47,6 +47,10 @@
 	<!-- Custom Theme CSS (Override template styles) -->
 	<link rel="stylesheet" href="<?php echo base_url('assets/css/theme.css'); ?>">
 
+	<!-- Toastr CSS (base + ERP custom) -->
+	<link rel="stylesheet" href="<?php echo base_url('assets/template/plugins/toastr/toatr.css'); ?>">
+	<link rel="stylesheet" href="<?php echo base_url('assets/css/erp-toastr.css'); ?>">
+
 </head>
 
 <body autocomplete="off">

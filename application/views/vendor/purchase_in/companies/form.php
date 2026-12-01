@@ -20,17 +20,23 @@
 .pi-form textarea.form-control { min-height: 70px; }
 </style>
 
-<div class="d-flex align-items-center gap-2 mb-3">
-	<a href="<?php echo base_url('purchase-in/companies'); ?>" class="page-back-btn" title="Back" aria-label="Back">
-		<i class="isax isax-arrow-left-2"></i>
-	</a>
-	<div>
-		<h6 class="mb-0"><?php echo $is_edit ? 'Edit Company' : 'Add Company'; ?></h6>
-		<small class="text-muted">Company Information</small>
+<?php echo form_open($action, array('class' => 'pi-form', 'autocomplete' => 'off')); ?>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+	<div class="d-flex align-items-center gap-2">
+		<a href="<?php echo base_url('purchase-in/companies'); ?>" class="page-back-btn" title="Back" aria-label="Back">
+			<i class="isax isax-arrow-left-2"></i>
+		</a>
+		<div>
+			<h6 class="mb-0"><?php echo $is_edit ? 'Edit Company' : 'Add Company'; ?></h6>
+			<small class="text-muted">Company Information</small>
+		</div>
+	</div>
+	<div class="d-flex align-items-center gap-2">
+		<a href="<?php echo base_url('purchase-in/companies'); ?>" class="btn btn-outline-secondary btn-sm"><i class="isax isax-arrow-left me-1"></i>Back</a>
+		<button type="submit" class="btn btn-primary btn-sm"><i class="isax isax-save-2 me-1"></i>Save Company</button>
 	</div>
 </div>
 
-<?php echo form_open($action, array('class' => 'pi-form', 'autocomplete' => 'off')); ?>
 <div class="row g-3">
 	<div class="col-lg-6">
 		<div class="card h-100">
@@ -123,11 +129,6 @@
 			</div>
 		</div>
 	</div>
-</div>
-
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
-	<a href="<?php echo base_url('purchase-in/companies'); ?>" class="btn btn-outline-secondary btn-sm"><i class="isax isax-arrow-left me-1"></i>Back</a>
-	<button type="submit" class="btn btn-primary btn-sm"><i class="isax isax-save-2 me-1"></i>Save Company</button>
 </div>
 <?php echo form_close(); ?>
 

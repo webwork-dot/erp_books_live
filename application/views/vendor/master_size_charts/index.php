@@ -10,13 +10,6 @@
 	</div>
 </div>
 
-<?php if ($this->session->flashdata('success')): ?>
-	<div class="alert alert-success"><?php echo $this->session->flashdata('success'); ?></div>
-<?php endif; ?>
-<?php if ($this->session->flashdata('error')): ?>
-	<div class="alert alert-danger"><?php echo $this->session->flashdata('error'); ?></div>
-<?php endif; ?>
-
 <div class="card mb-3">
 	<div class="card-body">
 		<form method="get" action="<?php echo base_url('master-size-charts'); ?>">

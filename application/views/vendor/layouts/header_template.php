@@ -75,8 +75,9 @@
 	<!-- Vendor Sidebar Color Customization -->
 	<link rel="stylesheet" href="<?php echo base_url('assets/css/vendor-sidebar-colors.css'); ?>">
 	
-	<!-- Toastr CSS -->
+	<!-- Toastr CSS (base + ERP custom) -->
 	<link rel="stylesheet" href="<?php echo base_url('assets/template/plugins/toastr/toatr.css'); ?>">
+	<link rel="stylesheet" href="<?php echo base_url('assets/css/erp-toastr.css'); ?>">
 	
 	<!-- Vendor Logo Fix - Responsive Logo Sizing -->
 	<link rel="stylesheet" href="<?php echo base_url('assets/css/vendor-logo-fix.css'); ?>">

@@ -20,13 +20,6 @@ $total_pages = isset($total_pages) ? (int)$total_pages : 1;
 $reset_url = base_url('purchase-in/vendors');
 ?>
 
-<?php if ($this->session->flashdata('success')): ?>
-	<div class="alert alert-success py-2"><?php echo htmlspecialchars((string)$this->session->flashdata('success')); ?></div>
-<?php endif; ?>
-<?php if ($this->session->flashdata('error')): ?>
-	<div class="alert alert-danger py-2"><?php echo htmlspecialchars((string)$this->session->flashdata('error')); ?></div>
-<?php endif; ?>
-
 <form method="get" action="<?php echo base_url('purchase-in/vendors'); ?>" class="erp-filter-bar">
 	<div class="erp-filter-row">
 		<div class="erp-filter-field is-search">

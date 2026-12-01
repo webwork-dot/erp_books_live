@@ -25,6 +25,8 @@
 	<link rel="stylesheet" href="<?php echo base_url('assets/css/theme.css'); ?>">
 	<link rel="stylesheet" href="<?php echo base_url('assets/css/vendor-sidebar-colors.css'); ?>">
 	<link rel="stylesheet" href="<?php echo base_url('assets/css/vendor-logo-fix.css'); ?>">
+	<link rel="stylesheet" href="<?php echo base_url('assets/template/plugins/toastr/toatr.css'); ?>">
+	<link rel="stylesheet" href="<?php echo base_url('assets/css/erp-toastr.css'); ?>">
 
 	<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 	<?php

@@ -32,6 +32,8 @@ if ($initials === '') $initials = 'WW';
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
 	<link rel="stylesheet" href="<?php echo base_url('assets/template/css/iconsax.css'); ?>">
+	<link rel="stylesheet" href="<?php echo base_url('assets/template/plugins/toastr/toatr.css'); ?>">
+	<link rel="stylesheet" href="<?php echo base_url('assets/css/erp-toastr.css'); ?>">
 	<style>
 		:root {
 			--brand-primary: <?php echo htmlspecialchars($primary); ?>;
@@ -497,16 +499,19 @@ if ($initials === '') $initials = 'WW';
 						: 'Sign in with your platform account to manage vendors and settings.'; ?></p>
 				</div>
 
-				<?php if (!empty($error)): ?>
-					<div class="alert alert-error"><?php echo $error; ?></div>
-				<?php endif; ?>
-
-				<?php if (!empty($success)): ?>
-					<div class="alert alert-success"><?php echo $success; ?></div>
-				<?php endif; ?>
-
-				<?php if (!empty($debug_info)): ?>
-					<div class="alert alert-success"><?php echo $debug_info; ?></div>
+				<?php
+				$login_toasts = array();
+				if (!empty($error)) {
+					$login_toasts[] = array('type' => 'error', 'message' => (string)$error);
+				}
+				if (!empty($success)) {
+					$login_toasts[] = array('type' => 'success', 'message' => (string)$success);
+				}
+				if (!empty($debug_info)) {
+					$login_toasts[] = array('type' => 'info', 'message' => (string)$debug_info);
+				}
+				if (!empty($login_toasts)): ?>
+					<script>window.__ERP_FLASH_TOASTS = <?php echo json_encode($login_toasts); ?>;</script>
 				<?php endif; ?>
 
 				<?php echo form_open($form_action, array('class' => 'login-form', 'autocomplete' => 'on')); ?>
@@ -561,6 +566,9 @@ if ($initials === '') $initials = 'WW';
 		</main>
 	</div>
 
+	<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+	<script src="<?php echo base_url('assets/template/plugins/toastr/toastr.min.js'); ?>"></script>
+	<script src="<?php echo base_url('assets/js/erp-toastr.js'); ?>"></script>
 	<script>
 		function togglePassword() {
 			var input = document.getElementById('password');

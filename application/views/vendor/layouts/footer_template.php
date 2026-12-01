@@ -31,8 +31,9 @@
 <!-- SweetAlert2 JS (CDN) -->
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-<!-- Toastr JS -->
+<!-- Toastr JS + ERP toast wrapper -->
 <script src="<?php echo base_url('assets/template/plugins/toastr/toastr.min.js'); ?>"></script>
+<script src="<?php echo base_url('assets/js/erp-toastr.js'); ?>"></script>
 
 <!-- Simplebar JS -->
 <script src="<?php echo base_url('assets/template/plugins/simplebar/simplebar.min.js'); ?>"></script>

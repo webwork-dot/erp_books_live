@@ -297,97 +297,10 @@ if (!isset($data['total_products_count']) && isset($current_vendor['database_nam
 
 <div class="page-wrapper">
 	<div class="content">
-		<?php
-		// Get flashdata and immediately clear it to prevent showing on refresh
-		$flash_success = $this->session->flashdata('success');
-		$flash_error = $this->session->flashdata('error');
-
-		// Immediately clear flashdata using CodeIgniter's unmark_flash method
-		// This properly removes flashdata from __ci_vars so it won't persist
-		if ($flash_success) {
-			$this->session->unmark_flash('success');
-			$this->session->unset_userdata('success');
-		}
-		if ($flash_error) {
-			$this->session->unmark_flash('error');
-			$this->session->unset_userdata('error');
-		}
-
-		// Only show one alert at a time - prioritize error over success
-		if ($flash_error): ?>
-			<div class="alert alert-danger alert-dismissible fade show" role="alert" id="flash-alert"
-				data-alert-id="<?php echo md5($flash_error . time()); ?>">
-				<?php echo htmlspecialchars($flash_error); ?>
-				<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-			</div>
-		<?php elseif ($flash_success): ?>
-			<div class="alert alert-success alert-dismissible fade show" role="alert" id="flash-alert"
-				data-alert-id="<?php echo md5($flash_success . time()); ?>">
-				<?php echo htmlspecialchars($flash_success); ?>
-				<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-			</div>
-		<?php endif; ?>
+		<?php echo erp_flash_toastr_script(); ?>
 		<?php echo isset($content) ? $content : ''; ?>
 	</div>
 </div>
-
-<script>
-	// Auto-dismiss alerts after 5 seconds
-	document.addEventListener('DOMContentLoaded', function () {
-		var alert = document.getElementById('flash-alert');
-		if (alert) {
-			var alertId = alert.getAttribute('data-alert-id');
-			var storageKey = 'alert_shown_' + alertId;
-
-			// Check if this specific alert was already shown (using unique ID)
-			if (localStorage.getItem(storageKey)) {
-				// Already shown, hide it immediately
-				alert.remove();
-				return;
-			}
-
-			// Mark this alert as shown
-			localStorage.setItem(storageKey, '1');
-
-			// Auto-dismiss after 5 seconds
-			setTimeout(function () {
-				if (alert && alert.parentNode) {
-					var bsAlert = bootstrap.Alert.getOrCreateInstance(alert);
-					bsAlert.close();
-				}
-			}, 5000);
-
-			// Clean up localStorage after alert is closed
-			alert.addEventListener('closed.bs.alert', function () {
-				setTimeout(function () {
-					localStorage.removeItem(storageKey);
-				}, 1000);
-			});
-
-			// Also clean up on manual close
-			var closeBtn = alert.querySelector('.btn-close');
-			if (closeBtn) {
-				closeBtn.addEventListener('click', function () {
-					setTimeout(function () {
-						localStorage.removeItem(storageKey);
-					}, 1000);
-				});
-			}
-
-			// Clean up old localStorage entries (older than 5 minutes)
-			var now = Date.now();
-			for (var i = 0; i < localStorage.length; i++) {
-				var key = localStorage.key(i);
-				if (key && key.startsWith('alert_shown_')) {
-					var timestamp = localStorage.getItem(key);
-					if (timestamp && (now - parseInt(timestamp)) > 300000) { // 5 minutes
-						localStorage.removeItem(key);
-					}
-				}
-			}
-		}
-	});
-</script>
 
 <!-- Profile Information Modal -->
 <div class="modal fade" id="profileModal" tabindex="-1" aria-labelledby="profileModalLabel" aria-hidden="true">
@@ -470,12 +383,14 @@ if (!isset($data['total_products_count']) && isset($current_vendor['database_nam
 						$('.form-control').removeClass('is-invalid');
 						$('.invalid-feedback').text('');
 					} else {
-						alert('Failed to load profile data: ' + (response.message || 'Unknown error'));
+						if (window.ErpToast) { ErpToast.error(response.message || 'Unknown error'); }
+						else { alert('Failed to load profile data: ' + (response.message || 'Unknown error')); }
 					}
 				},
 				error: function (xhr, status, error) {
 					console.error('Error loading profile:', error);
-					alert('Failed to load profile data. Please try again.');
+					if (window.ErpToast) { ErpToast.error('Failed to load profile data. Please try again.'); }
+					else { alert('Failed to load profile data. Please try again.'); }
 				}
 			});
 		}
@@ -509,8 +424,8 @@ if (!isset($data['total_products_count']) && isset($current_vendor['database_nam
 				dataType: 'json',
 				success: function (response) {
 					if (response.success) {
-						// Show success message
-						alert('Profile updated successfully!');
+						if (window.ErpToast) { ErpToast.success('Profile updated successfully!'); }
+						else { alert('Profile updated successfully!'); }
 
 						// Close modal
 						$('#profileModal').modal('hide');
@@ -526,13 +441,15 @@ if (!isset($data['total_products_count']) && isset($current_vendor['database_nam
 								$field.siblings('.invalid-feedback').text(error);
 							});
 						} else {
-							alert('Failed to update profile: ' + (response.message || 'Unknown error'));
+							if (window.ErpToast) { ErpToast.error(response.message || 'Unknown error'); }
+							else { alert('Failed to update profile: ' + (response.message || 'Unknown error')); }
 						}
 					}
 				},
 				error: function (xhr, status, error) {
 					console.error('Error updating profile:', error);
-					alert('Failed to update profile. Please try again.');
+					if (window.ErpToast) { ErpToast.error('Failed to update profile. Please try again.'); }
+					else { alert('Failed to update profile. Please try again.'); }
 				},
 				complete: function () {
 					// Re-enable button

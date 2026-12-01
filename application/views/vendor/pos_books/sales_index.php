@@ -68,13 +68,6 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 ));
 ?>
 
-<?php if ($this->session->flashdata('success')): ?>
-	<div class="alert alert-success py-2"><?php echo htmlspecialchars((string)$this->session->flashdata('success')); ?></div>
-<?php endif; ?>
-<?php if ($this->session->flashdata('error')): ?>
-	<div class="alert alert-danger py-2"><?php echo htmlspecialchars((string)$this->session->flashdata('error')); ?></div>
-<?php endif; ?>
-
 <form method="get" action="<?php echo base_url('pos-books/sales'); ?>" class="erp-filter-bar <?php echo $sales_extra > 0 ? 'is-expanded' : ''; ?>">
 	<div class="erp-filter-row">
 		<div class="erp-filter-field is-search">

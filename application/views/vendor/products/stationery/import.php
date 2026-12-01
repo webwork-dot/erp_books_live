@@ -12,19 +12,6 @@
 </div>
 <!-- End Breadcrumb -->
 
-<?php if ($this->session->flashdata('success')): ?>
-	<div class="alert alert-success alert-dismissible fade show" role="alert">
-		<?php echo htmlspecialchars($this->session->flashdata('success')); ?>
-		<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-	</div>
-<?php endif; ?>
-<?php if ($this->session->flashdata('error')): ?>
-	<div class="alert alert-danger alert-dismissible fade show" role="alert">
-		<?php echo htmlspecialchars($this->session->flashdata('error')); ?>
-		<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-	</div>
-<?php endif; ?>
-
 <div class="row">
 	<div class="col-lg-8">
 		<div class="card mb-3">

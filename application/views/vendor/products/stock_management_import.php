@@ -44,13 +44,6 @@
 	</a>
 </div>
 
-<?php if ($this->session->flashdata('success')): ?>
-	<div class="alert alert-success py-2"><?php echo htmlspecialchars((string)$this->session->flashdata('success')); ?></div>
-<?php endif; ?>
-<?php if ($this->session->flashdata('error')): ?>
-	<div class="alert alert-danger py-2"><?php echo htmlspecialchars((string)$this->session->flashdata('error')); ?></div>
-<?php endif; ?>
-
 <?php if (empty($tables_ready)): ?>
 	<div class="alert alert-warning">Stock tables are not available yet.</div>
 <?php else: ?>

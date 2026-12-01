@@ -17,13 +17,6 @@ if ($mode !== 'manual') {
 	</div>
 </div>
 
-<?php if ($this->session->flashdata('success')): ?>
-	<div class="alert alert-success py-2"><?php echo htmlspecialchars((string)$this->session->flashdata('success')); ?></div>
-<?php endif; ?>
-<?php if ($this->session->flashdata('error')): ?>
-	<div class="alert alert-danger py-2"><?php echo htmlspecialchars((string)$this->session->flashdata('error')); ?></div>
-<?php endif; ?>
-
 <div class="card">
 	<div class="card-body">
 		<form method="post" action="<?php echo base_url('purchase-in/settings'); ?>">

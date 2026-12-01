@@ -16,13 +16,6 @@ foreach (array('company_id', 'warehouse_id', 'purchase_vendor_id', 'date_from', 
 $reset_url = base_url('purchase-in/receipts');
 ?>
 
-<?php if ($this->session->flashdata('success')): ?>
-	<div class="alert alert-success py-2"><?php echo htmlspecialchars((string)$this->session->flashdata('success')); ?></div>
-<?php endif; ?>
-<?php if ($this->session->flashdata('error')): ?>
-	<div class="alert alert-danger py-2"><?php echo htmlspecialchars((string)$this->session->flashdata('error')); ?></div>
-<?php endif; ?>
-
 <form method="get" action="<?php echo base_url('purchase-in/receipts'); ?>" class="erp-filter-bar <?php echo $pr_extra > 0 ? 'is-expanded' : ''; ?>">
 	<div class="erp-filter-row">
 		<div class="erp-filter-field is-search">

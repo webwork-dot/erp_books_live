@@ -17,6 +17,8 @@
 	
 	<!-- Custom Theme CSS -->
 	<link rel="stylesheet" href="<?php echo base_url('assets/css/theme.css'); ?>">
+	<link rel="stylesheet" href="<?php echo base_url('assets/template/plugins/toastr/toatr.css'); ?>">
+	<link rel="stylesheet" href="<?php echo base_url('assets/css/erp-toastr.css'); ?>">
 	
 	<style>
 		.login-wrapper {
@@ -42,20 +44,8 @@
 						<p class="text-muted">Enter your credentials to access your dashboard</p>
 					</div>
 					
-					<?php if ($this->session->flashdata('error')): ?>
-						<div class="alert alert-danger alert-dismissible fade show" role="alert">
-							<?php echo $this->session->flashdata('error'); ?>
-							<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-						</div>
-					<?php endif; ?>
-					
-					<?php if ($this->session->flashdata('success')): ?>
-						<div class="alert alert-success alert-dismissible fade show" role="alert">
-							<?php echo $this->session->flashdata('success'); ?>
-							<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-						</div>
-					<?php endif; ?>
-					
+					<?php echo erp_flash_toastr_script(); ?>
+
 					<?php echo form_open(isset($vendor['domain']) ? $vendor['domain'] . '/login' : 'login'); ?>
 						<div class="mb-3">
 							<label class="form-label">Username <span class="text-danger">*</span></label>
@@ -87,7 +77,10 @@
 	<script src="<?php echo base_url('assets/template/js/jquery-3.7.1.min.js'); ?>"></script>
 	
 	<!-- Bootstrap Core JS -->
+	<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 	<script src="<?php echo base_url('assets/template/js/bootstrap.bundle.min.js'); ?>"></script>
+	<script src="<?php echo base_url('assets/template/plugins/toastr/toastr.min.js'); ?>"></script>
+	<script src="<?php echo base_url('assets/js/erp-toastr.js'); ?>"></script>
 	
 	<script>
 		// Toggle password visibility

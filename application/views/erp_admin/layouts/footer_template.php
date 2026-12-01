@@ -44,6 +44,10 @@
 	<script src="<?php echo base_url('assets/template/js/jquery.dataTables.min.js'); ?>"></script>
     <script src="<?php echo base_url('assets/template/js/dataTables.bootstrap5.min.js'); ?>"></script>
 
+	<!-- Toastr JS + ERP toast wrapper -->
+	<script src="<?php echo base_url('assets/template/plugins/toastr/toastr.min.js'); ?>"></script>
+	<script src="<?php echo base_url('assets/js/erp-toastr.js'); ?>"></script>
+
 	<!-- Custom JS -->
 	<script src="<?php echo base_url('assets/template/js/script.js'); ?>"></script>
 	<script src="<?php echo base_url('assets/template/js/disable-autocomplete.js'); ?>"></script>

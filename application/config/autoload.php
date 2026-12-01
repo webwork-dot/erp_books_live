@@ -25,7 +25,7 @@ $autoload['libraries'] = array('database', 'session', 'form_validation');
 
 $autoload['drivers'] = array();
 
-$autoload['helper'] = array('url', 'form', 'html', 'theme', 'common_helper');
+$autoload['helper'] = array('url', 'form', 'html', 'theme', 'common_helper', 'toast_helper');
 
 $autoload['config'] = array();
 

@@ -253,6 +253,9 @@
             margin: 0 auto;
         }
     </style>
+    <link rel="stylesheet" href="<?php echo base_url('assets/template/plugins/toastr/toatr.css'); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/erp-toastr.css'); ?>">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 </head>
 <body>
     <!-- Sidebar -->
@@ -325,9 +328,4 @@
             </div>
         </div>
         <div class="content">
-            <?php if ($this->session->flashdata('success')): ?>
-                <div class="alert alert-success"><?php echo $this->session->flashdata('success'); ?></div>
-            <?php endif; ?>
-            <?php if ($this->session->flashdata('error')): ?>
-                <div class="alert alert-error"><?php echo $this->session->flashdata('error'); ?></div>
-            <?php endif; ?>
+            <?php echo erp_flash_toastr_script(); ?>

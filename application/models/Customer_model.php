@@ -102,71 +102,200 @@ class Customer_model extends CI_Model
 	
 	/**
 	 * Get customer details by user ID
-	 * Includes addresses and orders
+	 * Includes addresses, orders, and summary stats
 	 *
 	 * @param	int	$user_id	User ID
 	 * @return	array|false	Customer data with addresses and orders or false if not found
 	 */
 	public function getCustomerDetails($user_id)
 	{
-		// Get customer basic info
-		$this->db->select('users.*');
+		$user_id = (int)$user_id;
+		if ($user_id <= 0)
+		{
+			return false;
+		}
+
+		$user_cols = array('id', 'username', 'email', 'dial_code', 'phone_number', 'status', 'created_at');
+		foreach (array('firm_name', 'email_status', 'banned', 'updated_at') as $optional_col)
+		{
+			if ($this->db->field_exists($optional_col, 'users'))
+			{
+				$user_cols[] = $optional_col;
+			}
+		}
+		$this->db->select(implode(', ', $user_cols));
 		$this->db->from('users');
-		$this->db->where('users.id', $user_id);
-		$query = $this->db->get();
-		$customer = $query->row_array();
-		
+		$this->db->where('id', $user_id);
+		$customer = $this->db->get()->row_array();
+
 		if (!$customer)
 		{
 			return false;
 		}
-		
-		// Get customer addresses
-		$this->db->select('address.*');
-		$this->db->from('address');
-		$this->db->where('address.user_id', $user_id);
-		$this->db->where('address.is_deleted', 0);
-		$this->db->order_by('address.created_at', 'DESC');
-		$address_query = $this->db->get();
-		$customer['addresses'] = $address_query->result_array();
-		
-		// Get orders from tbl_order_details
-		$this->db->select('tbl_order_details.*');
-		$this->db->from('tbl_order_details');
-		$this->db->where('tbl_order_details.user_id', $user_id);
-		$this->db->order_by('tbl_order_details.order_date', 'DESC');
-		$orders_query = $this->db->get();
-		$customer['orders'] = $orders_query->result_array();
-		
-		// Get orders from erp_orders (if customer_email matches)
-		if (!empty($customer['email']))
+
+		// Saved addresses
+		$addr_cols = array('id', 'name', 'phone', 'dial_code', 'address', 'city', 'state', 'pincode', 'landmark', 'type');
+		foreach (array('alternate_phone', 'alternate_dial_code', 'email', 'building_name', 'flat_house_no', 'area', 'country_name', 'created_at') as $optional_col)
 		{
-			$this->db->select('erp_orders.*, erp_schools.school_name, erp_school_branches.branch_name');
+			if ($this->db->field_exists($optional_col, 'address'))
+			{
+				$addr_cols[] = $optional_col;
+			}
+		}
+		$this->db->select(implode(', ', $addr_cols));
+		$this->db->from('address');
+		$this->db->where('user_id', $user_id);
+		if ($this->db->field_exists('is_deleted', 'address'))
+		{
+			$this->db->where('is_deleted', 0);
+		}
+		$this->db->order_by('id', 'DESC');
+		$customer['addresses'] = $this->db->get()->result_array();
+
+		$phone = isset($customer['phone_number']) ? trim((string)$customer['phone_number']) : '';
+		$email = isset($customer['email']) ? trim((string)$customer['email']) : '';
+
+		// Web/POS orders: match by user_id, and also phone/email when guest/POS linked loosely
+		$order_cols = array(
+			'id', 'order_unique_id', 'order_date', 'user_name', 'user_email', 'user_phone',
+			'payment_method', 'payment_status', 'order_status', 'payable_amt', 'discount_amt',
+			'delivery_date', 'invoice_no'
+		);
+		foreach (array('dial_code', 'delivery_charge', 'gst_total', 'new_payable_amt', 'total_amt', 'processing_date', 'delivery_type', 'is_deliver_at_school', 'order_source') as $optional_col)
+		{
+			if ($this->db->field_exists($optional_col, 'tbl_order_details'))
+			{
+				$order_cols[] = $optional_col;
+			}
+		}
+		$this->db->select(implode(', ', $order_cols));
+		$this->db->from('tbl_order_details');
+		$this->db->group_start();
+		$this->db->where('user_id', $user_id);
+		if ($phone !== '')
+		{
+			$this->db->or_where('user_phone', $phone);
+			$this->db->or_like('user_phone', $phone, 'both');
+		}
+		if ($email !== '')
+		{
+			$this->db->or_where('user_email', $email);
+		}
+		$this->db->group_end();
+		$this->db->order_by('order_date', 'DESC');
+		$this->db->limit(50);
+		$customer['orders'] = $this->db->get()->result_array();
+
+		// Legacy erp_orders (email / delivery phone)
+		$customer['erp_orders'] = array();
+		if ($this->db->table_exists('erp_orders') && ($email !== '' || $phone !== ''))
+		{
+			$erp_cols = array(
+				'erp_orders.id', 'erp_orders.order_number', 'erp_orders.order_date',
+				'erp_orders.customer_name', 'erp_orders.customer_email',
+				'erp_orders.payment_method', 'erp_orders.payment_status', 'erp_orders.order_status',
+				'erp_orders.subtotal', 'erp_orders.total_amount', 'erp_orders.delivery_date'
+			);
+			foreach (array('tax_amount', 'discount_amount', 'delivery_phone') as $optional_col)
+			{
+				if ($this->db->field_exists($optional_col, 'erp_orders'))
+				{
+					$erp_cols[] = 'erp_orders.' . $optional_col;
+				}
+			}
+			if ($this->db->table_exists('erp_schools'))
+			{
+				$erp_cols[] = 'erp_schools.school_name';
+			}
+			$this->db->select(implode(', ', $erp_cols));
 			$this->db->from('erp_orders');
-			$this->db->join('erp_schools', 'erp_schools.id = erp_orders.school_id', 'left');
-			$this->db->join('erp_school_branches', 'erp_school_branches.id = erp_orders.school_id', 'left');
-			$this->db->where('erp_orders.customer_email', $customer['email']);
+			if ($this->db->table_exists('erp_schools'))
+			{
+				$this->db->join('erp_schools', 'erp_schools.id = erp_orders.school_id', 'left');
+			}
+			$this->db->group_start();
+			if ($email !== '')
+			{
+				$this->db->where('erp_orders.customer_email', $email);
+			}
+			if ($phone !== '' && $this->db->field_exists('delivery_phone', 'erp_orders'))
+			{
+				if ($email !== '')
+				{
+					$this->db->or_where('erp_orders.delivery_phone', $phone);
+				}
+				else
+				{
+					$this->db->where('erp_orders.delivery_phone', $phone);
+				}
+			}
+			$this->db->group_end();
 			$this->db->order_by('erp_orders.order_date', 'DESC');
-			$erp_orders_query = $this->db->get();
-			$erp_orders = $erp_orders_query->result_array();
-			
-			// Get order items for each erp order
+			$this->db->limit(50);
+			$erp_orders = $this->db->get()->result_array();
+
 			foreach ($erp_orders as &$order)
 			{
-				$this->db->select('erp_order_items.*');
-				$this->db->from('erp_order_items');
-				$this->db->where('erp_order_items.order_id', $order['id']);
-				$items_query = $this->db->get();
-				$order['items'] = $items_query->result_array();
+				$order['items'] = array();
+				if ($this->db->table_exists('erp_order_items'))
+				{
+					$item_cols = array('product_name', 'quantity');
+					foreach (array('unit_price', 'total_price') as $optional_col)
+					{
+						if ($this->db->field_exists($optional_col, 'erp_order_items'))
+						{
+							$item_cols[] = $optional_col;
+						}
+					}
+					$this->db->select(implode(', ', $item_cols));
+					$this->db->from('erp_order_items');
+					$this->db->where('order_id', (int)$order['id']);
+					$order['items'] = $this->db->get()->result_array();
+				}
 			}
-			
+			unset($order);
 			$customer['erp_orders'] = $erp_orders;
 		}
-		else
+
+		$total_spent = 0.0;
+		$paid_count = 0;
+		$pending_pay_count = 0;
+		foreach ($customer['orders'] as $o)
 		{
-			$customer['erp_orders'] = array();
+			$amt = (float)(isset($o['payable_amt']) ? $o['payable_amt'] : 0);
+			$total_spent += $amt;
+			$ps = strtolower(trim((string)(isset($o['payment_status']) ? $o['payment_status'] : '')));
+			if ($ps === 'success' || $ps === 'cod' || $ps === 'payment_at_school')
+			{
+				$paid_count++;
+			}
+			elseif ($ps === 'pending' || $ps === 'failed' || $ps === 'unpaid')
+			{
+				$pending_pay_count++;
+			}
 		}
-		
+		foreach ($customer['erp_orders'] as $o)
+		{
+			$total_spent += (float)(isset($o['total_amount']) ? $o['total_amount'] : 0);
+			$ps = strtolower(trim((string)(isset($o['payment_status']) ? $o['payment_status'] : '')));
+			if ($ps === 'success')
+			{
+				$paid_count++;
+			}
+			elseif ($ps === 'pending' || $ps === 'failed')
+			{
+				$pending_pay_count++;
+			}
+		}
+
+		$customer['summary'] = array(
+			'address_count' => count($customer['addresses']),
+			'order_count' => count($customer['orders']) + count($customer['erp_orders']),
+			'total_spent' => round($total_spent, 2),
+			'paid_orders' => $paid_count,
+			'pending_payment_orders' => $pending_pay_count
+		);
+
 		return $customer;
 	}
 }

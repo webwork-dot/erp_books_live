@@ -294,13 +294,6 @@
 </style>
 
 <div class="stock-update-page">
-	<?php if ($this->session->flashdata('success')): ?>
-		<div class="alert alert-success"><?php echo htmlspecialchars((string)$this->session->flashdata('success')); ?></div>
-	<?php endif; ?>
-	<?php if ($this->session->flashdata('error')): ?>
-		<div class="alert alert-danger"><?php echo htmlspecialchars((string)$this->session->flashdata('error')); ?></div>
-	<?php endif; ?>
-
 	<form id="stockAdjustForm" method="post" action="<?php echo base_url('products/stock_management/adjust_bulk'); ?>">
 		<div id="adjustHiddenInputs"></div>
 
