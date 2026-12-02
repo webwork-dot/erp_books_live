@@ -3484,8 +3484,8 @@
 	}
 
 	function renderProductCartLine(line, idx) {
-		var lineTotal = line.unit_price * line.qty - (line.discount || 0);
-		var thumb = line.image_url || urls.placeholder;
+				var lineTotal = line.unit_price * line.qty - (line.discount || 0);
+				var thumb = line.image_url || urls.placeholder;
 		var info = resolveLineStockInfo(line);
 		var avail = info.atSelected ? Number(info.atSelected.qty) : 0;
 		var need = Math.max(1, Number(line.qty) || 1);
@@ -3494,14 +3494,14 @@
 		else if (avail <= 0 || need > avail) stateCls = ' is-short';
 		var stockHtml = productStockBadge(line, line.qty);
 		return '<div class="posb-cart-line' + stateCls + '" title="' + escapeHtml(line.name) + '">' +
-			'<div class="posb-cart-thumb"><img src="' + escapeHtml(thumb) + '" alt="" onerror="this.onerror=null;this.src=\'' + urls.placeholder + '\';"></div>' +
+						'<div class="posb-cart-thumb"><img src="' + escapeHtml(thumb) + '" alt="" onerror="this.onerror=null;this.src=\'' + urls.placeholder + '\';"></div>' +
 			'<div class="posb-cart-name">' + displayTitle(line.name) + '</div>' +
-			'<div class="posb-cart-amt">' + money(lineTotal) + '</div>' +
-			'<div class="posb-cart-line-bot">' +
+					'<div class="posb-cart-amt">' + money(lineTotal) + '</div>' +
+					'<div class="posb-cart-line-bot">' +
 				renderCartLineQty(idx, line.qty) +
 				'<span class="posb-cart-stock">' + stockHtml + '</span>' +
 				'<button type="button" class="posb-cart-remove" data-remove="' + idx + '" title="Remove" aria-label="Remove"><i class="isax isax-trash"></i></button>' +
-			'</div></div>';
+					'</div></div>';
 	}
 
 	function renderBooksetComponentList(line) {
@@ -6569,11 +6569,11 @@
 		var locEl = document.getElementById('posLocation');
 		if (!locEl) return;
 		locEl.addEventListener('change', function () {
-			doSearch(false);
+		doSearch(false);
 			if (document.getElementById('posTabBooksets') && !document.getElementById('posTabBooksets').classList.contains('d-none')) {
 				if (typeof loadBooksets === 'function') loadBooksets();
 			}
-		});
+	});
 	})();
 
 	document.getElementById('posSearchResults').addEventListener('click', function (e) {

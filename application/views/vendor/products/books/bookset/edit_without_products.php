@@ -1,4 +1,5 @@
 <link rel="stylesheet" href="<?php echo base_url('assets/css/bookset-form.css'); ?>">
+<script src="<?php echo base_url('assets/js/bookset-form-select2.js'); ?>"></script>
 <?php echo form_open(base_url('products/bookset/edit/' . $bookset['id']), array('id' => 'bookset-without-products-form', 'class' => 'bookset-form')); ?>
 <?php
 $bookset_actions_html = '
@@ -130,6 +131,11 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		}
 		
 		var $ = window.jQuery;
+		var S2 = window.BooksetSelect2 && window.BooksetSelect2.withJQuery($);
+		if (!S2) {
+			setTimeout(initScript, 100);
+			return;
+		}
 		
 		// Declare variables first
 		var packages = <?php echo json_encode($existing_packages ?? []); ?>;
@@ -142,14 +148,12 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		var presetSchoolId = '<?php echo isset($bookset['school_id']) ? (int)$bookset['school_id'] : 0; ?>';
 		var presetBoardId = <?php echo isset($bookset['board_id']) ? (int)$bookset['board_id'] : 0; ?>;
 
-		// Initialize Select2 FIRST so school/board values are properly read and displayed
-		if ($('.select').length > 0) {
-			$('.select').select2();
-		}
+		// Footer may already init .select — only fill gaps (prevents double dropdowns)
+		S2.ensure($('.bookset-form select.select'));
 
 		// Force school preselect (covers inactive schools re-injected into options)
 		if (presetSchoolId && $('#school_id option[value="' + presetSchoolId + '"]').length) {
-			$('#school_id').val(presetSchoolId).trigger('change.select2');
+			$('#school_id').val(presetSchoolId).trigger('change');
 		}
 		
 		// Pre-load boards when school is selected (use val() after Select2 init for correct value)
@@ -164,13 +168,9 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			preferredBoardId = preferredBoardId || 0;
 			
 			if (!schoolId) {
-				if ($boardSelect.length && $boardSelect.hasClass('select2-hidden-accessible')) {
-					$boardSelect.select2('destroy');
-				}
+				S2.destroy($boardSelect);
 				$boardSelect.empty().append('<option value="">Select School First</option>');
-				if ($boardSelect.hasClass('select')) {
-					$boardSelect.select2();
-				}
+				S2.init($boardSelect, { allowClear: true, placeholder: 'Select School First' });
 				return;
 			}
 			
@@ -182,9 +182,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 				},
 				dataType: 'json',
 				success: function(response) {
-					if ($boardSelect.length && $boardSelect.hasClass('select2-hidden-accessible')) {
-						$boardSelect.select2('destroy');
-					}
+					S2.destroy($boardSelect);
 					
 					if (response.status === 'success' && response.boards && response.boards.length > 0) {
 						$boardSelect.empty().append('<option value="">Select Board</option>');
@@ -206,23 +204,17 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 						}
 					}
 					
-					if ($boardSelect.hasClass('select')) {
-						$boardSelect.select2();
-					}
+					S2.init($boardSelect, { allowClear: true, placeholder: 'Select Board' });
 					if (preferredBoardId) {
-						$boardSelect.val(String(preferredBoardId)).trigger('change.select2');
+						$boardSelect.val(String(preferredBoardId)).trigger('change');
 					} else {
 						$boardSelect.trigger('change');
 					}
 				},
 				error: function() {
-					if ($boardSelect.length && $boardSelect.hasClass('select2-hidden-accessible')) {
-						$boardSelect.select2('destroy');
-					}
+					S2.destroy($boardSelect);
 					$boardSelect.empty().append('<option value="">Error loading boards</option>');
-					if ($boardSelect.hasClass('select')) {
-						$boardSelect.select2();
-					}
+					S2.init($boardSelect, { allowClear: true, placeholder: 'Error loading boards' });
 				}
 			});
 		}
@@ -233,13 +225,9 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			if (schoolId) {
 				loadBoards(schoolId);
 			} else {
+				S2.destroy($('#board_id'));
 				$('#board_id').empty().append('<option value="">Select School First</option>');
-				if ($('#board_id').hasClass('select2-hidden-accessible')) {
-					$('#board_id').select2('destroy');
-				}
-				if ($('#board_id').hasClass('select')) {
-					$('#board_id').select2();
-				}
+				S2.init($('#board_id'), { allowClear: true, placeholder: 'Select School First' });
 			}
 		});
 		
@@ -312,7 +300,9 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			$('#packages_area').append(packageHtml);
 			
 			// Initialize Select2 for the new package dropdowns
-			$('.package-isit-select[data-package-id="' + packageCounter + '"]').select2();
+			S2.init($('.package-isit-select[data-package-id="' + packageCounter + '"]'), {
+				minimumResultsForSearch: Infinity
+			});
 			
 			// Initialize package object
 			var packageObj = {

@@ -1,4 +1,5 @@
 <link rel="stylesheet" href="<?php echo base_url('assets/css/bookset-form.css'); ?>">
+<script src="<?php echo base_url('assets/js/bookset-form-select2.js'); ?>"></script>
 <?php echo form_open(base_url('products/bookset/edit/' . $bookset['id']), array('id' => 'bookset-with-products-form', 'class' => 'bookset-form')); ?>
 <?php
 $bookset_actions_html = '
@@ -138,16 +139,23 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 <script>
 (function() {
 	function initScript() {
-		if (
-			typeof window.jQuery === 'undefined' ||
-			typeof jQuery.fn.select2 === 'undefined'
-		) {
+		if (typeof window.jQuery === 'undefined') {
+			setTimeout(initScript, 100);
+			return;
+		}
+		// Select2 loads in footer — wait or .select2() throws and breaks the form
+		if (typeof window.jQuery.fn.select2 === 'undefined') {
 			setTimeout(initScript, 100);
 			return;
 		}
 
 		
 		var $ = window.jQuery;
+		var S2 = window.BooksetSelect2 && window.BooksetSelect2.withJQuery($);
+		if (!S2) {
+			setTimeout(initScript, 100);
+			return;
+		}
 		
 		// Declare variables first
 		var packages = <?php echo json_encode($existing_packages ?? []); ?>;
@@ -158,11 +166,10 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		var presetSchoolId = '<?php echo isset($bookset['school_id']) ? (int)$bookset['school_id'] : 0; ?>';
 		var presetBoardId = <?php echo isset($bookset['board_id']) ? (int)$bookset['board_id'] : 0; ?>;
 
-		if ($('.select').length > 0 && !$('#school_id').hasClass('select2-hidden-accessible')) {
-			$('.select').select2();
-		}
+		// Footer may already init .select — only fill gaps (prevents double dropdowns)
+		S2.ensure($('.bookset-form select.select'));
 		if (presetSchoolId && $('#school_id option[value="' + presetSchoolId + '"]').length) {
-			$('#school_id').val(presetSchoolId).trigger('change.select2');
+			$('#school_id').val(presetSchoolId).trigger('change');
 		}
 		
 		// Pre-load boards when school is selected
@@ -174,17 +181,14 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		// Populate category dropdown when package is added (only main categories)
 		function populateTypeDropdown(packageId) {
 			var $select = $('.package-type-select[data-package-id="' + packageId + '"]');
+			S2.destroy($select);
 			$select.empty().append('<option value="">Select Category</option>');
 			
 			// Show main categories: Textbook, Notebook, and Stationery
 			$select.append('<option value="textbook" data-category="textbook">Textbook</option>');
 			$select.append('<option value="notebook" data-category="notebook">Notebook</option>');
 			$select.append('<option value="stationery" data-category="stationery">Stationery</option>');
-			
-			// Initialize Select2 if needed
-			if ($select.hasClass('select')) {
-				$select.select2();
-			}
+			S2.init($select, { allowClear: true, placeholder: 'Select Category', minimumResultsForSearch: Infinity });
 		}
 		
 		// Load boards when school is selected
@@ -193,13 +197,9 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			preferredBoardId = preferredBoardId || 0;
 			
 			if (!schoolId) {
-				if ($boardSelect.length && $boardSelect.hasClass('select2-hidden-accessible')) {
-					$boardSelect.select2('destroy');
-				}
+				S2.destroy($boardSelect);
 				$boardSelect.empty().append('<option value="">Select School First</option>');
-				if ($boardSelect.hasClass('select')) {
-					$boardSelect.select2();
-				}
+				S2.init($boardSelect, { allowClear: true, placeholder: 'Select School First' });
 				return;
 			}
 			
@@ -211,9 +211,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 				},
 				dataType: 'json',
 				success: function(response) {
-					if ($boardSelect.length && $boardSelect.hasClass('select2-hidden-accessible')) {
-						$boardSelect.select2('destroy');
-					}
+					S2.destroy($boardSelect);
 					
 					if (response.status === 'success' && response.boards && response.boards.length > 0) {
 						$boardSelect.empty().append('<option value="">Select Board</option>');
@@ -235,23 +233,17 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 						}
 					}
 					
-					if ($boardSelect.hasClass('select')) {
-						$boardSelect.select2();
-					}
+					S2.init($boardSelect, { allowClear: true, placeholder: 'Select Board' });
 					if (preferredBoardId) {
-						$boardSelect.val(String(preferredBoardId)).trigger('change.select2');
+						$boardSelect.val(String(preferredBoardId)).trigger('change');
 					} else {
 						$boardSelect.trigger('change');
 					}
 				},
 				error: function() {
-					if ($boardSelect.length && $boardSelect.hasClass('select2-hidden-accessible')) {
-						$boardSelect.select2('destroy');
-					}
+					S2.destroy($boardSelect);
 					$boardSelect.empty().append('<option value="">Error loading boards</option>');
-					if ($boardSelect.hasClass('select')) {
-						$boardSelect.select2();
-					}
+					S2.init($boardSelect, { allowClear: true, placeholder: 'Error loading boards' });
 				}
 			});
 		}
@@ -262,15 +254,11 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			if (schoolId) {
 				loadBoards(schoolId);
 			} else {
+				S2.destroy($('#board_id'));
 				$('#board_id').empty().append('<option value="">Select School First</option>');
-				if ($('#board_id').hasClass('select2-hidden-accessible')) {
-					$('#board_id').select2('destroy');
-				}
-				if ($('#board_id').hasClass('select')) {
-					$('#board_id').select2();
-				}
+				S2.init($('#board_id'), { allowClear: true, placeholder: 'Select School First' });
 				// Clear grade selection and reload products when school is cleared
-				$('#grade_id').val('');
+				$('#grade_id').val('').trigger('change');
 				reloadAllPackageProducts();
 			}
 		});
@@ -395,9 +383,10 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			populateTypeDropdown(packageCounter);
 			
 			// Initialize Select2 for the new package dropdowns
-			$('.package-type-select[data-package-id="' + packageCounter + '"]').select2();
 			initPackageProductSelect($('.package-product-select[data-package-id="' + packageCounter + '"]'));
-			$('.package-isit-select[data-package-id="' + packageCounter + '"]').select2();
+			S2.init($('.package-isit-select[data-package-id="' + packageCounter + '"]'), {
+				minimumResultsForSearch: Infinity
+			});
 			updateProductPickerCount(packageCounter);
 			
 			// Initialize package object
@@ -441,7 +430,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 				var $typeSelect = $('.package-type-select[data-package-id="' + packageCounter + '"]');
 				$typeSelect.val(packageObj.category);
 				// Update Select2 display only (do NOT trigger full 'change' — that clears products)
-				if ($typeSelect.hasClass('select2-hidden-accessible')) {
+				if ($typeSelect.data('select2')) {
 					$typeSelect.trigger('change.select2');
 				}
 				loadProductsForPackage(packageCounter, packageObj.category, packageObj.products);
@@ -498,18 +487,13 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 				placeholder: 'Search products to add…',
 				allowClear: true,
 				width: '100%',
-				dropdownCssClass: 'be-product-select-dropdown'
+				dropdownCssClass: 'be-product-select-dropdown',
+				minimumResultsForSearch: 0
 			};
 		}
 
 		function initPackageProductSelect($select) {
-			if (!$select || !$select.length) {
-				return;
-			}
-			if ($select.hasClass('select2-hidden-accessible')) {
-				$select.select2('destroy');
-			}
-			$select.select2(productSelect2Options());
+			S2.init($select, productSelect2Options());
 		}
 
 		function getAddedProductKeys(packageObj) {
@@ -554,10 +538,10 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			var $select = $('.package-product-select[data-package-id="' + packageId + '"]');
 			markAddedProductsInSelect(packageId);
 			initPackageProductSelect($select);
-			$select.val(null).trigger('change.select2');
+			$select.val(null);
 			updateProductPickerCount(packageId);
 			if (keepOpen) {
-				$select.select2('open');
+				S2.open($select);
 			}
 		}
 
@@ -696,7 +680,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 				var $option = $(this).find('option[value="' + selectedId + '"]');
 				var productData = $option.data('product-data');
 				if (!productData) {
-					$(this).val(null).trigger('change.select2');
+					$(this).val(null);
 					return;
 				}
 
@@ -1296,18 +1280,8 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			}
 		});
 		
-		// Initialize Select2 for existing selects
-		function initSelect2Safe(selector) {
-			if (typeof $.fn.select2 === 'function') {
-				$(selector).select2();
-			} else {
-				console.error('Select2 not loaded yet');
-			}
-		}
-
-		if ($('.select').length > 0) {
-			initSelect2Safe('.select');
-		}
+		// Footer may already init .select — only fill gaps (prevents double dropdowns)
+		S2.ensure($('.bookset-form select.select'));
 
 		
 		// Load existing packages

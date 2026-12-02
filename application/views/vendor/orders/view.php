@@ -1585,9 +1585,9 @@ if (isset($order_type) && $order_type == 'bookset' && !empty($bookset_products))
   // Regular individual/uniform items — prices are GST-inclusive; show extracted GST
   foreach ($items_arr as $val) {
     $row_incl = isset($val->total_price) && $val->total_price > 0
-      ? (float) $val->total_price
-      : (isset($val->product_price) && $val->product_price > 0
-        ? (float) $val->product_price * (isset($val->product_qty) ? (int) $val->product_qty : 1)
+        ? (float) $val->total_price
+        : (isset($val->product_price) && $val->product_price > 0
+          ? (float) $val->product_price * (isset($val->product_qty) ? (int) $val->product_qty : 1)
         : 0);
     // If only excl is stored, rebuild inclusive = excl + gst
     if ($row_incl <= 0 && isset($val->excl_price_total) && $val->excl_price_total > 0) {
@@ -1736,40 +1736,40 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
   <div class="card ov-summary-bar">
     <div class="ov-summary-inner">
       <div class="ov-summary-nav">
-        <a href="<?php echo base_url('orders'); ?>" class="btn btn-secondary btn-sm">
+      <a href="<?php echo base_url('orders'); ?>" class="btn btn-secondary btn-sm">
           <i class="fa fa-arrow-left"></i> Back
-        </a>
-        <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal"
-          data-bs-target="#orderTimelineModal">
+      </a>
+      <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal"
+        data-bs-target="#orderTimelineModal">
           <i class="fa fa-history"></i> Timeline
-        </button>
-        <?php if ($os === '1'): ?>
-          <button type="button" class="btn btn-outline-danger btn-sm"
-            onclick="cancelOrder('<?= $order_data[0]->order_unique_id ?>', this)">
+      </button>
+      <?php if ($os === '1'): ?>
+        <button type="button" class="btn btn-outline-danger btn-sm"
+          onclick="cancelOrder('<?= $order_data[0]->order_unique_id ?>', this)">
             <i class="fa fa-times"></i> Cancel
-          </button>
-        <?php endif; ?>
-        <?php if ($order_data[0]->payment_status == 'success'): ?>
-          <?php if ($os == '2' || $os == 2): ?>
-            <button type="button" class="btn btn-outline-secondary btn-sm"
-              onclick="moveBackToPending('<?= $order_data[0]->order_unique_id ?>', this)">
+        </button>
+      <?php endif; ?>
+      <?php if ($order_data[0]->payment_status == 'success'): ?>
+        <?php if ($os == '2' || $os == 2): ?>
+          <button type="button" class="btn btn-outline-secondary btn-sm"
+            onclick="moveBackToPending('<?= $order_data[0]->order_unique_id ?>', this)">
               <i class="fa fa-undo"></i> To New
-            </button>
+          </button>
           <?php endif; ?>
-          <?php if ($os == '6' || $os == 6): ?>
-            <button type="button" class="btn btn-outline-secondary btn-sm"
-              onclick="unmarkReadyToShip('<?= $order_data[0]->order_unique_id ?>', this)">
+        <?php if ($os == '6' || $os == 6): ?>
+          <button type="button" class="btn btn-outline-secondary btn-sm"
+            onclick="unmarkReadyToShip('<?= $order_data[0]->order_unique_id ?>', this)">
               <i class="fa fa-undo"></i> To Processing
-            </button>
+          </button>
           <?php endif; ?>
-          <?php if ($os == '3' || $os == 3): ?>
-            <button type="button" class="btn btn-outline-secondary btn-sm"
-              onclick="moveBackToProcessing('<?= $order_data[0]->order_unique_id ?>', this)">
+        <?php if ($os == '3' || $os == 3): ?>
+          <button type="button" class="btn btn-outline-secondary btn-sm"
+            onclick="moveBackToProcessing('<?= $order_data[0]->order_unique_id ?>', this)">
               <i class="fa fa-undo"></i> To Processing
-            </button>
+          </button>
           <?php endif; ?>
-        <?php endif; ?>
-      </div>
+      <?php endif; ?>
+  </div>
 
       <div class="ov-summary-order">
         <div class="ov-summary-order-top">
@@ -1787,7 +1787,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
               </a>
             <?php endif; ?>
           <?php endif; ?>
-        </div>
+          </div>
         <div class="ov-summary-badges">
           <span class="badge <?= $status_badge ?>"><?= $status_text ?></span>
           <?php if ($header_source === 'pos'): ?>
@@ -1797,27 +1797,27 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           <?php else: ?>
             <span class="badge ov-badge-source-web">Website</span>
           <?php endif; ?>
-          <?php if (isset($order_type) && $order_type == 'bookset'): ?>
+            <?php if (isset($order_type) && $order_type == 'bookset'): ?>
             <span class="badge ov-badge-type">Bookset</span>
           <?php elseif (isset($order_type) && $order_type == 'uniform'): ?>
             <span class="badge ov-badge-type">Uniform</span>
           <?php else: ?>
             <span class="badge ov-badge-type">Individual</span>
           <?php endif; ?>
-          <?php if (isset($is_payment_at_school) && $is_payment_at_school): ?>
-            <span class="badge badge-pill badge-payment-school">Payment at School</span>
+            <?php if (isset($is_payment_at_school) && $is_payment_at_school): ?>
+              <span class="badge badge-pill badge-payment-school">Payment at School</span>
           <?php endif; ?>
           <?php if ($view_delivery_mode === 'store'): ?>
             <span class="badge badge-pill badge-deliver-store">Collect at Store</span>
-          <?php elseif ($view_delivery_mode === 'school' || (isset($is_deliver_at_school) && $is_deliver_at_school)): ?>
-            <span class="badge badge-pill badge-deliver-school">Deliver at School</span>
-          <?php else: ?>
-            <span class="badge badge-pill badge-address">Deliver at Home</span>
-          <?php endif; ?>
+            <?php elseif ($view_delivery_mode === 'school' || (isset($is_deliver_at_school) && $is_deliver_at_school)): ?>
+              <span class="badge badge-pill badge-deliver-school">Deliver at School</span>
+            <?php else: ?>
+              <span class="badge badge-pill badge-address">Deliver at Home</span>
+            <?php endif; ?>
         </div>
         <?php if ((string) $order_data[0]->order_status === '5' && !empty($cancellation_reason)): ?>
           <div><small><strong>Cancellation Reason:</strong> <?= htmlspecialchars($cancellation_reason) ?></small></div>
-        <?php endif; ?>
+              <?php endif; ?>
       </div>
 
       <div class="ov-summary-block is-customer">
@@ -1856,10 +1856,10 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           <strong><?= htmlspecialchars(ucfirst(str_replace('_', ' ', $courier))) ?></strong>
         <?php else: ?>
           <span>No courier assigned</span>
-        <?php endif; ?>
+            <?php endif; ?>
+          </div>
+        </div>
       </div>
-    </div>
-  </div>
 
   <div class="row ov-layout g-3">
 
@@ -2045,16 +2045,16 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                             <td>
                               <div class="ov-product-main">
                                 <div class="ov-product-title"><?= htmlspecialchars($book['product_name']) ?></div>
-                                <?php if (!empty($book['isbn'])): ?>
+                              <?php if (!empty($book['isbn'])): ?>
                                   <span class="ov-meta-chip">ISBN: <strong><?= htmlspecialchars($book['isbn']) ?></strong></span>
-                                  <?php
-                                endif; ?>
+                                <?php
+                              endif; ?>
                               </div>
                             </td>
                             <td class="text-center"><?= !empty($book['sku']) ? htmlspecialchars($book['sku']) : '-' ?></td>
                             <td class="text-center ov-qty-cell"><span class="ov-qty-pill"><?= (int) $book['quantity'] ?></span></td>
                             <td class="text-end ov-price-cell">
-                              <?php
+                                <?php
                               $book_unit = (float)$book['unit_price'];
                               $book_qty = (int)$book['quantity'];
                               $book_line = isset($book['total_price']) ? (float)$book['total_price'] : ($book_unit * $book_qty);
@@ -2285,7 +2285,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       }
                     }
                   } // Close fallback if (!$bookset_found && !empty($bookset_products))
-
+                
                   // No package/product lines — show the bookset order item itself
                   if (!$bookset_found && empty($bookset_products)) {
                     $bookset_line_shown = false;
@@ -2332,9 +2332,9 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                           <?php if ($bs_qty > 1): ?>
                             <br><small class="text-muted">(<?= $currency_code . ' ' . number_format($bs_price, 2) ?> total)</small>
                           <?php endif; ?>
-                        </td>
-                      </tr>
-                      <?php
+                      </td>
+                    </tr>
+                    <?php
                       break;
                     }
                     if (!$bookset_line_shown) {
@@ -2512,13 +2512,13 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       <td class="text-center ov-qty-cell"><span class="ov-qty-pill"><?= isset($val->product_qty) ? $val->product_qty : '1' ?></span></td>
                       <td class="text-end ov-price-cell">
                         <?= $currency_code . ' ' . number_format(isset($val->product_price) ? $val->product_price : 0, 2) ?>
-                        <?php
-                        $row_total = isset($val->total_price) && $val->total_price > 0 
-                          ? (float) $val->total_price 
+                          <?php
+                          $row_total = isset($val->total_price) && $val->total_price > 0 
+                            ? (float) $val->total_price 
                           : (isset($val->product_price) ? (float) $val->product_price * (isset($val->product_qty) ? (int) $val->product_qty : 1) : 0);
                         $row_gst_pct = isset($val->product_gst) ? (float)$val->product_gst : 0;
                         $row_gst_amt = isset($val->total_gst_amt) ? (float)$val->total_gst_amt : order_view_extract_incl_gst($row_total, $row_gst_pct);
-                        ?>
+                          ?>
                         <br><small class="text-muted">Incl. GST<?php if ($row_gst_pct > 0): ?> (<?= number_format($row_gst_pct, 0) ?>% · <?= $currency_code . ' ' . number_format($row_gst_amt, 2) ?>)<?php endif; ?></small>
                         <?php if (isset($val->product_qty) && (int) $val->product_qty > 1): ?>
                           <br><small class="text-muted">(<?= $currency_code . ' ' . number_format($row_total, 2) ?> total)</small>
@@ -2624,10 +2624,10 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 </tr>
               </tbody>
             </table>
+              </div>
+              </div>
             </div>
-          </div>
-        </div>
-      </div>
+                </div>
 
       <?php
         $show_student_card = (isset($order_type) && $order_type == 'bookset' && !empty($bookset_info));
@@ -2647,14 +2647,14 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
             <div class="card ov-info-card">
               <div class="card-header ov-card-header">
                 <i class="fa fa-user-graduate"></i> Student Details
-              </div>
+                </div>
               <div class="card-body">
                 <div class="ov-student-hero">
                   <span class="ov-addr-avatar"><i class="fa fa-user"></i></span>
                   <div>
                     <span class="label">Student</span>
                     <strong><?= $ov_student_name !== '' ? htmlspecialchars($ov_student_name) : '—' ?></strong>
-                  </div>
+              </div>
                 </div>
                 <div class="ov-student-grid">
                   <?php if (!empty($bookset_info->school_name)): ?>
@@ -2663,8 +2663,8 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       <div>
                         <span class="label">School</span>
                         <strong><?= htmlspecialchars($bookset_info->school_name) ?></strong>
-                      </div>
-                    </div>
+                </div>
+              </div>
                   <?php endif; ?>
                   <?php if (!empty($bookset_info->grade_name)): ?>
                     <div class="ov-student-row">
@@ -2672,8 +2672,8 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       <div>
                         <span class="label">Grade</span>
                         <strong><?= htmlspecialchars($bookset_info->grade_name) ?></strong>
-                      </div>
-                    </div>
+              </div>
+              </div>
                   <?php endif; ?>
                   <?php if (!empty($bookset_info->board_name)): ?>
                     <div class="ov-student-row">
@@ -2681,8 +2681,8 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       <div>
                         <span class="label">Board</span>
                         <strong><?= htmlspecialchars($bookset_info->board_name) ?></strong>
-                      </div>
-                    </div>
+            </div>
+                </div>
                   <?php endif; ?>
                   <?php if (!empty($bookset_info->roll_number)): ?>
                     <div class="ov-student-row">
@@ -2690,8 +2690,8 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       <div>
                         <span class="label">Roll</span>
                         <strong><?= htmlspecialchars($bookset_info->roll_number) ?></strong>
-                      </div>
-                    </div>
+                </div>
+              </div>
                   <?php endif; ?>
                   <?php if (!empty($bookset_info->dob)): ?>
                     <div class="ov-student-row">
@@ -2722,7 +2722,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 }
                 echo htmlspecialchars($addr_card_title);
               ?>
-            </div>
+              </div>
             <div class="card-body">
               <?php if (isset($delivery_mode) && $delivery_mode === 'store'): ?>
                 <div class="ov-addr-person">
@@ -2792,7 +2792,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       echo implode(', ', $address_parts);
                     }
                     ?>
-                  </div>
+              </div>
                   <?php if ($use_school_address || (!$use_school_address && !empty($addr->landmark)) || (!$use_school_address && !empty($addr->pincode))): ?>
                     <div class="ov-addr-chips">
                       <?php if ($use_school_address): ?>
@@ -2804,9 +2804,9 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       <?php if (!$use_school_address && !empty($addr->pincode)): ?>
                         <span class="ov-addr-chip"><i class="fa fa-map-pin"></i> <?= htmlspecialchars($addr->pincode) ?></span>
                       <?php endif; ?>
-                    </div>
+            </div>
                   <?php endif; ?>
-                </div>
+          </div>
               <?php else: ?>
                 <div class="ov-addr-panel">
                   <span class="ov-addr-label">Address</span>
@@ -2829,7 +2829,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
         </div>
         <div class="card-body">
           <?php if ($order_data[0]->payment_status != 'success'): ?>
-            <?php
+          <?php
             $view_order_source = isset($order_data[0]->source) ? strtolower(trim((string)$order_data[0]->source)) : '';
             $view_pay_status = strtolower(trim((string)$order_data[0]->payment_status));
             $view_pay_method = isset($order_data[0]->payment_method) ? strtolower(trim((string)$order_data[0]->payment_method)) : '';
@@ -2871,13 +2871,13 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                   <div class="ov-shipper-grid">
                     <button type="button" class="btn btn-outline-primary"
                       onclick="selectShipper('<?= $order_data[0]->id ?>', 'manual', this)">
-                      <i class="fa fa-truck"></i> Self Delivery
-                    </button>
+                        <i class="fa fa-truck"></i> Self Delivery
+                      </button>
                     <span class="ov-shipper-or">OR</span>
                     <button type="button" class="btn btn-outline-info" data-bs-toggle="modal"
                       data-bs-target="#thirdPartyShippingModal">
-                      <i class="fa fa-shipping-fast"></i> 3rd Party
-                    </button>
+                        <i class="fa fa-shipping-fast"></i> 3rd Party
+                      </button>
                   </div>
                 </div>
                 <?php
@@ -2910,14 +2910,14 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                     <i class="fa fa-check-circle"></i> Shipping label generated
                   </div>
                   <div class="ov-action-grid">
-                    <a href="<?php echo base_url('orders/download_shipping_label/' . $order_data[0]->order_unique_id); ?>"
+                      <a href="<?php echo base_url('orders/download_shipping_label/' . $order_data[0]->order_unique_id); ?>"
                       class="btn btn-outline-info btn-lg" target="_blank">
                       <i class="fa fa-download me-1"></i> Download Label
                     </a>
                     <button type="button" class="btn btn-primary btn-lg" data-bs-toggle="modal"
                       data-bs-target="#selectCourierModal">
                       <i class="fa fa-truck me-1"></i> Select Courier
-                    </button>
+                      </button>
                   </div>
                   <?php
                 else: ?>
@@ -2930,22 +2930,22 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                         <?php if (!empty($awb_no)): ?>AWB: <?= htmlspecialchars($awb_no) ?><?php else: ?>Ready for next step<?php endif; ?>
                         · <a href="#" data-bs-toggle="modal" data-bs-target="#selectCourierModal">Edit</a>
                       </span>
-                    </div>
+                  </div>
                   </div>
                   <div class="ov-action-grid">
-                    <a href="<?php echo base_url('orders/download_shipping_label/' . $order_data[0]->order_unique_id); ?>"
+                      <a href="<?php echo base_url('orders/download_shipping_label/' . $order_data[0]->order_unique_id); ?>"
                       class="btn btn-outline-info btn-lg" target="_blank">
                       <i class="fa fa-download me-1"></i> Download
                     </a>
                     <button type="button" class="btn btn-warning btn-lg"
                       onclick="markReadyToShip('<?= $order_data[0]->order_unique_id ?>', this)">
                       <i class="fa fa-check-square-o me-1"></i> Ready to Ship
-                    </button>
-                  </div>
-                  <a href="<?php echo base_url('orders/download_shipping_label/' . $order_data[0]->order_unique_id . '?regenerate=1'); ?>"
+                      </button>
+                    </div>
+                    <a href="<?php echo base_url('orders/download_shipping_label/' . $order_data[0]->order_unique_id . '?regenerate=1'); ?>"
                     class="ov-action-link" target="_blank" title="Regenerate Label">
                     <i class="fa fa-sync-alt"></i> Regenerate Label
-                  </a>
+                    </a>
                   <?php
                 endif; ?>
                 <?php
@@ -2960,7 +2960,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 <div class="ov-status-panel is-info">
                   <span class="ov-status-icon"><i class="fa fa-shipping-fast"></i></span>
                   <div class="ov-status-copy">
-                    <strong>3rd Party Shipping</strong>
+                      <strong>3rd Party Shipping</strong>
                     <span>
                       <?= htmlspecialchars($provider_label) ?>
                       <?php if (!empty($order_data[0]->awb_no)): ?>
@@ -2982,16 +2982,16 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                     <button type="button" class="btn btn-warning btn-lg"
                       onclick="markReadyToShip('<?= $order_data[0]->order_unique_id ?>', this)">
                       <i class="fa fa-check-square-o me-1"></i> Ready to Ship
-                    </button>
-                    <a href="<?php echo base_url('orders/download_shipping_label/' . $order_data[0]->order_unique_id); ?>"
+                      </button>
+                      <a href="<?php echo base_url('orders/download_shipping_label/' . $order_data[0]->order_unique_id); ?>"
                       class="btn btn-outline-info btn-lg" target="_blank">
                       <i class="fa fa-download me-1"></i> Download
-                    </a>
-                  </div>
-                  <a href="<?php echo base_url('orders/download_shipping_label/' . $order_data[0]->order_unique_id . '?regenerate=1'); ?>"
+                      </a>
+                    </div>
+                    <a href="<?php echo base_url('orders/download_shipping_label/' . $order_data[0]->order_unique_id . '?regenerate=1'); ?>"
                     class="ov-action-link" target="_blank" title="Regenerate Label">
                     <i class="fa fa-sync-alt"></i> Regenerate Label
-                  </a>
+                    </a>
                 <?php else: ?>
                   <div class="d-grid">
                     <a href="<?php echo base_url('orders/generate_shipping_label/' . $order_data[0]->order_unique_id); ?>"
@@ -3024,16 +3024,16 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                   <button type="button" class="btn btn-success btn-lg ov-action-cta"
                     onclick="moveToOutForDelivery('<?= $order_data[0]->order_unique_id ?>', this)">
                     <i class="fa fa-truck me-1"></i> Out for Delivery
-                  </button>
-                  <a href="<?php echo base_url('orders/download_shipping_label/' . $order_data[0]->order_unique_id); ?>"
+                    </button>
+                    <a href="<?php echo base_url('orders/download_shipping_label/' . $order_data[0]->order_unique_id); ?>"
                     class="btn btn-outline-info btn-lg" target="_blank">
                     <i class="fa fa-download me-1"></i> Download Label
-                  </a>
-                </div>
-                <a href="<?php echo base_url('orders/download_shipping_label/' . $order_data[0]->order_unique_id . '?regenerate=1'); ?>"
+                    </a>
+                  </div>
+                  <a href="<?php echo base_url('orders/download_shipping_label/' . $order_data[0]->order_unique_id . '?regenerate=1'); ?>"
                   class="ov-action-link" target="_blank" title="Regenerate Label">
                   <i class="fa fa-sync-alt"></i> Regenerate Label
-                </a>
+                  </a>
                 <?php
               else: ?>
                 <div class="d-grid">
@@ -3048,7 +3048,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 <button type="button" class="btn btn-outline-warning"
                   onclick="unmarkReadyToShip('<?= $order_data[0]->order_unique_id ?>', this)">
                   <i class="fa fa-undo me-1"></i> Unmark Ready
-                </button>
+                  </button>
               </div>
               <?php
             endif; ?>
@@ -3067,11 +3067,11 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                   <button type="button" class="btn btn-success btn-lg ov-action-cta"
                     onclick="moveToDelivered('<?= $order_data[0]->order_unique_id ?>', this)">
                     <i class="fa fa-check-circle me-1"></i> Delivered
-                  </button>
-                  <a href="<?php echo base_url('orders/download_shipping_label/' . $order_data[0]->order_unique_id); ?>"
+                    </button>
+                    <a href="<?php echo base_url('orders/download_shipping_label/' . $order_data[0]->order_unique_id); ?>"
                     class="btn btn-outline-info btn-lg" target="_blank">
                     <i class="fa fa-download me-1"></i> Download
-                  </a>
+                    </a>
                 </div>
                 <?php
               else: ?>
@@ -3093,7 +3093,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 <div class="ov-status-copy">
                   <strong>Order delivered</strong>
                   <span>
-                    <?php if (!empty($order_data[0]->delivery_date)): ?>
+                <?php if (!empty($order_data[0]->delivery_date)): ?>
                       <?= date('D, M d, Y · h:i A', strtotime($order_data[0]->delivery_date)) ?>
                     <?php else: ?>
                       Delivery completed
@@ -3140,40 +3140,40 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 <span class="badge badge-payment-school ms-1">School</span>
               <?php endif; ?>
             </span>
-          </div>
+            </div>
           <div class="ov-side-metric">
             <span class="label">Date</span>
             <span class="value"><?= date('d M Y, h:i A', strtotime($order_data[0]->order_date)); ?></span>
-          </div>
+              </div>
           <?php if (!empty($order_data[0]->payment_id)): ?>
             <div class="ov-side-metric">
               <span class="label">Payment ID</span>
               <span class="value"><code><?= htmlspecialchars($order_data[0]->payment_id) ?></code></span>
-            </div>
+              </div>
           <?php endif; ?>
           <?php if (!empty($order_data[0]->razorpay_order_id)): ?>
             <div class="ov-side-metric">
               <span class="label">Razorpay</span>
               <span class="value"><code><?= htmlspecialchars($order_data[0]->razorpay_order_id) ?></code></span>
-            </div>
+          </div>
           <?php endif; ?>
           <?php if (!empty($order_data[0]->invoice_no)): ?>
             <div class="ov-side-metric">
               <span class="label">Invoice</span>
               <span class="value"><?= htmlspecialchars($order_data[0]->invoice_no) ?></span>
-            </div>
+        </div>
           <?php endif; ?>
           <?php if (!empty($order_data[0]->txn_id)): ?>
             <div class="ov-side-metric">
               <span class="label">Txn</span>
               <span class="value"><code><?= htmlspecialchars($order_data[0]->txn_id) ?></code></span>
-            </div>
-          <?php endif; ?>
         </div>
-      </div>
+          <?php endif; ?>
+                </div>
+              </div>
 
       <!-- PACKAGE ROW -->
-      <?php
+                <?php
         $total_weight_gm = isset($order_data[0]->total_weight_gm) ? (float) $order_data[0]->total_weight_gm : 0;
         $total_weight_kg = $total_weight_gm > 0 ? $total_weight_gm / 1000 : 0;
         $view_delivery_mode = 'home';
@@ -3199,72 +3199,72 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 Not available
               <?php endif; ?>
             </span>
-          </div>
-        </div>
-      </div>
+                </div>
+                </div>
+                </div>
 
-      <?php if ($view_delivery_mode === 'store'): ?>
+          <?php if ($view_delivery_mode === 'store'): ?>
         <div class="ov-package-extra">
           <strong>Collect at Store</strong>
           <div class="ov-info-panel ov-info-panel--store mb-0">
-            <i class="fa fa-store me-2 text-primary"></i>
-            <?= nl2br(htmlspecialchars(!empty($store_address) ? $store_address : 'Store address not recorded')) ?>
-            <?php if (!empty($store_pincode)): ?>
-              <div class="text-muted small mt-1">Pincode: <?= htmlspecialchars($store_pincode) ?></div>
-            <?php endif; ?>
-          </div>
-        </div>
-      <?php endif; ?>
+                <i class="fa fa-store me-2 text-primary"></i>
+                <?= nl2br(htmlspecialchars(!empty($store_address) ? $store_address : 'Store address not recorded')) ?>
+                <?php if (!empty($store_pincode)): ?>
+                  <div class="text-muted small mt-1">Pincode: <?= htmlspecialchars($store_pincode) ?></div>
+                <?php endif; ?>
+              </div>
+            </div>
+          <?php endif; ?>
 
-      <?php
-      if ($view_delivery_mode === 'school' && isset($is_deliver_at_school) && $is_deliver_at_school && ((!empty($uniform_info) && !empty($uniform_info->display_name)) || !empty($address_arr[0]->address))) {
-        ?>
+          <?php
+          if ($view_delivery_mode === 'school' && isset($is_deliver_at_school) && $is_deliver_at_school && ((!empty($uniform_info) && !empty($uniform_info->display_name)) || !empty($address_arr[0]->address))) {
+            ?>
         <div class="ov-package-extra">
           <strong>Delivery (School/Branch)</strong>
           <div class="ov-info-panel ov-info-panel--student mb-0">
             <div>
               <i class="fa fa-school me-1 text-danger"></i>
-              <strong><?= htmlspecialchars((!empty($uniform_info) && !empty($uniform_info->display_name)) ? $uniform_info->display_name : $address_arr[0]->address) ?></strong>
-            </div>
-            <?php if (!empty($uniform_info) && !empty($uniform_info->address)): ?>
+                <strong><?= htmlspecialchars((!empty($uniform_info) && !empty($uniform_info->display_name)) ? $uniform_info->display_name : $address_arr[0]->address) ?></strong>
+              </div>
+              <?php if (!empty($uniform_info) && !empty($uniform_info->address)): ?>
               <div class="text-muted small mt-1">
                 <i class="fa fa-map-marker-alt me-1"></i>
-                <?= htmlspecialchars($uniform_info->address) ?>
-              </div>
+                  <?= htmlspecialchars($uniform_info->address) ?>
+                </div>
             <?php endif; ?>
           </div>
-        </div>
-        <?php
-      }
+            </div>
+            <?php
+          }
 
-      if ($view_delivery_mode === 'school' && isset($is_deliver_at_school) && $is_deliver_at_school) {
-        ?>
+          if ($view_delivery_mode === 'school' && isset($is_deliver_at_school) && $is_deliver_at_school) {
+            ?>
         <div class="ov-package-extra">
           <strong>Student Details</strong>
-          <?php if (!empty($uniform_student_details)): ?>
-            <?php foreach ($uniform_student_details as $stu): ?>
+              <?php if (!empty($uniform_student_details)): ?>
+                <?php foreach ($uniform_student_details as $stu): ?>
               <div class="ov-info-panel ov-info-panel--student mb-2">
-                <?php if (!empty($stu->f_name)): ?>
+                    <?php if (!empty($stu->f_name)): ?>
                   <div><strong>Name:</strong> <?= htmlspecialchars($stu->f_name) ?></div>
                 <?php endif; ?>
-                <?php if (!empty($stu->grade)): ?>
+                    <?php if (!empty($stu->grade)): ?>
                   <div><strong>Grade:</strong> <?= htmlspecialchars($stu->grade) ?></div>
                 <?php endif; ?>
-                <?php if (!empty($stu->roll_number)): ?>
+                    <?php if (!empty($stu->roll_number)): ?>
                   <div><strong>Roll Number:</strong> <?= htmlspecialchars($stu->roll_number) ?></div>
                 <?php endif; ?>
-                <?php if (!empty($stu->remarks)): ?>
+                    <?php if (!empty($stu->remarks)): ?>
                   <div><strong>Remarks:</strong> <?= htmlspecialchars($stu->remarks) ?></div>
                 <?php endif; ?>
-              </div>
+                  </div>
             <?php endforeach; ?>
           <?php else: ?>
-            <div class="text-muted small">No student details</div>
+                <div class="text-muted small">No student details</div>
           <?php endif; ?>
-        </div>
-        <?php
-      }
-      ?>
+            </div>
+            <?php
+          }
+          ?>
 
 
       <!-- SOURCE INFO CARD -->
@@ -3325,9 +3325,9 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
         <?php
       endif; ?>
 
-    </div>
+      </div>
 
-  </div>
+        </div>
 </div>
 
 <!-- Order Timeline Modal -->
@@ -3345,16 +3345,16 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
         if (empty($timeline_items) || !is_array($timeline_items)) {
           $timeline_items = array(
             array(
-              'status' => 'Order Placed',
-              'date' => $order_data[0]->order_date,
-              'completed' => true,
+          'status' => 'Order Placed',
+          'date' => $order_data[0]->order_date,
+          'completed' => true,
               'notes' => '',
               'who' => '',
               'from' => ''
             )
           );
         }
-        foreach ($timeline_items as $item) {
+          foreach ($timeline_items as $item) {
           $class = !empty($item['completed']) ? 'completed' : 'pending';
           $display_date = '';
           if (!empty($item['date']) && $item['date'] != '0000-00-00 00:00:00') {

@@ -1,4 +1,5 @@
 <link rel="stylesheet" href="<?php echo base_url('assets/css/bookset-form.css'); ?>">
+<script src="<?php echo base_url('assets/js/bookset-form-select2.js'); ?>"></script>
 <?php echo form_open(base_url('products/bookset/package/add_without_products'), array('id' => 'bookset-without-products-form', 'class' => 'bookset-form')); ?>
 <?php
 $bookset_actions_html = '
@@ -134,6 +135,11 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		}
 		
 		var $ = window.jQuery;
+		var S2 = window.BooksetSelect2 && window.BooksetSelect2.withJQuery($);
+		if (!S2) {
+			setTimeout(initScript, 100);
+			return;
+		}
 		
 		// Declare variables first
 		var packages = [];
@@ -144,13 +150,9 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			var $boardSelect = $('#board_id');
 			
 			if (!schoolId) {
-				if ($boardSelect.length && $boardSelect.hasClass('select2-hidden-accessible')) {
-					$boardSelect.select2('destroy');
-				}
+				S2.destroy($boardSelect);
 				$boardSelect.empty().append('<option value="">Select School First</option>');
-				if ($boardSelect.hasClass('select')) {
-					$boardSelect.select2();
-				}
+				S2.init($boardSelect, { allowClear: true, placeholder: 'Select School First' });
 				return;
 			}
 			
@@ -162,9 +164,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 				},
 				dataType: 'json',
 				success: function(response) {
-					if ($boardSelect.length && $boardSelect.hasClass('select2-hidden-accessible')) {
-						$boardSelect.select2('destroy');
-					}
+					S2.destroy($boardSelect);
 					
 					if (response.status === 'success' && response.boards && response.boards.length > 0) {
 						$boardSelect.empty().append('<option value="">Select Board</option>');
@@ -175,18 +175,12 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 						$boardSelect.empty().append('<option value="">No boards available</option>');
 					}
 					
-					if ($boardSelect.hasClass('select')) {
-						$boardSelect.select2();
-					}
+					S2.init($boardSelect, { allowClear: true, placeholder: 'Select Board' });
 				},
 				error: function() {
-					if ($boardSelect.length && $boardSelect.hasClass('select2-hidden-accessible')) {
-						$boardSelect.select2('destroy');
-					}
+					S2.destroy($boardSelect);
 					$boardSelect.empty().append('<option value="">Error loading boards</option>');
-					if ($boardSelect.hasClass('select')) {
-						$boardSelect.select2();
-					}
+					S2.init($boardSelect, { allowClear: true, placeholder: 'Error loading boards' });
 				}
 			});
 		}
@@ -197,13 +191,9 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			if (schoolId) {
 				loadBoards(schoolId);
 			} else {
+				S2.destroy($('#board_id'));
 				$('#board_id').empty().append('<option value="">Select School First</option>');
-				if ($('#board_id').hasClass('select2-hidden-accessible')) {
-					$('#board_id').select2('destroy');
-				}
-				if ($('#board_id').hasClass('select')) {
-					$('#board_id').select2();
-				}
+				S2.init($('#board_id'), { allowClear: true, placeholder: 'Select School First' });
 			}
 		});
 		
@@ -286,7 +276,9 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			$('.package-card').last().find('.add-next-package-btn').show();
 
 			// Initialize Select2 for the new package dropdowns
-			$('.package-isit-select[data-package-id="' + packageCounter + '"]').select2();
+			S2.init($('.package-isit-select[data-package-id="' + packageCounter + '"]'), {
+				minimumResultsForSearch: Infinity
+			});
 			
 			// Initialize package object
 			packages.push({
@@ -708,9 +700,8 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		});
 		
 		// Initialize Select2 for existing selects
-		if ($('.select').length > 0) {
-			$('.select').select2();
-		}
+		// Footer may already init .select — only fill gaps (prevents double dropdowns)
+		S2.ensure($('.bookset-form select.select'));
 		
 		// Initialize first package automatically after everything is set up
 		if (packages.length === 0) {

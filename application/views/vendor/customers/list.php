@@ -22,20 +22,20 @@ $filters = isset($filters) && is_array($filters) ? $filters : array();
 		</div>
 		<div class="erp-filter-field">
 			<label class="erp-filter-label">Status</label>
-			<select name="status" class="form-select">
-				<option value="">All Status</option>
-				<option value="1" <?php echo (isset($filters['status']) && $filters['status'] == '1') ? 'selected' : ''; ?>>Active</option>
-				<option value="0" <?php echo (isset($filters['status']) && $filters['status'] == '0') ? 'selected' : ''; ?>>Inactive</option>
-			</select>
-		</div>
+				<select name="status" class="form-select">
+					<option value="">All Status</option>
+					<option value="1" <?php echo (isset($filters['status']) && $filters['status'] == '1') ? 'selected' : ''; ?>>Active</option>
+					<option value="0" <?php echo (isset($filters['status']) && $filters['status'] == '0') ? 'selected' : ''; ?>>Inactive</option>
+				</select>
+			</div>
 		<div class="erp-filter-actions">
 			<button type="submit" class="btn btn-primary btn-sm">Filter</button>
 			<a href="<?php echo base_url('customers/list'); ?>" class="erp-filter-reset">
 				<i class="isax isax-refresh"></i> Reset
-			</a>
+				</a>
+			</div>
 		</div>
-	</div>
-<?php echo form_close(); ?>
+		<?php echo form_close(); ?>
 
 <div class="erp-table-card card">
 	<div class="erp-table-card-head">
@@ -117,8 +117,8 @@ $filters = isset($filters) && is_array($filters) ? $filters : array();
 				</tbody>
 			</table>
 		</div>
-	</div>
-
+		</div>
+		
 	<div class="erp-pager">
 		<div class="erp-pager-meta">
 			<?php
@@ -141,7 +141,7 @@ $filters = isset($filters) && is_array($filters) ? $filters : array();
 					<?php else: ?>
 						<li class="page-item disabled"><span class="page-link">&lsaquo;</span></li>
 					<?php endif; ?>
-
+					
 					<?php
 					$start_page = max(1, $current_page - 2);
 					$end_page = min($total_pages, $current_page + 2);
@@ -155,7 +155,7 @@ $filters = isset($filters) && is_array($filters) ? $filters : array();
 							<?php endif; ?>
 						</li>
 					<?php endfor; ?>
-
+					
 					<?php if ($current_page < $total_pages): ?>
 						<li class="page-item">
 							<a class="page-link" href="<?php echo base_url('customers/list?' . http_build_query(array_merge($filters, array('page' => $current_page + 1)))); ?>" aria-label="Next">&rsaquo;</a>
@@ -303,15 +303,15 @@ document.addEventListener('DOMContentLoaded', function() {
 			loadCustomerDetails(this.getAttribute('data-customer-id'));
 		});
 	});
-
+	
 	function loadCustomerDetails(customerId) {
 		var modalEl = document.getElementById('customerDetailsModal');
 		var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
 		var contentDiv = document.getElementById('customerDetailsContent');
-
+		
 		contentDiv.innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div><p class="mt-3 text-muted mb-0">Loading customer details...</p></div>';
 		modal.show();
-
+		
 		fetch(detailsUrlBase + customerId)
 			.then(function(response) { return response.json(); })
 			.then(function(data) {
@@ -326,7 +326,7 @@ document.addEventListener('DOMContentLoaded', function() {
 				contentDiv.innerHTML = '<div class="cd-wrap"><div class="alert alert-danger mb-0">An error occurred while loading customer details.</div></div>';
 			});
 	}
-
+	
 	function displayCustomerDetails(customer) {
 		var summary = customer.summary || {};
 		var addresses = customer.addresses || [];
@@ -481,7 +481,7 @@ document.addEventListener('DOMContentLoaded', function() {
 		if (isNaN(num)) num = 0;
 		return num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 	}
-
+	
 	function escapeHtml(text) {
 		if (text === null || text === undefined) return '';
 		return String(text).replace(/[&<>"']/g, function(m) {
