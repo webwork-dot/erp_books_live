@@ -147,7 +147,7 @@
 		<a href="<?php echo base_url('products/stationery'); ?>" class="page-back-btn" title="Back" aria-label="Back">
 			<i class="isax isax-arrow-left-2"></i>
 		</a>
-		<div>
+	<div>
 			<h6 class="mb-0">Edit Stationery</h6>
 			<small class="text-muted">Update stationery product</small>
 		</div>
@@ -499,45 +499,45 @@
 					</div>
 				</div>
 				<div id="image-preview" class="mt-2 image-sortable-container">
-					<?php if (isset($stationery_images) && !empty($stationery_images)): ?>
-						<?php
-						$main_image_id = null;
-						foreach ($stationery_images as $img):
-							if (isset($img['is_main']) && $img['is_main'] == 1) {
-								$main_image_id = $img['id'];
-							}
-						endforeach;
-						?>
-						<?php foreach ($stationery_images as $img):
-							$stored_path = trim($img['image_path']);
-							if (strpos($stored_path, 'http://') === 0 || strpos($stored_path, 'https://') === 0) {
-								$image_url = $stored_path;
-							} else {
-								$image_url = get_vendor_domain_url() . '/' . ltrim($stored_path, '/');
-							}
-						?>
-							<div class="image-preview-item existing-image" data-image-id="<?php echo $img['id']; ?>" style="position: relative; display: inline-block; margin: 3px; cursor: move; vertical-align: top;">
-								<img src="<?php echo $image_url; ?>" alt="Stationery Image" style="width: 120px; height: 120px; object-fit: cover; border: 2px solid #ddd; border-radius: 4px 4px 0 0; display: block;" onerror="this.onerror=null; this.src='<?php echo base_url('assets/template/img/placeholder-image.png'); ?>';">
-								<div class="image-buttons" style="position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.75); display: flex; gap: 2px; padding: 3px; border-radius: 0 0 4px 4px;">
-									<button type="button" class="btn btn-sm set-main-existing-btn" data-image-id="<?php echo $img['id']; ?>" style="font-size: 10px; padding: 3px 6px; flex: 1; line-height: 1.2; border: none; white-space: nowrap; <?php echo ($img['id'] == $main_image_id) ? 'background: #28a745; color: #fff;' : 'background: #007bff; color: #fff;'; ?>">
-										<?php echo ($img['id'] == $main_image_id) ? 'Main' : 'Set Main'; ?>
-									</button>
-									<button type="button" class="btn btn-sm btn-danger remove-existing-image-btn" data-image-id="<?php echo $img['id']; ?>" style="font-size: 10px; padding: 3px 6px; flex: 0 0 auto; line-height: 1.2; border: none; min-width: 28px;">
-										<i class="isax isax-trash" style="font-size: 11px;"></i>
-									</button>
-								</div>
+								<?php if (isset($stationery_images) && !empty($stationery_images)): ?>
+									<?php 
+									$main_image_id = null;
+									foreach ($stationery_images as $img): 
+										if (isset($img['is_main']) && $img['is_main'] == 1) {
+											$main_image_id = $img['id'];
+										}
+									endforeach;
+									?>
+									<?php foreach ($stationery_images as $img):
+										$stored_path = trim($img['image_path']);
+										if (strpos($stored_path, 'http://') === 0 || strpos($stored_path, 'https://') === 0) {
+											$image_url = $stored_path;
+										} else {
+											$image_url = get_vendor_domain_url() . '/' . ltrim($stored_path, '/');
+										}
+									?>
+										<div class="image-preview-item existing-image" data-image-id="<?php echo $img['id']; ?>" style="position: relative; display: inline-block; margin: 3px; cursor: move; vertical-align: top;">
+											<img src="<?php echo $image_url; ?>" alt="Stationery Image" style="width: 120px; height: 120px; object-fit: cover; border: 2px solid #ddd; border-radius: 4px 4px 0 0; display: block;" onerror="this.onerror=null; this.src='<?php echo base_url('assets/template/img/placeholder-image.png'); ?>';">
+											<div class="image-buttons" style="position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.75); display: flex; gap: 2px; padding: 3px; border-radius: 0 0 4px 4px;">
+												<button type="button" class="btn btn-sm set-main-existing-btn" data-image-id="<?php echo $img['id']; ?>" style="font-size: 10px; padding: 3px 6px; flex: 1; line-height: 1.2; border: none; white-space: nowrap; <?php echo ($img['id'] == $main_image_id) ? 'background: #28a745; color: #fff;' : 'background: #007bff; color: #fff;'; ?>">
+													<?php echo ($img['id'] == $main_image_id) ? 'Main' : 'Set Main'; ?>
+												</button>
+												<button type="button" class="btn btn-sm btn-danger remove-existing-image-btn" data-image-id="<?php echo $img['id']; ?>" style="font-size: 10px; padding: 3px 6px; flex: 0 0 auto; line-height: 1.2; border: none; min-width: 28px;">
+													<i class="isax isax-trash" style="font-size: 11px;"></i>
+												</button>
+											</div>
+										</div>
+									<?php endforeach; ?>
+								<?php endif; ?>
 							</div>
-						<?php endforeach; ?>
-					<?php endif; ?>
-				</div>
-				<input type="hidden" name="image_order" id="image_order" value="">
-				<input type="hidden" name="main_image_id" id="main_image_id" value="<?php echo isset($main_image_id) ? $main_image_id : ''; ?>">
-				<input type="hidden" name="deleted_image_ids" id="deleted_image_ids" value="">
-			</div>
-		</div>
-	</div>
-</div>
-
+							<input type="hidden" name="image_order" id="image_order" value="">
+							<input type="hidden" name="main_image_id" id="main_image_id" value="<?php echo isset($main_image_id) ? $main_image_id : ''; ?>">
+							<input type="hidden" name="deleted_image_ids" id="deleted_image_ids" value="">
+						</div>
+							</div>
+						</div>
+					</div>
+				
 <?php echo form_close(); ?>
 
 <!-- Add Category Modal -->
@@ -644,7 +644,7 @@
 
 	function reinitSelect($select, selectedId, selectedName) {
 		if ($select.hasClass('select2-hidden-accessible')) {
-			$select.select2('destroy');
+				$select.select2('destroy');
 		}
 		var option = new Option(selectedName, selectedId, true, true);
 		$select.append(option);
@@ -659,8 +659,8 @@
 		if (ckEditorsReady) return;
 		if (typeof CKEDITOR === 'undefined') {
 			setTimeout(ensureCkEditors, 100);
-			return;
-		}
+		return;
+	}
 		if (document.getElementById('product_description') && !CKEDITOR.instances['product_description']) {
 			CKEDITOR.replace('product_description');
 		}
@@ -690,72 +690,72 @@
 
 		document.querySelectorAll('.set-main-existing-btn').forEach(function (btn) {
 			btn.addEventListener('click', function (e) {
-				e.preventDefault();
+			e.preventDefault();
 				var imageId = this.getAttribute('data-image-id');
-				if (mainImageInput) {
-					mainImageInput.value = imageId;
-				}
+			if (mainImageInput) {
+				mainImageInput.value = imageId;
+			}
 				document.querySelectorAll('.set-main-existing-btn').forEach(function (b) {
-					if (b.getAttribute('data-image-id') == imageId) {
-						b.textContent = 'Main';
-						b.style.background = '#28a745';
-						b.style.color = '#fff';
-					} else {
-						b.textContent = 'Set Main';
-						b.style.background = '#007bff';
-						b.style.color = '#fff';
-					}
-				});
+				if (b.getAttribute('data-image-id') == imageId) {
+					b.textContent = 'Main';
+					b.style.background = '#28a745';
+					b.style.color = '#fff';
+				} else {
+					b.textContent = 'Set Main';
+					b.style.background = '#007bff';
+					b.style.color = '#fff';
+				}
 			});
 		});
-
+	});
+	
 		document.querySelectorAll('.remove-existing-image-btn').forEach(function (btn) {
 			btn.addEventListener('click', function (e) {
-				e.preventDefault();
+			e.preventDefault();
 				var imageId = this.getAttribute('data-image-id');
-				if (confirm('Are you sure you want to remove this image?')) {
-					if (deletedImageIds.indexOf(imageId) === -1) {
-						deletedImageIds.push(imageId);
-					}
-					if (deletedInput) {
-						deletedInput.value = deletedImageIds.join(',');
-					}
-					var imageItem = this.closest('.image-preview-item');
-					if (imageItem) {
-						imageItem.style.display = 'none';
-					}
+			if (confirm('Are you sure you want to remove this image?')) {
+				if (deletedImageIds.indexOf(imageId) === -1) {
+					deletedImageIds.push(imageId);
 				}
-			});
+				if (deletedInput) {
+					deletedInput.value = deletedImageIds.join(',');
+				}
+					var imageItem = this.closest('.image-preview-item');
+				if (imageItem) {
+					imageItem.style.display = 'none';
+				}
+			}
 		});
-
+	});
+	
 		document.querySelectorAll('.existing-image').forEach(function (img) {
-			img.draggable = true;
+		img.draggable = true;
 			img.addEventListener('dragstart', function (e) {
-				this.style.opacity = '0.5';
-				e.dataTransfer.effectAllowed = 'move';
-			});
-			img.addEventListener('dragend', function () {
-				this.style.opacity = '1';
-			});
+			this.style.opacity = '0.5';
+			e.dataTransfer.effectAllowed = 'move';
 		});
+			img.addEventListener('dragend', function () {
+			this.style.opacity = '1';
+		});
+	});
 	}
-
+	
 	window.deleteImage = function (imageId) {
-		if (!confirm('Are you sure you want to delete this image?')) {
-			return;
-		}
-		fetch('<?php echo base_url('products/stationery/delete_image/'); ?>' + imageId, {
-			method: 'POST',
+	if (!confirm('Are you sure you want to delete this image?')) {
+		return;
+	}
+	fetch('<?php echo base_url('products/stationery/delete_image/'); ?>' + imageId, {
+		method: 'POST',
 			headers: { 'X-Requested-With': 'XMLHttpRequest' }
-		})
+	})
 			.then(function (r) { return r.json(); })
 			.then(function (data) {
-				if (data.status === 'success') {
-					location.reload();
-				} else {
-					alert(data.message || 'Failed to delete image');
-				}
-			})
+		if (data.status === 'success') {
+			location.reload();
+		} else {
+			alert(data.message || 'Failed to delete image');
+		}
+	})
 			.catch(function () { alert('An error occurred'); });
 	};
 
@@ -865,29 +865,29 @@
 		initStnSelect($('#colour_id'), { placeholder: 'Select Colour', allowClear: true });
 		initStnSelect($('#gst_percentage'), { placeholder: 'Select GST %', allowClear: true, minimumResultsForSearch: Infinity });
 
-		var mrpField = document.getElementById('mrp');
-		var sellingPriceField = document.getElementById('selling_price');
-		var errorDiv = document.getElementById('selling_price_error');
+	var mrpField = document.getElementById('mrp');
+	var sellingPriceField = document.getElementById('selling_price');
+	var errorDiv = document.getElementById('selling_price_error');
 		if (mrpField && sellingPriceField && errorDiv) {
-			function validatePrices() {
-				var mrp = parseFloat(mrpField.value) || 0;
-				var sellingPrice = parseFloat(sellingPriceField.value) || 0;
-				if (mrp > 0 && sellingPrice > 0 && sellingPrice > mrp) {
-					errorDiv.style.display = 'block';
-					sellingPriceField.setCustomValidity('Selling price must be less than or equal to MRP');
-					sellingPriceField.classList.add('is-invalid');
-				} else {
-					errorDiv.style.display = 'none';
-					sellingPriceField.setCustomValidity('');
-					sellingPriceField.classList.remove('is-invalid');
-				}
-			}
-			mrpField.addEventListener('input', validatePrices);
-			mrpField.addEventListener('change', validatePrices);
-			sellingPriceField.addEventListener('input', validatePrices);
-			sellingPriceField.addEventListener('change', validatePrices);
-			validatePrices();
+	function validatePrices() {
+		var mrp = parseFloat(mrpField.value) || 0;
+		var sellingPrice = parseFloat(sellingPriceField.value) || 0;
+		if (mrp > 0 && sellingPrice > 0 && sellingPrice > mrp) {
+			errorDiv.style.display = 'block';
+			sellingPriceField.setCustomValidity('Selling price must be less than or equal to MRP');
+			sellingPriceField.classList.add('is-invalid');
+		} else {
+			errorDiv.style.display = 'none';
+			sellingPriceField.setCustomValidity('');
+			sellingPriceField.classList.remove('is-invalid');
 		}
-	});
+	}
+	mrpField.addEventListener('input', validatePrices);
+	mrpField.addEventListener('change', validatePrices);
+	sellingPriceField.addEventListener('input', validatePrices);
+	sellingPriceField.addEventListener('change', validatePrices);
+	validatePrices();
+		}
+});
 })(jQuery);
 </script>

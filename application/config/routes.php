@@ -505,6 +505,15 @@ $route['concerns'] = 'Vendor/concerns/index';
 $route['concerns/get_concern/(:num)'] = 'Vendor/concerns/get_concern/$1';
 $route['concerns/update_status'] = 'Vendor/concerns/update_status';
 $route['concerns/update_admin_response'] = 'Vendor/concerns/update_admin_response';
+
+// Product Reviews (common for all vendors — not feature-flagged)
+$route['reviews'] = 'Vendor/reviews/index';
+$route['reviews/get_review/(:num)'] = 'Vendor/reviews/get_review/$1';
+$route['reviews/search_products'] = 'Vendor/reviews/search_products';
+$route['reviews/save'] = 'Vendor/reviews/save';
+$route['reviews/update_status'] = 'Vendor/reviews/update_status';
+$route['reviews/delete_review'] = 'Vendor/reviews/delete_review';
+$route['reviews/save_settings'] = 'Vendor/reviews/save_settings';
 $route['customers/index'] = 'Vendor/customers/index';
 $route['customers/get_customer_details/(:num)'] = 'Vendor/customers/get_customer_details/$1';
 

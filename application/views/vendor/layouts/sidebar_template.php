@@ -403,6 +403,11 @@
 											<i class="isax isax-messages-2"></i><span>Customer Concerns</span>
 										</a>
 									</li>
+									<li>
+										<a href="<?php echo base_url('reviews'); ?>" class="<?php echo (strpos($current_uri, 'reviews') !== false) ? 'active' : ''; ?>">
+											<i class="isax isax-star-1"></i><span>Product Reviews</span>
+										</a>
+									</li>
 								</ul>
 							</li>
 
