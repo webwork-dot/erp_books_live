@@ -19,7 +19,7 @@ class Size_charts extends Vendor_base
     {
         // Keep this gate aligned with sidebar visibility logic.
         // Some tenants use slug variants like "uniform" vs "uniforms".
-        if ($this->checkFeatureAccess('uniforms') || $this->checkFeatureAccess('uniform') || $this->checkFeatureAccess('cloths')) {
+        if ($this->checkFeatureAccess('uniforms') || $this->checkFeatureAccess('uniform') || $this->checkFeatureAccess('cloths') || $this->checkFeatureAccess('shoes') || $this->checkFeatureAccess('shoe')) {
             return;
         }
 
@@ -28,7 +28,7 @@ class Size_charts extends Vendor_base
             foreach ($enabled_features as $feature) {
                 $slug = isset($feature['slug']) ? strtolower(trim((string) $feature['slug'])) : '';
                 $name = isset($feature['name']) ? strtolower(trim((string) $feature['name'])) : '';
-                if ($slug === 'uniforms' || $slug === 'uniform' || $slug === 'cloths' || strpos($name, 'uniform') !== false || strpos($name, 'cloth') !== false) {
+                if ($slug === 'uniforms' || $slug === 'uniform' || $slug === 'cloths' || $slug === 'shoes' || $slug === 'shoe' || strpos($name, 'uniform') !== false || strpos($name, 'cloth') !== false || strpos($name, 'shoe') !== false) {
                     return;
                 }
             }

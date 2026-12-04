@@ -269,7 +269,7 @@ class Cloth_model extends CI_Model
 	public function getAllClothTypes()
 	{
 		$this->load->model('Uniform_model');
-		return $this->Uniform_model->getAllUniformTypes();
+		return $this->Uniform_model->getAllUniformTypes('uniform');
 	}
 
 	public function createClothType($data)

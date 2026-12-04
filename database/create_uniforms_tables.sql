@@ -2,13 +2,15 @@
 CREATE TABLE IF NOT EXISTS `erp_uniform_types` (
   `id` int(11) UNSIGNED NOT NULL AUTO_INCREMENT,
   `name` varchar(255) NOT NULL,
+  `product_kind` enum('uniform','shoe') NOT NULL DEFAULT 'uniform',
   `description` text,
   `status` enum('active','inactive') NOT NULL DEFAULT 'active',
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
-  KEY `idx_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Uniform Types';
+  KEY `idx_status` (`status`),
+  KEY `idx_product_kind` (`product_kind`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Uniform / Shoe Types';
 
 -- Materials Table
 CREATE TABLE IF NOT EXISTS `erp_materials` (

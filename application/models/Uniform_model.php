@@ -103,6 +103,11 @@ class Uniform_model extends CI_Model
 			$this->db->where("FIND_IN_SET('".$this->db->escape_str($filters['house_id'])."', erp_uniforms.house_ids) >", 0);
 			$this->db->group_end();
 		}
+
+		if (isset($filters['product_kind']) && $this->db->field_exists('product_kind', 'erp_uniforms'))
+		{
+			$this->db->where('erp_uniforms.product_kind', $filters['product_kind']);
+		}
 		
 		$this->db->order_by('erp_uniforms.id', 'DESC');
 		
@@ -178,6 +183,11 @@ class Uniform_model extends CI_Model
 			$this->db->group_start();
 			$this->db->where("FIND_IN_SET('".$this->db->escape_str($filters['house_id'])."', house_ids) >", 0);
 			$this->db->group_end();
+		}
+
+		if (isset($filters['product_kind']) && $this->db->field_exists('product_kind', 'erp_uniforms'))
+		{
+			$this->db->where('product_kind', $filters['product_kind']);
 		}
 		
 		return $this->db->count_all_results();
@@ -318,16 +328,59 @@ class Uniform_model extends CI_Model
 	}
 	
 	/**
+	 * Ensure erp_uniform_types.product_kind exists and is backfilled.
+	 *
+	 * @return	bool
+	 */
+	public function ensureUniformTypeProductKind()
+	{
+		if (!$this->db->table_exists('erp_uniform_types')) {
+			return FALSE;
+		}
+
+		$added = FALSE;
+		if (!$this->db->field_exists('product_kind', 'erp_uniform_types')) {
+			$this->db->query("ALTER TABLE `erp_uniform_types` ADD COLUMN `product_kind` ENUM('uniform','shoe') NOT NULL DEFAULT 'uniform' AFTER `name`");
+			$this->db->query("ALTER TABLE `erp_uniform_types` ADD KEY `idx_product_kind` (`product_kind`)");
+			$added = TRUE;
+		}
+
+		if ($added) {
+			// One-time backfill for shoe types by name and by products already tagged as shoes
+			$this->db->query("UPDATE `erp_uniform_types` SET `product_kind` = 'shoe' WHERE `product_kind` = 'uniform' AND (LOWER(`name`) LIKE '%shoe%' OR LOWER(`name`) LIKE '%footwear%')");
+			if ($this->db->table_exists('erp_uniforms') && $this->db->field_exists('product_kind', 'erp_uniforms')) {
+				$this->db->query("UPDATE `erp_uniform_types` ut
+					INNER JOIN (
+						SELECT DISTINCT uniform_type_id
+						FROM erp_uniforms
+						WHERE product_kind = 'shoe' AND uniform_type_id IS NOT NULL
+					) shoe_types ON shoe_types.uniform_type_id = ut.id
+					SET ut.product_kind = 'shoe'
+					WHERE ut.product_kind <> 'shoe'");
+			}
+		}
+
+		return TRUE;
+	}
+
+	/**
 	 * Get all uniform types
 	 *
+	 * @param	string|null	$product_kind	Optional: uniform|shoe
 	 * @return	array	Array of uniform types
 	 */
-	public function getAllUniformTypes()
+	public function getAllUniformTypes($product_kind = NULL)
 	{
+		$this->ensureUniformTypeProductKind();
+
 		$this->db->where('status', 'active');
+		if ($product_kind !== NULL && $product_kind !== '' && $this->db->field_exists('product_kind', 'erp_uniform_types')) {
+			$kind = ($product_kind === 'shoe' || $product_kind === 'shoes') ? 'shoe' : 'uniform';
+			$this->db->where('product_kind', $kind);
+		}
 		$this->db->order_by('name', 'ASC');
 		$query = $this->db->get('erp_uniform_types');
-		
+
 		return $query->result_array();
 	}
 	

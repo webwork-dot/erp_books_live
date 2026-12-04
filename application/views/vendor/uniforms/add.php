@@ -1,12 +1,18 @@
+<?php
+if (!isset($catalog_base) || $catalog_base === '') { $catalog_base = 'products/uniforms'; }
+if (!isset($entity_singular) || $entity_singular === '') { $entity_singular = 'Uniform'; }
+if (!isset($entity_plural) || $entity_plural === '') { $entity_plural = 'Uniforms'; }
+if (!isset($type_label) || $type_label === '') { $type_label = $entity_singular . ' Type'; }
+?>
 <!-- Start Breadcrumb -->
 <div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-2 mb-2">
 	<div>
-		<h6 class="mb-0 fs-14"><a href="<?php echo base_url('products/uniforms'); ?>"><i
+		<h6 class="mb-0 fs-14"><a href="<?php echo base_url($catalog_base); ?>"><i
 					class="isax isax-arrow-left me-1"></i>Add New Uniform</a></h6>
 	</div>
 </div>
 <!-- End Breadcrumb -->
-<?php echo form_open_multipart(isset($uniform) ? base_url('products/uniforms/edit/' . $uniform['id']) : base_url('products/uniforms/add'), array('id' => 'uniform-form')); ?>
+<?php echo form_open_multipart(isset($uniform) ? base_url($catalog_base . '/edit/' . $uniform['id']) : base_url($catalog_base . '/add'), array('id' => 'uniform-form')); ?>
 <input type="hidden" name="size_prices_json" id="size_prices_json" value="">
 <!-- Images Card (Outside Main Card) -->
 <div class="row mt-2">
@@ -58,11 +64,11 @@
 				<div class="row g-2">
 					<div class="col-xl-3 col-lg-4 col-md-6">
 						<div class="mb-2">
-							<label class="form-label fs-13 mb-1">Uniform Type <span class="text-danger">*</span></label>
+							<label class="form-label fs-13 mb-1"><?php echo htmlspecialchars($type_label); ?> <span class="text-danger">*</span></label>
 							<div class="d-flex gap-1">
 								<select name="uniform_type_id" id="uniform_type_id" class="form-select form-select-sm"
 									style="width: 100%;" required>
-									<option value="">Select Uniform Type</option>
+									<option value="">Select <?php echo htmlspecialchars($type_label); ?></option>
 									<?php if (!empty($uniform_types)): ?>
 										<?php foreach ($uniform_types as $type): ?>
 											<option value="<?php echo $type['id']; ?>" <?php echo (isset($uniform) && $uniform['uniform_type_id'] == $type['id']) ? 'selected' : ''; ?>>
@@ -595,20 +601,20 @@ $commissionValue = $this->input->post('school_commission_value') ?? '';
 
 <div class="border-top my-3 pt-3">
 	<div class="d-flex align-items-center justify-content-end gap-2">
-		<a href="<?php echo base_url('products/uniforms'); ?>" class="btn btn-outline">Cancel</a>
+		<a href="<?php echo base_url($catalog_base); ?>" class="btn btn-outline">Cancel</a>
 		<button type="submit" form="uniform-form" class="btn btn-primary"
 			onclick="return validateAllPrices();"><?php echo isset($uniform) ? 'Update Uniform' : 'Create Uniform'; ?></button>
 	</div>
 </div>
 <?php echo form_close(); ?>
 
-<!-- Add Uniform Type Modal -->
+<!-- Add <?php echo htmlspecialchars($entity_singular); ?> Type Modal -->
 <div class="modal fade" id="addUniformTypeModal" tabindex="-1" aria-labelledby="addUniformTypeModalLabel"
 	aria-hidden="true">
 	<div class="modal-dialog">
 		<div class="modal-content">
 			<div class="modal-header">
-				<h5 class="modal-title" id="addUniformTypeModalLabel">Add Uniform Type</h5>
+				<h5 class="modal-title" id="addUniformTypeModalLabel">Add <?php echo htmlspecialchars($entity_singular); ?> Type</h5>
 				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 			</div>
 			<div class="modal-body">
@@ -1146,7 +1152,7 @@ $commissionValue = $this->input->post('school_commission_value') ?? '';
 	});
 
 	function loadBranches(schoolId) {
-		fetch('<?php echo base_url('products/uniforms/get_branches'); ?>?school_id=' + schoolId)
+		fetch('<?php echo base_url($catalog_base . '/get_branches'); ?>?school_id=' + schoolId)
 			.then(response => response.json())
 			.then(data => {
 				var branchSelect = document.getElementById('branch_id');
@@ -1182,7 +1188,7 @@ $commissionValue = $this->input->post('school_commission_value') ?? '';
 			return;
 		}
 
-		fetch('<?php echo base_url('products/uniforms/get_boards'); ?>?school_id=' + schoolId)
+		fetch('<?php echo base_url($catalog_base . '/get_boards'); ?>?school_id=' + schoolId)
 			.then(response => {
 				if (!response.ok) {
 					throw new Error('Network response was not ok');
@@ -1250,7 +1256,7 @@ $commissionValue = $this->input->post('school_commission_value') ?? '';
 		formData.append('name', name);
 		formData.append('description', description);
 
-		fetch('<?php echo base_url('products/uniforms/add_uniform_type'); ?>', {
+		fetch('<?php echo base_url($catalog_base . '/add_uniform_type'); ?>', {
 			method: 'POST',
 			body: formData
 		})
@@ -1275,7 +1281,7 @@ $commissionValue = $this->input->post('school_commission_value') ?? '';
 					if (typeof jQuery !== 'undefined' && typeof jQuery.fn.select2 !== 'undefined') {
 						$select.select2({
 							theme: 'bootstrap-5',
-							placeholder: 'Select Uniform Type',
+							placeholder: 'Select <?php echo htmlspecialchars($type_label); ?>',
 							allowClear: true,
 							width: '100%'
 						});
@@ -1313,7 +1319,7 @@ $commissionValue = $this->input->post('school_commission_value') ?? '';
 		formData.append('name', name);
 		formData.append('description', description);
 
-		fetch('<?php echo base_url('products/uniforms/add_material'); ?>', {
+		fetch('<?php echo base_url($catalog_base . '/add_material'); ?>', {
 			method: 'POST',
 			body: formData
 		})
@@ -1393,7 +1399,7 @@ $commissionValue = $this->input->post('school_commission_value') ?? '';
 			formData.append('sizes[]', size);
 		});
 
-		fetch('<?php echo base_url('products/uniforms/add_size_chart'); ?>', {
+		fetch('<?php echo base_url($catalog_base . '/add_size_chart'); ?>', {
 			method: 'POST',
 			body: formData
 		})
@@ -1449,7 +1455,7 @@ $commissionValue = $this->input->post('school_commission_value') ?? '';
 		}
 
 		// Use GET request to avoid CSRF issues for read-only operation
-		var url = '<?php echo base_url('products/uniforms/get_sizes'); ?>?size_chart_id=' + encodeURIComponent(sizeChartId);
+		var url = '<?php echo base_url($catalog_base . '/get_sizes'); ?>?size_chart_id=' + encodeURIComponent(sizeChartId);
 
 		fetch(url, {
 			method: 'GET',
@@ -1843,7 +1849,7 @@ $commissionValue = $this->input->post('school_commission_value') ?? '';
 			return;
 		}
 
-		fetch('<?php echo base_url('products/uniforms/delete_image/'); ?>' + imageId, {
+		fetch('<?php echo base_url($catalog_base . '/delete_image/'); ?>' + imageId, {
 			method: 'POST',
 			headers: {
 				'X-Requested-With': 'XMLHttpRequest'
@@ -1869,7 +1875,7 @@ $commissionValue = $this->input->post('school_commission_value') ?? '';
 			// Initialize Select2 on uniform_type_id dropdown
 			$('#uniform_type_id').select2({
 				theme: 'bootstrap-5',
-				placeholder: 'Select Uniform Type',
+				placeholder: 'Select <?php echo htmlspecialchars($type_label); ?>',
 				allowClear: true,
 				width: '100%'
 			});
@@ -1925,7 +1931,7 @@ $commissionValue = $this->input->post('school_commission_value') ?? '';
 						if (result.isConfirmed) {
 							var newName = result.value.trim();
 							$.ajax({
-								url: '<?php echo base_url('products/uniforms/edit_class'); ?>',
+								url: '<?php echo base_url($catalog_base . '/edit_class'); ?>',
 								type: 'POST',
 								data: { id: state.id, name: newName },
 								dataType: 'json',
@@ -1993,7 +1999,7 @@ $commissionValue = $this->input->post('school_commission_value') ?? '';
 		}
 
 		$.ajax({
-			url: '<?php echo base_url('products/uniforms/add_class'); ?>',
+			url: '<?php echo base_url($catalog_base . '/add_class'); ?>',
 			type: 'POST',
 			data: { name: name },
 			success: function (response) {
@@ -2235,7 +2241,7 @@ $commissionValue = $this->input->post('school_commission_value') ?? '';
 					}
 
 					$.ajax({
-						url: '<?php echo base_url('products/uniforms/edit_class'); ?>',
+						url: '<?php echo base_url($catalog_base . '/edit_class'); ?>',
 						type: 'POST',
 						data: { id: id, name: newName },
 						dataType: 'json',
@@ -2321,9 +2327,9 @@ $commissionValue = $this->input->post('school_commission_value') ?? '';
 
 <script>
 /* ===== House Management ===== */
-var HOUSE_ADD_URL   = '<?php echo base_url('products/uniforms/add_house'); ?>';
-var HOUSE_EDIT_URL  = '<?php echo base_url('products/uniforms/edit_house'); ?>';
-var HOUSE_LIST_URL  = '<?php echo base_url('products/uniforms/get_houses'); ?>';
+var HOUSE_ADD_URL   = '<?php echo base_url($catalog_base . '/add_house'); ?>';
+var HOUSE_EDIT_URL  = '<?php echo base_url($catalog_base . '/edit_house'); ?>';
+var HOUSE_LIST_URL  = '<?php echo base_url($catalog_base . '/get_houses'); ?>';
 var CSRF_TOKEN_NAME = '<?php echo $this->security->get_csrf_token_name(); ?>';
 var CSRF_TOKEN      = '<?php echo $this->security->get_csrf_hash(); ?>';
 

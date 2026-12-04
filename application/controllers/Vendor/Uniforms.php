@@ -17,6 +17,15 @@ require_once(APPPATH . 'controllers/Vendor/Vendor_base.php');
 
 class Uniforms extends Vendor_base
 {
+	/** @var string Catalog discriminator stored on erp_uniforms.product_kind */
+	protected $product_kind = 'uniform';
+	/** @var string URL prefix without trailing slash */
+	protected $route_base = 'products/uniforms';
+	protected $entity_singular = 'Uniform';
+	protected $entity_plural = 'Uniforms';
+	protected $feature_slug = 'uniforms';
+	protected $unified_type = 'uniform';
+
 	/**
 	 * Constructor
 	 *
@@ -34,6 +43,45 @@ class Uniforms extends Vendor_base
 		$this->load->model('House_model');
 		$this->load->library('form_validation');
 		$this->load->library('upload');
+	}
+
+	protected function catalog_url($suffix = '')
+	{
+		$suffix = ltrim((string) $suffix, '/');
+		return base_url($suffix === '' ? $this->route_base : $this->route_base . '/' . $suffix);
+	}
+
+	protected function catalog_domain_url($suffix = '')
+	{
+		$suffix = ltrim((string) $suffix, '/');
+		$path = $suffix === '' ? $this->route_base : $this->route_base . '/' . $suffix;
+		$domain = isset($this->current_vendor['domain']) ? (string) $this->current_vendor['domain'] : '';
+		if ($domain === '') {
+			return base_url($path);
+		}
+		return base_url(rtrim($domain, '/') . '/' . $path);
+	}
+
+	protected function with_catalog_view_data(array $data)
+	{
+		$data['catalog_base'] = $this->route_base;
+		$data['product_kind'] = $this->product_kind;
+		$data['entity_singular'] = $this->entity_singular;
+		$data['entity_plural'] = $this->entity_plural;
+		$data['type_label'] = $this->entity_singular . ' Type';
+		return $data;
+	}
+
+	protected function assert_catalog_item($row)
+	{
+		if (empty($row)) {
+			return FALSE;
+		}
+		if (!$this->db->field_exists('product_kind', 'erp_uniforms')) {
+			return TRUE;
+		}
+		$kind = isset($row['product_kind']) ? (string) $row['product_kind'] : 'uniform';
+		return $kind === $this->product_kind;
 	}
 
 	/**
@@ -72,6 +120,7 @@ class Uniforms extends Vendor_base
 		if ($this->input->get('house_id')) {
 			$filters['house_id'] = $this->input->get('house_id');
 		}
+		$filters['product_kind'] = $this->product_kind;
 
 		// Pagination
 		$per_page = 10;
@@ -166,7 +215,7 @@ class Uniforms extends Vendor_base
 
 		// Get filter dropdown data
 		$data['schools'] = $this->School_model->getSchoolsByVendor($this->current_vendor['id']);
-		$data['uniform_types'] = $this->Uniform_model->getAllUniformTypes();
+		$data['uniform_types'] = $this->Uniform_model->getAllUniformTypes($this->product_kind);
 		$data['materials'] = $this->Uniform_model->getAllMaterials();
 		$data['boards'] = $this->School_board_model->getBoardsByVendor($this->current_vendor['id']);
 
@@ -175,16 +224,17 @@ class Uniforms extends Vendor_base
 		$data['branches'] = $this->Branch_model->getBranchesByVendor($this->current_vendor['id']);
 		$data['houses']   = $this->House_model->getAllHouses();
 
-		$data['title'] = 'Manage Uniforms';
+		$data['title'] = 'Manage ' . $this->entity_plural;
 		$data['current_vendor'] = $this->current_vendor;
 		$data['vendor_domain'] = $this->getVendorDomainForUrl();
 		$data['filters'] = $filters;
 		$data['breadcrumb'] = array(
 			array('label' => 'Dashboard', 'url' => base_url($this->current_vendor['domain'] . '/dashboard')),
-			array('label' => 'Uniforms', 'active' => true)
+			array('label' => $this->entity_plural, 'active' => true)
 		);
 
 		// Load content view
+		$data = $this->with_catalog_view_data($data);
 		$data['content'] = $this->load->view('vendor/uniforms/index', $data, TRUE);
 
 		// Load main layout
@@ -210,7 +260,7 @@ class Uniforms extends Vendor_base
 
 		if ($this->form_validation->run() == FALSE) {
 			// Get dropdown data
-			$data['uniform_types'] = $this->Uniform_model->getAllUniformTypes();
+			$data['uniform_types'] = $this->Uniform_model->getAllUniformTypes($this->product_kind);
 			$data['materials'] = $this->Uniform_model->getAllMaterials();
 			$data['schools'] = $this->School_model->getSchoolsByVendor($this->current_vendor['id']);
 			$data['boards'] = $this->School_board_model->getBoardsByVendor($this->current_vendor['id']);
@@ -219,15 +269,16 @@ class Uniforms extends Vendor_base
 			$data['classes'] = $this->Uniform_model->getAllClasses();
 			$data['houses'] = $this->House_model->getAllHouses();
 
-			$data['title'] = 'Add New Uniform';
+			$data['title'] = 'Add New ' . $this->entity_singular;
 			$data['current_vendor'] = $this->current_vendor;
 			$data['vendor_domain'] = $this->getVendorDomainForUrl();
 			$data['breadcrumb'] = array(
-				array('label' => 'Uniforms', 'url' => base_url($this->current_vendor['domain'] . '/products/uniforms')),
+				array('label' => $this->entity_plural, 'url' => $this->catalog_domain_url()),
 				array('label' => 'Add', 'active' => true)
 			);
 
 			// Load content view
+			$data = $this->with_catalog_view_data($data);
 			$data['content'] = $this->load->view('vendor/uniforms/add', $data, TRUE);
 
 			// Load main layout
@@ -292,6 +343,9 @@ class Uniforms extends Vendor_base
 			if ($this->db->field_exists('master_size_chart_id', 'erp_uniforms')) {
 				$uniform_data['master_size_chart_id'] = $this->validatedMasterSizeChartId($this->input->post('master_size_chart_id'));
 			}
+			if ($this->db->field_exists('product_kind', 'erp_uniforms')) {
+				$uniform_data['product_kind'] = $this->product_kind;
+			}
 
 			$uniform_id = $this->Uniform_model->createUniform($uniform_data);
 
@@ -351,13 +405,13 @@ class Uniforms extends Vendor_base
 
 				$this->Uniform_model->saveUniformSizePrices($uniform_id, $size_prices);
 
-				$this->session->set_flashdata('success', 'Uniform created successfully.');
+				$this->session->set_flashdata('success', $this->entity_singular . ' created successfully.');
 				$this->load->helper('common');
-				redirect(base_url('products/uniforms'));
+				redirect($this->catalog_url());
 			} else {
-				$this->session->set_flashdata('error', 'Failed to create uniform.');
+				$this->session->set_flashdata('error', 'Failed to create ' . strtolower($this->entity_singular) . '.');
 				$this->load->helper('common');
-				redirect(base_url('products/uniforms/add'));
+				redirect($this->catalog_url('add'));
 			}
 		}
 	}
@@ -373,12 +427,12 @@ class Uniforms extends Vendor_base
 		// Get uniform
 		$uniform = $this->Uniform_model->getUniformById($uniform_id);
 
-		if (!$uniform || $uniform['vendor_id'] != $this->current_vendor['id']) {
+		if (!$uniform || $uniform['vendor_id'] != $this->current_vendor['id'] || !$this->assert_catalog_item($uniform)) {
 			show_404();
 		}
 
 		// Set validation rules
-		$this->form_validation->set_rules('uniform_type_id', 'Uniform Type', 'required|integer');
+		$this->form_validation->set_rules('uniform_type_id', $this->entity_singular . ' Type', 'required|integer');
 		$this->form_validation->set_rules('school_id', 'School', 'required|integer');
 		$this->form_validation->set_rules('board_id', 'Board', 'required|integer');
 		$this->form_validation->set_rules('product_name', 'Product Name', 'required|trim');
@@ -389,7 +443,7 @@ class Uniforms extends Vendor_base
 
 		if ($this->form_validation->run() == FALSE) {
 			// Get dropdown data
-			$data['uniform_types'] = $this->Uniform_model->getAllUniformTypes();
+			$data['uniform_types'] = $this->Uniform_model->getAllUniformTypes($this->product_kind);
 			$data['materials'] = $this->Uniform_model->getAllMaterials();
 			$data['schools'] = $this->School_model->getSchoolsByVendor($this->current_vendor['id']);
 			$data['boards'] = $this->School_board_model->getBoardsByVendor($this->current_vendor['id']);
@@ -436,15 +490,16 @@ class Uniforms extends Vendor_base
 			$data['size_prices'] = $this->Uniform_model->getUniformSizePrices($uniform_id);
 
 			$data['uniform'] = $uniform;
-			$data['title'] = 'Edit Uniform';
+			$data['title'] = 'Edit ' . $this->entity_singular;
 			$data['current_vendor'] = $this->current_vendor;
 			$data['vendor_domain'] = $this->getVendorDomainForUrl();
 			$data['breadcrumb'] = array(
-				array('label' => 'Uniforms', 'url' => base_url($this->current_vendor['domain'] . '/products/uniforms')),
+				array('label' => $this->entity_plural, 'url' => $this->catalog_domain_url()),
 				array('label' => 'Edit', 'active' => true)
 			);
 
 			// Load content view
+			$data = $this->with_catalog_view_data($data);
 			$data['content'] = $this->load->view('vendor/uniforms/edit', $data, TRUE);
 
 			// Load main layout
@@ -507,6 +562,9 @@ class Uniforms extends Vendor_base
 
 			if ($this->db->field_exists('master_size_chart_id', 'erp_uniforms')) {
 				$uniform_data['master_size_chart_id'] = $this->validatedMasterSizeChartId($this->input->post('master_size_chart_id'));
+			}
+			if ($this->db->field_exists('product_kind', 'erp_uniforms')) {
+				$uniform_data['product_kind'] = $this->product_kind;
 			}
 
 			// Try to update uniform data (may return FALSE if no changes, which is OK)
@@ -581,14 +639,14 @@ class Uniforms extends Vendor_base
 
 			// Show success if uniform data was updated OR if image updates were processed
 			if ($update_result || $has_image_updates || $has_new_images) {
-				$this->session->set_flashdata('success', 'Uniform updated successfully.');
+				$this->session->set_flashdata('success', $this->entity_singular . ' updated successfully.');
 				$this->load->helper('common');
-				redirect(base_url('products/uniforms'));
+				redirect($this->catalog_url());
 			} else {
 				// Only show error if no updates of any kind were detected
 				$this->session->set_flashdata('error', 'No changes detected.');
 				$this->load->helper('common');
-				redirect(base_url('products/uniforms/edit/' . $uniform_id));
+				redirect($this->catalog_url('edit/' . $uniform_id));
 			}
 		}
 	}
@@ -603,7 +661,7 @@ class Uniforms extends Vendor_base
 	{
 		$uniform = $this->Uniform_model->getUniformById($uniform_id);
 
-		if (!$uniform || $uniform['vendor_id'] != $this->current_vendor['id']) {
+		if (!$uniform || $uniform['vendor_id'] != $this->current_vendor['id'] || !$this->assert_catalog_item($uniform)) {
 			show_404();
 		}
 
@@ -615,12 +673,12 @@ class Uniforms extends Vendor_base
 		}
 
 		if ($this->Uniform_model->deleteUniform($uniform_id)) {
-			$this->session->set_flashdata('success', 'Uniform deleted successfully.');
+			$this->session->set_flashdata('success', $this->entity_singular . ' deleted successfully.');
 		} else {
 			$this->session->set_flashdata('error', 'Failed to delete uniform.');
 		}
 
-		redirect(base_url('products/uniforms'));
+		redirect($this->catalog_url());
 	}
 
 	/**
@@ -636,7 +694,7 @@ class Uniforms extends Vendor_base
 
 		if ($source_uniform_id <= 0) {
 			$this->session->set_flashdata('error', 'Invalid uniform selected for duplication.');
-			redirect(base_url('products/uniforms'));
+			redirect($this->catalog_url());
 			return;
 		}
 
@@ -647,8 +705,8 @@ class Uniforms extends Vendor_base
 			->row_array();
 
 		if (empty($source_uniform)) {
-			$this->session->set_flashdata('error', 'Uniform not found or unauthorized access.');
-			redirect(base_url('products/uniforms'));
+			$this->session->set_flashdata('error', $this->entity_singular . ' not found or unauthorized access.');
+			redirect($this->catalog_url());
 			return;
 		}
 
@@ -658,7 +716,7 @@ class Uniforms extends Vendor_base
 
 		if (!is_array($uploadCfg) || empty($vendor_folder) || empty($uploadCfg['base_root'])) {
 			$this->session->set_flashdata('error', 'Unable to prepare duplicate operation for this vendor.');
-			redirect(base_url('products/uniforms'));
+			redirect($this->catalog_url());
 			return;
 		}
 
@@ -691,7 +749,7 @@ class Uniforms extends Vendor_base
 		if ($new_uniform_id <= 0) {
 			$this->db->trans_rollback();
 			$this->session->set_flashdata('error', 'Failed to duplicate uniform.');
-			redirect(base_url('products/uniforms'));
+			redirect($this->catalog_url());
 			return;
 		}
 
@@ -729,7 +787,7 @@ class Uniforms extends Vendor_base
 			if ($cloned_path === false) {
 				$this->db->trans_rollback();
 				$this->session->set_flashdata('error', 'Failed to duplicate uniform image(s).');
-				redirect(base_url('products/uniforms'));
+				redirect($this->catalog_url());
 				return;
 			}
 
@@ -744,13 +802,13 @@ class Uniforms extends Vendor_base
 		if ($this->db->trans_status() === false) {
 			$this->db->trans_rollback();
 			$this->session->set_flashdata('error', 'Failed to duplicate uniform.');
-			redirect(base_url('products/uniforms'));
+			redirect($this->catalog_url());
 			return;
 		}
 
 		$this->db->trans_commit();
-		$this->session->set_flashdata('success', 'Uniform duplicated successfully.');
-		redirect(base_url('products/uniforms/edit/' . $new_uniform_id));
+		$this->session->set_flashdata('success', $this->entity_singular . ' duplicated successfully.');
+		redirect($this->catalog_url('edit/' . $new_uniform_id));
 	}
 
 	/**
@@ -1013,18 +1071,24 @@ class Uniforms extends Vendor_base
 			return;
 		}
 
+		$this->Uniform_model->ensureUniformTypeProductKind();
+
+		$kind = ($this->product_kind === 'shoe' || $this->product_kind === 'shoes') ? 'shoe' : 'uniform';
 		$data = array(
 			'name' => $name,
 			'description' => $this->input->post('description'),
 			'status' => 'active'
 		);
+		if ($this->db->field_exists('product_kind', 'erp_uniform_types')) {
+			$data['product_kind'] = $kind;
+		}
 
 		$type_id = $this->Uniform_model->createUniformType($data);
 
 		if ($type_id) {
 			echo json_encode(array('status' => 'success', 'id' => $type_id, 'name' => $name));
 		} else {
-			echo json_encode(array('status' => 'error', 'message' => 'Failed to create uniform type'));
+			echo json_encode(array('status' => 'error', 'message' => 'Failed to create ' . strtolower($this->entity_singular) . ' type'));
 		}
 	}
 
@@ -1168,7 +1232,7 @@ class Uniforms extends Vendor_base
 
 		$uniform = $this->Uniform_model->getUniformById($image['uniform_id']);
 
-		if (!$uniform || $uniform['vendor_id'] != $this->current_vendor['id']) {
+		if (!$uniform || $uniform['vendor_id'] != $this->current_vendor['id'] || !$this->assert_catalog_item($uniform)) {
 			echo json_encode(array('status' => 'error', 'message' => 'Permission denied'));
 			return;
 		}
@@ -1485,7 +1549,7 @@ class Uniforms extends Vendor_base
 		$payload = array(
 			'vendor_id'        => (int) $this->current_vendor['id'],
 			'category_id'      => NULL,
-			'type'             => 'uniform',
+			'type'             => $this->unified_type,
 			'product_name'     => $uniform_data['product_name'],
 			'description'      => isset($uniform_data['product_description']) ? $uniform_data['product_description'] : NULL,
 			'status'           => $this->Product_model->normalize_product_status(isset($uniform_data['status']) ? $uniform_data['status'] : 'active'),
@@ -1531,8 +1595,8 @@ class Uniforms extends Vendor_base
 		// Get the uniform
 		$uniform = $this->Uniform_model->getUniformById($uniform_id);
 
-		if (!$uniform || $uniform['vendor_id'] != $this->current_vendor['id']) {
-			echo json_encode(array('status' => 'error', 'message' => 'Uniform not found or unauthorized access'));
+		if (!$uniform || $uniform['vendor_id'] != $this->current_vendor['id'] || !$this->assert_catalog_item($uniform)) {
+			echo json_encode(array('status' => 'error', 'message' => $this->entity_singular . ' not found or unauthorized access'));
 			return;
 		}
 

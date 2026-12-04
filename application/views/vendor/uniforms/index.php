@@ -1,14 +1,19 @@
 <?php
+if (!isset($catalog_base) || $catalog_base === '') { $catalog_base = 'products/uniforms'; }
+if (!isset($entity_singular) || $entity_singular === '') { $entity_singular = 'Uniform'; }
+if (!isset($entity_plural) || $entity_plural === '') { $entity_plural = 'Uniforms'; }
+if (!isset($type_label) || $type_label === '') { $type_label = $entity_singular . ' Type'; }
+
 ob_start();
 ?>
-<a href="<?php echo base_url('products/uniforms/add'); ?>" class="btn btn-primary btn-sm">
-	<i class="isax isax-add me-1"></i> Add Uniform
+<a href="<?php echo base_url($catalog_base . '/add'); ?>" class="btn btn-primary btn-sm">
+	<i class="isax isax-add me-1"></i> Add <?php echo htmlspecialchars($entity_singular); ?>
 </a>
 <?php
 $uniforms_actions = ob_get_clean();
 $this->load->view('vendor/layouts/partials/page_topbar', array(
-	'title' => 'Manage Uniforms',
-	'subtitle' => 'Home · Products · Uniforms',
+	'title' => 'Manage ' . $entity_plural,
+	'subtitle' => 'Home · Products · ' . $entity_plural,
 	'back_url' => base_url('dashboard'),
 	'actions_html' => $uniforms_actions
 ));
@@ -21,10 +26,10 @@ $uniform_extra = 0;
 foreach (array('school_id', 'uniform_type_id', 'board_id', 'material_id', 'gender', 'branch_id', 'house_id') as $fk) {
 	if (!empty($filters[$fk])) $uniform_extra++;
 }
-$uniform_reset = base_url('products/uniforms');
+$uniform_reset = base_url($catalog_base);
 ?>
 
-<form method="get" action="<?php echo base_url('products/uniforms'); ?>" class="erp-filter-bar <?php echo $uniform_extra > 0 ? 'is-expanded' : ''; ?>">
+<form method="get" action="<?php echo base_url($catalog_base); ?>" class="erp-filter-bar <?php echo $uniform_extra > 0 ? 'is-expanded' : ''; ?>">
 	<div class="erp-filter-row">
 		<div class="erp-filter-field is-search">
 			<label class="erp-filter-label">Search</label>
@@ -67,7 +72,7 @@ $uniform_reset = base_url('products/uniforms');
 			</select>
 		</div>
 		<div class="erp-filter-field">
-			<label class="erp-filter-label">Uniform Type</label>
+			<label class="erp-filter-label"><?php echo htmlspecialchars($type_label); ?></label>
 			<select name="uniform_type_id" class="form-select select">
 				<option value="">All Types</option>
 				<?php if (!empty($uniform_types)): foreach ($uniform_types as $type): ?>
@@ -230,7 +235,7 @@ $uniform_reset = base_url('products/uniforms');
 												</button>
 											</li>
 											<li>
-												<a class="dropdown-item" href="<?php echo base_url('products/uniforms/edit/' . $uniform['id']); ?>">
+												<a class="dropdown-item" href="<?php echo base_url($catalog_base . '/edit/' . $uniform['id']); ?>">
 													<i class="isax isax-edit me-2"></i>Edit
 												</a>
 											</li>
@@ -266,7 +271,7 @@ $uniform_reset = base_url('products/uniforms');
 			<nav aria-label="Page navigation">
 				<ul class="pagination mb-0">
 					<?php if ($current_page > 1): ?>
-						<li class="page-item"><a class="page-link" href="<?php echo base_url('products/uniforms?' . http_build_query(array_merge($filters, array('page' => $current_page - 1)))); ?>">&lsaquo;</a></li>
+						<li class="page-item"><a class="page-link" href="<?php echo base_url($catalog_base . '?' . http_build_query(array_merge($filters, array('page' => $current_page - 1)))); ?>">&lsaquo;</a></li>
 					<?php else: ?>
 						<li class="page-item disabled"><span class="page-link">&lsaquo;</span></li>
 					<?php endif; ?>
@@ -275,12 +280,12 @@ $uniform_reset = base_url('products/uniforms');
 							<?php if ($i == $current_page): ?>
 								<span class="page-link"><?php echo $i; ?></span>
 							<?php else: ?>
-								<a class="page-link" href="<?php echo base_url('products/uniforms?' . http_build_query(array_merge($filters, array('page' => $i)))); ?>"><?php echo $i; ?></a>
+								<a class="page-link" href="<?php echo base_url($catalog_base . '?' . http_build_query(array_merge($filters, array('page' => $i)))); ?>"><?php echo $i; ?></a>
 							<?php endif; ?>
 						</li>
 					<?php endfor; ?>
 					<?php if ($current_page < $total_pages): ?>
-						<li class="page-item"><a class="page-link" href="<?php echo base_url('products/uniforms?' . http_build_query(array_merge($filters, array('page' => $current_page + 1)))); ?>">&rsaquo;</a></li>
+						<li class="page-item"><a class="page-link" href="<?php echo base_url($catalog_base . '?' . http_build_query(array_merge($filters, array('page' => $current_page + 1)))); ?>">&rsaquo;</a></li>
 					<?php else: ?>
 						<li class="page-item disabled"><span class="page-link">&rsaquo;</span></li>
 					<?php endif; ?>
@@ -299,7 +304,7 @@ $uniform_reset = base_url('products/uniforms');
 				<h5 class="modal-title" id="duplicateUniformModalLabel">Duplicate Uniform</h5>
 				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 			</div>
-			<?php echo form_open(base_url('products/uniforms/duplicate_uniform'), array('id' => 'duplicateUniformForm')); ?>
+			<?php echo form_open(base_url($catalog_base . '/duplicate_uniform'), array('id' => 'duplicateUniformForm')); ?>
 			<div class="modal-body">
 				<input type="hidden" name="uniform_id" id="duplicate_uniform_id" value="">
 				<p class="mb-2">Are you sure you want to duplicate this uniform?</p>
@@ -327,7 +332,7 @@ function openDuplicateUniformModal(uniformId, uniformName) {
 function toggleUniformStatus(uniformId, currentStatus) {
 	var newStatus = (currentStatus === 'active') ? 'inactive' : 'active';
 	$.ajax({
-		url: "<?php echo base_url('products/uniforms/toggle_status'); ?>/" + uniformId,
+		url: "<?php echo base_url($catalog_base . '/toggle_status'); ?>/" + uniformId,
 		type: "POST",
 		dataType: "json",
 		data: {

@@ -517,6 +517,8 @@
 									'individual_product' => 'isax-box-1',
 									'uniforms' => 'isax-shopping-bag',
 									'cloths' => 'isax-shopping-bag',
+									'shoes' => 'isax-shopping-bag',
+									'shoe' => 'isax-shopping-bag',
 									'stock_management' => 'isax-box-tick',
 									'stock-management' => 'isax-box-tick',
 									'inventory' => 'isax-box-search'
@@ -526,6 +528,7 @@
 							<li>
 								<ul>
 									<?php if (isset($enabled_features) && !empty($enabled_features)): ?>
+									<?php $size_charts_menu_rendered = false; ?>
 									<?php foreach ($enabled_features as $feature): ?>
 										<?php 
 										// Skip POS / POS Books / Purchase In in Catalog; they have their own sidebar sections
@@ -535,19 +538,27 @@
 										}
 										
 										$has_subcategories = isset($enabled_subcategories[$feature['id']]) && !empty($enabled_subcategories[$feature['id']]);
-										$is_active_parent = (strpos(uri_string(), 'products/' . $feature['slug']) !== false);
+										$is_active_parent = (strpos(uri_string(), 'products/' . $feature['slug']) !== false)
+											|| ($catalog_skip_slug === 'shoes' && strpos(uri_string(), 'products/shoes') !== false);
 										$feature_icon = isset($catalog_icon_map[$catalog_skip_slug]) ? $catalog_icon_map[$catalog_skip_slug] : 'isax-category';
 										
 										// For uniforms and stationery, use specific routes
 										$feature_url = '';
 										if ($feature['slug'] == 'uniforms') {
 											$feature_url = base_url('products/uniforms');
+										} elseif ($feature['slug'] == 'shoes' || $feature['slug'] == 'shoe') {
+											$feature_url = base_url('products/shoes');
 										} elseif ($feature['slug'] == 'cloths') {
 											$feature_url = base_url('products/cloths');
 										} elseif ($feature['slug'] == 'stationery') {
 											$feature_url = base_url('products/stationery');
 										} else {
 											$feature_url = base_url('products/' . $feature['slug']);
+										}
+										$_show_size_charts = in_array($catalog_skip_slug, array('uniforms', 'uniform', 'cloths', 'shoes', 'shoe'), true);
+										$_render_size_charts_now = ($_show_size_charts && !$size_charts_menu_rendered);
+										if ($_render_size_charts_now) {
+											$size_charts_menu_rendered = true;
 										}
 										?>
 										<?php if ($has_subcategories): ?>
@@ -566,7 +577,7 @@
 													<?php endforeach; ?>
 												</ul>
 											</li>
-											<?php if (strtolower(trim((string)$feature['slug'])) === 'uniforms' || strtolower(trim((string)$feature['slug'])) === 'cloths'): ?>
+											<?php if ($_render_size_charts_now): ?>
 												<li>
 													<a href="<?php echo base_url('size-charts'); ?>" class="<?php echo (strpos($current_uri, 'size-charts') !== false || strpos($current_uri, 'size_charts') !== false) ? 'active' : ''; ?>">
 														<i class="isax isax-ruler"></i><span>Size Charts</span>
@@ -584,7 +595,7 @@
 													<i class="isax <?php echo htmlspecialchars($feature_icon); ?>"></i><span><?php echo htmlspecialchars($feature['name']); ?></span>
 												</a>
 											</li>
-											<?php if (strtolower(trim((string)$feature['slug'])) === 'uniforms' || strtolower(trim((string)$feature['slug'])) === 'cloths'): ?>
+											<?php if ($_render_size_charts_now): ?>
 												<li>
 													<a href="<?php echo base_url('size-charts'); ?>" class="<?php echo (strpos($current_uri, 'size-charts') !== false || strpos($current_uri, 'size_charts') !== false) ? 'active' : ''; ?>">
 														<i class="isax isax-ruler"></i><span>Size Charts</span>

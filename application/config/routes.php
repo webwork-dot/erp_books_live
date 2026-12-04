@@ -292,6 +292,27 @@ $route['products/uniforms/duplicate_uniform'] = 'Vendor/uniforms/duplicate_unifo
 $route['products/uniforms/toggle_status/(:num)'] = 'Vendor/uniforms/toggle_status/$1';
 $route['products/uniforms/toggle_status'] = 'Vendor/uniforms/toggle_status';
 
+// Shoes routes under products (same controller shape as uniforms; product_kind=shoe)
+$route['products/shoes'] = 'Vendor/shoes/index';
+$route['products/shoes/add'] = 'Vendor/shoes/add';
+$route['products/shoes/edit/(:num)'] = 'Vendor/shoes/edit/$1';
+$route['products/shoes/delete/(:num)'] = 'Vendor/shoes/delete/$1';
+$route['products/shoes/get_branches'] = 'Vendor/shoes/get_branches';
+$route['products/shoes/get_boards'] = 'Vendor/shoes/get_boards';
+$route['products/shoes/add_uniform_type'] = 'Vendor/shoes/add_uniform_type';
+$route['products/shoes/add_material'] = 'Vendor/shoes/add_material';
+$route['products/shoes/add_size_chart'] = 'Vendor/shoes/add_size_chart';
+$route['products/shoes/add_class'] = 'Vendor/shoes/add_class';
+$route['products/shoes/edit_class'] = 'Vendor/shoes/edit_class';
+$route['products/shoes/add_house'] = 'Vendor/shoes/add_house';
+$route['products/shoes/edit_house'] = 'Vendor/shoes/edit_house';
+$route['products/shoes/get_houses'] = 'Vendor/shoes/get_houses';
+$route['products/shoes/get_sizes'] = 'Vendor/shoes/get_sizes';
+$route['products/shoes/delete_image/(:num)'] = 'Vendor/shoes/delete_image/$1';
+$route['products/shoes/duplicate_uniform'] = 'Vendor/shoes/duplicate_uniform';
+$route['products/shoes/toggle_status/(:num)'] = 'Vendor/shoes/toggle_status/$1';
+$route['products/shoes/toggle_status'] = 'Vendor/shoes/toggle_status';
+
 // Cloths routes under products
 $route['products/cloths'] = 'Vendor/cloths/index';
 $route['products/cloths/add'] = 'Vendor/cloths/add';
