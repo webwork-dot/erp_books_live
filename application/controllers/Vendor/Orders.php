@@ -4722,48 +4722,53 @@ class Orders extends Vendor_base
 	 */
 	public function mark_as_success()
 	{
-		$order_unique_id = $this->input->post('order_unique_id');
+		header('Content-Type: application/json; charset=UTF-8');
+		$order_unique_id = trim((string)$this->input->post('order_unique_id'));
 
-		if (empty($order_unique_id)) {
-			echo json_encode(['status' => '400', 'message' => 'Order ID is required.']);
+		if ($order_unique_id === '') {
+			echo json_encode(array('status' => 400, 'message' => 'Order ID is required.'));
 			return;
 		}
 
 		$order = $this->Order_model->get_order($order_unique_id);
 		if (empty($order)) {
-			echo json_encode(['status' => '400', 'message' => 'Order not found.']);
+			echo json_encode(array('status' => 400, 'message' => 'Order not found.'));
 			return;
 		}
 
 		$order_data = $order[0];
-		$order_id = $order_data->id;
+		$order_id = (int)$order_data->id;
+		$current_status = strtolower(trim((string)$order_data->payment_status));
 
-		if ($order_data->payment_status == 'success') {
-			echo json_encode(['status' => '400', 'message' => 'Order payment is already success.']);
+		if ($current_status === 'success') {
+			echo json_encode(array('status' => 200, 'message' => 'Order payment is already marked as success.'));
 			return;
 		}
 
-		$update_data = array(
-			'payment_status' => 'success'
-		);
-
 		$this->db->where('id', $order_id);
-		$this->db->update('tbl_order_details', $update_data);
+		$this->db->update('tbl_order_details', array('payment_status' => 'success'));
 
-		if ($this->db->affected_rows() > 0) {
-			// Add status history entry for manual payment confirmation
+		// Verify write (affected_rows can be 0 on some MySQL configs even when value changed)
+		$check = $this->db->select('payment_status')->from('tbl_order_details')->where('id', $order_id)->limit(1)->get()->row();
+		$ok = $check && strtolower(trim((string)$check->payment_status)) === 'success';
+
+		if ($ok) {
 			$this->db->insert('tbl_order_status', array(
 				'order_id' => $order_id,
-				'user_id' => $order_data->user_id,
+				'user_id' => (int)$order_data->user_id,
 				'product_id' => 0,
 				'status_title' => 'Payment Marked Success',
 				'status_desc' => 'Payment marked as success manually by vendor.',
-				'created_at' => date("Y-m-d H:i:s")
+				'created_at' => date('Y-m-d H:i:s')
 			));
 
-			echo json_encode(['status' => '200', 'message' => 'Order payment marked as success successfully.']);
+			echo json_encode(array('status' => 200, 'message' => 'Order payment marked as success successfully.'));
 		} else {
-			echo json_encode(['status' => '400', 'message' => 'Failed to update order payment status.']);
+			echo json_encode(array(
+				'status' => 400,
+				'message' => 'Failed to update order payment status.',
+				'db_error' => $this->db->error()
+			));
 		}
 	}
 

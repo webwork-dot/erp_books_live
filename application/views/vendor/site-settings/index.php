@@ -111,6 +111,46 @@
                                     <small class="form-text text-muted">Fixed shipping charge applied during checkout for home delivery orders.</small>
                                 </div>
                             </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="order_prefix">Order Prefix</label>
+                                    <input type="text" class="form-control" id="order_prefix" name="order_prefix" maxlength="10"
+                                           value="<?php echo isset($settings['order_prefix']) ? htmlspecialchars($settings['order_prefix']) : ''; ?>"
+                                           placeholder="e.g. KIR, WWW, ORD">
+                                    <small class="form-text text-muted">Used for website order numbers (e.g. KIR0123). Letters/numbers only. Leave blank to use first 3 letters of vendor name.</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row mt-3">
+                            <div class="col-12">
+                                <h6 class="mb-2">National delivery restriction (when school has National Delivery Block)</h6>
+                                <p class="text-muted small mb-3">Home delivery is limited to this city/state (and optional pincode list). Defaults stay Maharashtra / Pune if empty.</p>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label for="delivery_state_name">Delivery State</label>
+                                    <input type="text" class="form-control" id="delivery_state_name" name="delivery_state_name"
+                                           value="<?php echo isset($settings['delivery_state_name']) && $settings['delivery_state_name'] !== '' ? htmlspecialchars($settings['delivery_state_name']) : 'Maharashtra'; ?>"
+                                           placeholder="Maharashtra">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label for="delivery_city_name">Delivery City</label>
+                                    <input type="text" class="form-control" id="delivery_city_name" name="delivery_city_name"
+                                           value="<?php echo isset($settings['delivery_city_name']) && $settings['delivery_city_name'] !== '' ? htmlspecialchars($settings['delivery_city_name']) : 'Pune'; ?>"
+                                           placeholder="Pune">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label for="delivery_pincode">Allowed Pincode(s)</label>
+                                    <input type="text" class="form-control" id="delivery_pincode" name="delivery_pincode"
+                                           value="<?php echo isset($settings['delivery_pincode']) ? htmlspecialchars($settings['delivery_pincode']) : ''; ?>"
+                                           placeholder="e.g. 411001,411007">
+                                    <small class="form-text text-muted">Optional. Comma-separated. Empty = any pincode in the city.</small>
+                                </div>
+                            </div>
                         </div>
                     </div>
 

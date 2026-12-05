@@ -149,6 +149,10 @@ class Vendor_site_settings_model extends CI_Model
 			'modal_button_text' => '#116B31',
 			'since_text' => 'SINCE 1952',
 			'shipping_charge' => 60.00,
+			'order_prefix' => '',
+			'delivery_state_name' => 'Maharashtra',
+			'delivery_city_name' => 'Pune',
+			'delivery_pincode' => '',
 			'banner_image' => NULL,
 			'is_active' => 1
 		);
@@ -177,7 +181,7 @@ class Vendor_site_settings_model extends CI_Model
 	 * @return	bool
 	 */
 	/**
-	 * Ensure PO invoice columns exist so saves never fail on missing fields.
+	 * Ensure extra site-settings columns exist so saves never fail on missing fields.
 	 */
 	public function ensure_po_invoice_columns($db = NULL)
 	{
@@ -194,7 +198,11 @@ class Vendor_site_settings_model extends CI_Model
 		$cols = array(
 			'po_terms' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_terms` TEXT DEFAULT NULL",
 			'po_declaration' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_declaration` TEXT DEFAULT NULL",
-			'po_signature_path' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_signature_path` VARCHAR(500) DEFAULT NULL"
+			'po_signature_path' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_signature_path` VARCHAR(500) DEFAULT NULL",
+			'order_prefix' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `order_prefix` VARCHAR(20) DEFAULT NULL",
+			'delivery_state_name' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `delivery_state_name` VARCHAR(100) DEFAULT NULL",
+			'delivery_city_name' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `delivery_city_name` VARCHAR(100) DEFAULT NULL",
+			'delivery_pincode' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `delivery_pincode` VARCHAR(100) DEFAULT NULL"
 		);
 		foreach ($targets as $conn) {
 			try {

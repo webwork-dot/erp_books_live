@@ -106,6 +106,10 @@ class SiteSettings extends Vendor_base
 		$this->form_validation->set_rules('meta_description', 'Meta Description', 'trim|max_length[500]');
 		$this->form_validation->set_rules('since_text', 'Since Text', 'trim|max_length[255]');
 		$this->form_validation->set_rules('shipping_charge', 'Shipping Charge', 'trim|numeric|greater_than_equal_to[0]');
+		$this->form_validation->set_rules('order_prefix', 'Order Prefix', 'trim|max_length[10]');
+		$this->form_validation->set_rules('delivery_state_name', 'Delivery State', 'trim|max_length[100]');
+		$this->form_validation->set_rules('delivery_city_name', 'Delivery City', 'trim|max_length[100]');
+		$this->form_validation->set_rules('delivery_pincode', 'Delivery Pincode', 'trim|max_length[100]');
 
 		if ($this->form_validation->run() === FALSE) {
 			// Validation failed, reload form with errors
@@ -130,6 +134,12 @@ class SiteSettings extends Vendor_base
 		if ($this->input->post('shipping_charge') !== null) {
 			$settings_data['shipping_charge'] = (float) $this->input->post('shipping_charge');
 		}
+
+		$order_prefix = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$this->input->post('order_prefix', TRUE)));
+		$settings_data['order_prefix'] = substr($order_prefix, 0, 10);
+		$settings_data['delivery_state_name'] = trim((string)$this->input->post('delivery_state_name', TRUE));
+		$settings_data['delivery_city_name'] = trim((string)$this->input->post('delivery_city_name', TRUE));
+		$settings_data['delivery_pincode'] = trim((string)$this->input->post('delivery_pincode', TRUE));
 
 		// Handle logo upload
 		log_message('debug', 'Starting logo upload process');

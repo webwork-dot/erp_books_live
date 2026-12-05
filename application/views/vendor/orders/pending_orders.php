@@ -265,20 +265,28 @@
             $.ajax({
                url: '<?php echo base_url("orders/mark_as_success"); ?>',
                type: 'POST',
-               data: { order_unique_id: orderId },
+               data: {
+                  order_unique_id: orderId,
+                  <?php echo $this->security->get_csrf_token_name(); ?>: '<?php echo $this->security->get_csrf_hash(); ?>'
+               },
                dataType: 'json',
                success: function(response) {
-                  if (response.status == 200) {
-                     alertify.success(response.message);
+                  if (response && (response.status == 200 || response.status == '200')) {
+                     alertify.success(response.message || 'Payment marked as success.');
                      setTimeout(function() {
                         location.reload();
                      }, 1000);
                   } else {
-                     alertify.error(response.message);
+                     alertify.error((response && response.message) ? response.message : 'Failed to mark payment.');
                   }
                },
-               error: function() {
-                  alertify.error('An error occurred. Please try again.');
+               error: function(xhr) {
+                  var msg = 'An error occurred. Please try again.';
+                  try {
+                     var r = JSON.parse(xhr.responseText);
+                     if (r && r.message) msg = r.message;
+                  } catch (e) {}
+                  alertify.error(msg);
                }
             });
          }, function() {

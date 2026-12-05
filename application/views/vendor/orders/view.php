@@ -4370,8 +4370,18 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
   $(document).on('click', '.btn-mark-success-detail', function(e) {
     e.preventDefault();
     var orderId = $(this).data('id');
-    
-    alertify.confirm('Confirm Action', 'Are you sure you want to mark the payment for order ' + orderId + ' as Success? This will enable processing and shipping actions for this order.', function() {
+
+    Swal.fire({
+      title: 'Confirm Action',
+      text: 'Mark payment for order ' + orderId + ' as Success? This will enable processing and shipping actions for this order.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, mark success',
+      cancelButtonText: 'Cancel'
+    }).then(function(result) {
+      if (!result.isConfirmed) {
+        return;
+      }
       $.ajax({
         url: '<?php echo base_url("orders/mark_as_success"); ?>',
         type: 'POST',
@@ -4381,21 +4391,27 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
         },
         dataType: 'json',
         success: function(response) {
-          if (response.status == 200) {
-            alertify.success(response.message);
-            setTimeout(function() {
+          if (response && (response.status == 200 || response.status == '200')) {
+            Swal.fire({
+              title: 'Success',
+              text: response.message || 'Payment marked as success.',
+              icon: 'success'
+            }).then(function() {
               location.reload();
-            }, 1000);
+            });
           } else {
-            alertify.error(response.message);
+            Swal.fire('Error', (response && response.message) ? response.message : 'Failed to mark payment.', 'error');
           }
         },
-        error: function() {
-          alertify.error('An error occurred. Please try again.');
+        error: function(xhr) {
+          var msg = 'An error occurred. Please try again.';
+          try {
+            var r = JSON.parse(xhr.responseText);
+            if (r && r.message) msg = r.message;
+          } catch (err) {}
+          Swal.fire('Error', msg, 'error');
         }
       });
-    }, function() {
-      // Cancelled
     });
   });
 
