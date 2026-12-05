@@ -35,9 +35,27 @@ class Orders extends Vendor_base
 	}
 
 	/**
+	 * Whether this vendor should deduct inventory on order processing / 3rd-party booking.
+	 * Skip when Stock Management feature is off or inventory tables are missing.
+	 *
+	 * @return	bool
+	 */
+	private function shouldDeductOrderStock()
+	{
+		if (!$this->checkFeatureAccess('stock_management') && !$this->checkFeatureAccess('stock-management')) {
+			return FALSE;
+		}
+		if (!$this->Inventory_stock_model->tablesReady()) {
+			return FALSE;
+		}
+		return TRUE;
+	}
+
+	/**
 	 * Apply inventory deduction for website orders based on Purchase In settings.
 	 * automatic: highest-stock location (also safety-net if not deducted at checkout)
 	 * manual: require warehouse_id from order list / order view
+	 * Skipped when stock management is disabled for the vendor.
 	 * @return array {ok:bool, message:string, mode:string}
 	 */
 	private function applyOrderStockDeduction($order_id, $warehouse_id = 0)
@@ -45,6 +63,15 @@ class Orders extends Vendor_base
 		$order_id = (int)$order_id;
 		$settings = $this->Purchase_in_model->get_settings((int)$this->current_vendor['id']);
 		$mode = isset($settings['stock_deduct_mode']) ? $settings['stock_deduct_mode'] : 'automatic';
+
+		if (!$this->shouldDeductOrderStock()) {
+			return array(
+				'ok' => TRUE,
+				'message' => 'Stock deduction skipped (stock management off)',
+				'mode' => $mode
+			);
+		}
+
 		$actor = array(
 			'actor_type' => 'vendor_admin',
 			'actor_id' => (int)$this->current_vendor['id']
@@ -2266,7 +2293,7 @@ class Orders extends Vendor_base
 		}
 
 		$pi_settings = $this->Purchase_in_model->get_settings((int)$this->current_vendor['id']);
-		if (isset($pi_settings['stock_deduct_mode']) && $pi_settings['stock_deduct_mode'] === 'manual' && $warehouse_id <= 0) {
+		if ($this->shouldDeductOrderStock() && isset($pi_settings['stock_deduct_mode']) && $pi_settings['stock_deduct_mode'] === 'manual' && $warehouse_id <= 0) {
 			echo json_encode([
 				'status' => '400',
 				'message' => 'Select a warehouse to deduct stock before moving to processing.',
@@ -2637,7 +2664,7 @@ class Orders extends Vendor_base
 
 		$warehouse_id = (int)$this->input->post('warehouse_id');
 		$pi_settings = $this->Purchase_in_model->get_settings((int)$this->current_vendor['id']);
-		if (isset($pi_settings['stock_deduct_mode']) && $pi_settings['stock_deduct_mode'] === 'manual' && $warehouse_id <= 0) {
+		if ($this->shouldDeductOrderStock() && isset($pi_settings['stock_deduct_mode']) && $pi_settings['stock_deduct_mode'] === 'manual' && $warehouse_id <= 0) {
 			echo json_encode([
 				'status' => '400',
 				'message' => 'Select a warehouse to deduct stock before moving to processing.',
@@ -2852,7 +2879,7 @@ class Orders extends Vendor_base
 		}
 
 		$pi_settings = $this->Purchase_in_model->get_settings((int)$this->current_vendor['id']);
-		if (isset($pi_settings['stock_deduct_mode']) && $pi_settings['stock_deduct_mode'] === 'manual' && $warehouse_id <= 0) {
+		if ($this->shouldDeductOrderStock() && isset($pi_settings['stock_deduct_mode']) && $pi_settings['stock_deduct_mode'] === 'manual' && $warehouse_id <= 0) {
 			echo json_encode([
 				'status' => '400',
 				'message' => 'Select a warehouse to deduct stock before processing orders.',
@@ -2989,7 +3016,7 @@ class Orders extends Vendor_base
 		}
 
 		$pi_settings = $this->Purchase_in_model->get_settings((int)$this->current_vendor['id']);
-		if (isset($pi_settings['stock_deduct_mode']) && $pi_settings['stock_deduct_mode'] === 'manual' && $warehouse_id <= 0) {
+		if ($this->shouldDeductOrderStock() && isset($pi_settings['stock_deduct_mode']) && $pi_settings['stock_deduct_mode'] === 'manual' && $warehouse_id <= 0) {
 			$response('400', 'Select a warehouse to deduct stock before processing orders.');
 		}
 
