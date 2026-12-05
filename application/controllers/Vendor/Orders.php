@@ -45,7 +45,8 @@ class Orders extends Vendor_base
 		if (!$this->checkFeatureAccess('stock_management') && !$this->checkFeatureAccess('stock-management')) {
 			return FALSE;
 		}
-		if (!$this->Inventory_stock_model->tablesReady()) {
+		// Stock Maintain (super-admin) must be on — feature access alone does not enforce inventory.
+		if (!$this->Inventory_stock_model->isStockEnforced()) {
 			return FALSE;
 		}
 		return TRUE;
@@ -55,7 +56,7 @@ class Orders extends Vendor_base
 	 * Apply inventory deduction for website orders based on Purchase In settings.
 	 * automatic: highest-stock location (also safety-net if not deducted at checkout)
 	 * manual: require warehouse_id from order list / order view
-	 * Skipped when stock management is disabled for the vendor.
+	 * Skipped when stock management feature is off or Stock Maintain is off.
 	 * @return array {ok:bool, message:string, mode:string}
 	 */
 	private function applyOrderStockDeduction($order_id, $warehouse_id = 0)
@@ -67,7 +68,7 @@ class Orders extends Vendor_base
 		if (!$this->shouldDeductOrderStock()) {
 			return array(
 				'ok' => TRUE,
-				'message' => 'Stock deduction skipped (stock management off)',
+				'message' => 'Stock deduction skipped (stock management or stock maintain off)',
 				'mode' => $mode
 			);
 		}

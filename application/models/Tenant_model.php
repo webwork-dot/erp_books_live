@@ -1514,6 +1514,7 @@ class Tenant_model extends CI_Model
 			`vendor_id` INT UNSIGNED NOT NULL,
 			`stock_deduct_mode` VARCHAR(20) NOT NULL DEFAULT 'automatic',
 			`auto_deduct_strategy` VARCHAR(40) NOT NULL DEFAULT 'highest_stock',
+			`stock_maintain` TINYINT(1) NOT NULL DEFAULT 0,
 			`created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 			`updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 			PRIMARY KEY (`id`),
@@ -1545,6 +1546,12 @@ class Tenant_model extends CI_Model
 		};
 
 		$alters = array();
+
+		if ($mysqli_table_exists('erp_purchase_settings')) {
+			$alters['erp_purchase_settings'] = array(
+				'stock_maintain' => "ALTER TABLE `erp_purchase_settings` ADD COLUMN `stock_maintain` TINYINT(1) NOT NULL DEFAULT 0"
+			);
+		}
 
 		if ($mysqli_table_exists('erp_purchase_vendors')) {
 			$alters['erp_purchase_vendors'] = array(

@@ -15,20 +15,26 @@ class Inventory_stock_model extends CI_Model
 
 	public function tablesReady()
 	{
-		return $this->db->table_exists('inventory_stock_snapshot')
+		static $ready = null;
+		if ($ready !== null) {
+			return $ready;
+		}
+		$ready = $this->db->table_exists('inventory_stock_snapshot')
 			&& $this->db->table_exists('inventory_stock_movements')
 			&& $this->db->table_exists('inventory_locations');
+		return $ready;
 	}
 
 	/**
 	 * Purchase In stock deduct mode for this storefront DB.
-	 * Defaults to automatic + highest_stock.
+	 * Defaults to automatic + highest_stock; stock_maintain defaults off (super-admin).
 	 */
 	public function getStockDeductSettings()
 	{
 		$defaults = array(
 			'stock_deduct_mode' => 'automatic',
 			'auto_deduct_strategy' => 'highest_stock',
+			'stock_maintain' => 0,
 			'vendor_id' => 0
 		);
 		if (!$this->db->table_exists('erp_purchase_settings')) {
@@ -45,8 +51,58 @@ class Inventory_stock_model extends CI_Model
 		return array(
 			'stock_deduct_mode' => $mode,
 			'auto_deduct_strategy' => !empty($row['auto_deduct_strategy']) ? (string)$row['auto_deduct_strategy'] : 'highest_stock',
+			'stock_maintain' => (!empty($row['stock_maintain']) && (int)$row['stock_maintain'] === 1) ? 1 : 0,
 			'vendor_id' => (int)$row['vendor_id']
 		);
+	}
+
+	/**
+	 * Super-admin Stock Maintain flag (erp_purchase_settings.stock_maintain).
+	 * Default off when column/row missing. Cached per request (listing pages call this often).
+	 */
+	public function isStockMaintainEnabled()
+	{
+		static $cached = null;
+		if ($cached !== null) {
+			return $cached;
+		}
+		$cached = FALSE;
+		try {
+			if (!$this->db->table_exists('erp_purchase_settings')) {
+				return $cached;
+			}
+			// Avoid field_exists (extra SHOW COLUMNS) — select and treat unknown-column as off
+			$db_debug = $this->db->db_debug;
+			$this->db->db_debug = FALSE;
+			$row = $this->db->select('stock_maintain')
+				->from('erp_purchase_settings')
+				->order_by('id', 'ASC')
+				->limit(1)
+				->get()
+				->row_array();
+			$err = $this->db->error();
+			$this->db->db_debug = $db_debug;
+			if (!empty($err['code']) && (int)$err['code'] === 1054) {
+				return $cached;
+			}
+			$cached = !empty($row) && (int)$row['stock_maintain'] === 1;
+		} catch (Exception $e) {
+			$cached = FALSE;
+		}
+		return $cached;
+	}
+
+	/**
+	 * Enforce availability checks + order deduction only when inventory tables exist and Stock Maintain is on.
+	 */
+	public function isStockEnforced()
+	{
+		static $cached = null;
+		if ($cached !== null) {
+			return $cached;
+		}
+		$cached = $this->tablesReady() && $this->isStockMaintainEnabled();
+		return $cached;
 	}
 
 	/**

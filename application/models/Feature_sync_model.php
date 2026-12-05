@@ -659,5 +659,131 @@ class Feature_sync_model extends CI_Model
 			'message' => 'Verification complete. Found ' . count($missing_features) . ' missing features and ' . count($missing_subcategories) . ' missing subcategories. Repaired ' . $repair_count . ' items.'
 		);
 	}
+
+	/**
+	 * Read Stock Maintain flag from tenant erp_purchase_settings (super-admin only).
+	 *
+	 * @param	int	$vendor_id
+	 * @return	int	0 or 1
+	 */
+	public function getVendorStockMaintain($vendor_id)
+	{
+		$vendor_id = (int)$vendor_id;
+		$this->load->model('Erp_client_model');
+		$vendor = $this->Erp_client_model->getClientById($vendor_id);
+		if (!$vendor || empty($vendor['database_name'])) {
+			return 0;
+		}
+		$vendor_db = $this->connectToVendorDatabase($vendor['database_name']);
+		if (!$vendor_db) {
+			return 0;
+		}
+		$this->ensureStockMaintainColumn($vendor_db);
+		$value = 0;
+		$res = @$vendor_db->query(
+			"SELECT `stock_maintain` FROM `erp_purchase_settings` WHERE `vendor_id` = " . (int)$vendor_id . " LIMIT 1"
+		);
+		if ($res && $res->num_rows > 0) {
+			$row = $res->fetch_assoc();
+			$value = !empty($row['stock_maintain']) ? 1 : 0;
+		} else {
+			// Fallback: first settings row in tenant DB
+			$res2 = @$vendor_db->query("SELECT `stock_maintain` FROM `erp_purchase_settings` ORDER BY `id` ASC LIMIT 1");
+			if ($res2 && $res2->num_rows > 0) {
+				$row = $res2->fetch_assoc();
+				$value = !empty($row['stock_maintain']) ? 1 : 0;
+			}
+		}
+		$vendor_db->close();
+		return $value;
+	}
+
+	/**
+	 * Write Stock Maintain flag to tenant erp_purchase_settings (super-admin only).
+	 *
+	 * @param	int	$vendor_id
+	 * @param	bool|int	$enabled
+	 * @return	bool
+	 */
+	public function setVendorStockMaintain($vendor_id, $enabled)
+	{
+		$vendor_id = (int)$vendor_id;
+		$enabled = !empty($enabled) ? 1 : 0;
+		$this->load->model('Erp_client_model');
+		$vendor = $this->Erp_client_model->getClientById($vendor_id);
+		if (!$vendor || empty($vendor['database_name'])) {
+			log_message('error', 'setVendorStockMaintain: vendor/database missing for ID ' . $vendor_id);
+			return FALSE;
+		}
+
+		$this->load->model('Tenant_model');
+		try {
+			$this->Tenant_model->ensurePurchaseInTablesForDatabase($vendor['database_name']);
+		} catch (Exception $e) {
+			log_message('error', 'setVendorStockMaintain ensurePurchaseInTables: ' . $e->getMessage());
+		}
+
+		$vendor_db = $this->connectToVendorDatabase($vendor['database_name']);
+		if (!$vendor_db) {
+			return FALSE;
+		}
+		$this->ensureStockMaintainColumn($vendor_db);
+
+		$ok = FALSE;
+		$check = @$vendor_db->query(
+			"SELECT `id` FROM `erp_purchase_settings` WHERE `vendor_id` = " . (int)$vendor_id . " LIMIT 1"
+		);
+		if ($check && $check->num_rows > 0) {
+			$row = $check->fetch_assoc();
+			$ok = (bool)@$vendor_db->query(
+				"UPDATE `erp_purchase_settings` SET `stock_maintain` = " . (int)$enabled
+				. " WHERE `id` = " . (int)$row['id'] . " LIMIT 1"
+			);
+		} else {
+			$any = @$vendor_db->query("SELECT `id` FROM `erp_purchase_settings` ORDER BY `id` ASC LIMIT 1");
+			if ($any && $any->num_rows > 0) {
+				$row = $any->fetch_assoc();
+				$ok = (bool)@$vendor_db->query(
+					"UPDATE `erp_purchase_settings` SET `stock_maintain` = " . (int)$enabled
+					. ", `vendor_id` = " . (int)$vendor_id
+					. " WHERE `id` = " . (int)$row['id'] . " LIMIT 1"
+				);
+			} else {
+				$ok = (bool)@$vendor_db->query(
+					"INSERT INTO `erp_purchase_settings` (`vendor_id`, `stock_deduct_mode`, `auto_deduct_strategy`, `stock_maintain`)
+					 VALUES (" . (int)$vendor_id . ", 'automatic', 'highest_stock', " . (int)$enabled . ")"
+				);
+			}
+		}
+		if (!$ok) {
+			log_message('error', 'setVendorStockMaintain failed: ' . $vendor_db->error);
+		}
+		$vendor_db->close();
+		return $ok;
+	}
+
+	/**
+	 * Ensure erp_purchase_settings.stock_maintain exists on tenant DB.
+	 *
+	 * @param	mysqli	$vendor_db
+	 * @return	void
+	 */
+	private function ensureStockMaintainColumn($vendor_db)
+	{
+		if (!$vendor_db || !($vendor_db instanceof mysqli)) {
+			return;
+		}
+		$table = @$vendor_db->query("SHOW TABLES LIKE 'erp_purchase_settings'");
+		if (!$table || $table->num_rows === 0) {
+			return;
+		}
+		$col = @$vendor_db->query("SHOW COLUMNS FROM `erp_purchase_settings` LIKE 'stock_maintain'");
+		if ($col && $col->num_rows > 0) {
+			return;
+		}
+		@$vendor_db->query(
+			"ALTER TABLE `erp_purchase_settings` ADD COLUMN `stock_maintain` TINYINT(1) NOT NULL DEFAULT 0"
+		);
+	}
 }
 

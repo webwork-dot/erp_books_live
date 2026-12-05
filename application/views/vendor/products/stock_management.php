@@ -251,6 +251,13 @@
 
 <?php
 	$has_uniform_feature = !empty($has_uniform_feature);
+	$show_book_stock_filters = !empty($show_book_stock_filters);
+	$show_stationery_stock_filters = !empty($show_stationery_stock_filters);
+	$show_uniform_stock_filters = !empty($show_uniform_stock_filters);
+	$show_shoe_stock_filters = !empty($show_shoe_stock_filters);
+	$has_textbook_feature = !empty($has_textbook_feature);
+	$has_notebook_feature = !empty($has_notebook_feature);
+	$filter_product_type = isset($filter_product_type) ? (string)$filter_product_type : '';
 	$stock_colspan = $has_uniform_feature ? 8 : 5;
 ?>
 <?php if (!$tables_ready): ?>
@@ -265,6 +272,28 @@
 				<div class="sf-field sf-search">
 					<label class="form-label">Search</label>
 					<input type="text" name="q" value="<?php echo htmlspecialchars((string)$search_q); ?>" class="form-control form-control-sm" placeholder="Product, size, type, id">
+				</div>
+				<div class="sf-field sf-stock" style="min-width:120px;max-width:150px;">
+					<label class="form-label">Type</label>
+					<select name="product_type" class="form-select form-select-sm">
+						<option value="">All Types</option>
+						<?php if ($has_textbook_feature): ?>
+							<option value="textbook" <?php echo ($filter_product_type === 'textbook') ? 'selected' : ''; ?>>Textbook</option>
+						<?php endif; ?>
+						<?php if ($has_notebook_feature): ?>
+							<option value="notebook" <?php echo ($filter_product_type === 'notebook') ? 'selected' : ''; ?>>Notebook</option>
+						<?php endif; ?>
+						<?php if ($show_stationery_stock_filters): ?>
+							<option value="stationery" <?php echo ($filter_product_type === 'stationery') ? 'selected' : ''; ?>>Stationery</option>
+						<?php endif; ?>
+						<option value="individual" <?php echo ($filter_product_type === 'individual') ? 'selected' : ''; ?>>Individual</option>
+						<?php if ($show_uniform_stock_filters): ?>
+							<option value="uniform" <?php echo ($filter_product_type === 'uniform') ? 'selected' : ''; ?>>Uniform</option>
+						<?php endif; ?>
+						<?php if ($show_shoe_stock_filters): ?>
+							<option value="shoe" <?php echo ($filter_product_type === 'shoe') ? 'selected' : ''; ?>>Shoe</option>
+						<?php endif; ?>
+					</select>
 				</div>
 				<div class="sf-field sf-school">
 					<label class="form-label">School</label>
@@ -364,8 +393,13 @@
 										}
 										$meta_parts = array();
 										$product_type = strtolower((string)(isset($row['product_type']) ? $row['product_type'] : ''));
-										$candidates = array(isset($row['uniform_type_name']) ? $row['uniform_type_name'] : '');
-										if ($product_type === 'textbook') {
+										$candidates = array();
+										if ($product_type === 'uniform' || $product_type === 'shoe') {
+											$candidates[] = ($product_type === 'shoe') ? 'Shoe' : 'Uniform';
+											$candidates[] = isset($row['uniform_type_name']) ? $row['uniform_type_name'] : '';
+											$candidates[] = isset($row['board_name']) ? $row['board_name'] : '';
+											$candidates[] = isset($row['grade_name']) ? $row['grade_name'] : '';
+										} elseif ($product_type === 'textbook') {
 											$candidates[] = isset($row['publisher_name']) ? $row['publisher_name'] : '';
 											$candidates[] = isset($row['board_name']) ? $row['board_name'] : '';
 											$candidates[] = isset($row['grade_name']) ? $row['grade_name'] : '';
@@ -380,6 +414,7 @@
 											$candidates[] = isset($row['brand_name']) ? $row['brand_name'] : '';
 											$candidates[] = isset($row['colour_name']) ? $row['colour_name'] : '';
 										} else {
+											$candidates[] = isset($row['uniform_type_name']) ? $row['uniform_type_name'] : '';
 											$candidates[] = isset($row['publisher_name']) ? $row['publisher_name'] : '';
 											$candidates[] = isset($row['board_name']) ? $row['board_name'] : '';
 											$candidates[] = isset($row['grade_name']) ? $row['grade_name'] : '';
@@ -494,6 +529,7 @@
 				<?php
 				$base_params = array(
 					'q' => $search_q,
+					'product_type' => $filter_product_type,
 					'school_id' => $filter_school_id,
 					'board_id' => $filter_board_id,
 					'low_stock' => $low_stock_threshold,

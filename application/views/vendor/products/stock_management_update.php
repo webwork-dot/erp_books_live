@@ -1,6 +1,10 @@
 <?php
 	$show_book_stock_filters = !empty($show_book_stock_filters);
 	$show_stationery_stock_filters = !empty($show_stationery_stock_filters);
+	$show_uniform_stock_filters = !empty($show_uniform_stock_filters);
+	$show_shoe_stock_filters = !empty($show_shoe_stock_filters);
+	$has_textbook_feature = !empty($has_textbook_feature);
+	$has_notebook_feature = !empty($has_notebook_feature);
 	$has_uniform_feature = !empty($has_uniform_feature);
 	$textbook_publishers = isset($textbook_publishers) ? $textbook_publishers : array();
 	$textbook_grades = isset($textbook_grades) ? $textbook_grades : array();
@@ -319,6 +323,28 @@
 						<div class="accordion-body">
 							<div class="sa-filters-row">
 								<div class="sf-field sf-school">
+									<label class="sa-label" for="adjustSearchType">Type</label>
+									<select id="adjustSearchType" class="form-select form-select-sm">
+										<option value="">All Types</option>
+										<?php if ($has_textbook_feature): ?>
+											<option value="textbook">Textbook</option>
+										<?php endif; ?>
+										<?php if ($has_notebook_feature): ?>
+											<option value="notebook">Notebook</option>
+										<?php endif; ?>
+										<?php if ($show_stationery_stock_filters): ?>
+											<option value="stationery">Stationery</option>
+										<?php endif; ?>
+										<option value="individual">Individual</option>
+										<?php if ($show_uniform_stock_filters): ?>
+											<option value="uniform">Uniform</option>
+										<?php endif; ?>
+										<?php if ($show_shoe_stock_filters): ?>
+											<option value="shoe">Shoe</option>
+										<?php endif; ?>
+									</select>
+								</div>
+								<div class="sf-field sf-school">
 									<label class="sa-label" for="adjustSearchSchool">School</label>
 									<select id="adjustSearchSchool" class="form-select form-select-sm">
 										<option value="">All Schools</option>
@@ -620,6 +646,7 @@ document.addEventListener('DOMContentLoaded', function() {
 	function searchAdjustItems() {
 		var q = valOrEmpty('adjustSearchQ');
 		var s = valOrEmpty('adjustSearchSchool');
+		var productType = valOrEmpty('adjustSearchType');
 		var publisherId = valOrEmpty('adjustSearchPublisher');
 		var boardId = valOrEmpty('adjustSearchBoard');
 		var gradeAgeType = valOrEmpty('adjustSearchGradeAgeType');
@@ -629,7 +656,7 @@ document.addEventListener('DOMContentLoaded', function() {
 		var brandId = valOrEmpty('adjustSearchBrand');
 		var colourId = valOrEmpty('adjustSearchColour');
 
-		var hasFilters = s !== '' || publisherId !== '' || boardId !== '' || gradeAgeType !== '' ||
+		var hasFilters = s !== '' || productType !== '' || publisherId !== '' || boardId !== '' || gradeAgeType !== '' ||
 			gradeId !== '' || ageId !== '' || categoryId !== '' || brandId !== '' || colourId !== '';
 
 		if (q.length < 2 && !hasFilters) {
@@ -640,6 +667,7 @@ document.addEventListener('DOMContentLoaded', function() {
 		var url = '<?php echo base_url('products/stock_management/search_items'); ?>' +
 			'?q=' + encodeURIComponent(q) +
 			'&school_id=' + encodeURIComponent(s) +
+			'&product_type=' + encodeURIComponent(productType) +
 			'&publisher_id=' + encodeURIComponent(publisherId) +
 			'&board_id=' + encodeURIComponent(boardId) +
 			'&grade_age_type=' + encodeURIComponent(gradeAgeType) +

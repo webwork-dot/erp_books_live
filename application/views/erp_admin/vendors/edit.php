@@ -760,6 +760,10 @@
 									$is_enabled = in_array($feature_id, $enabled_feature_ids, true);
 									$enabled_subcat_ids = isset($subcategory_map[$feature_id]) ? $subcategory_map[$feature_id] : array();
 									?>
+              <?php
+									$feature_slug = isset($feature['slug']) ? strtolower(trim((string)$feature['slug'])) : '';
+									$is_stock_mgmt = ($feature_slug === 'stock_management' || $feature_slug === 'stock-management');
+									?>
               <div class="col-lg-4 col-md-6 mb-2">
                 <div class="border rounded p-2 bg-light">
                   <div class="form-check mb-1">
@@ -770,6 +774,21 @@
                       <?php echo htmlspecialchars($feature['name']); ?>
                     </label>
                   </div>
+
+                  <?php if ($is_stock_mgmt): ?>
+                  <div class="ms-3 mt-2">
+                    <div class="form-check form-check-sm mb-1">
+                      <input type="checkbox" name="stock_maintain" value="1" id="stock_maintain"
+                        class="form-check-input" <?php echo !empty($stock_maintain) ? 'checked' : ''; ?>>
+                      <label class="form-check-label" for="stock_maintain" style="font-size: 11px;">
+                        Stock Maintain (enforce qty / deduct)
+                      </label>
+                    </div>
+                    <small class="text-muted d-block" style="font-size: 10px; line-height: 1.3;">
+                      Super-admin only. Off = access screens but no cart checks or order deduct.
+                    </small>
+                  </div>
+                  <?php endif; ?>
 
                   <?php if ($has_subcategories): ?>
                   <div class="subcategories-container ms-3 mt-2" id="subcategories_<?php echo $feature_id; ?>"

@@ -222,6 +222,7 @@ class Purchase_in_model extends CI_Model
 				`vendor_id` INT UNSIGNED NOT NULL,
 				`stock_deduct_mode` VARCHAR(20) NOT NULL DEFAULT 'automatic',
 				`auto_deduct_strategy` VARCHAR(40) NOT NULL DEFAULT 'highest_stock',
+				`stock_maintain` TINYINT(1) NOT NULL DEFAULT 0,
 				`created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 				`updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 				PRIMARY KEY (`id`),
@@ -241,6 +242,7 @@ class Purchase_in_model extends CI_Model
 		$this->ensurePurchaseVendorBankColumns();
 		$this->ensurePurchaseOrderInvoiceColumns();
 		$this->ensureSiteSettingsPoColumns();
+		$this->ensurePurchaseSettingsColumns();
 		$this->ensureProductCostPriceColumns();
 		// Older PRs posted stock to Main Admin; move those qty onto the PR warehouse.
 		try {
@@ -451,9 +453,21 @@ class Purchase_in_model extends CI_Model
 	}
 
 	/**
+	 * Super-admin flag: when off, storefront/cart do not enforce qty and orders do not deduct.
+	 * Stock Management feature still controls menu/access to stock screens.
+	 */
+	protected function ensurePurchaseSettingsColumns()
+	{
+		$this->ensureMissingColumns('erp_purchase_settings', array(
+			'stock_maintain' => "ALTER TABLE `erp_purchase_settings` ADD COLUMN `stock_maintain` TINYINT(1) NOT NULL DEFAULT 0"
+		));
+	}
+
+	/**
 	 * Stock deduction settings for website orders.
 	 * automatic + highest_stock = deduct from location with most stock on order place.
 	 * manual = vendor picks warehouse when moving order to processing.
+	 * stock_maintain = super-admin only; vendor Purchase In UI does not expose it.
 	 */
 	public function get_settings($owner_vendor_id)
 	{
@@ -461,11 +475,13 @@ class Purchase_in_model extends CI_Model
 		$defaults = array(
 			'vendor_id' => $owner_vendor_id,
 			'stock_deduct_mode' => 'automatic',
-			'auto_deduct_strategy' => 'highest_stock'
+			'auto_deduct_strategy' => 'highest_stock',
+			'stock_maintain' => 0
 		);
 		if ($owner_vendor_id <= 0 || !$this->db->table_exists('erp_purchase_settings')) {
 			return $defaults;
 		}
+		$this->ensurePurchaseSettingsColumns();
 		$row = $this->db->from('erp_purchase_settings')
 			->where('vendor_id', $owner_vendor_id)
 			->limit(1)
@@ -485,7 +501,8 @@ class Purchase_in_model extends CI_Model
 		return array(
 			'vendor_id' => $owner_vendor_id,
 			'stock_deduct_mode' => $mode,
-			'auto_deduct_strategy' => $strategy
+			'auto_deduct_strategy' => $strategy,
+			'stock_maintain' => !empty($row['stock_maintain']) ? 1 : 0
 		);
 	}
 
@@ -495,6 +512,7 @@ class Purchase_in_model extends CI_Model
 		if ($owner_vendor_id <= 0 || !$this->db->table_exists('erp_purchase_settings')) {
 			return FALSE;
 		}
+		$this->ensurePurchaseSettingsColumns();
 		$mode = strtolower(trim((string)(isset($data['stock_deduct_mode']) ? $data['stock_deduct_mode'] : 'automatic')));
 		if ($mode !== 'manual') {
 			$mode = 'automatic';
@@ -507,6 +525,10 @@ class Purchase_in_model extends CI_Model
 			'stock_deduct_mode' => $mode,
 			'auto_deduct_strategy' => $strategy
 		);
+		// Only update stock_maintain when explicitly passed (super-admin); vendor UI never sends it.
+		if (array_key_exists('stock_maintain', $data)) {
+			$payload['stock_maintain'] = !empty($data['stock_maintain']) ? 1 : 0;
+		}
 		$existing = $this->db->select('id')->from('erp_purchase_settings')
 			->where('vendor_id', $owner_vendor_id)->limit(1)->get()->row_array();
 		if (!empty($existing['id'])) {
@@ -514,6 +536,9 @@ class Purchase_in_model extends CI_Model
 			return TRUE;
 		}
 		$payload['vendor_id'] = $owner_vendor_id;
+		if (!isset($payload['stock_maintain'])) {
+			$payload['stock_maintain'] = 0;
+		}
 		$this->db->insert('erp_purchase_settings', $payload);
 		return (int)$this->db->insert_id() > 0;
 	}
@@ -1287,7 +1312,10 @@ class Purchase_in_model extends CI_Model
 			'ages' => array(),
 			'stationery_categories' => array(),
 			'stationery_brands' => array(),
-			'stationery_colours' => array()
+			'stationery_colours' => array(),
+			'schools' => array(),
+			'uniform_types' => array(),
+			'shoe_types' => array()
 		);
 		if ($this->db->table_exists('erp_textbook_publishers')) {
 			$out['publishers'] = $this->db->select('id,name')->from('erp_textbook_publishers')
@@ -1317,6 +1345,26 @@ class Purchase_in_model extends CI_Model
 			$out['stationery_colours'] = $this->db->select('id,name')->from('erp_stationery_colours')
 				->where('vendor_id', $vid)->where('status', 'active')->order_by('name', 'ASC')->get()->result_array();
 		}
+		if ($this->db->table_exists('erp_schools')) {
+			$sq = $this->db->select('id,school_name')->from('erp_schools')->where('vendor_id', $vid);
+			if ($this->db->field_exists('status', 'erp_schools')) {
+				$sq->where('status', 'active');
+			}
+			$out['schools'] = $sq->order_by('school_name', 'ASC')->get()->result_array();
+		}
+		if ($this->db->table_exists('erp_uniform_types')) {
+			$has_kind = $this->db->field_exists('product_kind', 'erp_uniform_types');
+			$tq = $this->db->select('id,name')->from('erp_uniform_types')->where('status', 'active');
+			if ($has_kind) {
+				$tq->where('product_kind', 'uniform');
+			}
+			$out['uniform_types'] = $tq->order_by('name', 'ASC')->get()->result_array();
+			if ($has_kind) {
+				$out['shoe_types'] = $this->db->select('id,name')->from('erp_uniform_types')
+					->where('status', 'active')->where('product_kind', 'shoe')
+					->order_by('name', 'ASC')->get()->result_array();
+			}
+		}
 		return $out;
 	}
 
@@ -1337,6 +1385,8 @@ class Purchase_in_model extends CI_Model
 		$brand_id = isset($filters['brand_id']) ? (int)$filters['brand_id'] : 0;
 		$colour_id = isset($filters['colour_id']) ? (int)$filters['colour_id'] : 0;
 		$notebook_brand_id = isset($filters['notebook_brand_id']) ? (int)$filters['notebook_brand_id'] : 0;
+		$school_id = isset($filters['school_id']) ? (int)$filters['school_id'] : 0;
+		$uniform_type_id = isset($filters['uniform_type_id']) ? (int)$filters['uniform_type_id'] : 0;
 
 		$limit = max(1, min(100, (int)$limit));
 		$results = array();
@@ -1348,6 +1398,7 @@ class Purchase_in_model extends CI_Model
 		$has_cp = $this->db->field_exists('cost_price', 'erp_products');
 		$has_code = $this->db->field_exists('product_code', 'erp_products');
 		$has_isbn = $this->db->field_exists('isbn', 'erp_products');
+		$has_legacy = $this->db->field_exists('legacy_id', 'erp_products') && $this->db->field_exists('legacy_table', 'erp_products');
 		$select = 'p.id, p.product_name, p.type, p.hsn, p.gst, p.selling_price, p.product_mrp, p.sku';
 		if ($has_cp) {
 			$select .= ', p.cost_price';
@@ -1357,6 +1408,9 @@ class Purchase_in_model extends CI_Model
 		}
 		if ($has_isbn) {
 			$select .= ', p.isbn';
+		}
+		if ($has_legacy) {
+			$select .= ', p.legacy_id, p.legacy_table';
 		}
 
 		$tokens = array();
@@ -1369,6 +1423,11 @@ class Purchase_in_model extends CI_Model
 				}
 			}
 			$tokens = array_slice($tokens, 0, 6);
+		}
+
+		// Uniforms/shoes live in erp_uniforms; may not yet exist in erp_products.
+		if ($type === 'uniform' || $type === 'shoe') {
+			return $this->search_apparel_as_products($owner_vendor_id, $q, $limit, $type, $filters);
 		}
 
 		$need_textbook = ($type === 'textbook')
@@ -1384,6 +1443,9 @@ class Purchase_in_model extends CI_Model
 		$this->db->where('p.status', 1);
 		if ($type !== '' && $type !== 'all') {
 			$this->db->where('p.type', $type);
+		} else {
+			// Apparel is merged from erp_uniforms below
+			$this->db->where_not_in('p.type', array('uniform', 'shoe'));
 		}
 
 		if ($need_textbook && $this->db->table_exists('erp_textbooks')) {
@@ -1470,25 +1532,52 @@ class Purchase_in_model extends CI_Model
 		$this->db->limit($limit);
 		$rows = $this->db->get()->result_array();
 
-		$stock_map = array();
+		$stock_map_book = array();
+		$stock_map_uniform = array();
 		if ($this->db->table_exists('inventory_stock_snapshot') && !empty($rows)) {
-			$ids = array();
+			$book_ids = array();
+			$uniform_ids = array();
 			foreach ($rows as $r) {
-				$ids[] = (int)$r['id'];
+				$ptype = strtolower((string)$r['type']);
+				if (($ptype === 'uniform' || $ptype === 'shoe') && !empty($r['legacy_id'])) {
+					$uniform_ids[] = (int)$r['legacy_id'];
+				} else {
+					$book_ids[] = (int)$r['id'];
+				}
 			}
-			$this->db->select('item_ref_id, SUM(qty_available) AS qty');
-			$this->db->from('inventory_stock_snapshot');
-			$this->db->where('item_type', 'book');
-			$this->db->where_in('item_ref_id', $ids);
-			$this->db->group_by('item_ref_id');
-			foreach ($this->db->get()->result_array() as $s) {
-				$stock_map[(int)$s['item_ref_id']] = (float)$s['qty'];
+			if (!empty($book_ids)) {
+				$this->db->select('item_ref_id, SUM(qty_available) AS qty');
+				$this->db->from('inventory_stock_snapshot');
+				$this->db->where('item_type', 'book');
+				$this->db->where_in('item_ref_id', array_values(array_unique($book_ids)));
+				$this->db->group_by('item_ref_id');
+				foreach ($this->db->get()->result_array() as $s) {
+					$stock_map_book[(int)$s['item_ref_id']] = (float)$s['qty'];
+				}
+			}
+			if (!empty($uniform_ids)) {
+				$this->db->select('item_ref_id, SUM(qty_available) AS qty');
+				$this->db->from('inventory_stock_snapshot');
+				$this->db->where('item_type', 'uniform');
+				$this->db->where_in('item_ref_id', array_values(array_unique($uniform_ids)));
+				$this->db->group_by('item_ref_id');
+				foreach ($this->db->get()->result_array() as $s) {
+					$stock_map_uniform[(int)$s['item_ref_id']] = (float)$s['qty'];
+				}
 			}
 		}
 
 		foreach ($rows as $r) {
 			$pid = (int)$r['id'];
+			$ptype = strtolower((string)$r['type']);
+			$legacy_id = isset($r['legacy_id']) ? (int)$r['legacy_id'] : 0;
 			$cost = ($has_cp && isset($r['cost_price'])) ? (float)$r['cost_price'] : 0;
+			$stock = 0;
+			if (($ptype === 'uniform' || $ptype === 'shoe') && $legacy_id > 0) {
+				$stock = isset($stock_map_uniform[$legacy_id]) ? $stock_map_uniform[$legacy_id] : 0;
+			} else {
+				$stock = isset($stock_map_book[$pid]) ? $stock_map_book[$pid] : 0;
+			}
 			$results[] = array(
 				'id' => $pid,
 				'product_name' => (string)$r['product_name'],
@@ -1500,8 +1589,186 @@ class Purchase_in_model extends CI_Model
 				'sku' => isset($r['sku']) ? (string)$r['sku'] : '',
 				'isbn' => ($has_isbn && isset($r['isbn'])) ? (string)$r['isbn'] : '',
 				'product_code' => isset($r['product_code']) ? (string)$r['product_code'] : '',
-				'stock' => isset($stock_map[$pid]) ? $stock_map[$pid] : 0,
-				'category' => ucfirst((string)$r['type'])
+				'stock' => $stock,
+				'category' => ucfirst((string)$r['type']),
+				'legacy_id' => $legacy_id,
+				'item_type' => (($ptype === 'uniform' || $ptype === 'shoe') ? 'uniform' : 'book')
+			);
+		}
+
+		// Merge uniforms/shoes from erp_uniforms into "All" results
+		if ($type === '' || $type === 'all') {
+			$remain = max(0, $limit - count($results));
+			if ($remain > 0) {
+				$apparel = $this->search_apparel_as_products($owner_vendor_id, $q, $remain, 'all', $filters);
+				$seen = array();
+				foreach ($results as $r) {
+					$seen[(int)$r['id']] = TRUE;
+				}
+				foreach ($apparel as $a) {
+					$aid = (int)$a['id'];
+					if (isset($seen[$aid])) {
+						continue;
+					}
+					$results[] = $a;
+					$seen[$aid] = TRUE;
+					if (count($results) >= $limit) {
+						break;
+					}
+				}
+			}
+		}
+
+		return $results;
+	}
+
+	/**
+	 * Search uniforms/shoes from erp_uniforms and ensure matching erp_products rows exist for PO lines.
+	 *
+	 * @param int $owner_vendor_id
+	 * @param string $q
+	 * @param int $limit
+	 * @param string $type uniform|shoe|all
+	 * @param array $filters
+	 * @return array
+	 */
+	protected function search_apparel_as_products($owner_vendor_id, $q, $limit = 25, $type = 'all', $filters = array())
+	{
+		$results = array();
+		if (!$this->db->table_exists('erp_uniforms')) {
+			return $results;
+		}
+
+		$owner_vendor_id = (int)$owner_vendor_id;
+		$limit = max(1, min(100, (int)$limit));
+		$type = strtolower(trim((string)$type));
+		if (!is_array($filters)) {
+			$filters = array();
+		}
+		$school_id = isset($filters['school_id']) ? (int)$filters['school_id'] : 0;
+		$uniform_type_id = isset($filters['uniform_type_id']) ? (int)$filters['uniform_type_id'] : 0;
+		$has_kind = $this->db->field_exists('product_kind', 'erp_uniforms');
+
+		$select = 'u.id, u.product_name, u.isbn, u.hsn, u.gst_percentage, u.school_id, u.branch_id, u.status, u.uniform_type_id';
+		if ($has_kind) {
+			$select .= ', u.product_kind';
+		}
+		if ($this->db->field_exists('price', 'erp_uniforms')) {
+			$select .= ', u.price';
+		}
+
+		$this->db->select($select, FALSE);
+		$this->db->from('erp_uniforms u');
+		$this->db->where('u.vendor_id', $owner_vendor_id);
+		$this->db->where('u.status', 'active');
+		if ($type === 'shoe' && $has_kind) {
+			$this->db->where('u.product_kind', 'shoe');
+		} elseif ($type === 'uniform' && $has_kind) {
+			$this->db->where('u.product_kind', 'uniform');
+		} elseif ($type === 'all' && $has_kind) {
+			$this->db->where_in('u.product_kind', array('uniform', 'shoe'));
+		}
+		if ($school_id > 0) {
+			$this->db->where('u.school_id', $school_id);
+		}
+		if ($uniform_type_id > 0) {
+			$this->db->where('u.uniform_type_id', $uniform_type_id);
+		}
+
+		$q = trim((string)$q);
+		if ($q !== '') {
+			$parts = preg_split('/\s+/', $q);
+			$parts = array_slice(array_filter(array_map('trim', $parts)), 0, 6);
+			foreach ($parts as $token) {
+				$this->db->group_start();
+				$this->db->like('u.product_name', $token);
+				$this->db->or_like('u.isbn', $token);
+				if (is_numeric($token)) {
+					$this->db->or_where('u.hsn', (int)$token);
+					$this->db->or_where('u.id', (int)$token);
+				} else {
+					$this->db->or_like('u.hsn', $token);
+				}
+				$this->db->group_end();
+			}
+		}
+
+		$this->db->order_by('u.product_name', 'ASC');
+		$this->db->limit($limit);
+		$rows = $this->db->get()->result_array();
+		if (empty($rows)) {
+			return $results;
+		}
+
+		$this->load->model('Product_model');
+
+		$uniform_ids = array();
+		foreach ($rows as $r) {
+			$uniform_ids[] = (int)$r['id'];
+		}
+		$stock_map = array();
+		if ($this->db->table_exists('inventory_stock_snapshot') && !empty($uniform_ids)) {
+			$this->db->select('item_ref_id, SUM(qty_available) AS qty');
+			$this->db->from('inventory_stock_snapshot');
+			$this->db->where('item_type', 'uniform');
+			$this->db->where_in('item_ref_id', $uniform_ids);
+			$this->db->group_by('item_ref_id');
+			foreach ($this->db->get()->result_array() as $s) {
+				$stock_map[(int)$s['item_ref_id']] = (float)$s['qty'];
+			}
+		}
+
+		foreach ($rows as $r) {
+			$uid = (int)$r['id'];
+			$kind = ($has_kind && isset($r['product_kind']) && $r['product_kind'] === 'shoe') ? 'shoe' : 'uniform';
+			$unified = $this->Product_model->get_product_by_legacy('erp_uniforms', $uid, $owner_vendor_id);
+			if (!$unified) {
+				$payload = array(
+					'vendor_id' => $owner_vendor_id,
+					'type' => $kind,
+					'product_name' => (string)$r['product_name'],
+					'status' => 1,
+					'is_deleted' => 0,
+					'legacy_table' => 'erp_uniforms',
+					'legacy_id' => $uid,
+					'isbn' => isset($r['isbn']) ? $r['isbn'] : NULL,
+					'hsn' => isset($r['hsn']) ? $r['hsn'] : NULL,
+					'gst' => isset($r['gst_percentage']) ? $r['gst_percentage'] : NULL,
+					'selling_price' => isset($r['price']) ? (float)$r['price'] : 0,
+					'product_mrp' => isset($r['price']) ? (float)$r['price'] : 0,
+					'sku' => isset($r['isbn']) ? $r['isbn'] : NULL
+				);
+				$pid = $this->Product_model->create_product($payload);
+				if (!$pid) {
+					continue;
+				}
+				$cost = 0;
+			} else {
+				$pid = (int)$unified['id'];
+				// Keep type aligned with product_kind
+				if (strtolower((string)$unified['type']) !== $kind) {
+					$this->Product_model->update_product($pid, array('type' => $kind, 'status' => 1));
+				} elseif ((int)$unified['status'] !== 1) {
+					$this->Product_model->update_product($pid, array('status' => 1));
+				}
+				$cost = isset($unified['cost_price']) ? (float)$unified['cost_price'] : 0;
+			}
+
+			$results[] = array(
+				'id' => (int)$pid,
+				'product_name' => (string)$r['product_name'],
+				'product_type' => $kind,
+				'hsn' => isset($r['hsn']) ? (string)$r['hsn'] : '',
+				'gst_percent' => isset($r['gst_percentage']) ? (float)$r['gst_percentage'] : 0,
+				'rate' => 0,
+				'cost_price' => $cost,
+				'sku' => isset($r['isbn']) ? (string)$r['isbn'] : '',
+				'isbn' => isset($r['isbn']) ? (string)$r['isbn'] : '',
+				'product_code' => '',
+				'stock' => isset($stock_map[$uid]) ? $stock_map[$uid] : 0,
+				'category' => ucfirst($kind),
+				'legacy_id' => $uid,
+				'item_type' => 'uniform'
 			);
 		}
 
@@ -2105,14 +2372,41 @@ class Purchase_in_model extends CI_Model
 			return FALSE;
 		}
 		$item_type = 'book';
+		$item_ref_id = (int)$product_id;
 		$variation_key = 'default';
 		$school_id = 0;
 		$branch_id = 0;
 
+		// Uniforms/shoes stock against erp_uniforms id (item_type=uniform)
+		if ($this->db->table_exists('erp_products')) {
+			$prod = $this->db->select('id,type,legacy_id,legacy_table')
+				->from('erp_products')
+				->where('id', (int)$product_id)
+				->limit(1)
+				->get()
+				->row_array();
+			if (!empty($prod)) {
+				$ptype = strtolower((string)$prod['type']);
+				$legacy_id = (int)$prod['legacy_id'];
+				$legacy_table = strtolower((string)$prod['legacy_table']);
+				if (($ptype === 'uniform' || $ptype === 'shoe' || $legacy_table === 'erp_uniforms') && $legacy_id > 0) {
+					$item_type = 'uniform';
+					$item_ref_id = $legacy_id;
+					if ($this->db->table_exists('erp_uniforms')) {
+						$u = $this->db->select('school_id,branch_id')->from('erp_uniforms')->where('id', $legacy_id)->limit(1)->get()->row_array();
+						if ($u) {
+							$school_id = isset($u['school_id']) ? (int)$u['school_id'] : 0;
+							$branch_id = isset($u['branch_id']) ? (int)$u['branch_id'] : 0;
+						}
+					}
+				}
+			}
+		}
+
 		$existing = $this->db
 			->where('location_id', $location_id)
 			->where('item_type', $item_type)
-			->where('item_ref_id', (int)$product_id)
+			->where('item_ref_id', $item_ref_id)
 			->where('variation_key', $variation_key)
 			->where('school_id', $school_id)
 			->where('branch_id', $branch_id)
@@ -2128,7 +2422,7 @@ class Purchase_in_model extends CI_Model
 			$this->db->insert('inventory_stock_snapshot', array(
 				'location_id' => $location_id,
 				'item_type' => $item_type,
-				'item_ref_id' => (int)$product_id,
+				'item_ref_id' => $item_ref_id,
 				'variation_key' => $variation_key,
 				'school_id' => $school_id,
 				'branch_id' => $branch_id,
@@ -2141,7 +2435,7 @@ class Purchase_in_model extends CI_Model
 			'external_ref' => substr((string)$external_ref, 0, 120),
 			'location_id' => $location_id,
 			'item_type' => $item_type,
-			'item_ref_id' => (int)$product_id,
+			'item_ref_id' => $item_ref_id,
 			'variation_key' => $variation_key,
 			'school_id' => $school_id,
 			'branch_id' => $branch_id,

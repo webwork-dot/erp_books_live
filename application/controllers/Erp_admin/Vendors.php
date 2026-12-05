@@ -517,6 +517,9 @@ class Vendors extends Erp_base
 			
 			// Get vendor's assigned features
 			$data['vendor_features'] = $this->Erp_client_model->getClientFeatures($vendor_id);
+
+			$this->load->model('Feature_sync_model');
+			$data['stock_maintain'] = $this->Feature_sync_model->getVendorStockMaintain($vendor_id);
 			
 			// Get vendor's assigned subcategories
 			$data['vendor_subcategories'] = $this->Erp_client_model->getClientSubcategories($vendor_id);
@@ -1029,9 +1032,9 @@ class Vendors extends Erp_base
 				}
 				
 				// Sync all features to vendor database after updates
+				$this->load->model('Feature_sync_model');
 				if ($features_updated)
 				{
-					$this->load->model('Feature_sync_model');
 					try
 					{
 						$this->Feature_sync_model->syncVendorFeatures($vendor_id);
@@ -1041,6 +1044,13 @@ class Vendors extends Erp_base
 						log_message('error', 'Failed to sync features after vendor update: ' . $e->getMessage());
 						// Don't block update if sync fails
 					}
+				}
+
+				// Super-admin Stock Maintain (tenant erp_purchase_settings) — not a feature flag
+				$stock_maintain = $this->input->post('stock_maintain') ? 1 : 0;
+				if (!$this->Feature_sync_model->setVendorStockMaintain($vendor_id, $stock_maintain))
+				{
+					log_message('error', 'Failed to save stock_maintain for vendor ID: ' . $vendor_id);
 				}
 				
 				// Sync vendor data to vendor database after update
@@ -1432,7 +1442,7 @@ class Vendors extends Erp_base
 			show_404();
 		}
 		
-		// Handle feature assignment
+		// Handle feature assignment + Stock Maintain (super-admin only; not a vendor feature)
 		if ($this->input->post('assign_features'))
 		{
 			$features = $this->input->post('features');
@@ -1462,14 +1472,22 @@ class Vendors extends Erp_base
 					$error_count++;
 				}
 			}
+
+			$this->load->model('Feature_sync_model');
+			$stock_maintain = $this->input->post('stock_maintain') ? 1 : 0;
+			$maintain_ok = $this->Feature_sync_model->setVendorStockMaintain($vendor_id, $stock_maintain);
 			
-			if ($error_count > 0)
+			if ($error_count > 0 || !$maintain_ok)
 			{
-				$this->session->set_flashdata('error', 'Some features could not be updated. ' . $success_count . ' updated successfully, ' . $error_count . ' failed.');
+				$msg = 'Some features could not be updated. ' . $success_count . ' updated successfully, ' . $error_count . ' failed.';
+				if (!$maintain_ok) {
+					$msg .= ' Stock Maintain could not be saved to the vendor database.';
+				}
+				$this->session->set_flashdata('error', $msg);
 			}
 			else
 			{
-				$this->session->set_flashdata('success', 'Features updated successfully.');
+				$this->session->set_flashdata('success', 'Features and Stock Maintain updated successfully.');
 			}
 			
 			redirect('erp-admin/vendors/features/' . $vendor_id);
@@ -1480,6 +1498,9 @@ class Vendors extends Erp_base
 		
 		// Get vendor features
 		$data['vendor_features'] = $this->Erp_client_model->getClientFeatures($vendor_id);
+
+		$this->load->model('Feature_sync_model');
+		$data['stock_maintain'] = $this->Feature_sync_model->getVendorStockMaintain($vendor_id);
 		
 		$data['vendor'] = $vendor;
 		$data['title'] = 'Manage Features for ' . $vendor['name'];

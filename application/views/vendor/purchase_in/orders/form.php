@@ -11,6 +11,14 @@
 	$pf_st_cats = isset($pf['stationery_categories']) ? $pf['stationery_categories'] : array();
 	$pf_st_brands = isset($pf['stationery_brands']) ? $pf['stationery_brands'] : array();
 	$pf_st_colours = isset($pf['stationery_colours']) ? $pf['stationery_colours'] : array();
+	$pf_schools = isset($pf['schools']) ? $pf['schools'] : array();
+	$pf_uniform_types = isset($pf['uniform_types']) ? $pf['uniform_types'] : array();
+	$pf_shoe_types = isset($pf['shoe_types']) ? $pf['shoe_types'] : array();
+	$has_textbook_feature = !empty($has_textbook_feature);
+	$has_notebook_feature = !empty($has_notebook_feature);
+	$has_stationery_feature = !empty($has_stationery_feature);
+	$has_uniform_feature = !empty($has_uniform_feature);
+	$has_shoe_feature = !empty($has_shoe_feature);
 	$active_suppliers = array();
 	foreach ($suppliers as $s) {
 		if (!isset($s['status']) || (int)$s['status'] === 1) {
@@ -444,10 +452,22 @@
 				</div>
 				<div class="po-pick-chips d-flex flex-wrap gap-1 mb-2" id="poPickTypes">
 					<button type="button" class="btn btn-sm btn-dark" data-type="all">All</button>
-					<button type="button" class="btn btn-sm btn-outline-secondary" data-type="textbook">Textbook</button>
-					<button type="button" class="btn btn-sm btn-outline-secondary" data-type="notebook">Notebook</button>
-					<button type="button" class="btn btn-sm btn-outline-secondary" data-type="stationery">Stationery</button>
+					<?php if ($has_textbook_feature): ?>
+						<button type="button" class="btn btn-sm btn-outline-secondary" data-type="textbook">Textbook</button>
+					<?php endif; ?>
+					<?php if ($has_notebook_feature): ?>
+						<button type="button" class="btn btn-sm btn-outline-secondary" data-type="notebook">Notebook</button>
+					<?php endif; ?>
+					<?php if ($has_stationery_feature): ?>
+						<button type="button" class="btn btn-sm btn-outline-secondary" data-type="stationery">Stationery</button>
+					<?php endif; ?>
 					<button type="button" class="btn btn-sm btn-outline-secondary" data-type="individual">Individual</button>
+					<?php if ($has_uniform_feature): ?>
+						<button type="button" class="btn btn-sm btn-outline-secondary" data-type="uniform">Uniform</button>
+					<?php endif; ?>
+					<?php if ($has_shoe_feature): ?>
+						<button type="button" class="btn btn-sm btn-outline-secondary" data-type="shoe">Shoe</button>
+					<?php endif; ?>
 				</div>
 
 				<div class="po-subfilters" id="poSubTextbook">
@@ -509,6 +529,54 @@
 								<option value="">All Brands</option>
 								<?php foreach ($pf_publishers as $pub): ?>
 									<option value="<?php echo (int)$pub['id']; ?>"><?php echo htmlspecialchars((string)$pub['name']); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</div>
+					</div>
+				</div>
+
+				<div class="po-subfilters" id="poSubUniform">
+					<div class="sa-title">Uniform filters</div>
+					<div class="row g-2">
+						<div class="col-md-4">
+							<label class="form-label">School</label>
+							<select id="poFltUniformSchool" class="form-select form-select-sm">
+								<option value="">All Schools</option>
+								<?php foreach ($pf_schools as $sch): ?>
+									<option value="<?php echo (int)$sch['id']; ?>"><?php echo htmlspecialchars((string)$sch['school_name']); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</div>
+						<div class="col-md-4">
+							<label class="form-label">Uniform Type</label>
+							<select id="poFltUniformType" class="form-select form-select-sm">
+								<option value="">All Types</option>
+								<?php foreach ($pf_uniform_types as $ut): ?>
+									<option value="<?php echo (int)$ut['id']; ?>"><?php echo htmlspecialchars((string)$ut['name']); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</div>
+					</div>
+				</div>
+
+				<div class="po-subfilters" id="poSubShoe">
+					<div class="sa-title">Shoe filters</div>
+					<div class="row g-2">
+						<div class="col-md-4">
+							<label class="form-label">School</label>
+							<select id="poFltShoeSchool" class="form-select form-select-sm">
+								<option value="">All Schools</option>
+								<?php foreach ($pf_schools as $sch): ?>
+									<option value="<?php echo (int)$sch['id']; ?>"><?php echo htmlspecialchars((string)$sch['school_name']); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</div>
+						<div class="col-md-4">
+							<label class="form-label">Shoe Type</label>
+							<select id="poFltShoeType" class="form-select form-select-sm">
+								<option value="">All Types</option>
+								<?php foreach ($pf_shoe_types as $ut): ?>
+									<option value="<?php echo (int)$ut['id']; ?>"><?php echo htmlspecialchars((string)$ut['name']); ?></option>
 								<?php endforeach; ?>
 							</select>
 						</div>
@@ -623,6 +691,15 @@
 	var pickType = 'all', pickIndex = -1, pickRows = [], pickTimer = null, pickForRow = null, ddType = 'all', searchSeq = 0;
 
 	function currentProdFilters(){
+		var schoolId = '';
+		var uniformTypeId = '';
+		if (pickType === 'uniform') {
+			schoolId = (document.getElementById('poFltUniformSchool') || {}).value || '';
+			uniformTypeId = (document.getElementById('poFltUniformType') || {}).value || '';
+		} else if (pickType === 'shoe') {
+			schoolId = (document.getElementById('poFltShoeSchool') || {}).value || '';
+			uniformTypeId = (document.getElementById('poFltShoeType') || {}).value || '';
+		}
 		return {
 			publisher_id: (document.getElementById('poFltPublisher') || {}).value || '',
 			board_id: (document.getElementById('poFltBoard') || {}).value || '',
@@ -632,16 +709,22 @@
 			category_id: (document.getElementById('poFltCategory') || {}).value || '',
 			brand_id: (document.getElementById('poFltBrand') || {}).value || '',
 			colour_id: (document.getElementById('poFltColour') || {}).value || '',
-			notebook_brand_id: (document.getElementById('poFltNotebookBrand') || {}).value || ''
+			notebook_brand_id: (document.getElementById('poFltNotebookBrand') || {}).value || '',
+			school_id: schoolId,
+			uniform_type_id: uniformTypeId
 		};
 	}
 	function syncSubFilterPanels(type){
 		var tb = document.getElementById('poSubTextbook');
 		var nb = document.getElementById('poSubNotebook');
 		var st = document.getElementById('poSubStationery');
+		var uni = document.getElementById('poSubUniform');
+		var shoe = document.getElementById('poSubShoe');
 		if (tb) tb.classList.toggle('show', type === 'textbook');
 		if (nb) nb.classList.toggle('show', type === 'notebook');
 		if (st) st.classList.toggle('show', type === 'stationery');
+		if (uni) uni.classList.toggle('show', type === 'uniform');
+		if (shoe) shoe.classList.toggle('show', type === 'shoe');
 		syncGradeAgeWrap();
 	}
 	function syncGradeAgeWrap(){
@@ -664,6 +747,16 @@
 		}
 		if (type !== 'stationery') {
 			['poFltCategory','poFltBrand','poFltColour'].forEach(function(id){
+				var el = document.getElementById(id); if (el) el.value = '';
+			});
+		}
+		if (type !== 'uniform') {
+			['poFltUniformSchool','poFltUniformType'].forEach(function(id){
+				var el = document.getElementById(id); if (el) el.value = '';
+			});
+		}
+		if (type !== 'shoe') {
+			['poFltShoeSchool','poFltShoeType'].forEach(function(id){
 				var el = document.getElementById(id); if (el) el.value = '';
 			});
 		}
@@ -1103,14 +1196,23 @@
 			+ '&category_id=' + encodeURIComponent(f.category_id)
 			+ '&brand_id=' + encodeURIComponent(f.brand_id)
 			+ '&colour_id=' + encodeURIComponent(f.colour_id)
-			+ '&notebook_brand_id=' + encodeURIComponent(f.notebook_brand_id);
+			+ '&notebook_brand_id=' + encodeURIComponent(f.notebook_brand_id)
+			+ '&school_id=' + encodeURIComponent(f.school_id || '')
+			+ '&uniform_type_id=' + encodeURIComponent(f.uniform_type_id || '');
 		return fetch(url).then(function(r){ return r.json(); });
 	}
 
 	function renderDdHead(dd, tr, q){
 		var head = document.createElement('div');
 		head.className = 'dd-head';
-		['all','textbook','notebook','stationery','individual'].forEach(function(t){
+		var ddTypes = ['all'];
+		<?php if ($has_textbook_feature): ?>ddTypes.push('textbook');<?php endif; ?>
+		<?php if ($has_notebook_feature): ?>ddTypes.push('notebook');<?php endif; ?>
+		<?php if ($has_stationery_feature): ?>ddTypes.push('stationery');<?php endif; ?>
+		ddTypes.push('individual');
+		<?php if ($has_uniform_feature): ?>ddTypes.push('uniform');<?php endif; ?>
+		<?php if ($has_shoe_feature): ?>ddTypes.push('shoe');<?php endif; ?>
+		ddTypes.forEach(function(t){
 			var chip = document.createElement('button');
 			chip.type = 'button';
 			chip.className = 'dd-chip' + (ddType === t ? ' active' : '');
@@ -1394,7 +1496,7 @@
 			focusField(document.getElementById('poPickSearch'));
 		});
 	});
-	['poFltPublisher','poFltBoard','poFltGradeAgeType','poFltGrade','poFltAge','poFltNotebookBrand','poFltCategory','poFltBrand','poFltColour'].forEach(function(id){
+	['poFltPublisher','poFltBoard','poFltGradeAgeType','poFltGrade','poFltAge','poFltNotebookBrand','poFltCategory','poFltBrand','poFltColour','poFltUniformSchool','poFltUniformType','poFltShoeSchool','poFltShoeType'].forEach(function(id){
 		var el = document.getElementById(id);
 		if (!el) return;
 		el.addEventListener('change', function(){

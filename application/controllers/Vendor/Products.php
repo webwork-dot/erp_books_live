@@ -123,6 +123,7 @@ class Products extends Vendor_base
 		$data['search_q'] = trim((string)$this->input->get('q', TRUE));
 		$data['filter_school_id'] = (int)$this->input->get('school_id', TRUE);
 		$data['filter_board_id'] = (int)$this->input->get('board_id', TRUE);
+		$data['filter_product_type'] = strtolower(trim((string)$this->input->get('product_type', TRUE)));
 		$data['stock_filter'] = strtoupper(trim((string)$this->input->get('stock_filter', TRUE))); // ALL / IN / OUT
 		if (!in_array($data['stock_filter'], array('IN', 'OUT'), TRUE)) {
 			$data['stock_filter'] = 'ALL';
@@ -178,9 +179,19 @@ class Products extends Vendor_base
 			$this->checkFeatureAccess('uniforms')
 			|| $this->checkFeatureAccess('uniform')
 			|| $this->checkFeatureAccess('cloths')
+			|| $this->checkFeatureAccess('shoes')
 		);
+		$data['has_shoe_feature'] = (bool)$this->checkFeatureAccess('shoes');
 		$data['show_book_stock_filters'] = ($data['has_textbook_feature'] || $data['has_notebook_feature']);
 		$data['show_stationery_stock_filters'] = $data['has_stationery_feature'];
+		$data['show_uniform_stock_filters'] = (bool)(
+			$this->checkFeatureAccess('uniforms') || $this->checkFeatureAccess('uniform')
+		);
+		$data['show_shoe_stock_filters'] = $data['has_shoe_feature'];
+		$allowed_product_types = array('textbook', 'notebook', 'stationery', 'individual', 'uniform', 'shoe');
+		if (!in_array($data['filter_product_type'], $allowed_product_types, TRUE)) {
+			$data['filter_product_type'] = '';
+		}
 
 		$data['textbook_publishers'] = array();
 		$data['textbook_grades'] = array();
@@ -216,6 +227,16 @@ class Products extends Vendor_base
 			$filtered_rows = array();
 			foreach ($all_stock_rows as $row)
 			{
+				$row_ptype = strtolower((string)(isset($row['product_type']) ? $row['product_type'] : ''));
+				if ($row_ptype === 'uniform' && empty($data['show_uniform_stock_filters'])) {
+					continue;
+				}
+				if ($row_ptype === 'shoe' && empty($data['show_shoe_stock_filters'])) {
+					continue;
+				}
+				if ($data['filter_product_type'] !== '' && $row_ptype !== $data['filter_product_type']) {
+					continue;
+				}
 				if ($data['stock_filter'] === 'IN' && (float)$row['qty_available'] <= 0) {
 					continue;
 				}
@@ -328,9 +349,15 @@ class Products extends Vendor_base
 			$this->checkFeatureAccess('uniforms')
 			|| $this->checkFeatureAccess('uniform')
 			|| $this->checkFeatureAccess('cloths')
+			|| $this->checkFeatureAccess('shoes')
 		);
+		$data['has_shoe_feature'] = (bool)$this->checkFeatureAccess('shoes');
 		$data['show_book_stock_filters'] = ($data['has_textbook_feature'] || $data['has_notebook_feature']);
 		$data['show_stationery_stock_filters'] = $data['has_stationery_feature'];
+		$data['show_uniform_stock_filters'] = (bool)(
+			$this->checkFeatureAccess('uniforms') || $this->checkFeatureAccess('uniform')
+		);
+		$data['show_shoe_stock_filters'] = $data['has_shoe_feature'];
 
 		$data['textbook_publishers'] = array();
 		$data['textbook_grades'] = array();
@@ -1688,11 +1715,24 @@ class Products extends Vendor_base
 		$category_id = (int)$this->input->get('category_id', TRUE);
 		$brand_id = (int)$this->input->get('brand_id', TRUE);
 		$colour_id = (int)$this->input->get('colour_id', TRUE);
+		$product_type = strtolower(trim((string)$this->input->get('product_type', TRUE)));
+		$show_uniform = (bool)($this->checkFeatureAccess('uniforms') || $this->checkFeatureAccess('uniform'));
+		$show_shoe = (bool)$this->checkFeatureAccess('shoes');
 		
 		$location_id = $this->getMainAdminStockLocationId();
 		$rows = $this->buildStockCatalogRows($location_id);
 		$filtered = array();
 		foreach ($rows as $row) {
+			$row_ptype = strtolower((string)(isset($row['product_type']) ? $row['product_type'] : ''));
+			if ($row_ptype === 'uniform' && !$show_uniform) {
+				continue;
+			}
+			if ($row_ptype === 'shoe' && !$show_shoe) {
+				continue;
+			}
+			if ($product_type !== '' && $row_ptype !== $product_type) {
+				continue;
+			}
 			if ($school_id > 0 && (int)$row['school_id'] !== $school_id) {
 				continue;
 			}
@@ -3202,8 +3242,13 @@ class Products extends Vendor_base
 		}
 
 		if ($this->db->table_exists('erp_uniforms') && $this->db->table_exists('erp_uniform_size_prices')) {
+			$has_pk = $this->db->field_exists('product_kind', 'erp_uniforms');
+			$u_select = 'u.id AS product_id,u.product_name,u.gender,u.class_id,u.school_id,u.branch_id,u.board_id,ut.name AS uniform_type_name,sch.school_name,br.branch_name,bo.board_name,ui.image_path AS image_path,s.name AS size_name';
+			if ($has_pk) {
+				$u_select .= ',u.product_kind';
+			}
 			$uniform_rows = $this->db
-				->select('u.id AS product_id,u.product_name,u.gender,u.class_id,u.school_id,u.branch_id,u.board_id,ut.name AS uniform_type_name,sch.school_name,br.branch_name,bo.board_name,ui.image_path AS image_path,s.name AS size_name')
+				->select($u_select)
 				->from('erp_uniforms u')
 				->join('erp_uniform_size_prices usp', 'usp.uniform_id = u.id', 'left')
 				->join('erp_sizes s', 's.id = usp.size_id', 'left')
@@ -3220,6 +3265,7 @@ class Products extends Vendor_base
 				->result_array();
 
 			foreach ($uniform_rows as $u) {
+				$kind = ($has_pk && isset($u['product_kind']) && $u['product_kind'] === 'shoe') ? 'shoe' : 'uniform';
 				$variation_key = !empty($u['size_name']) ? (string)$u['size_name'] : 'default';
 				$row_school_id = isset($u['school_id']) ? (int)$u['school_id'] : 0;
 				$row_branch_id = isset($u['branch_id']) ? (int)$u['branch_id'] : 0;
@@ -3258,7 +3304,7 @@ class Products extends Vendor_base
 					'branch_id' => $row_branch_id,
 					'board_id' => isset($u['board_id']) ? (int)$u['board_id'] : 0,
 					'grade_ids' => !empty($u['class_id']) ? array_values(array_filter(array_map('intval', explode(',', (string)$u['class_id'])))) : array(),
-					'product_type' => 'uniform',
+					'product_type' => $kind,
 					'publisher_id' => 0,
 					'publisher_name' => '',
 					'grade_age_type' => '',
@@ -3284,7 +3330,7 @@ class Products extends Vendor_base
 				->where('vendor_id', (int)$this->current_vendor['id'])
 				->where('is_deleted', 0)
 				->where('status', $this->Product_model->active_product_status())
-				->where('type !=', 'uniform')
+				->where_not_in('type', array('uniform', 'shoe'))
 				->order_by('product_name', 'ASC')
 				->get()
 				->result_array();

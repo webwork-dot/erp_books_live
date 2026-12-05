@@ -546,6 +546,13 @@ class Purchase_in extends Vendor_base
 		$suggested = $this->Purchase_in_model->suggest_po_no($this->ownerId());
 		$data['suggested_po'] = $suggested;
 		$data['product_filters'] = $this->Purchase_in_model->get_product_filter_options($this->ownerId());
+		$data['has_textbook_feature'] = (bool)$this->checkFeatureAccess('textbook');
+		$data['has_notebook_feature'] = (bool)$this->checkFeatureAccess('notebooks');
+		$data['has_stationery_feature'] = (bool)$this->checkFeatureAccess('stationery');
+		$data['has_uniform_feature'] = (bool)(
+			$this->checkFeatureAccess('uniforms') || $this->checkFeatureAccess('uniform')
+		);
+		$data['has_shoe_feature'] = (bool)$this->checkFeatureAccess('shoes');
 		$data['breadcrumb'] = array(
 			array('label' => 'Purchase In', 'url' => '#'),
 			array('label' => 'Purchase Order', 'url' => base_url('purchase-in/orders')),
@@ -972,7 +979,9 @@ class Purchase_in extends Vendor_base
 			'category_id' => (int)$this->input->get('category_id'),
 			'brand_id' => (int)$this->input->get('brand_id'),
 			'colour_id' => (int)$this->input->get('colour_id'),
-			'notebook_brand_id' => (int)$this->input->get('notebook_brand_id')
+			'notebook_brand_id' => (int)$this->input->get('notebook_brand_id'),
+			'school_id' => (int)$this->input->get('school_id'),
+			'uniform_type_id' => (int)$this->input->get('uniform_type_id')
 		);
 		$rows = $this->Purchase_in_model->search_products($this->ownerId(), $q, $limit, $type, $filters);
 		echo json_encode(array(
