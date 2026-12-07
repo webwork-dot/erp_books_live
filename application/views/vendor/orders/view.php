@@ -2293,7 +2293,11 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           <?php if ($view_delivery_mode === 'store'): ?>
             <span class="badge badge-pill badge-deliver-store">Collect at Store</span>
             <?php elseif ($view_delivery_mode === 'stall'): ?>
+<<<<<<< Updated upstream
               <span class="badge badge-pill badge-deliver-stall">At Stall</span>
+=======
+              <span class="badge badge-pill badge-deliver-school">Collect at Stall</span>
+>>>>>>> Stashed changes
             <?php elseif ($view_delivery_mode === 'school' || (isset($is_deliver_at_school) && $is_deliver_at_school)): ?>
               <span class="badge badge-pill badge-deliver-school">Deliver at School</span>
             <?php else: ?>
@@ -3360,9 +3364,12 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
         } elseif (!empty($is_deliver_at_school)) {
           $view_delivery_mode = 'school';
         }
+<<<<<<< Updated upstream
         if ($view_delivery_mode === 'at_stall' || $view_delivery_mode === 'at-stall') {
           $view_delivery_mode = 'stall';
         }
+=======
+>>>>>>> Stashed changes
         if (!in_array($view_delivery_mode, array('home', 'school', 'store', 'stall'), true)) {
           $view_delivery_mode = 'home';
         }
@@ -3406,10 +3413,10 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           <?php endif; ?>
 
           <?php
-          if ($view_delivery_mode === 'school' && isset($is_deliver_at_school) && $is_deliver_at_school && ((!empty($uniform_info) && !empty($uniform_info->display_name)) || !empty($address_arr[0]->address))) {
+          if (($view_delivery_mode === 'school' || $view_delivery_mode === 'stall') && isset($is_deliver_at_school) && $is_deliver_at_school && ((!empty($uniform_info) && !empty($uniform_info->display_name)) || !empty($address_arr[0]->address))) {
             ?>
         <div class="ov-package-extra">
-          <strong>Delivery (School/Branch)</strong>
+          <strong><?= $view_delivery_mode === 'stall' ? 'Collect at Stall (School/Branch)' : 'Delivery (School/Branch)' ?></strong>
           <div class="ov-info-panel ov-info-panel--student mb-0">
             <div>
               <i class="fa fa-school me-1 text-danger"></i>
@@ -3426,6 +3433,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
             <?php
           }
 
+          if (($view_delivery_mode === 'school' || $view_delivery_mode === 'stall') && isset($is_deliver_at_school) && $is_deliver_at_school) {
             ?>
         <div class="ov-package-extra">
           <strong>Student Details</strong>
