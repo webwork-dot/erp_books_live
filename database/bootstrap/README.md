@@ -2,7 +2,7 @@
 
 | File | Purpose |
 |------|---------|
-| `vendor_schema.sql` | Full vendor schema dump (preferred). Create by exporting a current good vendor DB. |
+| `vendor_schema.sql` | Structure-only vendor schema dump (`mysqldump --no-data`). No INSERT seed data. |
 | `feature_tables.sql` | `vendor_features` tables |
 | `feature_enforcement.sql` | Stored procedures / function for feature checks |
 

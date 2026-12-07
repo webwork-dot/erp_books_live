@@ -264,8 +264,8 @@ class Uniforms extends Vendor_base
 			$data['materials'] = $this->Uniform_model->getAllMaterials();
 			$data['schools'] = $this->School_model->getSchoolsByVendor($this->current_vendor['id']);
 			$data['boards'] = $this->School_board_model->getBoardsByVendor($this->current_vendor['id']);
-			$data['size_charts'] = $this->Uniform_model->getSizeChartsByVendor($this->current_vendor['id']);
-			$data['master_size_charts'] = $this->Uniform_model->getMasterSizeChartsByVendor($this->current_vendor['id'], NULL);
+			$data['size_charts'] = $this->Uniform_model->getSizeChartsByVendor($this->current_vendor['id'], $this->product_kind);
+			$data['master_size_charts'] = $this->Uniform_model->getMasterSizeChartsByVendor($this->current_vendor['id'], NULL, $this->product_kind);
 			$data['classes'] = $this->Uniform_model->getAllClasses();
 			$data['houses'] = $this->House_model->getAllHouses();
 
@@ -447,9 +447,10 @@ class Uniforms extends Vendor_base
 			$data['materials'] = $this->Uniform_model->getAllMaterials();
 			$data['schools'] = $this->School_model->getSchoolsByVendor($this->current_vendor['id']);
 			$data['boards'] = $this->School_board_model->getBoardsByVendor($this->current_vendor['id']);
-			$data['size_charts'] = $this->Uniform_model->getSizeChartsByVendor($this->current_vendor['id']);
+			$include_sc = isset($uniform['size_chart_id']) ? (int) $uniform['size_chart_id'] : NULL;
+			$data['size_charts'] = $this->Uniform_model->getSizeChartsByVendor($this->current_vendor['id'], $this->product_kind, $include_sc ?: NULL);
 			$include_msc = isset($uniform['master_size_chart_id']) ? (int) $uniform['master_size_chart_id'] : NULL;
-			$data['master_size_charts'] = $this->Uniform_model->getMasterSizeChartsByVendor($this->current_vendor['id'], $include_msc ?: NULL);
+			$data['master_size_charts'] = $this->Uniform_model->getMasterSizeChartsByVendor($this->current_vendor['id'], $include_msc ?: NULL, $this->product_kind);
 			$data['classes'] = $this->Uniform_model->getAllClasses();
 			$data['selected_classes'] = !empty($uniform['class_id']) ? explode(',', $uniform['class_id']) : array();
 			$data['houses'] = $this->House_model->getAllHouses();
@@ -1149,7 +1150,8 @@ class Uniforms extends Vendor_base
 			'vendor_id' => $this->current_vendor['id'],
 			'name' => $name,
 			'description' => $this->input->post('description'),
-			'status' => 'active'
+			'status' => 'active',
+			'product_kind' => ($this->product_kind === 'shoe' || $this->product_kind === 'shoes') ? 'shoe' : 'uniform',
 		);
 
 		$size_chart_id = $this->Uniform_model->createSizeChart($data);
@@ -1193,8 +1195,8 @@ class Uniforms extends Vendor_base
 			return;
 		}
 
-		// Verify the size chart belongs to this vendor
-		$size_charts = $this->Uniform_model->getSizeChartsByVendor($this->current_vendor['id']);
+		// Verify the size chart belongs to this vendor + catalog kind
+		$size_charts = $this->Uniform_model->getSizeChartsByVendor($this->current_vendor['id'], $this->product_kind, (int) $size_chart_id);
 		$valid_chart = false;
 		foreach ($size_charts as $chart) {
 			if ($chart['id'] == $size_chart_id) {
@@ -1267,12 +1269,18 @@ class Uniforms extends Vendor_base
 		if ($id <= 0) {
 			return NULL;
 		}
-		$row = $this->db->select('id')
-			->from('erp_master_size_charts')
-			->where('id', $id)
-			->where('vendor_id', (int) $this->current_vendor['id'])
-			->get()
-			->row_array();
+		$this->load->model('Master_size_chart_model');
+		$this->Master_size_chart_model->ensureProductKindColumn();
+		$kind = ($this->product_kind === 'shoe' || $this->product_kind === 'shoes') ? 'shoe' : 'uniform';
+
+		$this->db->select('id');
+		$this->db->from('erp_master_size_charts');
+		$this->db->where('id', $id);
+		$this->db->where('vendor_id', (int) $this->current_vendor['id']);
+		if ($this->db->field_exists('product_kind', 'erp_master_size_charts')) {
+			$this->db->where('product_kind', $kind);
+		}
+		$row = $this->db->get()->row_array();
 		return $row ? $id : NULL;
 	}
 

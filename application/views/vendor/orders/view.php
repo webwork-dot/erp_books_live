@@ -896,6 +896,378 @@
     clear: both;
   }
 
+  /* Bookset tree: Bookset → Package → Products */
+  .order-page.order-page--bookset .ov-bs-tree {
+    --ov-tree-line: #cbd5e1;
+    --ov-tree-gutter: 1.25rem;
+    padding: 0.75rem 0.85rem 0.9rem;
+  }
+
+  .order-page .ov-bs-root {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.55rem 0.65rem;
+    margin-bottom: 0.55rem;
+    background: #f8fafc;
+    border: 1px solid var(--ov-border);
+    border-radius: 10px;
+  }
+
+  .order-page .ov-bs-root-icon {
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--ov-accent-soft);
+    border: 1px solid color-mix(in srgb, var(--ov-accent) 18%, var(--ov-border));
+    color: var(--ov-accent);
+    font-size: 0.85rem;
+    flex-shrink: 0;
+  }
+
+  .order-page .ov-bs-root-body {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .order-page .ov-bs-root-label {
+    display: block;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ov-muted);
+    margin-bottom: 0.1rem;
+  }
+
+  .order-page .ov-bs-root-title {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--ov-text);
+    line-height: 1.3;
+  }
+
+  .order-page .ov-bs-root-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.28rem;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+
+  .order-page .ov-bs-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.14rem 0.45rem;
+    border-radius: 6px;
+    background: #f8fafc;
+    border: 1px solid var(--ov-border);
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #334155;
+    line-height: 1.2;
+  }
+
+  .order-page .ov-bs-chip i {
+    color: var(--ov-accent);
+    font-size: 0.65rem;
+  }
+
+  .order-page .ov-bs-chip code {
+    font-size: 0.68rem;
+    color: var(--ov-accent);
+    background: transparent;
+    padding: 0;
+  }
+
+  .order-page .ov-bs-chip.is-gst {
+    background: color-mix(in srgb, #0f766e 8%, #fff);
+    border-color: color-mix(in srgb, #0f766e 25%, var(--ov-border));
+    color: #0f766e;
+  }
+
+  .order-page .ov-bs-packages {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0 0.7rem;
+    border-left: 1px solid var(--ov-tree-line);
+  }
+
+  .order-page .ov-bs-package {
+    position: relative;
+    padding: 0 0 0.4rem 1rem;
+  }
+
+  .order-page .ov-bs-package::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.9rem;
+    width: 0.85rem;
+    height: 1px;
+    background: var(--ov-tree-line);
+  }
+
+  .order-page .ov-bs-package:last-child {
+    border-left: 1px solid #fff;
+    margin-left: -1px;
+    padding-bottom: 0;
+  }
+
+  .order-page .ov-bs-package:last-child::after {
+    content: '';
+    position: absolute;
+    left: -1px;
+    top: 0;
+    height: 0.9rem;
+    width: 1px;
+    background: var(--ov-tree-line);
+  }
+
+  .order-page .ov-bs-package-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding: 0.45rem 0.6rem;
+    background: #fff;
+    border: 1px solid var(--ov-border);
+    border-radius: 8px;
+  }
+
+  .order-page .ov-bs-package-head.is-empty {
+    background: #fafbfc;
+  }
+
+  .order-page .ov-bs-package-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  .order-page .ov-bs-package-rail {
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 4px;
+    background: transparent;
+    border: 0;
+    color: #ca8a04;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    flex-shrink: 0;
+  }
+
+  .order-page .ov-bs-package-copy {
+    min-width: 0;
+  }
+
+  .order-page .ov-bs-package-label {
+    display: none;
+  }
+
+  .order-page .ov-bs-package-name {
+    margin: 0;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--ov-text);
+    line-height: 1.25;
+  }
+
+  .order-page .ov-bs-package-aside {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .order-page .ov-bs-package-count {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.2rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 5px;
+    background: #f8fafc;
+    border: 1px solid var(--ov-border);
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: #475569;
+  }
+
+  .order-page .ov-bs-package-price {
+    font-size: 0.8rem;
+    font-weight: 750;
+    color: var(--ov-accent);
+    white-space: nowrap;
+  }
+
+  .order-page .ov-bs-leaves {
+    list-style: none;
+    margin: 0.35rem 0 0.2rem;
+    padding: 0 0 0 0.95rem;
+    border-left: 1px solid var(--ov-tree-line);
+  }
+
+  .order-page .ov-bs-leaf {
+    position: relative;
+    padding: 0.2rem 0 0.2rem 0.85rem;
+  }
+
+  .order-page .ov-bs-leaf::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 1.15rem;
+    width: 0.7rem;
+    height: 1px;
+    background: var(--ov-tree-line);
+  }
+
+  .order-page .ov-bs-leaf:last-child {
+    border-left: 1px solid #fff;
+    margin-left: -1px;
+  }
+
+  .order-page .ov-bs-leaf:last-child::after {
+    content: '';
+    position: absolute;
+    left: -1px;
+    top: 0;
+    height: 1.15rem;
+    width: 1px;
+    background: var(--ov-tree-line);
+  }
+
+  .order-page .ov-bs-leaf-card {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: 0.45rem;
+    align-items: center;
+    padding: 0.4rem 0.55rem;
+    background: #fff;
+    border: 1px solid var(--ov-border);
+    border-radius: 8px;
+  }
+
+  .order-page .ov-bs-leaf-card .product-image,
+  .order-page .ov-bs-leaf-card .product-image--placeholder {
+    width: 28px;
+    height: 28px;
+    border-radius: 5px;
+    object-fit: cover;
+  }
+
+  .order-page .ov-bs-leaf-main {
+    min-width: 0;
+  }
+
+  .order-page .ov-bs-leaf-title {
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 650;
+    color: var(--ov-text);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .order-page .ov-bs-leaf-meta {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+    margin-top: 0.1rem;
+    align-items: center;
+    overflow: hidden;
+  }
+
+  .order-page .ov-bs-leaf-meta .ov-bs-chip {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ov-muted);
+    font-size: 0.66rem;
+    font-weight: 550;
+  }
+
+  .order-page .ov-bs-leaf-aside {
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .order-page .ov-bs-leaf-price {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--ov-text);
+    white-space: nowrap;
+  }
+
+  .order-page .ov-bs-leaf-sub {
+    display: block;
+    margin-top: 0.05rem;
+    font-size: 0.64rem;
+    color: var(--ov-muted);
+    white-space: nowrap;
+  }
+
+  .order-page .ov-bs-gst {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.05rem 0.35rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, #0f766e 10%, #fff);
+    border: 1px solid color-mix(in srgb, #0f766e 22%, var(--ov-border));
+    color: #0f766e;
+    font-size: 0.62rem;
+    font-weight: 750;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  .order-page .sticky-sidebar .ov-below-items {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    margin: 0;
+  }
+
+  .order-page .sticky-sidebar .ov-below-items > [class*="col-"] {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 100%;
+    padding: 0;
+  }
+
+  .order-page .ov-bs-empty {
+    padding: 1.1rem 0.85rem;
+    text-align: left;
+    color: var(--ov-muted);
+    font-size: 0.82rem;
+  }
+
+  @media (max-width: 767.98px) {
+    .order-page .ov-bs-leaf-card {
+      grid-template-columns: 40px minmax(0, 1fr);
+    }
+    .order-page .ov-bs-leaf-aside {
+      grid-column: 2;
+      text-align: left;
+    }
+  }
+
   .order-page .ov-nested-product td:nth-child(2) {
     padding-left: 1.15rem;
     border-left: 2px solid color-mix(in srgb, var(--ov-accent) 22%, transparent);
@@ -1478,14 +1850,14 @@ if (!function_exists('order_view_extract_incl_gst')) {
 }
 
 if (!function_exists('order_view_lookup_product_gst')) {
-  function order_view_lookup_product_gst($ci, $product_type, $product_id) {
+  function order_view_lookup_product_gst($ci, $product_type, $product_id, $sku = '', $isbn = '') {
     $product_id = (int) $product_id;
-    if ($product_id <= 0 || empty($product_type)) {
-      return 0.0;
-    }
+    $product_type = strtolower(trim((string) $product_type));
+    $sku = trim((string) $sku);
+    $isbn = trim((string) $isbn);
     $table = '';
-    if ($product_type === 'textbook') $table = 'erp_textbooks';
-    elseif ($product_type === 'notebook') $table = 'erp_notebooks';
+    if ($product_type === 'textbook' || $product_type === 'textbooks' || $product_type === '') $table = 'erp_textbooks';
+    elseif ($product_type === 'notebook' || $product_type === 'notebooks') $table = 'erp_notebooks';
     elseif ($product_type === 'stationery') $table = 'erp_stationery';
     if ($table === '' || !$ci->db->table_exists($table)) {
       return 0.0;
@@ -1494,8 +1866,31 @@ if (!function_exists('order_view_lookup_product_gst')) {
     if ($col === '') {
       return 0.0;
     }
+    if ($product_id > 0) {
     $row = $ci->db->select($col . ' as gst_pct')->where('id', $product_id)->get($table)->row_array();
-    return $row ? (float) $row['gst_pct'] : 0.0;
+      if ($row && (float) $row['gst_pct'] > 0) return (float) $row['gst_pct'];
+    }
+    if ($sku !== '' && $ci->db->field_exists('sku', $table)) {
+      $row = $ci->db->select($col . ' as gst_pct')->where('sku', $sku)->limit(1)->get($table)->row_array();
+      if ($row && (float) $row['gst_pct'] > 0) return (float) $row['gst_pct'];
+    }
+    if ($isbn !== '' && $ci->db->field_exists('isbn', $table)) {
+      $row = $ci->db->select($col . ' as gst_pct')->where('isbn', $isbn)->limit(1)->get($table)->row_array();
+      if ($row && (float) $row['gst_pct'] > 0) return (float) $row['gst_pct'];
+    }
+    // If type was empty, try other catalogs once
+    if ($product_type === '') {
+      foreach (array('erp_notebooks', 'erp_stationery') as $alt) {
+        if (!$ci->db->table_exists($alt)) continue;
+        $alt_col = $ci->db->field_exists('gst_percentage', $alt) ? 'gst_percentage' : ($ci->db->field_exists('gst', $alt) ? 'gst' : '');
+        if ($alt_col === '') continue;
+        if ($product_id > 0) {
+          $row = $ci->db->select($alt_col . ' as gst_pct')->where('id', $product_id)->get($alt)->row_array();
+          if ($row && (float) $row['gst_pct'] > 0) return (float) $row['gst_pct'];
+        }
+      }
+    }
+    return 0.0;
   }
 }
 
@@ -1712,7 +2107,19 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
 }
 ?>
 
-<div class="container-fluid order-page">
+<?php
+  $_ov_scope = !empty($order_type_scope) ? preg_replace('/[^a-z0-9_-]/i', '', (string) $order_type_scope) : '';
+  if ($_ov_scope === '' && !empty($order_type)) {
+    $_ov_raw = strtolower(trim((string) $order_type));
+    if ($_ov_raw === 'shoes') $_ov_raw = 'shoe';
+    if (in_array($_ov_raw, array('bookset', 'uniform', 'individual', 'shoe'), true)) {
+      $_ov_scope = $_ov_raw;
+    } elseif (in_array($_ov_raw, array('textbook', 'notebook', 'stationery'), true)) {
+      $_ov_scope = 'individual';
+    }
+  }
+?>
+<div class="container-fluid order-page<?php echo $_ov_scope !== '' ? ' order-page--' . htmlspecialchars($_ov_scope) : ''; ?>"<?php echo $_ov_scope !== '' ? ' data-order-type="' . htmlspecialchars($_ov_scope) . '"' : ''; ?>>
   <?php
   $os = (string) $order_data[0]->order_status;
   $current_status = $order_data[0]->order_status;
@@ -1736,13 +2143,71 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
   <div class="card ov-summary-bar">
     <div class="ov-summary-inner">
       <div class="ov-summary-nav">
-      <a href="<?php echo base_url('orders'); ?>" class="btn btn-secondary btn-sm">
+      <?php
+        $orders_back_href = !empty($orders_back_url) ? $orders_back_url : base_url(!empty($orders_base_path) ? $orders_base_path : 'orders');
+      ?>
+      <a href="<?php echo htmlspecialchars($orders_back_href); ?>" class="btn btn-secondary btn-sm">
           <i class="fa fa-arrow-left"></i> Back
       </a>
       <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal"
         data-bs-target="#orderTimelineModal">
           <i class="fa fa-history"></i> Timeline
       </button>
+      <?php
+        $ov_pos_books_enabled = false;
+        if (!empty($pos_books_feature_enabled)) {
+          $ov_pos_books_enabled = true;
+        }
+        if (!$ov_pos_books_enabled && isset($enabled_features) && is_array($enabled_features)) {
+          foreach ($enabled_features as $feature_row) {
+            if (!is_array($feature_row) && !is_object($feature_row)) {
+              continue;
+            }
+            $fr = is_object($feature_row) ? (array) $feature_row : $feature_row;
+            $feature_slug = '';
+            if (!empty($fr['slug'])) {
+              $feature_slug = strtolower(trim((string) $fr['slug']));
+            } elseif (!empty($fr['feature_slug'])) {
+              $feature_slug = strtolower(trim((string) $fr['feature_slug']));
+            }
+            $feature_name = !empty($fr['name']) ? strtolower(trim((string) $fr['name'])) : (!empty($fr['feature_name']) ? strtolower(trim((string) $fr['feature_name'])) : '');
+            $slug_norm = str_replace(array('_', ' '), '-', $feature_slug);
+            if (
+              $slug_norm === 'pos-books'
+              || $feature_slug === 'pos_books'
+              || strpos($slug_norm, 'pos-book') !== false
+              || (strpos($feature_name, 'pos') !== false && strpos($feature_name, 'book') !== false)
+            ) {
+              $ov_pos_books_enabled = true;
+              break;
+            }
+          }
+        }
+        // Sidebar already proves POS Books is on for this vendor when the counter link exists in layout vars
+        if (!$ov_pos_books_enabled && isset($header_pos_books_enabled) && $header_pos_books_enabled) {
+          $ov_pos_books_enabled = true;
+        }
+        $ov_type_order = isset($order_data[0]->type_order) ? strtolower(trim((string) $order_data[0]->type_order)) : '';
+        $ov_item_types = array();
+        if (!empty($items_arr) && is_array($items_arr)) {
+          foreach ($items_arr as $_it) {
+            if (!empty($_it->order_type)) {
+              $ov_item_types[] = strtolower(trim((string) $_it->order_type));
+            }
+          }
+        }
+        $ov_books_scope = array('bookset', 'package', 'pos_books', 'textbook', 'notebook', 'stationery', 'individual');
+        $ov_is_books_order = in_array($ov_type_order, $ov_books_scope, true)
+          || (isset($order_type) && in_array(strtolower((string) $order_type), $ov_books_scope, true))
+          || count(array_intersect($ov_item_types, $ov_books_scope)) > 0;
+        $ov_can_edit_in_pos = ($os === '1' || $os === 1) && $ov_pos_books_enabled && $ov_is_books_order;
+      ?>
+      <?php if ($ov_can_edit_in_pos): ?>
+        <a href="<?php echo base_url('pos-books?edit=' . rawurlencode((string) $order_data[0]->order_unique_id)); ?>"
+          class="btn btn-outline-success btn-sm">
+          <i class="fa fa-edit"></i> Edit
+        </a>
+      <?php endif; ?>
       <?php if ($os === '1'): ?>
         <button type="button" class="btn btn-outline-danger btn-sm"
           onclick="cancelOrder('<?= $order_data[0]->order_unique_id ?>', this)">
@@ -1799,6 +2264,8 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           <?php endif; ?>
             <?php if (isset($order_type) && $order_type == 'bookset'): ?>
             <span class="badge ov-badge-type">Bookset</span>
+          <?php elseif (isset($order_type) && ($order_type == 'shoe' || $order_type == 'shoes')): ?>
+            <span class="badge ov-badge-type">Shoe</span>
           <?php elseif (isset($order_type) && $order_type == 'uniform'): ?>
             <span class="badge ov-badge-type">Uniform</span>
           <?php else: ?>
@@ -1917,6 +2384,304 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           </div>
         <?php endif; ?>
         <div class="card-body p-0">
+          <?php if (isset($order_type) && $order_type == 'bookset'):
+            if (!function_exists('ov_bs_product_image_url')) {
+              function ov_bs_product_image_url($ci, $product_id, $product_type) {
+                          $product_image = '';
+                $product_id = (int) $product_id;
+                $product_type = strtolower(trim((string) $product_type));
+                if ($product_id <= 0) return '';
+                            $img_query = null;
+                if ($product_type == 'textbook' && $ci->db->table_exists('erp_textbook_images')) {
+                  $img_query = $ci->db->select('image_path')->from('erp_textbook_images')->where('textbook_id', $product_id)->where('is_main', 1)->limit(1)->get();
+                              if ($img_query->num_rows() == 0) {
+                    $img_query = $ci->db->select('image_path')->from('erp_textbook_images')->where('textbook_id', $product_id)->order_by('image_order', 'ASC')->limit(1)->get();
+                  }
+                } elseif ($product_type == 'notebook' && $ci->db->table_exists('erp_notebook_images')) {
+                  $img_query = $ci->db->select('image_path')->from('erp_notebook_images')->where('notebook_id', $product_id)->where('is_main', 1)->limit(1)->get();
+                              if ($img_query->num_rows() == 0) {
+                    $img_query = $ci->db->select('image_path')->from('erp_notebook_images')->where('notebook_id', $product_id)->order_by('image_order', 'ASC')->limit(1)->get();
+                  }
+                } elseif ($product_type == 'stationery' && $ci->db->table_exists('erp_stationery_images')) {
+                  $img_query = $ci->db->select('image_path')->from('erp_stationery_images')->where('stationery_id', $product_id)->where('is_main', 1)->limit(1)->get();
+                              if ($img_query->num_rows() == 0) {
+                    $img_query = $ci->db->select('image_path')->from('erp_stationery_images')->where('stationery_id', $product_id)->order_by('image_order', 'ASC')->limit(1)->get();
+                  }
+                }
+                            if ($img_query && $img_query->num_rows() > 0) {
+                              $product_image = $img_query->row()->image_path;
+                            }
+                if ($product_image === '') return '';
+                                $stored_path = trim($product_image);
+                                if (strpos($stored_path, 'http://') === 0 || strpos($stored_path, 'https://') === 0) {
+                  return $stored_path;
+                }
+                return get_vendor_domain_url() . '/' . ltrim($stored_path, '/');
+              }
+            }
+
+            $ov_bs_item = null;
+            $ov_bs_packages = array();
+            $ov_bs_pkg_seen = array();
+            foreach ($items_arr as $_bs_it) {
+              if (!isset($_bs_it->order_type) || $_bs_it->order_type != 'bookset') {
+                continue;
+              }
+              if ($ov_bs_item === null) {
+                $ov_bs_item = $_bs_it;
+              }
+              if (!empty($_bs_it->packages) && is_array($_bs_it->packages)) {
+                foreach ($_bs_it->packages as $_pkg) {
+                  $pkg_key = !empty($_pkg['package_id']) ? ('id:' . (int) $_pkg['package_id']) : ('name:' . strtolower(trim(isset($_pkg['package_name']) ? $_pkg['package_name'] : '')));
+                  if (isset($ov_bs_pkg_seen[$pkg_key])) {
+                    // Merge books into existing package if needed
+                    $idx = $ov_bs_pkg_seen[$pkg_key];
+                    if (!empty($_pkg['books']) && is_array($_pkg['books'])) {
+                      $ov_bs_packages[$idx]['books'] = array_merge($ov_bs_packages[$idx]['books'], $_pkg['books']);
+                    }
+                    continue;
+                  }
+                  $ov_bs_pkg_seen[$pkg_key] = count($ov_bs_packages);
+                  $ov_bs_packages[] = array(
+                    'package_id' => isset($_pkg['package_id']) ? $_pkg['package_id'] : 0,
+                    'package_name' => isset($_pkg['package_name']) ? $_pkg['package_name'] : 'Package',
+                    'package_price' => isset($_pkg['package_price']) ? (float) $_pkg['package_price'] : 0,
+                    'package_gst' => isset($_pkg['package_gst']) ? (float) $_pkg['package_gst'] : (isset($_bs_it->product_gst) ? (float) $_bs_it->product_gst : 0),
+                    'books' => !empty($_pkg['books']) && is_array($_pkg['books']) ? $_pkg['books'] : array(),
+                  );
+                }
+              }
+            }
+
+            if (empty($ov_bs_packages) && !empty($bookset_products)) {
+              $pkg_map = array();
+              foreach ($bookset_products as $bp) {
+                $pid = isset($bp->package_id) ? $bp->package_id : 0;
+                if (!isset($pkg_map[$pid])) {
+                  $pkg_map[$pid] = array(
+                    'package_id' => $pid,
+                    'package_name' => isset($bp->package_name) ? $bp->package_name : 'Package',
+                    'package_price' => isset($bp->package_price) ? (float) $bp->package_price : 0,
+                    'package_gst' => isset($bp->package_gst) ? (float) $bp->package_gst : 0,
+                    'books' => array(),
+                  );
+                }
+                $pkg_map[$pid]['books'][] = array(
+                  'product_type' => isset($bp->product_type) ? $bp->product_type : '',
+                  'product_id' => isset($bp->product_id) ? $bp->product_id : 0,
+                  'product_name' => isset($bp->product_name) ? $bp->product_name : '',
+                  'sku' => !empty($bp->product_sku) ? $bp->product_sku : (isset($bp->sku) ? $bp->sku : ''),
+                  'isbn' => isset($bp->isbn) ? $bp->isbn : (isset($bp->product_isbn) ? $bp->product_isbn : ''),
+                  'quantity' => isset($bp->quantity) ? (int) $bp->quantity : 1,
+                  'unit_price' => isset($bp->unit_price) ? (float) $bp->unit_price : 0,
+                  'total_price' => isset($bp->total_price) ? (float) $bp->total_price : 0,
+                  'gst' => isset($bp->gst) ? (float) $bp->gst : 0,
+                  'gst_amount' => isset($bp->total_gst_amt) ? (float) $bp->total_gst_amt : (isset($bp->gst_amount) ? (float) $bp->gst_amount : 0),
+                );
+              }
+              $ov_bs_packages = array_values($pkg_map);
+            }
+
+            $ov_bs_name = '';
+            $ov_bs_sku = '';
+            if ($ov_bs_item) {
+              if (!empty($ov_bs_item->product_name)) $ov_bs_name = trim((string) $ov_bs_item->product_name);
+              elseif (!empty($ov_bs_item->product_title)) $ov_bs_name = trim((string) $ov_bs_item->product_title);
+              if (!empty($ov_bs_item->product_sku)) $ov_bs_sku = trim((string) $ov_bs_item->product_sku);
+              if ($ov_bs_name === '' && !empty($ov_bs_item->product_id) && $this->db->table_exists('erp_booksets')) {
+                $bs_row = $this->db->select('bookset_name')->from('erp_booksets')->where('id', (int) $ov_bs_item->product_id)->limit(1)->get()->row();
+                if ($bs_row && !empty($bs_row->bookset_name)) $ov_bs_name = $bs_row->bookset_name;
+              }
+            }
+            if ($ov_bs_name === '' && !empty($bookset_info) && is_object($bookset_info)) {
+              $ov_bs_name = trim(implode(' · ', array_filter(array(
+                !empty($bookset_info->school_name) ? $bookset_info->school_name : '',
+                !empty($bookset_info->grade_name) ? $bookset_info->grade_name : '',
+              ))));
+            }
+            if ($ov_bs_name === '') $ov_bs_name = 'Bookset';
+            // Strip " — PackageName" suffixes so the root shows the bookset title only
+            foreach ($ov_bs_packages as $_p_clean) {
+              if (empty($_p_clean['package_name'])) continue;
+              $pkg_suffix = ' — ' . $_p_clean['package_name'];
+              if (substr($ov_bs_name, -strlen($pkg_suffix)) === $pkg_suffix) {
+                $ov_bs_name = trim(substr($ov_bs_name, 0, -strlen($pkg_suffix)));
+              }
+            }
+
+            $ov_bs_product_count = 0;
+            foreach ($ov_bs_packages as $_p) {
+              $ov_bs_product_count += count($_p['books']);
+            }
+          ?>
+            <div class="ov-bs-tree">
+              <div class="ov-bs-root">
+                <div class="ov-bs-root-icon"><i class="fa fa-book"></i></div>
+                <div class="ov-bs-root-body">
+                  <span class="ov-bs-root-label">Bookset</span>
+                  <h3 class="ov-bs-root-title"><?= htmlspecialchars($ov_bs_name) ?></h3>
+                              </div>
+                <div class="ov-bs-root-meta">
+                  <?php if ($ov_bs_sku !== ''): ?>
+                    <span class="ov-bs-chip"><i class="fa fa-barcode"></i> <code><?= htmlspecialchars($ov_bs_sku) ?></code></span>
+                  <?php endif; ?>
+                  <span class="ov-bs-chip"><?= (int) count($ov_bs_packages) ?> package<?= count($ov_bs_packages) === 1 ? '' : 's' ?> · <?= (int) $ov_bs_product_count ?> item<?= $ov_bs_product_count === 1 ? '' : 's' ?></span>
+                            </div>
+              </div>
+
+              <?php if (!empty($ov_bs_packages)): ?>
+                <ul class="ov-bs-packages">
+                  <?php foreach ($ov_bs_packages as $package):
+                    $pkg_books = $package['books'];
+                    $pkg_has_products = !empty($pkg_books);
+                    $pkg_count = count($pkg_books);
+                    $pkg_subtotal = 0.0;
+                    $pkg_gst_rates = array();
+                    $pkg_gst_amt = 0.0;
+                    $pkg_fallback_gst = isset($package['package_gst']) ? (float) $package['package_gst'] : 0;
+                    if ($pkg_fallback_gst <= 0 && !empty($package['package_id']) && $this->db->table_exists('erp_bookset_packages') && $this->db->field_exists('gst', 'erp_bookset_packages')) {
+                      $pkg_gst_row = $this->db->select('gst')->from('erp_bookset_packages')->where('id', (int) $package['package_id'])->limit(1)->get()->row();
+                      if ($pkg_gst_row) $pkg_fallback_gst = (float) $pkg_gst_row->gst;
+                    }
+                    if ($pkg_fallback_gst <= 0 && !empty($package['package_id']) && !empty($order_data[0]->id) && $this->db->table_exists('tbl_package_gst_summary')) {
+                      $pkg_sum = $this->db->select('gst')->from('tbl_package_gst_summary')
+                        ->where('order_id', (int) $order_data[0]->id)
+                        ->where('package_id', (int) $package['package_id'])
+                        ->limit(1)->get()->row();
+                      if ($pkg_sum) $pkg_fallback_gst = (float) $pkg_sum->gst;
+                    }
+                    foreach ($pkg_books as &$_bk_ref) {
+                      $bk_unit = (float) (isset($_bk_ref['unit_price']) ? $_bk_ref['unit_price'] : 0);
+                      $bk_qty = (int) (isset($_bk_ref['quantity']) ? $_bk_ref['quantity'] : 1);
+                      if ($bk_qty <= 0) $bk_qty = 1;
+                      $bk_line = isset($_bk_ref['total_price']) && (float) $_bk_ref['total_price'] > 0
+                        ? (float) $_bk_ref['total_price']
+                        : ($bk_unit * $bk_qty);
+                      $bk_gst_pct = isset($_bk_ref['gst']) ? (float) $_bk_ref['gst'] : 0;
+                      $bk_sku = !empty($_bk_ref['sku']) ? $_bk_ref['sku'] : (!empty($_bk_ref['product_sku']) ? $_bk_ref['product_sku'] : '');
+                      $bk_isbn = !empty($_bk_ref['isbn']) ? $_bk_ref['isbn'] : '';
+                      if ($bk_gst_pct <= 0) {
+                        $bk_gst_pct = order_view_lookup_product_gst(
+                          $ci,
+                          isset($_bk_ref['product_type']) ? $_bk_ref['product_type'] : '',
+                          isset($_bk_ref['product_id']) ? $_bk_ref['product_id'] : 0,
+                          $bk_sku,
+                          $bk_isbn
+                        );
+                      }
+                      if ($bk_gst_pct <= 0 && $pkg_fallback_gst > 0) {
+                        $bk_gst_pct = $pkg_fallback_gst;
+                      }
+                      $bk_gst_amt = isset($_bk_ref['gst_amount']) && (float) $_bk_ref['gst_amount'] > 0
+                        ? (float) $_bk_ref['gst_amount']
+                        : order_view_extract_incl_gst($bk_line, $bk_gst_pct);
+                      $_bk_ref['_unit'] = $bk_unit;
+                      $_bk_ref['_qty'] = $bk_qty;
+                      $_bk_ref['_line'] = $bk_line;
+                      $_bk_ref['_gst_pct'] = $bk_gst_pct;
+                      $_bk_ref['_gst_amt'] = $bk_gst_amt;
+                      $pkg_subtotal += $bk_line;
+                      $pkg_gst_amt += $bk_gst_amt;
+                      $pkg_gst_rates[number_format($bk_gst_pct, 2, '.', '')] = $bk_gst_pct;
+                    }
+                    unset($_bk_ref);
+                    if ($pkg_subtotal <= 0 && !empty($package['package_price'])) {
+                      $pkg_subtotal = (float) $package['package_price'];
+                    }
+                    if (empty($pkg_gst_rates) && $pkg_fallback_gst > 0) {
+                      $pkg_gst_rates[number_format($pkg_fallback_gst, 2, '.', '')] = $pkg_fallback_gst;
+                      if ($pkg_gst_amt <= 0) {
+                        $pkg_gst_amt = order_view_extract_incl_gst($pkg_subtotal, $pkg_fallback_gst);
+                      }
+                    }
+                    // Always surface a package GST label (0% is valid for many textbooks)
+                    if (empty($pkg_gst_rates)) {
+                      $pkg_gst_rates[number_format($pkg_fallback_gst, 2, '.', '')] = $pkg_fallback_gst;
+                    }
+                    $pkg_gst_label = '';
+                    if (count($pkg_gst_rates) === 1) {
+                      $pkg_gst_label = number_format(reset($pkg_gst_rates), 0) . '%';
+                    } elseif (count($pkg_gst_rates) > 1) {
+                      $sorted = array_values($pkg_gst_rates);
+                      sort($sorted);
+                      $pkg_gst_label = implode('/', array_map(function ($r) { return number_format($r, 0) . '%'; }, $sorted));
+                    }
+                  ?>
+                    <li class="ov-bs-package">
+                      <div class="ov-bs-package-head<?= !$pkg_has_products ? ' is-empty' : '' ?>">
+                        <div class="ov-bs-package-title-wrap">
+                          <span class="ov-bs-package-rail"><i class="fa fa-folder-open"></i></span>
+                          <div class="ov-bs-package-copy">
+                            <span class="ov-bs-package-label">Package</span>
+                            <h4 class="ov-bs-package-name"><?= htmlspecialchars($package['package_name']) ?></h4>
+                            </div>
+                          </div>
+                        <div class="ov-bs-package-aside">
+                          <span class="ov-bs-package-count"><?= (int) $pkg_count ?> item<?= $pkg_count === 1 ? '' : 's' ?></span>
+                          <?php if ($pkg_gst_label !== ''): ?>
+                            <span class="ov-bs-gst" title="<?= $pkg_gst_amt > 0 ? ('GST amt ' . $currency_code . ' ' . number_format($pkg_gst_amt, 2)) : 'GST ' . $pkg_gst_label ?>">GST <?= htmlspecialchars($pkg_gst_label) ?></span>
+                          <?php endif; ?>
+                          <?php if ($pkg_subtotal > 0): ?>
+                            <span class="ov-bs-package-price"><?= $currency_code . ' ' . number_format($pkg_subtotal, 2) ?></span>
+                          <?php endif; ?>
+                        </div>
+                      </div>
+
+                      <?php if ($pkg_has_products): ?>
+                        <ul class="ov-bs-leaves">
+                          <?php foreach ($pkg_books as $book):
+                            $img_url = ov_bs_product_image_url($this, isset($book['product_id']) ? $book['product_id'] : 0, isset($book['product_type']) ? $book['product_type'] : '');
+                            $book_unit = isset($book['_unit']) ? (float) $book['_unit'] : 0;
+                            $book_qty = isset($book['_qty']) ? (int) $book['_qty'] : 1;
+                            $book_line = isset($book['_line']) ? (float) $book['_line'] : 0;
+                            $book_gst_pct = isset($book['_gst_pct']) ? (float) $book['_gst_pct'] : 0;
+                            $book_gst_amt = isset($book['_gst_amt']) ? (float) $book['_gst_amt'] : 0;
+                            $book_sku = !empty($book['sku']) ? trim((string) $book['sku']) : (!empty($book['product_sku']) ? trim((string) $book['product_sku']) : '');
+                            $book_isbn = !empty($book['isbn']) ? trim((string) $book['isbn']) : '';
+                            $book_code = ($book_isbn !== '') ? $book_isbn : (($book_sku !== '' && $book_sku !== '-') ? $book_sku : '');
+                          ?>
+                            <li class="ov-bs-leaf">
+                              <div class="ov-bs-leaf-card">
+                                <?php if ($img_url !== ''): ?>
+                                  <img src="<?= htmlspecialchars($img_url) ?>" alt="" class="product-image" onerror="this.onerror=null;this.src='<?= base_url('assets/images/no-image.png') ?>';">
+                                <?php else: ?>
+                                  <div class="product-image product-image--placeholder d-flex align-items-center justify-content-center">
+                                    <i class="fa fa-image text-muted"></i>
+                                  </div>
+                                <?php endif; ?>
+                                <div class="ov-bs-leaf-main">
+                                  <h5 class="ov-bs-leaf-title" title="<?= htmlspecialchars(isset($book['product_name']) ? $book['product_name'] : 'Product') ?>"><?= htmlspecialchars(isset($book['product_name']) ? $book['product_name'] : 'Product') ?></h5>
+                                  <div class="ov-bs-leaf-meta">
+                                    <span class="ov-bs-gst">GST <?= number_format($book_gst_pct, 0) ?>%</span>
+                                    <?php if ($book_qty > 1): ?>
+                                      <span class="ov-bs-chip">×<?= $book_qty ?></span>
+                                    <?php endif; ?>
+                                    <?php if ($book_code !== ''): ?>
+                                      <span class="ov-bs-chip"><?= htmlspecialchars($book_code) ?></span>
+                                    <?php endif; ?>
+                                  </div>
+                                </div>
+                                <div class="ov-bs-leaf-aside">
+                                  <span class="ov-bs-leaf-price"><?= $currency_code . ' ' . number_format($book_unit, 2) ?></span>
+                                  <?php if ($book_qty > 1): ?>
+                                    <span class="ov-bs-leaf-sub"><?= $currency_code . ' ' . number_format($book_line, 2) ?></span>
+                                  <?php endif; ?>
+                                </div>
+                              </div>
+                            </li>
+                          <?php endforeach; ?>
+                        </ul>
+                      <?php else: ?>
+                        <div class="ov-bs-empty">No products listed for this package.</div>
+                      <?php endif; ?>
+                    </li>
+                  <?php endforeach; ?>
+                </ul>
+              <?php else: ?>
+                <div class="ov-bs-empty">No bookset packages or products found for this order.</div>
+              <?php endif; ?>
+            </div>
+          <?php else: ?>
           <div class="table-responsive">
             <table class="table table-hover mb-0 ov-products-table">
               <thead>
@@ -1926,427 +2691,10 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                   <th width="110" class="text-center">SKU</th>
                   <th width="72" class="text-center">Qty</th>
                   <th width="130" class="text-end">Price</th>
-                </tr>
+                      </tr>
               </thead>
               <tbody>
-                <?php
-                // Display bookset products if order type is bookset
-                if (isset($order_type) && $order_type == 'bookset') {
-                  // Use the new structure from items_arr (packages and books arrays)
-                  $bookset_found = false;
-                  foreach ($items_arr as $item) {
-                    if (isset($item->order_type) && $item->order_type == 'bookset' && !empty($item->packages)) {
-                      $bookset_found = true;
-
-                      // Display bookset SKU row first
-                      if (!empty($item->product_sku)) {
-                        ?>
-                        <tr>
-                          <td colspan="5" class="ov-bookset-sku">
-                            Bookset SKU: <?= htmlspecialchars($item->product_sku) ?>
-                          </td>
-                        </tr>
-                        <?php
-                      }
-
-                      // Display each package and its books
-                      foreach ($item->packages as $package) {
-                        $pkg_has_products = !empty($package['books']);
-                        ?>
-                        <tr>
-                          <td colspan="5" class="ov-package-head<?= !$pkg_has_products ? ' is-empty' : '' ?>">
-                            <span>Package: <?= htmlspecialchars($package['package_name']) ?></span>
-                            <?php if (!$pkg_has_products): ?>
-                              <span class="ov-package-price"><?= $currency_code . ' ' . number_format($package['package_price'], 2) ?></span>
-                              <?php
-                            endif; ?>
-                          </td>
-                        </tr>
-                        <?php
-
-                        // Display each book in this package
-                        foreach ($package['books'] as $book) {
-                          // Get product image
-                          $product_image = '';
-                          if (!empty($book['product_id'])) {
-                            $product_id = $book['product_id'];
-                            $product_type = $book['product_type'];
-
-                            $img_query = null;
-                            if ($product_type == 'textbook' && $this->db->table_exists('erp_textbook_images')) {
-                              $img_query = $this->db->select('image_path')
-                                ->from('erp_textbook_images')
-                                ->where('textbook_id', $product_id)
-                                ->where('is_main', 1)
-                                ->limit(1)
-                                ->get();
-                              if ($img_query->num_rows() == 0) {
-                                $img_query = $this->db->select('image_path')
-                                  ->from('erp_textbook_images')
-                                  ->where('textbook_id', $product_id)
-                                  ->order_by('image_order', 'ASC')
-                                  ->limit(1)
-                                  ->get();
-                              }
-                            } elseif ($product_type == 'notebook' && $this->db->table_exists('erp_notebook_images')) {
-                              $img_query = $this->db->select('image_path')
-                                ->from('erp_notebook_images')
-                                ->where('notebook_id', $product_id)
-                                ->where('is_main', 1)
-                                ->limit(1)
-                                ->get();
-                              if ($img_query->num_rows() == 0) {
-                                $img_query = $this->db->select('image_path')
-                                  ->from('erp_notebook_images')
-                                  ->where('notebook_id', $product_id)
-                                  ->order_by('image_order', 'ASC')
-                                  ->limit(1)
-                                  ->get();
-                              }
-                            } elseif ($product_type == 'stationery' && $this->db->table_exists('erp_stationery_images')) {
-                              $img_query = $this->db->select('image_path')
-                                ->from('erp_stationery_images')
-                                ->where('stationery_id', $product_id)
-                                ->where('is_main', 1)
-                                ->limit(1)
-                                ->get();
-                              if ($img_query->num_rows() == 0) {
-                                $img_query = $this->db->select('image_path')
-                                  ->from('erp_stationery_images')
-                                  ->where('stationery_id', $product_id)
-                                  ->order_by('image_order', 'ASC')
-                                  ->limit(1)
-                                  ->get();
-                              }
-                            }
-
-                            if ($img_query && $img_query->num_rows() > 0) {
-                              $product_image = $img_query->row()->image_path;
-                            }
-                          }
-                          ?>
-                          <tr class="ov-product-row ov-nested-product">
-                            <td>
-                              <?php if (!empty($product_image)):
-                                $stored_path = trim($product_image);
-                                if (strpos($stored_path, 'http://') === 0 || strpos($stored_path, 'https://') === 0) {
-                                  $img_url = $stored_path;
-                                } else {
-                                  $img_url = get_vendor_domain_url() . '/' . ltrim($stored_path, '/');
-                                }
-                                ?>
-                                <img src="<?= $img_url ?>" alt="Product Image" class="product-image">
-                                <?php
-                              else: ?>
-                                <img src="<?= base_url('assets/images/no-image.png') ?>" alt="No Image" class="product-image">
-                                <?php
-                              endif; ?>
-                            </td>
-                            <td>
-                              <div class="ov-product-main">
-                                <div class="ov-product-title"><?= htmlspecialchars($book['product_name']) ?></div>
-                              <?php if (!empty($book['isbn'])): ?>
-                                  <span class="ov-meta-chip">ISBN: <strong><?= htmlspecialchars($book['isbn']) ?></strong></span>
-                                <?php
-                              endif; ?>
-                              </div>
-                            </td>
-                            <td class="text-center"><?= !empty($book['sku']) ? htmlspecialchars($book['sku']) : '-' ?></td>
-                            <td class="text-center ov-qty-cell"><span class="ov-qty-pill"><?= (int) $book['quantity'] ?></span></td>
-                            <td class="text-end ov-price-cell">
-                                <?php
-                              $book_unit = (float)$book['unit_price'];
-                              $book_qty = (int)$book['quantity'];
-                              $book_line = isset($book['total_price']) ? (float)$book['total_price'] : ($book_unit * $book_qty);
-                              $book_gst_pct = isset($book['gst']) ? (float)$book['gst'] : 0;
-                              if ($book_gst_pct <= 0 && !empty($book['product_id'])) {
-                                $book_gst_pct = order_view_lookup_product_gst($ci, isset($book['product_type']) ? $book['product_type'] : '', $book['product_id']);
-                              }
-                              $book_gst_amt = isset($book['gst_amount']) ? (float)$book['gst_amount'] : order_view_extract_incl_gst($book_line, $book_gst_pct);
-                              echo $currency_code . ' ' . number_format($book_unit, 2);
-                              echo '<br><small class="text-muted">Incl. GST';
-                              if ($book_gst_pct > 0) {
-                                echo ' (' . number_format($book_gst_pct, 0) . '% · ' . $currency_code . ' ' . number_format($book_gst_amt, 2) . ')';
-                              }
-                              echo '</small>';
-                              if ($book_qty > 1) {
-                                echo '<br><small class="text-muted">(' . $currency_code . ' ' . number_format($book_line, 2) . ' total)</small>';
-                              }
-                              ?>
-                            </td>
-                          </tr>
-                          <?php
-                        }
-                      }
-
-                      break; // Only process first bookset item
-                    }
-                  }
-
-                  // Fallback to old bookset_products structure if new structure not found
-                  if (!$bookset_found && !empty($bookset_products)) {
-                    // Group bookset products by package
-                    $packages = array();
-                    foreach ($bookset_products as $bookset_product) {
-                      $package_id = $bookset_product->package_id;
-                      if (!isset($packages[$package_id])) {
-                        $packages[$package_id] = array(
-                          'package_name' => $bookset_product->package_name,
-                          'package_price' => $bookset_product->package_price,
-                          'products' => array()
-                        );
-                      }
-                      $packages[$package_id]['products'][] = $bookset_product;
-                    }
-
-                    // Calculate package prices based on products or stored price
-                    foreach ($packages as $package_id => &$package_data) {
-                      $calculated_package_price = 0;
-                      $has_products = !empty($package_data['products']);
-
-                      if ($has_products) {
-                        // Calculate total from products: sum of (quantity * unit_price or discounted_mrp)
-                        foreach ($package_data['products'] as $product) {
-                          $product_price = 0;
-                          if (isset($product->unit_price) && $product->unit_price > 0) {
-                            $product_price = (float) $product->unit_price;
-                          } elseif (isset($product->discounted_mrp) && $product->discounted_mrp > 0) {
-                            $product_price = (float) $product->discounted_mrp;
-                          } elseif (isset($product->total_price) && $product->total_price > 0) {
-                            $product_price = (float) $product->total_price;
-                          }
-
-                          $quantity = isset($product->quantity) ? (int) $product->quantity : 1;
-                          $calculated_package_price += $product_price * $quantity;
-                        }
-                      } else {
-                        // No products, use the stored package price
-                        $calculated_package_price = (float) $package_data['package_price'];
-                      }
-
-                      // Update the package price
-                      $package_data['package_price'] = $calculated_package_price;
-                    }
-
-                    // Display bookset SKU row first (from tbl_order_items)
-                    $bookset_sku = '';
-                    foreach ($items_arr as $item) {
-                      if (isset($item->order_type) && $item->order_type == 'bookset' && !empty($item->product_sku)) {
-                        $bookset_sku = $item->product_sku;
-                        break;
-                      }
-                    }
-                    if (!empty($bookset_sku)) {
-                      ?>
-                      <tr>
-                        <td colspan="5" class="ov-bookset-sku">
-                          Bookset SKU: <?= htmlspecialchars($bookset_sku) ?>
-                        </td>
-                      </tr>
                       <?php
-                    }
-
-                    // Display each package and its products
-                    foreach ($packages as $package_id => $package_data) {
-                      $pkg_has_products = !empty($package_data['products']);
-                      ?>
-                      <tr>
-                        <td colspan="5" class="ov-package-head<?= !$pkg_has_products ? ' is-empty' : '' ?>">
-                          <span>Package: <?= htmlspecialchars($package_data['package_name']) ?></span>
-                          <?php if (!$pkg_has_products): ?>
-                            <span class="ov-package-price"><?= $currency_code . ' ' . number_format($package_data['package_price'], 2) ?></span>
-                            <?php
-                          endif; ?>
-                        </td>
-                      </tr>
-                      <?php
-                      foreach ($package_data['products'] as $bookset_product) {
-                        // Get product image - fetch from legacy tables with fallback to first image when is_main not set
-                        $product_image = '';
-                        if (!empty($bookset_product->product_id)) {
-                          $product_id = $bookset_product->product_id;
-                          $product_type = $bookset_product->product_type;
-
-                          $img_query = null;
-                          if ($product_type == 'textbook' && $this->db->table_exists('erp_textbook_images')) {
-                            $img_query = $this->db->select('image_path')
-                              ->from('erp_textbook_images')
-                              ->where('textbook_id', $product_id)
-                              ->where('is_main', 1)
-                              ->limit(1)
-                              ->get();
-                            if ($img_query->num_rows() == 0) {
-                              $img_query = $this->db->select('image_path')
-                                ->from('erp_textbook_images')
-                                ->where('textbook_id', $product_id)
-                                ->order_by('image_order', 'ASC')
-                                ->limit(1)
-                                ->get();
-                            }
-                          } elseif ($product_type == 'notebook' && $this->db->table_exists('erp_notebook_images')) {
-                            $img_query = $this->db->select('image_path')
-                              ->from('erp_notebook_images')
-                              ->where('notebook_id', $product_id)
-                              ->where('is_main', 1)
-                              ->limit(1)
-                              ->get();
-                            if ($img_query->num_rows() == 0) {
-                              $img_query = $this->db->select('image_path')
-                                ->from('erp_notebook_images')
-                                ->where('notebook_id', $product_id)
-                                ->order_by('image_order', 'ASC')
-                                ->limit(1)
-                                ->get();
-                            }
-                          } elseif ($product_type == 'stationery' && $this->db->table_exists('erp_stationery_images')) {
-                            $img_query = $this->db->select('image_path')
-                              ->from('erp_stationery_images')
-                              ->where('stationery_id', $product_id)
-                              ->where('is_main', 1)
-                              ->limit(1)
-                              ->get();
-                            if ($img_query->num_rows() == 0) {
-                              $img_query = $this->db->select('image_path')
-                                ->from('erp_stationery_images')
-                                ->where('stationery_id', $product_id)
-                                ->order_by('image_order', 'ASC')
-                                ->limit(1)
-                                ->get();
-                            }
-                          }
-
-                          if ($img_query && $img_query->num_rows() > 0) {
-                            $product_image = $img_query->row()->image_path;
-                          }
-                        }
-                        ?>
-                        <tr class="ov-product-row ov-nested-product">
-                          <td>
-                            <?php if (!empty($product_image)):
-                              $stored_path = trim($product_image);
-                              if (strpos($stored_path, 'http://') === 0 || strpos($stored_path, 'https://') === 0) {
-                                $img_url = $stored_path;
-                              } else {
-                                $img_url = get_vendor_domain_url() . '/' . ltrim($stored_path, '/');
-                              }
-                              ?>
-                              <img src="<?= $img_url ?>" class="product-image"
-                                onerror="this.onerror=null; this.src='<?php echo base_url('assets/template/img/placeholder-image.png'); ?>';" />
-                              <?php
-                            else: ?>
-                              <div class="product-image product-image--placeholder d-flex align-items-center justify-content-center">
-                                <i class="fa fa-image text-muted"></i>
-                              </div>
-                              <?php
-                            endif; ?>
-                          </td>
-                          <td>
-                            <div class="ov-product-main">
-                              <div class="ov-product-title"><?= htmlspecialchars($bookset_product->product_name) ?></div>
-                              <span class="ov-meta-chip">Type: <strong><?= ucfirst($bookset_product->product_type) ?></strong></span>
-                            </div>
-                          </td>
-                          <td class="text-center">
-                            <?= !empty($bookset_product->product_sku) ? htmlspecialchars($bookset_product->product_sku) : '-' ?>
-                          </td>
-                          <td class="text-center"><?= $bookset_product->quantity ?></td>
-                          <td class="text-end ov-price-cell">
-                            <?php
-                            // Calculate unit price with fallbacks (GST-inclusive)
-                            $display_unit_price = 0;
-                            if (isset($bookset_product->unit_price) && $bookset_product->unit_price > 0) {
-                              $display_unit_price = (float) $bookset_product->unit_price;
-                            } elseif (isset($bookset_product->total_price) && $bookset_product->total_price > 0 && isset($bookset_product->quantity) && $bookset_product->quantity > 0) {
-                              $display_unit_price = (float) $bookset_product->total_price / (int) $bookset_product->quantity;
-                            } elseif (isset($bookset_product->package_price) && $bookset_product->package_price > 0) {
-                              $display_unit_price = (float) $bookset_product->package_price;
-                            }
-                            $bp_qty = isset($bookset_product->quantity) ? (int)$bookset_product->quantity : 1;
-                            $bp_line = isset($bookset_product->total_price) && $bookset_product->total_price > 0
-                              ? (float)$bookset_product->total_price
-                              : ($display_unit_price * $bp_qty);
-                            $bp_gst_pct = isset($bookset_product->gst) ? (float)$bookset_product->gst : 0;
-                            if ($bp_gst_pct <= 0 && !empty($bookset_product->product_id)) {
-                              $bp_gst_pct = order_view_lookup_product_gst($ci, isset($bookset_product->product_type) ? $bookset_product->product_type : '', $bookset_product->product_id);
-                            }
-                            $bp_gst_amt = isset($bookset_product->total_gst_amt) && $bookset_product->total_gst_amt > 0
-                              ? (float)$bookset_product->total_gst_amt
-                              : order_view_extract_incl_gst($bp_line, $bp_gst_pct);
-                            echo $currency_code . ' ' . number_format($display_unit_price, 2);
-                            echo '<br><small class="text-muted">Incl. GST';
-                            if ($bp_gst_pct > 0) {
-                              echo ' (' . number_format($bp_gst_pct, 0) . '% · ' . $currency_code . ' ' . number_format($bp_gst_amt, 2) . ')';
-                            }
-                            echo '</small>';
-                            ?>
-                          </td>
-                        </tr>
-                        <?php
-                      }
-                    }
-                  } // Close fallback if (!$bookset_found && !empty($bookset_products))
-                
-                  // No package/product lines — show the bookset order item itself
-                  if (!$bookset_found && empty($bookset_products)) {
-                    $bookset_line_shown = false;
-                    foreach ($items_arr as $bs_item) {
-                      if (!isset($bs_item->order_type) || $bs_item->order_type !== 'bookset') {
-                        continue;
-                      }
-                      $bs_name = !empty($bs_item->product_name) ? $bs_item->product_name : 'Bookset';
-                      $bs_sku = !empty($bs_item->product_sku) ? $bs_item->product_sku : '-';
-                      $bs_qty = isset($bs_item->product_qty) ? (int) $bs_item->product_qty : 1;
-                      if ($bs_qty <= 0) {
-                        $bs_qty = 1;
-                      }
-                      $bs_price = 0;
-                      if (isset($bs_item->total_price) && (float) $bs_item->total_price > 0) {
-                        $bs_price = (float) $bs_item->total_price;
-                      } elseif (isset($bs_item->product_price) && (float) $bs_item->product_price > 0) {
-                        $bs_price = (float) $bs_item->product_price * $bs_qty;
-                      } elseif ($_total_price > 0) {
-                        $bs_price = (float) $_total_price;
-                      } elseif (!empty($order_data[0]->payable_amt)) {
-                        $bs_price = (float) $order_data[0]->payable_amt - (isset($order_data[0]->delivery_charge) ? (float) $order_data[0]->delivery_charge : 0);
-                      }
-                      $bs_unit = $bs_qty > 0 ? ($bs_price / $bs_qty) : $bs_price;
-                      $bookset_line_shown = true;
-                      ?>
-                      <tr class="ov-product-row">
-                        <td>
-                          <div class="ov-bookset-thumb"><i class="fa fa-book"></i></div>
-                        </td>
-                        <td>
-                          <div class="ov-product-main">
-                            <div class="ov-product-title"><?= htmlspecialchars($bs_name) ?></div>
-                            <div class="ov-meta-chips">
-                              <span class="ov-meta-chip">Type: <strong>Bookset package</strong></span>
-                            </div>
-                          </div>
-                        </td>
-                        <td class="text-center ov-sku-cell"><?= htmlspecialchars($bs_sku) ?></td>
-                        <td class="text-center ov-qty-cell"><span class="ov-qty-pill"><?= $bs_qty ?></span></td>
-                        <td class="text-end ov-price-cell">
-                          <?= $currency_code . ' ' . number_format($bs_unit, 2) ?>
-                          <br><small class="text-muted">Incl. GST</small>
-                          <?php if ($bs_qty > 1): ?>
-                            <br><small class="text-muted">(<?= $currency_code . ' ' . number_format($bs_price, 2) ?> total)</small>
-                          <?php endif; ?>
-                      </td>
-                    </tr>
-                    <?php
-                      break;
-                    }
-                    if (!$bookset_line_shown) {
-                      ?>
-                      <tr>
-                        <td colspan="5" class="text-center text-muted py-4">No bookset products found for this order.</td>
-                      </tr>
-                      <?php
-                    }
-                  }
-                } // Close main bookset if condition
-                else {
                   // Display regular order items
                   foreach ($items_arr as $key => $val) {
                     // Get product image - for individual products, use product_image set in controller
@@ -2526,12 +2874,12 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       </td>
                     </tr>
                     <?php
-                  }
                 }
                 ?>
               </tbody>
             </table>
           </div>
+          <?php endif; ?>
 
           <!-- Order Summary Footer -->
           <?php
@@ -2629,194 +2977,6 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
             </div>
                 </div>
 
-      <?php
-        $show_student_card = (isset($order_type) && $order_type == 'bookset' && !empty($bookset_info));
-        if ($show_student_card) {
-          $ov_student_name = trim(
-            (isset($bookset_info->f_name) ? $bookset_info->f_name : '') . ' ' .
-            (isset($bookset_info->m_name) ? $bookset_info->m_name : '') . ' ' .
-            (isset($bookset_info->s_name) ? $bookset_info->s_name : '')
-          );
-        }
-        $ov_below_col = $show_student_card ? 'col-md-6 ov-below-col' : 'col-12 ov-below-col';
-      ?>
-      <div class="row g-3 ov-below-items">
-        <?php if ($show_student_card): ?>
-          <div class="<?= $ov_below_col ?>">
-            <!-- STUDENT DETAILS CARD -->
-            <div class="card ov-info-card">
-              <div class="card-header ov-card-header">
-                <i class="fa fa-user-graduate"></i> Student Details
-                </div>
-              <div class="card-body">
-                <div class="ov-student-hero">
-                  <span class="ov-addr-avatar"><i class="fa fa-user"></i></span>
-                  <div>
-                    <span class="label">Student</span>
-                    <strong><?= $ov_student_name !== '' ? htmlspecialchars($ov_student_name) : '—' ?></strong>
-              </div>
-                </div>
-                <div class="ov-student-grid">
-                  <?php if (!empty($bookset_info->school_name)): ?>
-                    <div class="ov-student-row is-wide">
-                      <span class="ov-meta-icon"><i class="fa fa-school"></i></span>
-                      <div>
-                        <span class="label">School</span>
-                        <strong><?= htmlspecialchars($bookset_info->school_name) ?></strong>
-                </div>
-              </div>
-                  <?php endif; ?>
-                  <?php if (!empty($bookset_info->grade_name)): ?>
-                    <div class="ov-student-row">
-                      <span class="ov-meta-icon"><i class="fa fa-graduation-cap"></i></span>
-                      <div>
-                        <span class="label">Grade</span>
-                        <strong><?= htmlspecialchars($bookset_info->grade_name) ?></strong>
-              </div>
-              </div>
-                  <?php endif; ?>
-                  <?php if (!empty($bookset_info->board_name)): ?>
-                    <div class="ov-student-row">
-                      <span class="ov-meta-icon"><i class="fa fa-book"></i></span>
-                      <div>
-                        <span class="label">Board</span>
-                        <strong><?= htmlspecialchars($bookset_info->board_name) ?></strong>
-            </div>
-                </div>
-                  <?php endif; ?>
-                  <?php if (!empty($bookset_info->roll_number)): ?>
-                    <div class="ov-student-row">
-                      <span class="ov-meta-icon"><i class="fa fa-id-badge"></i></span>
-                      <div>
-                        <span class="label">Roll</span>
-                        <strong><?= htmlspecialchars($bookset_info->roll_number) ?></strong>
-                </div>
-              </div>
-                  <?php endif; ?>
-                  <?php if (!empty($bookset_info->dob)): ?>
-                    <div class="ov-student-row">
-                      <span class="ov-meta-icon"><i class="fa fa-calendar"></i></span>
-                      <div>
-                        <span class="label">DOB</span>
-                        <strong><?= date('d-m-Y', strtotime($bookset_info->dob)) ?></strong>
-                      </div>
-                    </div>
-                  <?php endif; ?>
-                </div>
-              </div>
-            </div>
-          </div>
-        <?php endif; ?>
-
-        <div class="<?= $ov_below_col ?>">
-          <!-- ADDRESS CARD -->
-          <div class="card ov-info-card">
-            <div class="card-header ov-card-header">
-              <i class="fa fa-map-marker-alt"></i>
-              <?php
-                $addr_card_title = 'Billing & Shipping Address';
-                if (isset($delivery_mode)) {
-                  if ($delivery_mode === 'store') $addr_card_title = 'Customer / Collect at Store';
-                  elseif ($delivery_mode === 'school') $addr_card_title = 'Customer / School Delivery';
-                  elseif ($delivery_mode === 'home') $addr_card_title = 'Shipping Address';
-                }
-                echo htmlspecialchars($addr_card_title);
-              ?>
-              </div>
-            <div class="card-body">
-              <?php if (isset($delivery_mode) && $delivery_mode === 'store'): ?>
-                <div class="ov-addr-person">
-                  <span class="ov-addr-avatar"><i class="fa fa-user"></i></span>
-                  <div>
-                    <strong><?= htmlspecialchars($order_data[0]->user_name) ?></strong>
-                    <?php if (!empty($order_data[0]->user_phone)): ?>
-                      <a href="tel:<?= htmlspecialchars($order_data[0]->user_phone) ?>">
-                        <i class="fa fa-phone"></i> <?= htmlspecialchars($order_data[0]->user_phone) ?>
-                      </a>
-                    <?php endif; ?>
-                  </div>
-                </div>
-                <div class="ov-addr-panel is-store">
-                  <span class="ov-addr-label">Collection point</span>
-                  <div class="ov-addr-line">
-                    <?= nl2br(htmlspecialchars(!empty($store_address) ? $store_address : 'No home shipping address — customer collects at store.')) ?>
-                  </div>
-                  <div class="ov-addr-chips">
-                    <span class="badge badge-pill badge-deliver-store">Collect at Store</span>
-                    <?php if (!empty($store_pincode)): ?>
-                      <span class="ov-addr-chip"><i class="fa fa-map-pin"></i> <?= htmlspecialchars($store_pincode) ?></span>
-                    <?php endif; ?>
-                  </div>
-                </div>
-              <?php elseif (isset($address_arr[0])):
-                $addr = $address_arr[0];
-                $use_school_address = (isset($is_deliver_at_school) && $is_deliver_at_school && !empty($uniform_info) && !empty($uniform_info->display_name));
-                $addr_line_empty = empty($addr->address) && empty($addr->city) && empty($addr->state) && empty($addr->pincode);
-                $recipient_name = clean_recipient_name($addr->name ?? '', $order_data[0]->user_name ?? '');
-                $recipient_phone = $addr->mobile_no ?? '';
-                ?>
-                <div class="ov-addr-person">
-                  <span class="ov-addr-avatar"><i class="fa fa-user"></i></span>
-                  <div>
-                    <strong><?= htmlspecialchars($recipient_name) ?></strong>
-                    <?php if (!empty($recipient_phone)): ?>
-                      <a href="tel:<?= htmlspecialchars($recipient_phone) ?>">
-                        <i class="fa fa-phone"></i> <?= htmlspecialchars($recipient_phone) ?>
-                      </a>
-                    <?php endif; ?>
-                  </div>
-                </div>
-                <div class="ov-addr-panel<?= $use_school_address ? ' is-school' : '' ?>">
-                  <span class="ov-addr-label"><?= $use_school_address ? 'School delivery' : 'Deliver to' ?></span>
-                  <div class="ov-addr-line">
-                    <?php
-                    if ($use_school_address) {
-                      echo htmlspecialchars($uniform_info->display_name);
-                      if (!empty($uniform_info->address)) {
-                        echo '<span class="muted">' . htmlspecialchars($uniform_info->address) . '</span>';
-                      }
-                    } elseif ($addr_line_empty) {
-                      echo '<span class="text-muted">No shipping address recorded.</span>';
-                    } else {
-                      $address_parts = array();
-                      if (!empty($addr->address))
-                        $address_parts[] = htmlspecialchars($addr->address);
-                      if (!empty($addr->city))
-                        $address_parts[] = htmlspecialchars($addr->city);
-                      if (!empty($addr->state))
-                        $address_parts[] = htmlspecialchars($addr->state);
-                      if (!empty($addr->pincode))
-                        $address_parts[] = htmlspecialchars($addr->pincode);
-                      if (!empty($addr->country))
-                        $address_parts[] = htmlspecialchars($addr->country);
-                      echo implode(', ', $address_parts);
-                    }
-                    ?>
-              </div>
-                  <?php if ($use_school_address || (!$use_school_address && !empty($addr->landmark)) || (!$use_school_address && !empty($addr->pincode))): ?>
-                    <div class="ov-addr-chips">
-                      <?php if ($use_school_address): ?>
-                        <span class="badge badge-pill badge-deliver-school">Deliver at School</span>
-                      <?php endif; ?>
-                      <?php if (!$use_school_address && !empty($addr->landmark)): ?>
-                        <span class="ov-addr-chip"><i class="fa fa-landmark"></i> <?= htmlspecialchars($addr->landmark) ?></span>
-                      <?php endif; ?>
-                      <?php if (!$use_school_address && !empty($addr->pincode)): ?>
-                        <span class="ov-addr-chip"><i class="fa fa-map-pin"></i> <?= htmlspecialchars($addr->pincode) ?></span>
-                      <?php endif; ?>
-            </div>
-                  <?php endif; ?>
-          </div>
-              <?php else: ?>
-                <div class="ov-addr-panel">
-                  <span class="ov-addr-label">Address</span>
-                  <div class="ov-addr-line"><span class="text-muted">No address available</span></div>
-                </div>
-              <?php endif; ?>
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
 
     <!-- RIGHT PANEL (30%) - Sticky -->
@@ -3266,6 +3426,192 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           }
           ?>
 
+
+      <?php
+        $show_student_card = (isset($order_type) && $order_type == 'bookset' && !empty($bookset_info));
+        if ($show_student_card) {
+          $ov_student_name = trim(
+            (isset($bookset_info->f_name) ? $bookset_info->f_name : '') . ' ' .
+            (isset($bookset_info->m_name) ? $bookset_info->m_name : '') . ' ' .
+            (isset($bookset_info->s_name) ? $bookset_info->s_name : '')
+          );
+        }
+      ?>
+      <div class="ov-below-items">
+        <?php if ($show_student_card): ?>
+          <div class="ov-below-col">
+            <div class="card ov-info-card">
+              <div class="card-header ov-card-header">
+                <i class="fa fa-user-graduate"></i> Student Details
+              </div>
+              <div class="card-body">
+                <div class="ov-student-hero">
+                  <span class="ov-addr-avatar"><i class="fa fa-user"></i></span>
+                  <div>
+                    <span class="label">Student</span>
+                    <strong><?= $ov_student_name !== '' ? htmlspecialchars($ov_student_name) : '—' ?></strong>
+                  </div>
+                </div>
+                <div class="ov-student-grid">
+                  <?php if (!empty($bookset_info->school_name)): ?>
+                    <div class="ov-student-row is-wide">
+                      <span class="ov-meta-icon"><i class="fa fa-school"></i></span>
+                      <div>
+                        <span class="label">School</span>
+                        <strong><?= htmlspecialchars($bookset_info->school_name) ?></strong>
+                      </div>
+                    </div>
+                  <?php endif; ?>
+                  <?php if (!empty($bookset_info->grade_name)): ?>
+                    <div class="ov-student-row">
+                      <span class="ov-meta-icon"><i class="fa fa-graduation-cap"></i></span>
+                      <div>
+                        <span class="label">Grade</span>
+                        <strong><?= htmlspecialchars($bookset_info->grade_name) ?></strong>
+                      </div>
+                    </div>
+                  <?php endif; ?>
+                  <?php if (!empty($bookset_info->board_name)): ?>
+                    <div class="ov-student-row">
+                      <span class="ov-meta-icon"><i class="fa fa-book"></i></span>
+                      <div>
+                        <span class="label">Board</span>
+                        <strong><?= htmlspecialchars($bookset_info->board_name) ?></strong>
+                      </div>
+                    </div>
+                  <?php endif; ?>
+                  <?php if (!empty($bookset_info->roll_number)): ?>
+                    <div class="ov-student-row">
+                      <span class="ov-meta-icon"><i class="fa fa-id-badge"></i></span>
+                      <div>
+                        <span class="label">Roll</span>
+                        <strong><?= htmlspecialchars($bookset_info->roll_number) ?></strong>
+                      </div>
+                    </div>
+                  <?php endif; ?>
+                  <?php if (!empty($bookset_info->dob)): ?>
+                    <div class="ov-student-row">
+                      <span class="ov-meta-icon"><i class="fa fa-calendar"></i></span>
+                      <div>
+                        <span class="label">DOB</span>
+                        <strong><?= date('d-m-Y', strtotime($bookset_info->dob)) ?></strong>
+                      </div>
+                    </div>
+                  <?php endif; ?>
+                </div>
+              </div>
+            </div>
+          </div>
+        <?php endif; ?>
+
+        <div class="ov-below-col">
+          <div class="card ov-info-card">
+            <div class="card-header ov-card-header">
+              <i class="fa fa-map-marker-alt"></i>
+              <?php
+                $addr_card_title = 'Billing & Shipping Address';
+                if (isset($delivery_mode)) {
+                  if ($delivery_mode === 'store') $addr_card_title = 'Customer / Collect at Store';
+                  elseif ($delivery_mode === 'school') $addr_card_title = 'Customer / School Delivery';
+                  elseif ($delivery_mode === 'home') $addr_card_title = 'Shipping Address';
+                }
+                echo htmlspecialchars($addr_card_title);
+              ?>
+            </div>
+            <div class="card-body">
+              <?php if (isset($delivery_mode) && $delivery_mode === 'store'): ?>
+                <div class="ov-addr-person">
+                  <span class="ov-addr-avatar"><i class="fa fa-user"></i></span>
+                  <div>
+                    <strong><?= htmlspecialchars($order_data[0]->user_name) ?></strong>
+                    <?php if (!empty($order_data[0]->user_phone)): ?>
+                      <a href="tel:<?= htmlspecialchars($order_data[0]->user_phone) ?>">
+                        <i class="fa fa-phone"></i> <?= htmlspecialchars($order_data[0]->user_phone) ?>
+                      </a>
+                    <?php endif; ?>
+                  </div>
+                </div>
+                <div class="ov-addr-panel is-store">
+                  <span class="ov-addr-label">Collection point</span>
+                  <div class="ov-addr-line">
+                    <?= nl2br(htmlspecialchars(!empty($store_address) ? $store_address : 'No home shipping address — customer collects at store.')) ?>
+                  </div>
+                  <div class="ov-addr-chips">
+                    <span class="badge badge-pill badge-deliver-store">Collect at Store</span>
+                    <?php if (!empty($store_pincode)): ?>
+                      <span class="ov-addr-chip"><i class="fa fa-map-pin"></i> <?= htmlspecialchars($store_pincode) ?></span>
+                    <?php endif; ?>
+                  </div>
+                </div>
+              <?php elseif (isset($address_arr[0])):
+                $addr = $address_arr[0];
+                $use_school_address = (isset($is_deliver_at_school) && $is_deliver_at_school && !empty($uniform_info) && !empty($uniform_info->display_name));
+                $addr_line_empty = empty($addr->address) && empty($addr->city) && empty($addr->state) && empty($addr->pincode);
+                $recipient_name = clean_recipient_name($addr->name ?? '', $order_data[0]->user_name ?? '');
+                $recipient_phone = $addr->mobile_no ?? '';
+                ?>
+                <div class="ov-addr-person">
+                  <span class="ov-addr-avatar"><i class="fa fa-user"></i></span>
+                  <div>
+                    <strong><?= htmlspecialchars($recipient_name) ?></strong>
+                    <?php if (!empty($recipient_phone)): ?>
+                      <a href="tel:<?= htmlspecialchars($recipient_phone) ?>">
+                        <i class="fa fa-phone"></i> <?= htmlspecialchars($recipient_phone) ?>
+                      </a>
+                    <?php endif; ?>
+                  </div>
+                </div>
+                <div class="ov-addr-panel<?= $use_school_address ? ' is-school' : '' ?>">
+                  <span class="ov-addr-label"><?= $use_school_address ? 'School delivery' : 'Deliver to' ?></span>
+                  <div class="ov-addr-line">
+                    <?php
+                    if ($use_school_address) {
+                      echo htmlspecialchars($uniform_info->display_name);
+                      if (!empty($uniform_info->address)) {
+                        echo '<span class="muted">' . htmlspecialchars($uniform_info->address) . '</span>';
+                      }
+                    } elseif ($addr_line_empty) {
+                      echo '<span class="text-muted">No shipping address recorded.</span>';
+                    } else {
+                      $address_parts = array();
+                      if (!empty($addr->address))
+                        $address_parts[] = htmlspecialchars($addr->address);
+                      if (!empty($addr->city))
+                        $address_parts[] = htmlspecialchars($addr->city);
+                      if (!empty($addr->state))
+                        $address_parts[] = htmlspecialchars($addr->state);
+                      if (!empty($addr->pincode))
+                        $address_parts[] = htmlspecialchars($addr->pincode);
+                      if (!empty($addr->country))
+                        $address_parts[] = htmlspecialchars($addr->country);
+                      echo implode(', ', $address_parts);
+                    }
+                    ?>
+                  </div>
+                  <?php if ($use_school_address || (!$use_school_address && !empty($addr->landmark)) || (!$use_school_address && !empty($addr->pincode))): ?>
+                    <div class="ov-addr-chips">
+                      <?php if ($use_school_address): ?>
+                        <span class="badge badge-pill badge-deliver-school">Deliver at School</span>
+                      <?php endif; ?>
+                      <?php if (!$use_school_address && !empty($addr->landmark)): ?>
+                        <span class="ov-addr-chip"><i class="fa fa-landmark"></i> <?= htmlspecialchars($addr->landmark) ?></span>
+                      <?php endif; ?>
+                      <?php if (!$use_school_address && !empty($addr->pincode)): ?>
+                        <span class="ov-addr-chip"><i class="fa fa-map-pin"></i> <?= htmlspecialchars($addr->pincode) ?></span>
+                      <?php endif; ?>
+                    </div>
+                  <?php endif; ?>
+                </div>
+              <?php else: ?>
+                <div class="ov-addr-panel">
+                  <span class="ov-addr-label">Address</span>
+                  <div class="ov-addr-line"><span class="text-muted">No address available</span></div>
+                </div>
+              <?php endif; ?>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- SOURCE INFO CARD -->
       <?php if (isset($order_data[0]->source) && $order_data[0]->source == 'app'): ?>

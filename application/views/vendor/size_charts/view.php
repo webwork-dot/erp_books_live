@@ -1,9 +1,10 @@
+<?php $kind_q = !empty($kind_query) ? $kind_query : 'kind=uniform'; ?>
 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
 	<div>
-		<h6 class="mb-0 fs-14"><a href="<?php echo base_url('size-charts'); ?>"><i class="isax isax-arrow-left me-1"></i>View Size Chart</a></h6>
+		<h6 class="mb-0 fs-14"><a href="<?php echo base_url('size-charts?' . $kind_q); ?>"><i class="isax isax-arrow-left me-1"></i><?php echo htmlspecialchars(!empty($page_title) ? $page_title : 'View Size Chart'); ?></a></h6>
 	</div>
 	<div class="d-flex gap-2">
-		<a href="<?php echo base_url('size-charts/edit/' . $size_chart['id']); ?>" class="btn btn-primary btn-sm">Edit</a>
+		<a href="<?php echo base_url('size-charts/edit/' . $size_chart['id'] . '?' . $kind_q); ?>" class="btn btn-primary btn-sm">Edit</a>
 	</div>
 </div>
 

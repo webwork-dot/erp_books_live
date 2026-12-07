@@ -339,7 +339,10 @@ if (!isset($type_label) || $type_label === '') { $type_label = $entity_singular 
 				<div class="d-flex align-items-center justify-content-between border-bottom pb-3 mb-3">
 					<h2 class="mb-0">Size</h2>
 					<div class="d-flex gap-2">
-						<a href="<?php echo base_url('size-charts'); ?>" class="btn btn-outline-primary btn-sm"
+						<?php
+							$_sc_kind = (isset($product_kind) && ($product_kind === 'shoe' || $product_kind === 'shoes')) ? 'shoe' : 'uniform';
+						?>
+						<a href="<?php echo base_url('size-charts?kind=' . $_sc_kind); ?>" class="btn btn-outline-primary btn-sm"
 							title="Manage Size Charts">
 							<i class="isax isax-edit"></i> Manage Size Charts
 						</a>

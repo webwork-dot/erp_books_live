@@ -308,16 +308,16 @@ class Cloth_model extends CI_Model
 		return $this->Uniform_model->createMaterial($data);
 	}
 
-	public function getSizeChartsByVendor($vendor_id)
+	public function getSizeChartsByVendor($vendor_id, $product_kind = 'uniform', $include_chart_id = NULL)
 	{
 		$this->load->model('Uniform_model');
-		return $this->Uniform_model->getSizeChartsByVendor($vendor_id);
+		return $this->Uniform_model->getSizeChartsByVendor($vendor_id, $product_kind, $include_chart_id);
 	}
 
-	public function getMasterSizeChartsByVendor($vendor_id, $include_chart_id = NULL)
+	public function getMasterSizeChartsByVendor($vendor_id, $include_chart_id = NULL, $product_kind = 'uniform')
 	{
 		$this->load->model('Uniform_model');
-		return $this->Uniform_model->getMasterSizeChartsByVendor($vendor_id, $include_chart_id);
+		return $this->Uniform_model->getMasterSizeChartsByVendor($vendor_id, $include_chart_id, $product_kind);
 	}
 
 	public function getSizesBySizeChart($size_chart_id)

@@ -2053,6 +2053,122 @@ class Vendors extends Erp_base
 
 		redirect('erp-admin/vendors');
 	}
+
+	/**
+	 * Sync database STRUCTURE (missing tables/columns) from erp_master into one vendor DB.
+	 *
+	 * @param	int	$vendor_id
+	 * @return	void
+	 */
+	public function sync_structure($vendor_id)
+	{
+		if (!$this->hasPermission('vendors', 'update'))
+		{
+			show_error('You do not have permission to access this page.', 403);
+		}
+
+		@set_time_limit(300);
+
+		$vendor = $this->Erp_client_model->getClientById($vendor_id);
+		if (!$vendor)
+		{
+			$this->session->set_flashdata('error', 'Vendor not found.');
+			redirect('erp-admin/vendors');
+		}
+
+		if (empty($vendor['database_name']))
+		{
+			$this->session->set_flashdata('error', 'Vendor does not have a database_name set.');
+			redirect('erp-admin/vendors');
+		}
+
+		$this->load->model('Tenant_model');
+		$ok = FALSE;
+		try
+		{
+			$ok = $this->Tenant_model->syncVendorSchemaFromMaster($vendor['database_name']);
+		}
+		catch (Exception $e)
+		{
+			log_message('error', 'sync_structure failed for vendor ID ' . $vendor_id . ': ' . $e->getMessage());
+			$ok = FALSE;
+		}
+
+		if ($ok)
+		{
+			$this->session->set_flashdata('success', 'Structure sync completed for vendor: ' . $vendor['name'] . ' (' . $vendor['database_name'] . ')');
+		}
+		else
+		{
+			$this->session->set_flashdata('error', 'Structure sync failed for vendor: ' . $vendor['name'] . '. Check application logs.');
+		}
+
+		redirect('erp-admin/vendors');
+	}
+
+	/**
+	 * Sync database STRUCTURE from erp_master into every vendor DB that has a database_name.
+	 *
+	 * @return	void
+	 */
+	public function sync_structure_all()
+	{
+		if (!$this->hasPermission('vendors', 'update'))
+		{
+			show_error('You do not have permission to access this page.', 403);
+		}
+
+		@set_time_limit(0);
+
+		$this->load->model('Tenant_model');
+		$vendors = $this->Erp_client_model->getAllClients(array());
+		$ok_count = 0;
+		$fail = array();
+		$skipped = 0;
+
+		foreach ($vendors as $vendor)
+		{
+			if (empty($vendor['database_name']))
+			{
+				$skipped++;
+				continue;
+			}
+
+			try
+			{
+				if ($this->Tenant_model->syncVendorSchemaFromMaster($vendor['database_name']))
+				{
+					$ok_count++;
+				}
+				else
+				{
+					$fail[] = $vendor['name'];
+				}
+			}
+			catch (Exception $e)
+			{
+				log_message('error', 'sync_structure_all failed for ' . $vendor['database_name'] . ': ' . $e->getMessage());
+				$fail[] = $vendor['name'];
+			}
+		}
+
+		if (empty($fail))
+		{
+			$this->session->set_flashdata(
+				'success',
+				'Structure sync completed for ' . $ok_count . ' vendor database(s)' . ($skipped ? ' (' . $skipped . ' skipped, no DB name).' : '.')
+			);
+		}
+		else
+		{
+			$this->session->set_flashdata(
+				'warning',
+				'Structure sync finished: ok=' . $ok_count . ', failed=' . count($fail) . ' (' . implode(', ', $fail) . ').'
+			);
+		}
+
+		redirect('erp-admin/vendors');
+	}
 	
 	/**
 	 * Validate domain format (callback)

@@ -5,14 +5,48 @@ require_once(APPPATH . 'controllers/Vendor/Vendor_base.php');
 
 class Size_charts extends Vendor_base
 {
+    /** @var string uniform|shoe */
+    protected $product_kind = 'uniform';
+
     public function __construct()
     {
         parent::__construct();
         $this->load->model('Size_chart_model');
         $this->load->model('Uniform_model');
         $this->load->library('form_validation');
-        
+
+        $this->Size_chart_model->ensureProductKindColumn();
+        $this->product_kind = $this->resolveProductKind();
         $this->enforceUniformFeatureAccess();
+    }
+
+    /**
+     * Resolve kind from query/post (sidebar: ?kind=shoe|uniform). Defaults to uniform.
+     *
+     * @return	string
+     */
+    private function resolveProductKind()
+    {
+        $kind = $this->input->get_post('kind');
+        return $this->Size_chart_model->normalizeProductKind($kind);
+    }
+
+    private function kindQuery()
+    {
+        return 'kind=' . rawurlencode($this->product_kind);
+    }
+
+    private function kindPath($path = 'size-charts')
+    {
+        return $path . '?' . $this->kindQuery();
+    }
+
+    private function kindLabel($plural = true)
+    {
+        if ($this->product_kind === 'shoe') {
+            return $plural ? 'Shoe Size Charts' : 'Shoe Size Chart';
+        }
+        return $plural ? 'Uniform Size Charts' : 'Uniform Size Chart';
     }
 
     private function enforceUniformFeatureAccess()
@@ -37,6 +71,36 @@ class Size_charts extends Vendor_base
         return;
     }
 
+    /**
+     * Load chart and ensure it matches the active kind context.
+     *
+     * @param	int	$id
+     * @return	array
+     */
+    private function loadChartForKind($id)
+    {
+        $size_chart = $this->Size_chart_model->getSizeChartById($id, $this->current_vendor['id']);
+        if (empty($size_chart)) {
+            show_404();
+        }
+        $chart_kind = isset($size_chart['product_kind'])
+            ? $this->Size_chart_model->normalizeProductKind($size_chart['product_kind'])
+            : 'uniform';
+        if ($chart_kind !== $this->product_kind) {
+            // Align URL kind to the chart's tag so edit/view stay consistent.
+            $this->product_kind = $chart_kind;
+        }
+        return $size_chart;
+    }
+
+    private function viewDataExtras()
+    {
+        return array(
+            'product_kind' => $this->product_kind,
+            'kind_query' => $this->kindQuery(),
+        );
+    }
+
     public function index()
     {
         $filters = array();
@@ -46,6 +110,7 @@ class Size_charts extends Vendor_base
         {
             $filters['search'] = $this->input->get('search');
         }
+        $filters['product_kind'] = $this->product_kind;
 
         $limit = 20;
         $page = (int) $this->input->get('page');
@@ -92,8 +157,10 @@ class Size_charts extends Vendor_base
 
         $data['pagination'] = $this->pagination->create_links();
 
-        $data['title'] = 'Size Charts';
-        $data['page_title'] = 'Size Charts';
+        $label = $this->kindLabel(true);
+        $data = array_merge($data, $this->viewDataExtras());
+        $data['title'] = $label;
+        $data['page_title'] = $label;
         $data['active_menu'] = 'size-charts';
         $data['current_vendor'] = $this->current_vendor;
         $data['vendor_domain'] = $this->getVendorDomainForUrl();
@@ -117,6 +184,7 @@ class Size_charts extends Vendor_base
                     'name' => $this->input->post('chart_name'),
                     'description' => $this->input->post('description'),
                     'status' => $this->input->post('status'),
+                    'product_kind' => $this->product_kind,
                 );
 
                 $chart_id = $this->Size_chart_model->createSizeChart($chart_data);
@@ -129,7 +197,7 @@ class Size_charts extends Vendor_base
                     $this->Size_chart_model->addMultipleSizes($chart_id, $sizes);
 
                     $this->session->set_flashdata('success', 'Size chart created successfully.');
-                    redirect('size-charts');
+                    redirect($this->kindPath('size-charts'));
                 }
                 else
                 {
@@ -138,8 +206,10 @@ class Size_charts extends Vendor_base
             }
         }
 
-        $data['title'] = 'Add Size Chart';
-        $data['page_title'] = 'Add Size Chart';
+        $label = 'Add ' . $this->kindLabel(false);
+        $data = $this->viewDataExtras();
+        $data['title'] = $label;
+        $data['page_title'] = $label;
         $data['active_menu'] = 'size-charts';
         $data['current_vendor'] = $this->current_vendor;
         $data['vendor_domain'] = $this->getVendorDomainForUrl();
@@ -149,11 +219,7 @@ class Size_charts extends Vendor_base
 
     public function edit($id)
     {
-        $size_chart = $this->Size_chart_model->getSizeChartById($id, $this->current_vendor['id']);
-        if (empty($size_chart))
-        {
-            show_404();
-        }
+        $size_chart = $this->loadChartForKind($id);
 
         if ($this->input->post())
         {
@@ -191,7 +257,7 @@ class Size_charts extends Vendor_base
                     }
 
                     $this->session->set_flashdata('success', 'Size chart updated successfully.');
-                    redirect('size-charts');
+                    redirect($this->kindPath('size-charts'));
                 }
                 else
                 {
@@ -200,10 +266,12 @@ class Size_charts extends Vendor_base
             }
         }
 
+        $data = $this->viewDataExtras();
         $data['sizes'] = $this->Size_chart_model->getSizesByChart($id, TRUE);
         $data['size_chart'] = $size_chart;
-        $data['title'] = 'Edit Size Chart';
-        $data['page_title'] = 'Edit Size Chart';
+        $label = 'Edit ' . $this->kindLabel(false);
+        $data['title'] = $label;
+        $data['page_title'] = $label;
         $data['active_menu'] = 'size-charts';
         $data['current_vendor'] = $this->current_vendor;
         $data['vendor_domain'] = $this->getVendorDomainForUrl();
@@ -213,6 +281,7 @@ class Size_charts extends Vendor_base
 
     public function delete($id)
     {
+        $this->loadChartForKind($id);
         if ($this->Size_chart_model->deleteSizeChart($id, $this->current_vendor['id']))
         {
             $this->session->set_flashdata('success', 'Size chart inactivated successfully.');
@@ -221,21 +290,19 @@ class Size_charts extends Vendor_base
         {
             $this->session->set_flashdata('error', 'Failed to inactivate size chart. Please try again.');
         }
-        redirect('size-charts');
+        redirect($this->kindPath('size-charts'));
     }
 
     public function view($id)
     {
-        $size_chart = $this->Size_chart_model->getSizeChartById($id, $this->current_vendor['id']);
-        if (empty($size_chart))
-        {
-            show_404();
-        }
+        $size_chart = $this->loadChartForKind($id);
 
+        $data = $this->viewDataExtras();
         $data['sizes'] = $this->Size_chart_model->getSizesByChart($id, TRUE);
         $data['size_chart'] = $size_chart;
-        $data['title'] = 'View Size Chart';
-        $data['page_title'] = 'View Size Chart';
+        $label = 'View ' . $this->kindLabel(false);
+        $data['title'] = $label;
+        $data['page_title'] = $label;
         $data['active_menu'] = 'size-charts';
         $data['current_vendor'] = $this->current_vendor;
         $data['vendor_domain'] = $this->getVendorDomainForUrl();

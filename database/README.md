@@ -24,7 +24,7 @@ database/
 mysqldump -u root -p --no-data --routines erp_client_YOUR_GOOD_VENDOR > database/bootstrap/vendor_schema.sql
 ```
 
-(or include seed/reference data if you intentionally want it)
+Use `--no-data` only (structure). Do not put INSERT seed rows in `vendor_schema.sql`. New-vendor create already strips INSERTs (except `erp_user_roles`), and schema sync copies tables/columns only — never row data from this file.
 
 ## Existing live vendors
 

@@ -121,6 +121,115 @@ class Order_model extends CI_Model
 	}
 
 	/**
+	 * SQL AND-clause restricting orders by product-type scope (bookset|uniform|individual|shoe).
+	 *
+	 * @param	string	$scope
+	 * @param	string	$alias	tbl_order_details alias (e.g. d) or empty for bare table name
+	 * @return	string
+	 */
+	public function build_order_type_scope_sql($scope, $alias = 'd')
+	{
+		$scope = strtolower(trim((string) $scope));
+		if (!in_array($scope, array('bookset', 'uniform', 'individual', 'shoe'), TRUE))
+		{
+			return '';
+		}
+
+		$a = preg_replace('/[^a-zA-Z0-9_]/', '', (string) $alias);
+		$id_expr = ($a !== '') ? "{$a}.id" : 'tbl_order_details.id';
+		$has_type_order = $this->db->field_exists('type_order', 'tbl_order_details');
+		$type_order_expr = '';
+		if ($has_type_order)
+		{
+			$type_order_expr = ($a !== '')
+				? "LOWER(TRIM(COALESCE({$a}.type_order, '')))"
+				: "LOWER(TRIM(COALESCE(tbl_order_details.type_order, '')))";
+		}
+		$has_kind = $this->db->table_exists('erp_uniforms') && $this->db->field_exists('product_kind', 'erp_uniforms');
+
+		if ($scope === 'bookset')
+		{
+			$parts = array();
+			if ($type_order_expr !== '')
+			{
+				$parts[] = "{$type_order_expr} IN ('bookset', 'package')";
+			}
+			$parts[] = "EXISTS (SELECT 1 FROM tbl_order_items oi_ts WHERE oi_ts.order_id = {$id_expr} AND LOWER(TRIM(COALESCE(oi_ts.order_type, ''))) IN ('bookset', 'package'))";
+			return ' AND (' . implode(' OR ', $parts) . ')';
+		}
+
+		if ($scope === 'individual')
+		{
+			$list = "'individual', 'textbook', 'notebook', 'stationery', 'cloth', 'cloths', 'pos_books'";
+			$parts = array();
+			if ($type_order_expr !== '')
+			{
+				$parts[] = "{$type_order_expr} IN ({$list})";
+			}
+			$parts[] = "EXISTS (SELECT 1 FROM tbl_order_items oi_ts WHERE oi_ts.order_id = {$id_expr} AND LOWER(TRIM(COALESCE(oi_ts.order_type, ''))) IN ({$list}))";
+			return ' AND (' . implode(' OR ', $parts) . ')';
+		}
+
+		if ($scope === 'shoe')
+		{
+			$parts = array();
+			if ($type_order_expr !== '')
+			{
+				$parts[] = "{$type_order_expr} = 'shoe'";
+			}
+			$parts[] = "EXISTS (SELECT 1 FROM tbl_order_items oi_ts WHERE oi_ts.order_id = {$id_expr} AND LOWER(TRIM(COALESCE(oi_ts.order_type, ''))) = 'shoe')";
+			if ($has_kind)
+			{
+				$parts[] = "EXISTS (
+					SELECT 1 FROM tbl_order_items oi_ts
+					INNER JOIN erp_uniforms u ON u.id = oi_ts.product_id
+					WHERE oi_ts.order_id = {$id_expr}
+					  AND LOWER(TRIM(COALESCE(oi_ts.order_type, ''))) IN ('uniform', 'uniforms')
+					  AND u.product_kind = 'shoe'
+				)";
+			}
+			return ' AND (' . implode(' OR ', $parts) . ')';
+		}
+
+		// uniform — exclude shoe-kind lines when product_kind exists
+		$parts = array();
+		if ($type_order_expr !== '')
+		{
+			if ($has_kind)
+			{
+				$parts[] = "({$type_order_expr} IN ('uniform', 'uniforms') AND NOT EXISTS (
+					SELECT 1 FROM tbl_order_items oi_x
+					INNER JOIN erp_uniforms u ON u.id = oi_x.product_id
+					WHERE oi_x.order_id = {$id_expr}
+					  AND LOWER(TRIM(COALESCE(oi_x.order_type, ''))) IN ('uniform', 'uniforms')
+					  AND u.product_kind = 'shoe'
+				))";
+			}
+			else
+			{
+				$parts[] = "{$type_order_expr} IN ('uniform', 'uniforms')";
+			}
+		}
+		if ($has_kind)
+		{
+			$parts[] = "EXISTS (
+				SELECT 1 FROM tbl_order_items oi_ts
+				LEFT JOIN erp_uniforms u ON u.id = oi_ts.product_id
+					AND LOWER(TRIM(COALESCE(oi_ts.order_type, ''))) IN ('uniform', 'uniforms')
+				WHERE oi_ts.order_id = {$id_expr}
+				  AND LOWER(TRIM(COALESCE(oi_ts.order_type, ''))) IN ('uniform', 'uniforms')
+				  AND (u.id IS NULL OR IFNULL(u.product_kind, 'uniform') <> 'shoe')
+			)";
+		}
+		else
+		{
+			$parts[] = "EXISTS (SELECT 1 FROM tbl_order_items oi_ts WHERE oi_ts.order_id = {$id_expr} AND LOWER(TRIM(COALESCE(oi_ts.order_type, ''))) IN ('uniform', 'uniforms'))";
+		}
+
+		return ' AND (' . implode(' OR ', $parts) . ')';
+	}
+
+	/**
 	 * Undelivered order counts + amounts by delivery destination (website + POS).
 	 * Excludes delivered (4), cancelled (5), return (7).
 	 *
@@ -706,6 +815,11 @@ class Order_model extends CI_Model
 			$delivery_type_filter = $this->build_delivery_type_sql($filter_data['delivery_type'], 'd');
 		}
 
+		$type_scope_filter = '';
+		if (!empty($filter_data['order_type_scope'])) {
+			$type_scope_filter = $this->build_order_type_scope_sql($filter_data['order_type_scope'], 'd');
+		}
+
 		if (isset($filter_data['date_range']) && $filter_data['date_range'] != "") :
 				$order_date = explode(' - ', $filter_data['date_range']);
 				$from = date('Y-m-d', strtotime($order_date[0]));
@@ -732,6 +846,7 @@ class Order_model extends CI_Model
 					$grade_filter
 					$payment_method_filter
 					$delivery_type_filter
+					$type_scope_filter
 				GROUP BY d.id
 				ORDER BY d.id ASC
 		");
@@ -855,6 +970,11 @@ class Order_model extends CI_Model
 			$delivery_type_filter = $this->build_delivery_type_sql($filter_data['delivery_type'], 'd');
 		}
 
+		$type_scope_filter = '';
+		if (!empty($filter_data['order_type_scope'])) {
+			$type_scope_filter = $this->build_order_type_scope_sql($filter_data['order_type_scope'], 'd');
+		}
+
 		if (isset($filter_data['date_range']) && $filter_data['date_range'] != "") :
 				$order_date = explode(' - ', $filter_data['date_range']);
 				$from = date('Y-m-d', strtotime($order_date[0]));
@@ -871,6 +991,9 @@ class Order_model extends CI_Model
 
 		// Build column list dynamically so we can safely include optional shipping fields
 		$cols = 'd.id, d.checkout_type, d.payment_method, d.razorpay_order_id, d.payment_id, d.processing_date, d.shipment_date, d.delivery_date, d.return_date, d.tracking_id, d.shipping_label, d.track_url, d.courier, d.order_type, d.order_token, d.order_unique_id, d.user_name, d.user_phone, d.order_status, d.payment_status, d.order_date, d.invoice_no, d.invoice_url, d.coupon_code, d.source, d.is_deliver_at_school, d.ready_to_ship, d.ready_to_ship_time';
+		if ($this->db->field_exists('type_order', 'tbl_order_details')) {
+			$cols .= ', d.type_order';
+		}
 		if ($this->db->field_exists('remark', 'tbl_order_details')) {
 			$cols .= ', d.remark';
 		}
@@ -901,7 +1024,7 @@ class Order_model extends CI_Model
 				FROM tbl_order_details d
 				INNER JOIN tbl_order_items oi ON oi.order_id = d.id
 				WHERE (d.payment_status='success' OR d.payment_status='cod' OR d.payment_status='payment_at_school' OR d.payment_status='payment_at_scho' OR d.payment_method='cod' OR d.payment_method='payment_at_school' OR d.payment_method='payment_at_scho' OR (d.source='pos' AND (d.payment_status='pending' OR d.payment_method='pending')))
-					AND d.order_status!='5' $keyword_filter $order_status_filter $order_date_filter $vendor_filter $pincode_filter $school_filter $grade_filter $payment_method_filter $delivery_type_filter
+					AND d.order_status!='5' $keyword_filter $order_status_filter $order_date_filter $vendor_filter $pincode_filter $school_filter $grade_filter $payment_method_filter $delivery_type_filter $type_scope_filter
 				GROUP BY d.id
 				" . (($order_status == 'processing' || $order_status == 'ready_for_shipment') ? "ORDER BY (CASE WHEN (d.shipping_label IS NOT NULL AND TRIM(d.shipping_label) != '') OR (d.awb_no IS NOT NULL AND TRIM(d.awb_no) != '') THEN 0 ELSE 1 END) ASC, d.id DESC" : "ORDER BY d.id DESC") . "
 				LIMIT $offset, $per_page
@@ -1075,6 +1198,7 @@ class Order_model extends CI_Model
 				$resultdata[] = array(
 					"id"              => $item['id'],
 					"order_type"      => $item['order_type'],
+					"type_order"      => isset($item['type_order']) ? $item['type_order'] : '',
 					"order_token"     => $item['order_token'],
 					"order_unique_id" => $item['order_unique_id'],
 					"user_name"       => $item['user_name'],
@@ -1124,9 +1248,10 @@ class Order_model extends CI_Model
 	 * Excludes delivered and return counts
 	 *
 	 * @param	int	$vendor_id	Vendor ID
+	 * @param	string	$order_type_scope	Optional bookset|uniform|individual|shoe
 	 * @return	array	Array with counts for each status
 	 */
-	public function get_order_status_counts($vendor_id)
+	public function get_order_status_counts($vendor_id, $order_type_scope = '')
 	{
 		$counts = array(
 			'pending' => 0,
@@ -1137,39 +1262,56 @@ class Order_model extends CI_Model
 			'failed_payment' => 0
 		);
 
-		$pay_ok = "(payment_status='success' OR payment_status='cod' OR payment_status='payment_at_school' OR payment_status='payment_at_scho' OR payment_method='cod' OR payment_method='payment_at_school' OR payment_method='payment_at_scho' OR (source='pos' AND (payment_status='pending' OR payment_method='pending')))";
+		$pay_ok = "(d.payment_status='success' OR d.payment_status='cod' OR d.payment_status='payment_at_school' OR d.payment_status='payment_at_scho' OR d.payment_method='cod' OR d.payment_method='payment_at_school' OR d.payment_method='payment_at_scho' OR (d.source='pos' AND (d.payment_status='pending' OR d.payment_method='pending')))";
+		$type_scope_filter = $this->build_order_type_scope_sql($order_type_scope, 'd');
 
-		// Get pending orders count (status = 1)
-		$query = $this->db->query("SELECT COUNT(*) as count FROM tbl_order_details WHERE {$pay_ok} AND order_status='1' AND order_status!='5'");
+		$query = $this->db->query("SELECT COUNT(DISTINCT d.id) as count FROM tbl_order_details d WHERE {$pay_ok} AND d.order_status='1' {$type_scope_filter}");
 		$result = $query->row();
 		$counts['pending'] = isset($result->count) ? (int)$result->count : 0;
 
-		// Get processing orders count (status = 2)
-		$query = $this->db->query("SELECT COUNT(*) as count FROM tbl_order_details WHERE {$pay_ok} AND order_status='2' AND order_status!='5'");
+		$query = $this->db->query("SELECT COUNT(DISTINCT d.id) as count FROM tbl_order_details d WHERE {$pay_ok} AND d.order_status='2' {$type_scope_filter}");
 		$result = $query->row();
 		$counts['processing'] = isset($result->count) ? (int)$result->count : 0;
 
-		// Get ready for shipment orders count (status = 6)
-		$query = $this->db->query("SELECT COUNT(*) as count FROM tbl_order_details WHERE {$pay_ok} AND order_status='6' AND order_status!='5'");
+		$query = $this->db->query("SELECT COUNT(DISTINCT d.id) as count FROM tbl_order_details d WHERE {$pay_ok} AND d.order_status='6' {$type_scope_filter}");
 		$result = $query->row();
 		$counts['ready_for_shipment'] = isset($result->count) ? (int)$result->count : 0;
 
-		// Get out for delivery orders count (status = 3)
-		$query = $this->db->query("SELECT COUNT(*) as count FROM tbl_order_details WHERE {$pay_ok} AND order_status='3' AND order_status!='5'");
+		$query = $this->db->query("SELECT COUNT(DISTINCT d.id) as count FROM tbl_order_details d WHERE {$pay_ok} AND d.order_status='3' {$type_scope_filter}");
 		$result = $query->row();
 		$counts['out_for_delivery'] = isset($result->count) ? (int)$result->count : 0;
 
-		// Get cancelled orders count (status = 5)
-		$query = $this->db->query("SELECT COUNT(*) as count FROM tbl_order_details WHERE order_status='5'");
+		$query = $this->db->query("SELECT COUNT(DISTINCT d.id) as count FROM tbl_order_details d WHERE d.order_status='5' {$type_scope_filter}");
 		$result = $query->row();
 		$counts['cancelled'] = isset($result->count) ? (int)$result->count : 0;
 
-		// Get failed payment orders count (exclude POS payment-pending — those belong on main/pending lists)
-		$query = $this->db->query("SELECT COUNT(*) as count FROM tbl_order_details WHERE (payment_status='pending' or payment_status='failed') AND payment_method<>'cod' AND payment_method<>'payment_at_school' AND payment_method<>'payment_at_scho' AND NOT (IFNULL(source,'')='pos' AND (payment_status='pending' OR payment_method='pending'))");
+		$query = $this->db->query("SELECT COUNT(DISTINCT d.id) as count FROM tbl_order_details d WHERE (d.payment_status='pending' or d.payment_status='failed') AND d.payment_method<>'cod' AND d.payment_method<>'payment_at_school' AND d.payment_method<>'payment_at_scho' AND NOT (IFNULL(d.source,'')='pos' AND (d.payment_status='pending' OR d.payment_method='pending')) {$type_scope_filter}");
 		$result = $query->row();
 		$counts['failed_payment'] = isset($result->count) ? (int)$result->count : 0;
 
 		return $counts;
+	}
+
+	/**
+	 * Pending (New Order) counts keyed by type scope for sidebar badges.
+	 *
+	 * @param	int	$vendor_id
+	 * @return	array{bookset:int,uniform:int,individual:int,shoe:int}
+	 */
+	public function get_sidebar_new_order_counts_by_type($vendor_id = 0)
+	{
+		$out = array(
+			'bookset' => 0,
+			'uniform' => 0,
+			'individual' => 0,
+			'shoe' => 0
+		);
+		foreach (array_keys($out) as $scope)
+		{
+			$counts = $this->get_order_status_counts($vendor_id, $scope);
+			$out[$scope] = isset($counts['pending']) ? (int) $counts['pending'] : 0;
+		}
+		return $out;
 	}
 
 	/**
@@ -1531,7 +1673,12 @@ class Order_model extends CI_Model
 			$order_date_filter = " AND (DATE(order_date) BETWEEN '" . $this->db->escape_str($from) . "' AND '" . $this->db->escape_str($to) . "')";
 		}
 
-		$query = $this->db->query("SELECT id FROM tbl_order_details WHERE (id<>'') AND ((payment_status='pending' or payment_status='failed') AND payment_method<>'cod' AND payment_method<>'payment_at_school' AND payment_method<>'payment_at_scho' AND NOT (IFNULL(source,'')='pos' AND (payment_status='pending' OR payment_method='pending'))) $keyword_filter $machine_filter $order_date_filter $pincode_filter $school_filter $grade_filter ORDER BY id asc");
+		$type_scope_filter = '';
+		if (!empty($filter_data['order_type_scope'])) {
+			$type_scope_filter = $this->build_order_type_scope_sql($filter_data['order_type_scope'], '');
+		}
+
+		$query = $this->db->query("SELECT id FROM tbl_order_details WHERE (id<>'') AND ((payment_status='pending' or payment_status='failed') AND payment_method<>'cod' AND payment_method<>'payment_at_school' AND payment_method<>'payment_at_scho' AND NOT (IFNULL(source,'')='pos' AND (payment_status='pending' OR payment_method='pending'))) $keyword_filter $machine_filter $order_date_filter $pincode_filter $school_filter $grade_filter $type_scope_filter ORDER BY id asc");
 		return $query->num_rows();
 	}
 
@@ -1594,7 +1741,12 @@ class Order_model extends CI_Model
 			$order_date_filter = " AND (DATE(order_date) BETWEEN '" . $this->db->escape_str($from) . "' AND '" . $this->db->escape_str($to) . "')";
 		}
 
-		$query = $this->db->query("SELECT id,razorpay_order_id,payment_id,order_type,order_token,order_unique_id,user_name,user_phone,order_status,payment_method,payment_status,order_date,is_deliver_at_school,source FROM tbl_order_details WHERE (id<>'') AND ((payment_status='pending' or payment_status='failed') and payment_method<>'cod' and payment_method<>'payment_at_school' and payment_method<>'payment_at_scho' AND NOT (IFNULL(source,'')='pos' AND (payment_status='pending' OR payment_method='pending'))) $keyword_filter $machine_filter $order_date_filter $pincode_filter $school_filter $grade_filter ORDER BY id desc LIMIT $offset,$per_page");
+		$type_scope_filter = '';
+		if (!empty($filter_data['order_type_scope'])) {
+			$type_scope_filter = $this->build_order_type_scope_sql($filter_data['order_type_scope'], '');
+		}
+
+		$query = $this->db->query("SELECT id,razorpay_order_id,payment_id,order_type,order_token,order_unique_id,user_name,user_phone,order_status,payment_method,payment_status,order_date,is_deliver_at_school,source FROM tbl_order_details WHERE (id<>'') AND ((payment_status='pending' or payment_status='failed') and payment_method<>'cod' and payment_method<>'payment_at_school' and payment_method<>'payment_at_scho' AND NOT (IFNULL(source,'')='pos' AND (payment_status='pending' OR payment_method='pending'))) $keyword_filter $machine_filter $order_date_filter $pincode_filter $school_filter $grade_filter $type_scope_filter ORDER BY id desc LIMIT $offset,$per_page");
 		
 		if (!empty($query)) {
 			foreach ($query->result_array() as $item) {
@@ -1756,6 +1908,11 @@ class Order_model extends CI_Model
 			$order_date_filter = " AND (DATE(d.order_date) BETWEEN '" . $this->db->escape_str($from) . "' AND '" . $this->db->escape_str($to) . "')";
 		}
 
+		$type_scope_filter = '';
+		if (!empty($filter_data['order_type_scope'])) {
+			$type_scope_filter = $this->build_order_type_scope_sql($filter_data['order_type_scope'], 'd');
+		}
+
 		// Query for cancelled orders - order_status = '5'
 		$query = $this->db->query("
 				SELECT COUNT(DISTINCT d.id) AS total
@@ -1769,6 +1926,7 @@ class Order_model extends CI_Model
 					$pincode_filter
 					$school_filter
 					$grade_filter
+					$type_scope_filter
 		");
 		return (int) $query->row()->total;
 	}
@@ -1844,6 +2002,11 @@ class Order_model extends CI_Model
 				$order_date_filter = " AND (DATE(d.order_date) BETWEEN '" . $this->db->escape_str($from) . "' AND '" . $this->db->escape_str($to) . "')";
 		}
 
+		$type_scope_filter = '';
+		if (!empty($filter_data['order_type_scope'])) {
+			$type_scope_filter = $this->build_order_type_scope_sql($filter_data['order_type_scope'], 'd');
+		}
+
 		$query = $this->db->query("
 				SELECT 
 						d.id,
@@ -1871,6 +2034,7 @@ class Order_model extends CI_Model
 					$pincode_filter
 					$school_filter
 					$grade_filter
+					$type_scope_filter
 				GROUP BY d.id
 				ORDER BY d.id DESC
 				LIMIT $offset, $per_page

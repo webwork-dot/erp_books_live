@@ -406,6 +406,37 @@ class Tenant_model extends CI_Model
 	}
 
 	/**
+	 * Public entry: sync missing tables/columns from master into an existing vendor DB.
+	 * Does not drop anything or overwrite data.
+	 *
+	 * @param	string	$database_name
+	 * @return	bool
+	 */
+	public function syncVendorSchemaFromMaster($database_name)
+	{
+		$database_name = trim((string) $database_name);
+		if ($database_name === '')
+		{
+			return FALSE;
+		}
+
+		$hostname = $this->db->hostname;
+		$username = $this->db->username;
+		$password = $this->db->password;
+
+		$connection = @new mysqli($hostname, $username, $password, $database_name);
+		if ($connection->connect_error)
+		{
+			log_message('error', 'syncVendorSchemaFromMaster: connect failed for ' . $database_name . ': ' . $connection->connect_error);
+			return FALSE;
+		}
+
+		$ok = $this->ensureRequiredSchemaFromMaster($connection, $database_name);
+		$connection->close();
+		return $ok;
+	}
+
+	/**
 	 * Ensure vendor DB has all required base tables (and missing columns) from master schema.
 	 *
 	 * @param mysqli $connection
@@ -450,6 +481,7 @@ class Tenant_model extends CI_Model
 
 			$this->ensureTableExistsFromMaster($master_connection, $connection, $table, $database_name, $excluded_tables);
 			$this->ensureMissingColumnsFromMaster($master_connection, $connection, $table);
+			$this->ensureEnumColumnsMatchMaster($master_connection, $connection, $table);
 		}
 
 		$master_connection->close();
@@ -501,20 +533,13 @@ class Tenant_model extends CI_Model
 			}
 
 			$null_sql = (strtoupper($col['Null']) === 'YES') ? 'NULL' : 'NOT NULL';
-			$default_sql = '';
-			if ($col['Default'] === NULL)
-			{
-				if (strtoupper($col['Null']) === 'YES')
-				{
-					$default_sql = ' DEFAULT NULL';
-				}
-			}
-			else
-			{
-				$default_sql = " DEFAULT '" . $vendor_connection->real_escape_string($col['Default']) . "'";
-			}
-
+			$default_sql = $this->buildColumnDefaultSql($col);
 			$extra = trim((string) $col['Extra']);
+			// Avoid re-applying AUTO_INCREMENT on ADD COLUMN for safety.
+			if (stripos($extra, 'auto_increment') !== FALSE)
+			{
+				continue;
+			}
 			$extra_sql = $extra !== '' ? ' ' . $extra : '';
 
 			$sql = "ALTER TABLE `{$safe_table}` ADD COLUMN `{$field}` {$col['Type']} {$null_sql}{$default_sql}{$extra_sql}";
@@ -527,6 +552,141 @@ class Tenant_model extends CI_Model
 				log_message('info', 'Added missing column ' . $table . '.' . $field . ' from master schema.');
 			}
 		}
+	}
+
+	/**
+	 * Expand ENUM columns on vendor to match master when master has more values.
+	 *
+	 * @param mysqli $master_connection
+	 * @param mysqli $vendor_connection
+	 * @param string $table
+	 * @return void
+	 */
+	private function ensureEnumColumnsMatchMaster($master_connection, $vendor_connection, $table)
+	{
+		$safe_table = $vendor_connection->real_escape_string($table);
+		$vendor_check = $vendor_connection->query("SHOW TABLES LIKE '{$safe_table}'");
+		if (!$vendor_check || $vendor_check->num_rows === 0)
+		{
+			return;
+		}
+
+		$master_cols = $master_connection->query("SHOW COLUMNS FROM `{$safe_table}`");
+		$vendor_cols = $vendor_connection->query("SHOW COLUMNS FROM `{$safe_table}`");
+		if (!$master_cols || !$vendor_cols)
+		{
+			return;
+		}
+
+		$vendor_by_field = array();
+		while ($col = $vendor_cols->fetch_assoc())
+		{
+			$vendor_by_field[strtolower($col['Field'])] = $col;
+		}
+
+		while ($master_col = $master_cols->fetch_assoc())
+		{
+			$field_key = strtolower($master_col['Field']);
+			if (!isset($vendor_by_field[$field_key]))
+			{
+				continue;
+			}
+
+			$master_type = (string) $master_col['Type'];
+			$vendor_type = (string) $vendor_by_field[$field_key]['Type'];
+			if (stripos($master_type, 'enum(') !== 0 || strcasecmp($master_type, $vendor_type) === 0)
+			{
+				continue;
+			}
+
+			// Only widen when master enum contains every existing vendor value.
+			if (!$this->enumTypeIsSuperset($master_type, $vendor_type))
+			{
+				continue;
+			}
+
+			$null_sql = (strtoupper($master_col['Null']) === 'YES') ? 'NULL' : 'NOT NULL';
+			$default_sql = $this->buildColumnDefaultSql($master_col);
+			$field = $master_col['Field'];
+			$sql = "ALTER TABLE `{$safe_table}` MODIFY COLUMN `{$field}` {$master_type} {$null_sql}{$default_sql}";
+			if (!$vendor_connection->query($sql))
+			{
+				log_message('warning', 'Failed to widen enum ' . $table . '.' . $field . ': ' . $vendor_connection->error);
+			}
+			else
+			{
+				log_message('info', 'Widened enum ' . $table . '.' . $field . ' to match master.');
+			}
+		}
+	}
+
+	/**
+	 * @param string $master_type
+	 * @param string $vendor_type
+	 * @return bool
+	 */
+	private function enumTypeIsSuperset($master_type, $vendor_type)
+	{
+		$master_vals = $this->parseEnumValues($master_type);
+		$vendor_vals = $this->parseEnumValues($vendor_type);
+		if (empty($master_vals) || empty($vendor_vals))
+		{
+			return FALSE;
+		}
+
+		foreach ($vendor_vals as $val)
+		{
+			if (!in_array($val, $master_vals, TRUE))
+			{
+				return FALSE;
+			}
+		}
+
+		return count($master_vals) > count($vendor_vals);
+	}
+
+	/**
+	 * @param string $type
+	 * @return array
+	 */
+	private function parseEnumValues($type)
+	{
+		if (!preg_match('/^enum\((.*)\)$/i', trim($type), $m))
+		{
+			return array();
+		}
+
+		preg_match_all("/'((?:\\\\'|[^'])*)'/", $m[1], $matches);
+		return isset($matches[1]) ? $matches[1] : array();
+	}
+
+	/**
+	 * Build DEFAULT clause for ADD/MODIFY COLUMN from SHOW COLUMNS row.
+	 *
+	 * @param array $col
+	 * @return string
+	 */
+	private function buildColumnDefaultSql($col)
+	{
+		if ($col['Default'] === NULL)
+		{
+			return (strtoupper($col['Null']) === 'YES') ? ' DEFAULT NULL' : '';
+		}
+
+		$default = (string) $col['Default'];
+		$upper = strtoupper($default);
+		if ($upper === 'NULL' || $upper === 'CURRENT_TIMESTAMP' || $upper === 'CURRENT_TIMESTAMP()')
+		{
+			return ' DEFAULT ' . $default;
+		}
+
+		$type = isset($col['Type']) ? strtolower((string) $col['Type']) : '';
+		if (preg_match('/^(tinyint|smallint|mediumint|int|bigint|decimal|float|double|bit|year)/', $type))
+		{
+			return ' DEFAULT ' . $default;
+		}
+
+		return " DEFAULT '" . addslashes($default) . "'";
 	}
 	
 	/**

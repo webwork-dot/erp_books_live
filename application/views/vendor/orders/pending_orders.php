@@ -72,19 +72,23 @@
    <script src="<?php echo base_url() ?>assets/alertify/alertify.min.js"></script>
 
    <?php
+   $orders_base = !empty($orders_base_path) ? rtrim($orders_base_path, '/') : 'orders';
+   $type_scope_label = !empty($order_type_scope_label) ? $order_type_scope_label : 'Orders';
+   $failed_title = !empty($order_type_scope) ? ($type_scope_label . ' · Failed Payment') : 'Failed Payment';
    $this->load->view('vendor/layouts/partials/page_topbar', array(
-      'title' => 'Failed Payment',
-      'subtitle' => 'Home · Orders · Failed Payment',
+      'title' => $failed_title,
+      'subtitle' => 'Home · ' . $type_scope_label . ' · Failed Payment',
       'back_url' => base_url('dashboard'),
       'actions_html' => ''
    ));
    $this->load->view('vendor/orders/_order_tabs', array(
       'order_status' => isset($order_status) ? $order_status : 'failed_payment',
+      'orders_base_path' => $orders_base,
       'order_counts' => isset($order_counts) ? $order_counts : array()
    ));
    ?>
 
-   <form method="get" action="<?php echo base_url('orders/failed-payment'); ?>" class="erp-filter-bar">
+   <form method="get" action="<?php echo base_url($orders_base . '/failed-payment'); ?>" class="erp-filter-bar">
       <div class="erp-filter-row">
          <div class="erp-filter-field is-search">
             <label class="erp-filter-label">Search</label>
@@ -121,7 +125,7 @@
          </div>
          <div class="erp-filter-actions">
             <button type="submit" class="btn btn-primary btn-sm">Filter</button>
-            <a href="<?php echo base_url('orders/failed-payment'); ?>" class="erp-filter-reset">
+            <a href="<?php echo base_url($orders_base . '/failed-payment'); ?>" class="erp-filter-reset">
                <i class="isax isax-refresh"></i> Reset
             </a>
          </div>
@@ -162,7 +166,7 @@
                      if (!empty($order_list)):
                         foreach ($order_list as $key => $item): ?>
                            <tr class="item_holder">
-                              <td><a href="<?php echo base_url('orders/view/' . $item['order_unique_id']); ?>"><?php echo $item['order_unique_id']; ?></a></td>
+                              <td><a href="<?php echo base_url(rtrim($orders_base, '/') . '/view/' . $item['order_unique_id']); ?>"><?php echo $item['order_unique_id']; ?></a></td>
                               <td><?php echo isset($item['order_type']) ? $item['order_type'] : '-'; ?></td>
                               <td><?php echo $item['user_name']; ?></td>
                               <td><?php echo $item['user_phone']; ?></td>
@@ -204,7 +208,7 @@
                               <td><?php echo $item['payment_id']; ?></td>
                               <td><?php echo isset($item['razorpay_order_id']) ? $item['razorpay_order_id'] : '-'; ?></td>
                                <td nowrap="">
-                                  <a href="<?php echo base_url('orders/view/' . $item['order_unique_id']); ?>" class="btn btn-primary btn-sm btn_edit" data-toggle="tooltip" title="View Details"><i class="fa fa-eye"></i></a>
+                                  <a href="<?php echo base_url(rtrim($orders_base, '/') . '/view/' . $item['order_unique_id']); ?>" class="btn btn-primary btn-sm btn_edit" data-toggle="tooltip" title="View Details"><i class="fa fa-eye"></i></a>
                                   <button class="btn btn-success btn-sm btn-mark-success" data-id="<?php echo $item['order_unique_id']; ?>" data-toggle="tooltip" title="Mark as Success"><i class="fa fa-check"></i></button>
                                </td>
                            </tr>

@@ -317,7 +317,8 @@ class Branches extends Vendor_base
 	public function toggle_payment_required()
 	{
 		$branch_id = $this->input->post('branch_id');
-		$status = $this->input->post('status'); // 1 for payment required, 0 for payment not required
+		// 0 = pay later only, 1 = pay online only, 2 = both
+		$status = (int)$this->input->post('status');
 
 		if (empty($branch_id))
 		{

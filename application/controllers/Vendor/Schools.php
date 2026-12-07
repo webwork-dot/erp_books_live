@@ -1294,7 +1294,8 @@ class Schools extends Vendor_base
 	public function toggle_payment_required()
 	{
 		$school_id = $this->input->post('school_id');
-		$status = $this->input->post('status'); // 1 for payment required, 0 for payment not required
+		// 0 = pay later only, 1 = pay online only, 2 = both
+		$status = (int)$this->input->post('status');
 
 		if (empty($school_id)) {
 			$response = array(
@@ -1306,7 +1307,7 @@ class Schools extends Vendor_base
 			$result = $this->School_model->togglePaymentRequired($school_id, $status, $this->current_vendor['id']);
 
 			if ($result['status'] === 'success') {
-				// When school payment required is toggled, sync all branches to the same status
+				// When school payment mode is changed, sync all branches to the same status
 				$this->load->model('Branch_model');
 				$this->Branch_model->updatePaymentRequiredForSchoolBranches($school_id, $status, $this->current_vendor['id']);
 			}
@@ -1361,11 +1362,17 @@ class Schools extends Vendor_base
 		$flags = array(
 			'deliver_at_school' => (int) $this->input->post('deliver_at_school'),
 			'deliver_at_home' => (int) $this->input->post('deliver_at_home'),
-			'deliver_at_store' => (int) $this->input->post('deliver_at_store')
+			'deliver_at_store' => (int) $this->input->post('deliver_at_store'),
+			'deliver_at_stall' => (int) $this->input->post('deliver_at_stall')
 		);
 
-		// School / Home mutual exclusivity (store may combine with either)
-		if (!empty($flags['deliver_at_school']) && !empty($flags['deliver_at_home'])) {
+		// Stall is exclusive — clears school / home / store
+		if (!empty($flags['deliver_at_stall'])) {
+			$flags['deliver_at_school'] = 0;
+			$flags['deliver_at_home'] = 0;
+			$flags['deliver_at_store'] = 0;
+		} elseif (!empty($flags['deliver_at_school']) && !empty($flags['deliver_at_home'])) {
+			// School / Home mutual exclusivity (store may combine with either)
 			$flags['deliver_at_home'] = 0;
 		}
 

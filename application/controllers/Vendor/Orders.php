@@ -481,15 +481,206 @@ class Orders extends Vendor_base
 	}
 
 	/**
+	 * Allowed typed order scopes for sidebar/list filtering.
+	 *
+	 * @return	array
+	 */
+	private function allowed_order_type_scopes()
+	{
+		return array('bookset', 'uniform', 'individual', 'shoe');
+	}
+
+	/**
+	 * Resolve and sanitize order type scope from URI/query.
+	 *
+	 * @param	string	$candidate
+	 * @return	string
+	 */
+	private function resolve_order_type_scope($candidate = '')
+	{
+		$scope = strtolower(trim((string) $candidate));
+		if ($scope === '' && $this->input->get('type'))
+		{
+			$scope = strtolower(trim((string) $this->input->get('type')));
+		}
+		if (!in_array($scope, $this->allowed_order_type_scopes(), TRUE))
+		{
+			return '';
+		}
+		return $scope;
+	}
+
+	/**
+	 * Human label for a typed order scope.
+	 *
+	 * @param	string	$scope
+	 * @return	string
+	 */
+	private function order_type_scope_label($scope)
+	{
+		$map = array(
+			'bookset' => 'Bookset Orders',
+			'uniform' => 'Uniform Orders',
+			'individual' => 'Individual Orders',
+			'shoe' => 'Shoe Orders'
+		);
+		$scope = strtolower(trim((string) $scope));
+		return isset($map[$scope]) ? $map[$scope] : 'Orders';
+	}
+
+	/**
+	 * Build list base path for typed or untyped orders.
+	 *
+	 * @param	string	$scope
+	 * @return	string
+	 */
+	private function orders_list_base_path($scope = '')
+	{
+		$scope = $this->resolve_order_type_scope($scope);
+		return $scope !== '' ? ('orders/' . $scope) : 'orders';
+	}
+
+	/**
+	 * Canonical order detail URL (typed when scope is known).
+	 *
+	 * @param	string	$order_no
+	 * @param	string	$scope_or_type	bookset|uniform|individual|shoe or raw type_order
+	 * @return	string
+	 */
+	private function orders_view_url($order_no, $scope_or_type = '')
+	{
+		$order_no = rawurlencode((string) $order_no);
+		$scope = $this->normalize_order_type_scope($scope_or_type);
+		if ($scope === '') {
+			$scope = $this->resolve_order_type_scope($scope_or_type);
+		}
+		if ($scope !== '') {
+			return base_url('orders/' . $scope . '/view/' . $order_no);
+		}
+		return base_url('orders/view/' . $order_no);
+	}
+
+	/**
+	 * Map raw order type (item/type_order) to sidebar/list scope.
+	 *
+	 * @param	string	$order_type
+	 * @return	string
+	 */
+	private function normalize_order_type_scope($order_type = '')
+	{
+		$t = strtolower(trim((string) $order_type));
+		if ($t === 'shoes') {
+			$t = 'shoe';
+		}
+		if ($t === 'cloth' || $t === 'cloths' || $t === 'package') {
+			$t = ($t === 'package') ? 'bookset' : 'uniform';
+		}
+		if (in_array($t, array('textbook', 'notebook', 'stationery'), TRUE)) {
+			$t = 'individual';
+		}
+		return $this->resolve_order_type_scope($t);
+	}
+
+	/**
+	 * Map numeric order status to list URL slug.
+	 *
+	 * @param	mixed	$status
+	 * @return	string
+	 */
+	private function order_status_list_slug($status)
+	{
+		$map = array(
+			'1' => 'pending',
+			'2' => 'processing',
+			'6' => 'ready_for_shipment',
+			'3' => 'out_for_delivery',
+			'4' => 'delivered',
+			'7' => 'return',
+			'5' => 'cancelled-orders',
+		);
+		$key = (string) $status;
+		return isset($map[$key]) ? $map[$key] : '';
+	}
+
+	/**
+	 * Prefer typed list URL from HTTP referer (orders/{type}/...).
+	 *
+	 * @param	string	$fallback_status	Status slug when only type can be recovered
+	 * @return	string	Relative path under site (e.g. orders/bookset/pending), or ''
+	 */
+	private function orders_typed_path_from_referer($fallback_status = '')
+	{
+		$ref = isset($_SERVER['HTTP_REFERER']) ? (string) $_SERVER['HTTP_REFERER'] : '';
+		if ($ref === '') {
+			return '';
+		}
+		$path = (string) parse_url($ref, PHP_URL_PATH);
+		if (!preg_match('#/orders/(bookset|uniform|individual|shoe)(?:/(pending|processing|ready_for_shipment|out_for_delivery|delivered|return|cancelled-orders|failed-payment|all))?/?$#i', $path, $m)) {
+			return '';
+		}
+		$scope = strtolower($m[1]);
+		$status = isset($m[2]) ? strtolower($m[2]) : '';
+		if ($status === '' || $status === 'all') {
+			$status = strtolower(trim((string) $fallback_status));
+		}
+		if ($status === '' || $status === 'all') {
+			return 'orders/' . $scope;
+		}
+		return 'orders/' . $scope . '/' . $status;
+	}
+
+	/**
+	 * List URL for redirects: typed referer first, else untyped status path.
+	 *
+	 * @param	string	$status_slug
+	 * @return	string
+	 */
+	private function orders_redirect_url($status_slug = 'pending')
+	{
+		$status_slug = trim((string) $status_slug, '/');
+		$typed = $this->orders_typed_path_from_referer($status_slug);
+		if ($typed !== '') {
+			return base_url($typed);
+		}
+		return base_url('orders' . ($status_slug !== '' ? '/' . $status_slug : ''));
+	}
+
+	/**
+	 * Back URL for order detail: prefer typed list referer, else type + status.
+	 *
+	 * @param	string	$order_type
+	 * @param	mixed	$order_status
+	 * @return	string
+	 */
+	private function orders_back_url_for_order($order_type = '', $order_status = '')
+	{
+		$slug = $this->order_status_list_slug($order_status);
+		$typed = $this->orders_typed_path_from_referer($slug);
+		if ($typed !== '') {
+			return base_url($typed);
+		}
+
+		$scope = $this->normalize_order_type_scope($order_type);
+		$base = $this->orders_list_base_path($scope);
+		if ($slug === '') {
+			return base_url($base);
+		}
+		return base_url(rtrim($base, '/') . '/' . $slug);
+	}
+
+	/**
 	 * Index - List all orders with filters
 	 *
 	 * @param	string	$param1	Order status (pending, processing, out_for_delivery, delivered, return)
-	 * @param	string	$param2	Additional parameter (not used)
+	 * @param	string	$param2	Order type scope (bookset|uniform|individual|shoe)
 	 * @return	void
 	 */
 	public function index($param1 = "", $param2 = "")
 	{
 		$vendor_id = $this->current_vendor['id'];
+		$order_type_scope = $this->resolve_order_type_scope($param2);
+		$type_label = $this->order_type_scope_label($order_type_scope);
+		$list_base = $this->orders_list_base_path($order_type_scope);
 
 		// Get filter parameters
 		$filter_data['date_range'] = $this->input->get('date_range');
@@ -501,7 +692,14 @@ class Orders extends Vendor_base
 		$filter_data['payment_method'] = $this->input->get('payment_method');
 		$filter_data['delivery_type'] = $this->input->get('delivery_type');
 		$filter_data['order_status'] = ($param1 != "" ? $param1 : 'all');
+		if ($order_type_scope !== '')
+		{
+			$filter_data['order_type_scope'] = $order_type_scope;
+		}
 		$page_data['order_status'] = $filter_data['order_status'];
+		$page_data['order_type_scope'] = $order_type_scope;
+		$page_data['order_type_scope_label'] = $type_label;
+		$page_data['orders_base_path'] = $list_base;
 
 		// Per-page: allow 10, 25, 50, 100
 		$allowed_per_page = array(10, 25, 50, 100);
@@ -516,7 +714,7 @@ class Orders extends Vendor_base
 		$page_data['total_count'] = $total_count;
 
 		// Get order counts for each status (for tabs)
-		$page_data['order_counts'] = $this->Order_model->get_order_status_counts($vendor_id);
+		$page_data['order_counts'] = $this->Order_model->get_order_status_counts($vendor_id, $order_type_scope);
 
 		// Pagination setup
 		$page = $this->input->get('page') ? (int) $this->input->get('page') : 1;
@@ -527,13 +725,10 @@ class Orders extends Vendor_base
 		// Get orders
 		$page_data['order_list'] = $this->Order_model->get_paginated_orders($vendor_id, $filter_data, $per_page, $offset);
 
-		// Update seen status (if common_model exists)
-		// $data_update = array('is_seen' => 1);
-		// $this->load->model('common_model');
-		// $this->common_model->updateByids($data_update, array('is_seen' => 0), 'tbl_order_details');
-
-		// Pagination base URL - use 'orders' for all, otherwise 'orders/{status}' (matches tabs/form)
-		$pagination_base = ($param1 != "" ? 'orders/' . $param1 : 'orders');
+		// Pagination base URL - typed when scoped
+		$pagination_base = ($param1 != "" && $param1 != 'all')
+			? ($list_base . '/' . $param1)
+			: $list_base;
 
 		// Setup pagination
 		$this->load->library('pagination');
@@ -554,9 +749,9 @@ class Orders extends Vendor_base
 
 		// Prepare page data
 		$page_data['page_name'] = 'orders';
-		$page_data['page_title'] = 'Orders';
-		$page_data['current_page'] = 'Orders';
-		$page_data['navigate'] = 'Orders';
+		$page_data['page_title'] = $type_label;
+		$page_data['current_page'] = $type_label;
+		$page_data['navigate'] = $type_label;
 		$page_data['current_vendor'] = $this->current_vendor;
 		$page_data['vendor_domain'] = $this->current_vendor['domain'];
 		$page_data['filter_data'] = $filter_data;
@@ -572,7 +767,7 @@ class Orders extends Vendor_base
 			: array();
 
 		// Load content view
-		$data['title'] = 'Orders - ' . $this->current_vendor['name'];
+		$data['title'] = $type_label . ' - ' . $this->current_vendor['name'];
 		$data['current_vendor'] = $this->current_vendor;
 		$data['vendor_domain'] = $this->current_vendor['domain'];
 		$data['content'] = $this->load->view('vendor/orders/index', $page_data, TRUE);
@@ -584,11 +779,13 @@ class Orders extends Vendor_base
 	/**
 	 * Export orders to Excel (CSV) - exports all orders matching current list filters
 	 *
+	 * @param	string	$type_scope	Optional bookset|uniform|individual|shoe
 	 * @return	void
 	 */
-	public function export_orders()
+	public function export_orders($type_scope = '')
 	{
 		$vendor_id = $this->current_vendor['id'];
+		$order_type_scope = $this->resolve_order_type_scope($type_scope);
 
 		// Same filter parameters as index
 		$filter_data['date_range'] = $this->input->get('date_range');
@@ -600,6 +797,10 @@ class Orders extends Vendor_base
 		$filter_data['payment_method'] = $this->input->get('payment_method');
 		$filter_data['delivery_type'] = $this->input->get('delivery_type');
 		$filter_data['order_status'] = $this->input->get('order_status') ?: 'all';
+		if ($order_type_scope !== '')
+		{
+			$filter_data['order_type_scope'] = $order_type_scope;
+		}
 
 		// Fetch all matching orders (no pagination)
 		$limit = 50000;
@@ -616,7 +817,8 @@ class Orders extends Vendor_base
 		);
 
 		$status_slug = $filter_data['order_status'] == 'all' ? 'all' : $filter_data['order_status'];
-		$filename = 'orders_' . $status_slug . '_' . date('Y-m-d_H-i-s') . '.csv';
+		$type_slug = $order_type_scope !== '' ? ($order_type_scope . '_') : '';
+		$filename = 'orders_' . $type_slug . $status_slug . '_' . date('Y-m-d_H-i-s') . '.csv';
 
 		header('Content-Type: text/csv; charset=utf-8');
 		header('Content-Disposition: attachment; filename="' . $filename . '"');
@@ -845,9 +1047,10 @@ class Orders extends Vendor_base
 	 * View order details
 	 *
 	 * @param	string	$order_no	Order unique ID
+	 * @param	string	$type_scope	Optional bookset|uniform|individual|shoe from typed URL
 	 * @return	void
 	 */
-	public function view($order_no)
+	public function view($order_no, $type_scope = '')
 	{
 		// Get order details using get_order method
 		$order_data = $this->Order_model->get_order($order_no);
@@ -930,7 +1133,17 @@ class Orders extends Vendor_base
 				if ($order_item_id > 0) {
 					// Check if erp_bookset_order_products exists (the table we're using)
 					if ($this->db->table_exists('erp_bookset_order_products')) {
-						// Get packages and products from order table
+						// Get packages and products from order table (include GST when columns exist)
+						$eop_gst_col = $this->db->field_exists('gst', 'erp_bookset_order_products') ? 'eop.gst' : '0';
+						$eop_gst_amt_col = $this->db->field_exists('total_gst_amt', 'erp_bookset_order_products')
+							? 'eop.total_gst_amt'
+							: ($this->db->field_exists('gst_amount', 'erp_bookset_order_products') ? 'eop.gst_amount' : '0');
+						$pkg_gst_select = $this->db->table_exists('erp_bookset_packages') && $this->db->field_exists('gst', 'erp_bookset_packages')
+							? 'bp.gst as package_gst'
+							: '0 as package_gst';
+						$pkg_join = $this->db->table_exists('erp_bookset_packages')
+							? "LEFT JOIN erp_bookset_packages bp ON bp.id = eop.package_id"
+							: '';
 						$order_products_query = $this->db->query("
 							SELECT
 								eop.package_id,
@@ -944,8 +1157,12 @@ class Orders extends Vendor_base
 								eop.quantity,
 								eop.unit_price,
 								eop.total_price,
-								0 as weight
+								0 as weight,
+								{$eop_gst_col} as gst,
+								{$eop_gst_amt_col} as gst_amount,
+								{$pkg_gst_select}
 							FROM erp_bookset_order_products eop
+							{$pkg_join}
 							WHERE eop.order_id = '" . (int) $order_id . "'
 							ORDER BY eop.package_id, eop.id ASC
 						");
@@ -962,6 +1179,7 @@ class Orders extends Vendor_base
 										'package_id' => $pkg_id,
 										'package_name' => $prod['package_name'],
 										'package_price' => isset($prod['package_price']) ? $prod['package_price'] : 0,
+										'package_gst' => isset($prod['package_gst']) ? (float) $prod['package_gst'] : 0,
 										'category' => '',
 										'is_it' => '',
 										'books' => array()
@@ -978,7 +1196,9 @@ class Orders extends Vendor_base
 									'quantity' => $prod['quantity'],
 									'unit_price' => $prod['unit_price'],
 									'total_price' => $prod['total_price'],
-									'weight' => $prod['weight']
+									'weight' => $prod['weight'],
+									'gst' => isset($prod['gst']) ? (float) $prod['gst'] : 0,
+									'gst_amount' => isset($prod['gst_amount']) ? (float) $prod['gst_amount'] : 0,
 								);
 							}
 
@@ -993,7 +1213,20 @@ class Orders extends Vendor_base
 
 					// Also check tbl_order_bookset_products (old table name, if exists)
 					if (empty($item->packages) && $this->db->table_exists('tbl_order_bookset_products')) {
-						// Get packages and products from order table
+						$tb_join = $this->db->table_exists('erp_textbooks') ? "LEFT JOIN erp_textbooks tb ON LOWER(tobp.product_type) IN ('textbook','textbooks') AND tb.id = tobp.product_id" : '';
+						$nb_join = $this->db->table_exists('erp_notebooks') ? "LEFT JOIN erp_notebooks nb ON LOWER(tobp.product_type) IN ('notebook','notebooks') AND nb.id = tobp.product_id" : '';
+						$st_join = $this->db->table_exists('erp_stationery') ? "LEFT JOIN erp_stationery st ON LOWER(tobp.product_type) = 'stationery' AND st.id = tobp.product_id" : '';
+						$pkg_join = $this->db->table_exists('erp_bookset_packages') ? "LEFT JOIN erp_bookset_packages bp ON bp.id = tobp.package_id" : '';
+						$gst_expr = "COALESCE(" .
+							($this->db->table_exists('erp_textbooks') && $this->db->field_exists('gst_percentage', 'erp_textbooks') ? "NULLIF(tb.gst_percentage, 0)," : "") .
+							($this->db->table_exists('erp_notebooks') && $this->db->field_exists('gst_percentage', 'erp_notebooks') ? "NULLIF(nb.gst_percentage, 0)," : "") .
+							($this->db->table_exists('erp_stationery') && $this->db->field_exists('gst_percentage', 'erp_stationery') ? "NULLIF(st.gst_percentage, 0)," : "") .
+							($this->db->table_exists('erp_bookset_packages') && $this->db->field_exists('gst', 'erp_bookset_packages') ? "NULLIF(bp.gst, 0)," : "") .
+							"0)";
+						$pkg_gst_expr = ($this->db->table_exists('erp_bookset_packages') && $this->db->field_exists('gst', 'erp_bookset_packages'))
+							? 'COALESCE(bp.gst, 0) as package_gst'
+							: '0 as package_gst';
+						// Get packages and products from order table (with catalog GST%)
 						$order_products_query = $this->db->query("
 							SELECT
 								tobp.package_id,
@@ -1002,27 +1235,31 @@ class Orders extends Vendor_base
 								tobp.product_type,
 								tobp.product_id,
 								COALESCE(tobp.product_name, bpp.display_name) as product_name,
-								COALESCE(tobp.product_sku, bpp.display_name) as sku,
+								NULLIF(tobp.product_sku, '') as sku,
 								tobp.product_isbn as isbn,
 								tobp.quantity,
-								-- Priority: Use discounted_mrp from erp_bookset_package_products, then unit_price from order table
 								COALESCE(
 									bpp.discounted_mrp,
 									tobp.unit_price,
 									0
 								) as unit_price,
-								-- Calculate total_price using the correct unit_price
 								(COALESCE(
 									bpp.discounted_mrp,
 									tobp.unit_price,
 									0
 								) * tobp.quantity) as total_price,
-								tobp.weight
+								tobp.weight,
+								{$gst_expr} as gst,
+								{$pkg_gst_expr}
 							FROM tbl_order_bookset_products tobp
 							LEFT JOIN erp_bookset_package_products bpp ON bpp.package_id = tobp.package_id
 								AND bpp.product_type = tobp.product_type
 								AND bpp.product_id = tobp.product_id
 								AND bpp.status = 'active'
+							{$pkg_join}
+							{$tb_join}
+							{$nb_join}
+							{$st_join}
 							WHERE tobp.order_item_id = '" . (int) $order_item_id . "'
 							ORDER BY tobp.package_id, tobp.id ASC
 						");
@@ -1039,6 +1276,7 @@ class Orders extends Vendor_base
 										'package_id' => $pkg_id,
 										'package_name' => $prod['package_name'],
 										'package_price' => isset($prod['package_price']) ? $prod['package_price'] : 0,
+										'package_gst' => isset($prod['package_gst']) ? (float) $prod['package_gst'] : 0,
 										'books' => array()
 									);
 								}
@@ -1051,7 +1289,9 @@ class Orders extends Vendor_base
 									'quantity' => $prod['quantity'],
 									'unit_price' => $prod['unit_price'],
 									'total_price' => $prod['total_price'],
-									'weight' => $prod['weight']
+									'weight' => $prod['weight'],
+									'gst' => isset($prod['gst']) ? (float) $prod['gst'] : 0,
+									'gst_amount' => 0,
 								);
 							}
 
@@ -1323,6 +1563,14 @@ class Orders extends Vendor_base
 			} elseif ($has_uniform) {
 				$order_type = 'uniform';
 			}
+		}
+
+		// Canonical typed URL: /orders/{type}/view/{id} (legacy /orders/view/{id} redirects here)
+		$resolved_scope = $this->normalize_order_type_scope($order_type);
+		$requested_scope = $this->resolve_order_type_scope($type_scope);
+		if ($resolved_scope !== '' && $requested_scope !== $resolved_scope) {
+			redirect($this->orders_view_url($order_no, $resolved_scope));
+			return;
 		}
 
 		// Get bookset products and info if order type is bookset
@@ -1743,6 +1991,12 @@ class Orders extends Vendor_base
 		$data['address_arr'] = $address_arr;
 		$data['current_page'] = 'Order Details';
 		$data['order_type'] = $order_type;
+		$data['order_type_scope'] = $this->normalize_order_type_scope($order_type);
+		$data['orders_base_path'] = $this->orders_list_base_path($data['order_type_scope']);
+		$data['orders_back_url'] = $this->orders_back_url_for_order(
+			$order_type,
+			isset($order_data[0]->order_status) ? $order_data[0]->order_status : ''
+		);
 		$data['bookset_products'] = $bookset_products;
 		$data['bookset_info'] = $bookset_info;
 		$data['uniform_info'] = $uniform_info;
@@ -1790,6 +2044,20 @@ class Orders extends Vendor_base
 				$school = $this->db->select('school_name')->from('erp_schools')->where('id', $order_data[0]->school_id)->get()->row();
 				$data['app_school_name'] = $school ? $school->school_name : 'Unknown School';
 			}
+		}
+
+		// Content view is rendered before index_template loads $enabled_features —
+		// resolve POS Books here so the Edit button gate works.
+		$data['pos_books_feature_enabled'] = false;
+		if ($this->db->table_exists('vendor_features')) {
+			$pos_feat = $this->db->select('id')
+				->from('vendor_features')
+				->where('is_enabled', 1)
+				->where_in('feature_slug', array('pos-books', 'pos_books'))
+				->limit(1)
+				->get()
+				->row_array();
+			$data['pos_books_feature_enabled'] = !empty($pos_feat);
 		}
 
 		// Load content view
@@ -2289,7 +2557,7 @@ class Orders extends Vendor_base
 
 		if (empty($order_ids) || !is_array($order_ids)) {
 			$this->session->set_flashdata('error', 'No orders selected.');
-			redirect($this->current_vendor['domain'] . '/orders/pending');
+			redirect($this->orders_redirect_url('pending'));
 			return;
 		}
 
@@ -2354,7 +2622,7 @@ class Orders extends Vendor_base
 			echo json_encode([
 				'status' => '200',
 				'message' => $updated_count . ' order(s) moved to processing successfully.',
-				'url' => base_url($this->current_vendor['domain'] . '/orders/pending')
+				'url' => $this->orders_redirect_url('pending')
 			]);
 		} else {
 			$this->session->set_flashdata('error', 'No orders were updated. Please ensure orders are in pending status.');
@@ -2509,7 +2777,7 @@ class Orders extends Vendor_base
 
 		if (empty($order_ids) || !is_array($order_ids)) {
 			$this->session->set_flashdata('error', 'No orders selected.');
-			redirect($this->current_vendor['domain'] . '/orders/processing');
+			redirect($this->orders_redirect_url('ready_for_shipment'));
 			return;
 		}
 
@@ -2548,7 +2816,7 @@ class Orders extends Vendor_base
 			echo json_encode([
 				'status' => '200',
 				'message' => $updated_count . ' order(s) moved to out for delivery successfully.',
-				'url' => base_url($this->current_vendor['domain'] . '/orders/out_for_delivery')
+				'url' => $this->orders_redirect_url('out_for_delivery')
 			]);
 		} else {
 			$this->session->set_flashdata('error', 'No orders were updated. Please ensure orders are in ready for shipment status.');
@@ -2572,7 +2840,7 @@ class Orders extends Vendor_base
 
 		if (empty($order_ids) || !is_array($order_ids)) {
 			$this->session->set_flashdata('error', 'No orders selected.');
-			redirect($this->current_vendor['domain'] . '/orders/out_for_delivery');
+			redirect($this->orders_redirect_url('out_for_delivery'));
 			return;
 		}
 
@@ -2611,7 +2879,7 @@ class Orders extends Vendor_base
 			echo json_encode([
 				'status' => '200',
 				'message' => $updated_count . ' order(s) moved to delivered successfully.',
-				'url' => base_url($this->current_vendor['domain'] . '/orders/out_for_delivery')
+				'url' => $this->orders_redirect_url('out_for_delivery')
 			]);
 		} else {
 			$this->session->set_flashdata('error', 'No orders were updated. Please ensure orders are in out for delivery status.');
@@ -4650,10 +4918,15 @@ class Orders extends Vendor_base
 	/**
 	 * Pending Orders - List orders with pending/failed payment status
 	 *
+	 * @param	string	$type_scope	Optional bookset|uniform|individual|shoe
 	 * @return	void
 	 */
-	public function pending_orders()
+	public function pending_orders($type_scope = '')
 	{
+		$order_type_scope = $this->resolve_order_type_scope($type_scope);
+		$type_label = $this->order_type_scope_label($order_type_scope);
+		$list_base = $this->orders_list_base_path($order_type_scope);
+
 		// Get filter parameters
 		$filter_data['date_range'] = $this->input->get('date_range');
 		$filter_data['machine'] = $this->input->get('machine');
@@ -4661,6 +4934,10 @@ class Orders extends Vendor_base
 		$filter_data['pincode'] = $this->input->get('pincode');
 		$filter_data['school'] = $this->input->get('school');
 		$filter_data['grade'] = $this->input->get('grade');
+		if ($order_type_scope !== '')
+		{
+			$filter_data['order_type_scope'] = $order_type_scope;
+		}
 
 		// Get total count and orders using new methods
 		$total_count = $this->Order_model->get_paginated_pending_order_count($filter_data);
@@ -4668,8 +4945,11 @@ class Orders extends Vendor_base
 
 		// Get order counts for each status (for tabs)
 		$vendor_id = $this->current_vendor['id'];
-		$page_data['order_counts'] = $this->Order_model->get_order_status_counts($vendor_id);
+		$page_data['order_counts'] = $this->Order_model->get_order_status_counts($vendor_id, $order_type_scope);
 		$page_data['order_status'] = 'failed_payment';
+		$page_data['order_type_scope'] = $order_type_scope;
+		$page_data['order_type_scope_label'] = $type_label;
+		$page_data['orders_base_path'] = $list_base;
 
 		// Pagination setup
 		$per_page = 10;
@@ -4684,7 +4964,7 @@ class Orders extends Vendor_base
 		// Setup pagination
 		$this->load->library('pagination');
 		$pagination_config = $this->get_pagination_config(
-			base_url('orders/failed-payment'),
+			base_url($list_base . '/failed-payment'),
 			$total_count,
 			$per_page
 		);
@@ -4693,10 +4973,11 @@ class Orders extends Vendor_base
 		$page_data['pagination'] = $this->pagination->create_links();
 
 		// Prepare page data
+		$page_title = ($order_type_scope !== '' ? ($type_label . ' · ') : '') . 'Failed Payment';
 		$page_data['page_name'] = 'pending_orders';
-		$page_data['page_title'] = 'Failed Payment Orders';
-		$page_data['current_page'] = 'Failed Payment Orders';
-		$page_data['navigate'] = 'Failed Payment Orders';
+		$page_data['page_title'] = $page_title;
+		$page_data['current_page'] = $page_title;
+		$page_data['navigate'] = $page_title;
 		$page_data['current_vendor'] = $this->current_vendor;
 		$page_data['vendor_domain'] = $this->current_vendor['domain'];
 		$page_data['filter_data'] = $filter_data;
@@ -4706,7 +4987,7 @@ class Orders extends Vendor_base
 		$page_data['grades'] = $this->get_grades_for_filter();
 
 		// Load content view
-		$data['title'] = 'Failed Payment Orders - ' . $this->current_vendor['name'];
+		$data['title'] = $page_title . ' - ' . $this->current_vendor['name'];
 		$data['current_vendor'] = $this->current_vendor;
 		$data['vendor_domain'] = $this->current_vendor['domain'];
 		$data['content'] = $this->load->view('vendor/orders/pending_orders', $page_data, TRUE);
@@ -4777,8 +5058,12 @@ class Orders extends Vendor_base
 	 *
 	 * @return	void
 	 */
-	public function cancelled_orders()
+	public function cancelled_orders($type_scope = '')
 	{
+		$order_type_scope = $this->resolve_order_type_scope($type_scope);
+		$type_label = $this->order_type_scope_label($order_type_scope);
+		$list_base = $this->orders_list_base_path($order_type_scope);
+
 		// Get filter parameters - same as pending_orders
 		$filter_data['date_range'] = $this->input->get('date_range');
 		$filter_data['machine'] = $this->input->get('machine');
@@ -4788,6 +5073,10 @@ class Orders extends Vendor_base
 		$filter_data['grade'] = $this->input->get('grade');
 		// For cancelled orders, we filter by order_status = '5'
 		$filter_data['order_status'] = '5';
+		if ($order_type_scope !== '')
+		{
+			$filter_data['order_type_scope'] = $order_type_scope;
+		}
 
 		// Get total count and orders using new methods
 		$total_count = $this->Order_model->get_paginated_cancelled_order_count($filter_data);
@@ -4795,8 +5084,11 @@ class Orders extends Vendor_base
 
 		// Get order counts for each status (for tabs)
 		$vendor_id = $this->current_vendor['id'];
-		$page_data['order_counts'] = $this->Order_model->get_order_status_counts($vendor_id);
+		$page_data['order_counts'] = $this->Order_model->get_order_status_counts($vendor_id, $order_type_scope);
 		$page_data['order_status'] = 'cancelled';
+		$page_data['order_type_scope'] = $order_type_scope;
+		$page_data['order_type_scope_label'] = $type_label;
+		$page_data['orders_base_path'] = $list_base;
 
 		// Pagination setup
 		$per_page = 10;
@@ -4811,7 +5103,7 @@ class Orders extends Vendor_base
 		// Setup pagination - fix URL to match the route
 		$this->load->library('pagination');
 		$pagination_config = $this->get_pagination_config(
-			base_url('orders/cancelled-orders'),
+			base_url($list_base . '/cancelled-orders'),
 			$total_count,
 			$per_page
 		);
@@ -4820,10 +5112,11 @@ class Orders extends Vendor_base
 		$page_data['pagination'] = $this->pagination->create_links();
 
 		// Prepare page data
+		$page_title = ($order_type_scope !== '' ? ($type_label . ' · ') : '') . 'Cancelled';
 		$page_data['page_name'] = 'rejected_orders';
-		$page_data['page_title'] = 'Cancelled Orders';
-		$page_data['current_page'] = 'Cancelled Orders';
-		$page_data['navigate'] = 'Cancelled Orders';
+		$page_data['page_title'] = $page_title;
+		$page_data['current_page'] = $page_title;
+		$page_data['navigate'] = $page_title;
 		$page_data['current_vendor'] = $this->current_vendor;
 		$page_data['vendor_domain'] = $this->current_vendor['domain'];
 		$page_data['filter_data'] = $filter_data;
@@ -4833,7 +5126,7 @@ class Orders extends Vendor_base
 		$page_data['grades'] = $this->get_grades_for_filter();
 
 		// Load content view
-		$data['title'] = 'Cancelled Orders - ' . $this->current_vendor['name'];
+		$data['title'] = $page_title . ' - ' . $this->current_vendor['name'];
 		$data['current_vendor'] = $this->current_vendor;
 		$data['vendor_domain'] = $this->current_vendor['domain'];
 		$data['content'] = $this->load->view('vendor/orders/rejected_orders', $page_data, TRUE);
@@ -6646,7 +6939,7 @@ class Orders extends Vendor_base
 				return false;
 			}
 			$this->session->set_flashdata('error', 'Shipping label can only be generated for orders in processing or ready for shipment status.');
-			redirect(base_url('orders/view/' . $order_no));
+			redirect($this->orders_view_url($order_no, isset($order->type_order) ? $order->type_order : ''));
 			return;
 		}
 
@@ -6680,7 +6973,7 @@ class Orders extends Vendor_base
 				return false;
 			}
 			$this->session->set_flashdata('error', 'Please assign a shipping method before generating shipping label.');
-			redirect(base_url('orders/view/' . $order_no));
+			redirect($this->orders_view_url($order_no, isset($order->type_order) ? $order->type_order : ''));
 			return;
 		}
 
@@ -6689,7 +6982,7 @@ class Orders extends Vendor_base
 				return false;
 			}
 			$this->session->set_flashdata('error', '3rd party order must have an AWB number before generating shipping label.');
-			redirect(base_url('orders/view/' . $order_no));
+			redirect($this->orders_view_url($order_no, isset($order->type_order) ? $order->type_order : ''));
 			return;
 		}
 
@@ -7303,7 +7596,7 @@ class Orders extends Vendor_base
 
 		// Set success message and redirect back to order view (page will auto-reload)
 		$this->session->set_flashdata('success', 'Shipping label generated successfully.');
-		redirect(base_url('orders/view/' . $order_no));
+		redirect($this->orders_view_url($order_no, isset($order->type_order) ? $order->type_order : ''));
 	}
 
 	/**
@@ -7390,7 +7683,7 @@ class Orders extends Vendor_base
 
 		if (empty($order->shipping_label)) {
 			$this->session->set_flashdata('error', 'Shipping label not found. Please generate it first.');
-			redirect(base_url('orders/view/' . $order_no));
+			redirect($this->orders_view_url($order_no, isset($order->type_order) ? $order->type_order : ''));
 			return;
 		}
 
@@ -7414,7 +7707,7 @@ class Orders extends Vendor_base
 
 		if (!file_exists($file_path)) {
 			$this->session->set_flashdata('error', 'Shipping label file not found at: ' . $file_path);
-			redirect(base_url('orders/view/' . $order_no));
+			redirect($this->orders_view_url($order_no, isset($order->type_order) ? $order->type_order : ''));
 			return;
 		}
 

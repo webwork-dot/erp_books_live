@@ -3000,4 +3000,805 @@ class Pos_books_model extends CI_Model
 			'marked_at' => $mark_when
 		);
 	}
+
+	/**
+	 * Load New Order (status=1) for POS edit — paid or pending.
+	 */
+	public function get_order_for_edit($ref)
+	{
+		$ref = trim((string)$ref);
+		if ($ref === '' || !$this->db->table_exists('tbl_order_details')) {
+			return NULL;
+		}
+		$this->db->from('tbl_order_details');
+		if (ctype_digit($ref)) {
+			$this->db->where('id', (int)$ref);
+		} else {
+			$this->db->where('order_unique_id', $ref);
+		}
+		$order = $this->db->limit(1)->get()->row_array();
+		if (empty($order)) {
+			return NULL;
+		}
+		$os = (int)(isset($order['order_status']) ? $order['order_status'] : 0);
+		if ($os !== 1) {
+			return array(
+				'status' => 'error',
+				'message' => 'Only New orders can be edited in POS.',
+				'order' => $order
+			);
+		}
+
+		$detail = NULL;
+		if (isset($order['source']) && strtolower((string)$order['source']) === 'pos') {
+			$detail = $this->get_sale((int)$order['id']);
+		}
+		if (empty($detail)) {
+			$items = array();
+			if ($this->db->table_exists('tbl_order_items')) {
+				$items = $this->db->where('order_id', (int)$order['id'])->get('tbl_order_items')->result_array();
+			}
+			$bookset_products = array();
+			if ($this->db->table_exists('tbl_order_bookset_products')) {
+				$bookset_products = $this->db->where('order_id', (int)$order['id'])->get('tbl_order_bookset_products')->result_array();
+			}
+			$address = NULL;
+			if ($this->db->table_exists('tbl_order_address') && !empty($order['order_address'])) {
+				$address = $this->db->where('id', (int)$order['order_address'])->get('tbl_order_address')->row_array();
+			}
+			$detail = array(
+				'order' => $order,
+				'items' => $items,
+				'bookset_products' => $bookset_products,
+				'address' => $address
+			);
+		}
+
+		$delivery_mode = '';
+		if ($this->db->field_exists('delivery_type', 'tbl_order_details')) {
+			$dt = strtolower(trim((string)(isset($order['delivery_type']) ? $order['delivery_type'] : '')));
+			if ($dt === 'pickup') $delivery_mode = 'store';
+			elseif ($dt === 'school') $delivery_mode = 'school';
+			elseif ($dt === 'delivery') $delivery_mode = 'home';
+		}
+		if ($delivery_mode === '' && !empty($order['is_deliver_at_school'])) {
+			$delivery_mode = 'school';
+		}
+		if ($delivery_mode === '' && !empty($order['remark']) && preg_match('/delivery=(school|store|home)/i', (string)$order['remark'], $m)) {
+			$delivery_mode = strtolower($m[1]);
+		}
+		if ($delivery_mode === '') {
+			$delivery_mode = 'store';
+		}
+
+		$student = array('f_name' => '', 's_name' => '', 'dob' => '', 'roll_no' => '');
+		if (!empty($detail['items'])) {
+			$first = $detail['items'][0];
+			$student['f_name'] = isset($first['f_name']) ? (string)$first['f_name'] : '';
+			$student['s_name'] = isset($first['s_name']) ? (string)$first['s_name'] : '';
+			$student['dob'] = isset($first['dob']) ? (string)$first['dob'] : '';
+			$student['roll_no'] = isset($first['roll_number']) ? (string)$first['roll_number'] : (isset($first['roll_no']) ? (string)$first['roll_no'] : '');
+		}
+
+		$ps = strtolower(trim((string)(isset($order['payment_status']) ? $order['payment_status'] : '')));
+		$already_paid = 0.0;
+		if (in_array($ps, array('success', 'cod', 'payment_at_school', 'payment_at_scho', 'paid'), TRUE)) {
+			$already_paid = isset($order['payment_amount']) ? (float)$order['payment_amount'] : 0.0;
+			if ($already_paid <= 0 && isset($order['payable_amt'])) {
+				$already_paid = (float)$order['payable_amt'];
+			}
+		}
+
+		return array(
+			'status' => 'success',
+			'edit_mode' => 1,
+			'order' => $detail['order'],
+			'items' => $detail['items'],
+			'bookset_products' => isset($detail['bookset_products']) ? $detail['bookset_products'] : array(),
+			'address' => $detail['address'],
+			'delivery_mode' => $delivery_mode,
+			'student' => $student,
+			'already_paid' => round($already_paid, 2),
+			'payable_amt' => isset($order['payable_amt']) ? (float)$order['payable_amt'] : 0,
+			'payment_status' => $ps,
+			'refund_amt' => isset($order['refund_amt']) ? (float)$order['refund_amt'] : 0,
+			'is_refund' => !empty($order['is_refund']) ? 1 : 0
+		);
+	}
+
+	/**
+	 * Update an existing New Order from POS edit (same order_unique_id, no stock).
+	 */
+	public function update_order($owner_vendor_id, $actor_id, $payload)
+	{
+		$owner_vendor_id = (int)$owner_vendor_id;
+		$actor_id = (int)$actor_id;
+		$actor_name = isset($payload['actor_name']) ? trim((string)$payload['actor_name']) : '';
+		$ref = '';
+		if (!empty($payload['order_unique_id'])) {
+			$ref = trim((string)$payload['order_unique_id']);
+		} elseif (!empty($payload['order_id'])) {
+			$ref = (string)(int)$payload['order_id'];
+		}
+		$loaded = $this->get_order_for_edit($ref);
+		if (empty($loaded)) {
+			return array('status' => 'error', 'message' => 'Order not found.');
+		}
+		if (isset($loaded['status']) && $loaded['status'] === 'error') {
+			return array('status' => 'error', 'message' => isset($loaded['message']) ? $loaded['message'] : 'Order cannot be edited.');
+		}
+
+		$order = $loaded['order'];
+		$order_id = (int)$order['id'];
+		$order_unique_id = (string)$order['order_unique_id'];
+		$already_paid = isset($loaded['already_paid']) ? (float)$loaded['already_paid'] : 0.0;
+
+		$location_id = isset($payload['location_id']) ? (int)$payload['location_id'] : 0;
+		// Customer identity is immutable during POS edit — keep the order's existing customer.
+		$customer_name = isset($order['user_name']) ? trim((string)$order['user_name']) : '';
+		$customer_phone = $this->normalize_phone(isset($order['user_phone']) ? (string)$order['user_phone'] : '');
+		$student = (isset($payload['student']) && is_array($payload['student'])) ? $payload['student'] : array();
+		$shipping = (isset($payload['shipping']) && is_array($payload['shipping'])) ? $payload['shipping'] : array();
+		$delivery_mode = isset($payload['delivery_mode']) ? strtolower(trim((string)$payload['delivery_mode'])) : (isset($loaded['delivery_mode']) ? $loaded['delivery_mode'] : 'store');
+		if (!in_array($delivery_mode, array('school', 'store', 'home'), TRUE)) {
+			$delivery_mode = 'store';
+		}
+		$stu_first = isset($student['f_name']) ? trim((string)$student['f_name']) : '';
+		$stu_last = isset($student['s_name']) ? trim((string)$student['s_name']) : '';
+		$stu_dob = isset($student['dob']) ? trim((string)$student['dob']) : '';
+		$stu_roll = isset($student['roll_no']) ? trim((string)$student['roll_no']) : '';
+		$items = isset($payload['items']) && is_array($payload['items']) ? $payload['items'] : array();
+		if (empty($items)) {
+			return array('status' => 'error', 'message' => 'Cart is empty.');
+		}
+		if ($location_id <= 0) {
+			return array('status' => 'error', 'message' => 'Select a warehouse first.');
+		}
+
+		$norm = $this->normalize_pos_cart_items($items, $location_id);
+		if (isset($norm['status']) && $norm['status'] === 'error') {
+			return $norm;
+		}
+		$normalized = $norm['normalized'];
+		$subtotal = $norm['subtotal'];
+		$has_bookset = $norm['has_bookset'];
+		$has_product = $norm['has_product'];
+
+		$discount_type = isset($payload['discount_type']) ? strtolower(trim((string)$payload['discount_type'])) : 'amount';
+		$discount_value = isset($payload['discount_value']) ? max(0, (float)$payload['discount_value']) : 0;
+		$cart_discount = isset($payload['discount_amt']) ? max(0, (float)$payload['discount_amt']) : 0;
+		if ($discount_type === 'percent') {
+			$pct = min(100, $discount_value > 0 ? $discount_value : 0);
+			$cart_discount = round($subtotal * ($pct / 100), 2);
+		} elseif ($discount_value > 0 && $cart_discount <= 0) {
+			$cart_discount = $discount_value;
+		}
+		$cart_discount = min($subtotal, max(0, $cart_discount));
+
+		$delivery_charge = 0.0;
+		if ($delivery_mode === 'home') {
+			$delivery_charge = isset($payload['delivery_charge']) ? max(0, (float)$payload['delivery_charge']) : 0.0;
+			if ($delivery_charge <= 0) {
+				try {
+					$this->load->model('Vendor_site_settings_model');
+					$site = $this->Vendor_site_settings_model->get_settings($owner_vendor_id);
+					if (is_array($site) && isset($site['shipping_charge'])) {
+						$delivery_charge = max(0, (float)$site['shipping_charge']);
+					}
+				} catch (Exception $e) {
+					$delivery_charge = 0.0;
+				}
+			}
+		}
+		$payable = max(0, $subtotal - $cart_discount + $delivery_charge);
+		$type_order = ($has_bookset && $has_product) ? 'pos_books' : ($has_bookset ? 'bookset' : 'pos_books');
+		$gst_total = 0.0;
+		$total_weight_gm = 0.0;
+		foreach ($normalized as $nline) {
+			$gst_total += isset($nline['gst_amt']) ? (float)$nline['gst_amt'] : 0;
+			if ($nline['line_type'] === 'product') {
+				$total_weight_gm += (isset($nline['weight']) ? (float)$nline['weight'] : 0) * (int)$nline['qty'];
+			} elseif (!empty($nline['components'])) {
+				foreach ($nline['components'] as $cc) {
+					$total_weight_gm += (isset($cc['weight']) ? (float)$cc['weight'] : 0) * (int)$cc['quantity'];
+				}
+			}
+		}
+
+		$delta = round($payable - $already_paid, 2);
+		$mark_refunded = !empty($payload['mark_refunded']);
+		$payment_method = isset($payload['payment_method']) ? strtolower(trim((string)$payload['payment_method'])) : '';
+		$payment_info = (isset($payload['payment_info']) && is_array($payload['payment_info'])) ? $payload['payment_info'] : array();
+		$pay_ref = isset($payment_info['reference']) ? trim((string)$payment_info['reference']) : '';
+		$pay_notes = isset($payment_info['notes']) ? trim((string)$payment_info['notes']) : '';
+		$collect_amt = isset($payment_info['amount_received']) ? max(0, (float)$payment_info['amount_received']) : 0;
+		$collect_remaining = !empty($payload['collect_remaining']);
+
+		$payment_amount = $already_paid;
+		$payment_status = strtolower(trim((string)(isset($order['payment_status']) ? $order['payment_status'] : 'pending')));
+		$refund_amt = 0.0;
+		$is_refund = 0;
+		$is_payment_required = 1;
+		$payment_response_json = '';
+
+		if ($delta > 0.009) {
+			if ($collect_remaining) {
+				if ($payment_method === '' || !in_array($payment_method, array('cash', 'upi', 'card', 'other'), TRUE)) {
+					$payment_method = 'cash';
+				}
+				if ($collect_amt <= 0) {
+					$collect_amt = $delta;
+				}
+				$payment_amount = round($already_paid + min($collect_amt, $delta), 2);
+				if ($payment_amount + 0.009 >= $payable) {
+					$payment_amount = $payable;
+					$payment_status = 'success';
+					$is_payment_required = 0;
+				} else {
+					$payment_status = 'pending';
+					$is_payment_required = 1;
+				}
+				$payment_response_json = json_encode(array(
+					'channel' => 'edit',
+					'tender' => $payment_method,
+					'amount_received' => $collect_amt,
+					'already_paid_before' => $already_paid,
+					'new_payable' => $payable,
+					'reference' => $pay_ref,
+					'notes' => $pay_notes,
+					'recorded_at' => date('Y-m-d H:i:s')
+				));
+			} else {
+				if ($already_paid <= 0) {
+					$payment_status = 'pending';
+					$payment_amount = 0;
+					$payment_method = 'pending';
+					$is_payment_required = 1;
+				} else {
+					$payment_status = 'pending';
+					$is_payment_required = 1;
+					if ($payment_method === '') {
+						$payment_method = isset($order['payment_method']) ? (string)$order['payment_method'] : 'pending';
+					}
+				}
+			}
+		} elseif ($delta < -0.009) {
+			$refund_amt = abs($delta);
+			$payment_status = 'success';
+			$is_payment_required = 0;
+			if ($payment_method === '') {
+				$payment_method = isset($order['payment_method']) ? (string)$order['payment_method'] : 'cash';
+			}
+			if ($mark_refunded) {
+				$is_refund = 1;
+				$payment_amount = $payable;
+			} else {
+				$is_refund = 0;
+				$payment_amount = $already_paid;
+			}
+			$payment_response_json = json_encode(array(
+				'channel' => 'edit',
+				'refund_due' => $refund_amt,
+				'mark_refunded' => $is_refund ? 1 : 0,
+				'already_paid_before' => $already_paid,
+				'new_payable' => $payable,
+				'recorded_at' => date('Y-m-d H:i:s')
+			));
+		} else {
+			// Equal
+			if ($already_paid > 0 || $payment_status === 'success') {
+				$payment_status = 'success';
+				$payment_amount = $payable;
+				$is_payment_required = 0;
+				if ($payment_method === '') {
+					$payment_method = isset($order['payment_method']) ? (string)$order['payment_method'] : 'cash';
+				}
+			} else {
+				$payment_status = 'pending';
+				$payment_amount = 0;
+				$payment_method = 'pending';
+				$is_payment_required = 1;
+			}
+			$refund_amt = 0;
+			$is_refund = 0;
+		}
+
+		$order_user_id = isset($order['user_id']) ? (int)$order['user_id'] : 0;
+		$customer_email = isset($order['user_email']) ? (string)$order['user_email'] : '';
+		// Do not re-resolve / recreate customer accounts on edit.
+
+		$is_deliver_at_school = ($delivery_mode === 'school') ? 1 : 0;
+		$edit_when = date('Y-m-d H:i:s');
+		$remark_extra = ' · edited in POS by ' . ($actor_name !== '' ? $actor_name : ('user#' . $actor_id)) . ' at ' . $edit_when;
+		$old_remark = isset($order['remark']) ? (string)$order['remark'] : '';
+		if (strpos($old_remark, 'edited in POS') === false) {
+			$old_remark .= $remark_extra;
+		}
+
+		$this->db->trans_begin();
+
+		$update = array(
+			'user_id' => $order_user_id,
+			'user_name' => $customer_name,
+			'user_phone' => $customer_phone,
+			'user_email' => $customer_email,
+			'payment_status' => $payment_status,
+			'payment_method' => $payment_method !== '' ? $payment_method : (isset($order['payment_method']) ? $order['payment_method'] : 'pending'),
+			'type_order' => $type_order,
+			'total_amt' => $subtotal,
+			'discount_amt' => $cart_discount,
+			'payment_amount' => $payment_amount,
+			'payable_amt' => $payable,
+			'new_payable_amt' => $payable,
+			'gst_total' => round($gst_total, 2),
+			'total_weight_gm' => $total_weight_gm > 0 ? round($total_weight_gm, 2) : NULL,
+			'delivery_charge' => (string)$delivery_charge,
+			'freight_charges_excl' => $delivery_charge > 0 ? $delivery_charge : 0,
+			'refund_amt' => $refund_amt,
+			'is_refund' => $is_refund,
+			'is_payment_required' => $is_payment_required,
+			'is_deliver_at_school' => $is_deliver_at_school,
+			'remark' => $old_remark
+		);
+		if ($this->db->field_exists('delivery_type', 'tbl_order_details')) {
+			if ($delivery_mode === 'store') $update['delivery_type'] = 'pickup';
+			elseif ($delivery_mode === 'home') $update['delivery_type'] = 'delivery';
+			elseif ($delivery_mode === 'school') $update['delivery_type'] = 'school';
+		}
+		if ($payment_response_json !== '' && $this->db->field_exists('payment_response', 'tbl_order_details')) {
+			$update['payment_response'] = $payment_response_json;
+		}
+		foreach (array_keys($update) as $col) {
+			if (!$this->db->field_exists($col, 'tbl_order_details')) {
+				unset($update[$col]);
+			}
+		}
+		$this->db->where('id', $order_id)->where('order_status', 1)->update('tbl_order_details', $update);
+		if ($this->db->affected_rows() < 0) {
+			$this->db->trans_rollback();
+			return array('status' => 'error', 'message' => 'Failed to update order.');
+		}
+		// Ensure still new
+		$check = $this->db->select('order_status, order_unique_id')->where('id', $order_id)->get('tbl_order_details')->row_array();
+		if (empty($check) || (int)$check['order_status'] !== 1) {
+			$this->db->trans_rollback();
+			return array('status' => 'error', 'message' => 'Order is no longer editable.');
+		}
+
+		// Address refresh
+		if ($this->db->table_exists('tbl_order_address')) {
+			$addr_id = isset($order['order_address']) ? (int)$order['order_address'] : 0;
+			$addr_line = 'Counter Sale';
+			$addr_city = '';
+			$addr_state = '';
+			$addr_pin = '';
+			$addr_landmark = '';
+			$addr_name = $customer_name;
+			$addr_mobile = $customer_phone !== '' ? $customer_phone : NULL;
+			$addr_type = 'billing';
+			if ($delivery_mode === 'home') {
+				$addr_name = !empty($shipping['name']) ? trim((string)$shipping['name']) : $customer_name;
+				$addr_mobile = !empty($shipping['mobile_no']) ? trim((string)$shipping['mobile_no']) : $customer_phone;
+				$addr_line = isset($shipping['address']) ? trim((string)$shipping['address']) : '';
+				$addr_city = isset($shipping['city']) ? trim((string)$shipping['city']) : '';
+				$addr_state = isset($shipping['state']) ? trim((string)$shipping['state']) : '';
+				$addr_pin = isset($shipping['pincode']) ? trim((string)$shipping['pincode']) : '';
+				$addr_landmark = isset($shipping['landmark']) ? trim((string)$shipping['landmark']) : '';
+				$addr_type = 'shipping';
+			} elseif ($delivery_mode === 'school') {
+				$addr_line = 'Deliver at School';
+				$addr_type = 'school';
+			} elseif ($delivery_mode === 'store') {
+				$addr_line = 'Store Pickup';
+				$addr_type = 'pickup';
+			}
+			$addr = array(
+				'name' => $addr_name,
+				'mobile_no' => $addr_mobile,
+				'address' => $addr_line,
+				'city' => $addr_city,
+				'state' => $addr_state,
+				'pincode' => $addr_pin,
+				'landmark' => $addr_landmark,
+				'country' => 'India',
+				'address_type' => $addr_type
+			);
+			foreach (array_keys($addr) as $col) {
+				if (!$this->db->field_exists($col, 'tbl_order_address')) {
+					unset($addr[$col]);
+				}
+			}
+			if ($addr_id > 0) {
+				$this->db->where('id', $addr_id)->update('tbl_order_address', $addr);
+			} else {
+				$addr['order_id'] = $order_id;
+				$addr['order_unique_id'] = $order_unique_id;
+				if ($this->db->field_exists('created_at', 'tbl_order_address')) {
+					$addr['created_at'] = date('Y-m-d H:i:s');
+				}
+				$this->db->insert('tbl_order_address', $addr);
+				$addr_id = (int)$this->db->insert_id();
+				if ($addr_id > 0 && $this->db->field_exists('order_address', 'tbl_order_details')) {
+					$this->db->where('id', $order_id)->update('tbl_order_details', array('order_address' => $addr_id));
+				}
+			}
+		}
+
+		if ($this->db->table_exists('tbl_order_bookset_products')) {
+			$this->db->where('order_id', $order_id)->delete('tbl_order_bookset_products');
+		}
+		if ($this->db->table_exists('tbl_order_items')) {
+			$this->db->where('order_id', $order_id)->delete('tbl_order_items');
+		}
+
+		foreach ($normalized as $line) {
+			$is_bookset = ($line['line_type'] === 'bookset_package');
+			$excl_price = isset($line['excl_price']) ? (float)$line['excl_price'] : (float)$line['unit_price'];
+			$excl_price_total = isset($line['excl_price_total']) ? (float)$line['excl_price_total'] : (float)$line['line_total'];
+			$discounted_price_total = isset($line['discounted_price_total']) ? (float)$line['discounted_price_total'] : (float)$line['line_total'];
+			$gst_amt = isset($line['gst_amt']) ? (float)$line['gst_amt'] : 0;
+			$item_row = array(
+				'order_id' => $order_id,
+				'user_id' => $order_user_id,
+				'product_id' => $is_bookset ? (int)$line['bookset_id'] : (int)$line['product_id'],
+				'product_title' => substr((string)$line['name'], 0, 100),
+				'product_qty' => (int)$line['qty'],
+				'product_price' => (float)$line['unit_price'],
+				'product_mrp' => (float)$line['mrp'],
+				'total_price' => (float)$line['line_total'],
+				'excl_price' => $excl_price,
+				'excl_price_total' => $excl_price_total,
+				'discounted_price_total' => $discounted_price_total,
+				'discount_amt' => (float)$line['discount'],
+				'product_gst' => isset($line['gst']) ? (float)$line['gst'] : 0,
+				'total_gst_amt' => $gst_amt,
+				'hsn' => isset($line['hsn']) ? (string)$line['hsn'] : '',
+				'product_sku' => isset($line['sku']) ? (string)$line['sku'] : '',
+				'weight' => isset($line['weight']) ? (float)$line['weight'] : 0,
+				'refund_amt' => 0,
+				'pro_order_status' => 1,
+				'is_variation' => 0,
+				'is_embroidery' => 0,
+				'emb_rate' => 0,
+				'emb_qty' => 0,
+				'emb_price' => 0,
+				'del_price' => 0,
+				'order_type' => $is_bookset ? 'bookset' : (string)$line['product_type'],
+				'school_id' => !empty($line['school_id']) ? (int)$line['school_id'] : NULL
+			);
+			if ($is_bookset) {
+				$item_row['category'] = 'Bookset';
+				$item_row['category_id'] = 0;
+				if ($this->db->field_exists('package_id', 'tbl_order_items')) {
+					$item_row['package_id'] = (string)$line['package_id'];
+				}
+				if ($this->db->field_exists('grade_id', 'tbl_order_items') && !empty($line['grade_id'])) {
+					$item_row['grade_id'] = (int)$line['grade_id'];
+				}
+				if ($this->db->field_exists('board_id', 'tbl_order_items') && !empty($line['board_id'])) {
+					$item_row['board_id'] = (int)$line['board_id'];
+				}
+				if ($this->db->field_exists('bookset_packages_json', 'tbl_order_items') && !empty($line['bookset_packages_json'])) {
+					$item_row['bookset_packages_json'] = $line['bookset_packages_json'];
+				}
+				if (empty($item_row['product_sku'])) {
+					$item_row['product_sku'] = 'BOOKSET-' . (int)$line['bookset_id'];
+				}
+			} else {
+				$item_row['category'] = ucfirst((string)$line['product_type']);
+			}
+			if ($this->db->field_exists('f_name', 'tbl_order_items')) {
+				$item_row['f_name'] = $stu_first;
+			}
+			if ($this->db->field_exists('s_name', 'tbl_order_items')) {
+				$item_row['s_name'] = $stu_last;
+			}
+			if ($this->db->field_exists('dob', 'tbl_order_items') && $stu_dob !== '') {
+				$item_row['dob'] = $stu_dob;
+			}
+			if ($this->db->field_exists('roll_number', 'tbl_order_items')) {
+				$item_row['roll_number'] = $stu_roll;
+			} elseif ($this->db->field_exists('roll_no', 'tbl_order_items')) {
+				$item_row['roll_no'] = $stu_roll;
+			}
+			foreach (array_keys($item_row) as $col) {
+				if (!$this->db->field_exists($col, 'tbl_order_items')) {
+					unset($item_row[$col]);
+				}
+			}
+			$this->db->insert('tbl_order_items', $item_row);
+			$order_item_id = (int)$this->db->insert_id();
+
+			if ($is_bookset && $this->db->table_exists('tbl_order_bookset_products') && !empty($line['components'])) {
+				foreach ($line['components'] as $c) {
+					$bp_row = array(
+						'order_id' => $order_id,
+						'order_item_id' => $order_item_id,
+						'package_id' => (int)$line['package_id'],
+						'package_name' => (string)$line['package_name'],
+						'package_price' => (float)$line['unit_price'],
+						'product_type' => (string)$c['product_type'],
+						'product_id' => (int)$c['legacy_product_id'],
+						'product_name' => (string)$c['display_name'],
+						'quantity' => (int)$c['quantity'],
+						'unit_price' => (float)$c['unit_price'],
+						'total_price' => (float)$c['total_price'],
+						'product_sku' => isset($c['sku']) ? (string)$c['sku'] : NULL,
+						'product_isbn' => isset($c['isbn']) ? (string)$c['isbn'] : NULL,
+						'weight' => isset($c['weight']) ? (float)$c['weight'] : 0,
+						'created_at' => date('Y-m-d H:i:s')
+					);
+					foreach (array_keys($bp_row) as $col) {
+						if (!$this->db->field_exists($col, 'tbl_order_bookset_products')) {
+							unset($bp_row[$col]);
+						}
+					}
+					$this->db->insert('tbl_order_bookset_products', $bp_row);
+				}
+			}
+		}
+
+		if ($this->db->table_exists('tbl_order_status')) {
+			$status_desc = 'Order edited in POS'
+				. ' · Who: ' . ($actor_name !== '' ? $actor_name : ('user#' . $actor_id))
+				. ' · When: ' . $edit_when
+				. ' · Payable: ₹' . number_format($payable, 2)
+				. ' · Already paid: ₹' . number_format($already_paid, 2);
+			if ($delta > 0.009) {
+				$status_desc .= ' · Due: ₹' . number_format($delta, 2);
+			} elseif ($delta < -0.009) {
+				$status_desc .= ' · Refund: ₹' . number_format(abs($delta), 2) . ($is_refund ? ' (marked refunded)' : ' (pending refund)');
+			}
+			$status_row = array(
+				'order_id' => $order_id,
+				'user_id' => $order_user_id,
+				'product_id' => 0,
+				'status_title' => 'Edited',
+				'status_desc' => $status_desc,
+				'created_at' => $edit_when
+			);
+			if (!$this->db->field_exists('status_title', 'tbl_order_status')) {
+				unset($status_row['status_title'], $status_row['status_desc'], $status_row['product_id']);
+				$status_row['order_status'] = 1;
+				$status_row['payment_status'] = $payment_status;
+			}
+			$this->db->insert('tbl_order_status', $status_row);
+		}
+
+		if ($this->db->trans_status() === FALSE) {
+			$this->db->trans_rollback();
+			return array('status' => 'error', 'message' => 'Failed to update order.');
+		}
+		$this->db->trans_commit();
+
+		$this->log_activity($owner_vendor_id, $actor_id, 'update_order', 'Edited order #' . $order_unique_id, array(
+			'actor_name' => $actor_name,
+			'order_id' => $order_id,
+			'order_unique_id' => $order_unique_id,
+			'payable' => $payable,
+			'already_paid' => $already_paid,
+			'delta' => $delta,
+			'refund_amt' => $refund_amt,
+			'is_refund' => $is_refund,
+			'payment_status' => $payment_status,
+			'payment_amount' => $payment_amount
+		), array('type' => 'pos_sale', 'id' => $order_id, 'label' => $order_unique_id));
+
+		return array(
+			'status' => 'success',
+			'message' => 'Order updated successfully.',
+			'order_id' => $order_id,
+			'order_unique_id' => $order_unique_id,
+			'payable_amt' => $payable,
+			'already_paid' => $already_paid,
+			'payment_amount' => $payment_amount,
+			'payment_status' => $payment_status,
+			'refund_amt' => $refund_amt,
+			'is_refund' => $is_refund,
+			'delta' => $delta
+		);
+	}
+
+	/**
+	 * Shared cart line normalization for checkout / update_order (no stock writes).
+	 */
+	protected function normalize_pos_cart_items($items, $location_id)
+	{
+		$normalized = array();
+		$subtotal = 0.0;
+		$has_bookset = false;
+		$has_product = false;
+		$location_id = (int)$location_id;
+
+		foreach ($items as $idx => $raw) {
+			if (!is_array($raw)) {
+				continue;
+			}
+			$line_type = strtolower(trim((string)(isset($raw['line_type']) ? $raw['line_type'] : 'product')));
+			$qty = max(1, (int)(isset($raw['qty']) ? $raw['qty'] : 1));
+			$unit_price = max(0, (float)(isset($raw['unit_price']) ? $raw['unit_price'] : 0));
+			$line_discount = max(0, (float)(isset($raw['discount']) ? $raw['discount'] : 0));
+			$name = isset($raw['name']) ? trim((string)$raw['name']) : '';
+
+			if ($line_type === 'product') {
+				$product_id = (int)(isset($raw['product_id']) ? $raw['product_id'] : 0);
+				$prod = $this->db->where('id', $product_id)->where('is_deleted', 0)->get('erp_products')->row_array();
+				if (empty($prod) || !in_array($prod['type'], array('textbook', 'notebook', 'stationery', 'individual'), TRUE)) {
+					return array('status' => 'error', 'message' => 'Invalid product on line ' . ($idx + 1));
+				}
+				if ($unit_price <= 0) {
+					$unit_price = (float)$prod['selling_price'] > 0 ? (float)$prod['selling_price'] : (float)$prod['product_mrp'];
+				}
+				if ($name === '') {
+					$name = (string)$prod['product_name'];
+				}
+				$line_total = max(0, ($unit_price * $qty) - $line_discount);
+				$subtotal += $line_total;
+				$has_product = true;
+				$gst_rate = isset($prod['gst']) ? (float)$prod['gst'] : 0;
+				$incl_total = max(0, $unit_price * $qty);
+				$excl_unit = $gst_rate > 0 ? ($unit_price / (1 + ($gst_rate / 100))) : $unit_price;
+				$excl_total = $gst_rate > 0 ? ($incl_total / (1 + ($gst_rate / 100))) : $incl_total;
+				$discounted_excl = max(0, $excl_total - $line_discount);
+				$gst_amt = $discounted_excl * ($gst_rate / 100);
+				$normalized[] = array(
+					'line_type' => 'product',
+					'product_id' => $product_id,
+					'product_type' => (string)$prod['type'],
+					'name' => $name,
+					'qty' => $qty,
+					'unit_price' => $unit_price,
+					'mrp' => (float)$prod['product_mrp'],
+					'discount' => $line_discount,
+					'line_total' => $line_total,
+					'gst' => $gst_rate,
+					'gst_amt' => $gst_amt,
+					'excl_price' => $excl_unit,
+					'excl_price_total' => $excl_total,
+					'discounted_price_total' => $discounted_excl,
+					'hsn' => isset($prod['hsn']) ? (string)$prod['hsn'] : '',
+					'sku' => isset($prod['sku']) ? (string)$prod['sku'] : '',
+					'isbn' => isset($prod['isbn']) ? (string)$prod['isbn'] : '',
+					'weight' => isset($prod['weight']) ? (float)$prod['weight'] : 0,
+					'school_id' => 0
+				);
+			} elseif ($line_type === 'bookset_package') {
+				$bookset_id = (int)(isset($raw['bookset_id']) ? $raw['bookset_id'] : 0);
+				$package_id = (int)(isset($raw['package_id']) ? $raw['package_id'] : 0);
+				$detail = $this->get_bookset_detail($bookset_id, $location_id);
+				if (empty($detail)) {
+					return array('status' => 'error', 'message' => 'Invalid bookset on line ' . ($idx + 1));
+				}
+				$pkg = NULL;
+				foreach ($detail['packages'] as $p) {
+					if ((int)$p['id'] === $package_id) {
+						$pkg = $p;
+						break;
+					}
+				}
+				if (!$pkg) {
+					return array('status' => 'error', 'message' => 'Invalid package on line ' . ($idx + 1));
+				}
+				if ($unit_price <= 0) {
+					$unit_price = (float)$pkg['selling_price'];
+				}
+				if ($name === '') {
+					$name = $detail['bookset_name'] . ' — ' . $pkg['package_name'];
+				}
+				$line_total = max(0, ($unit_price * $qty) - $line_discount);
+				$subtotal += $line_total;
+				$has_bookset = true;
+
+				$comp_rows = array();
+				$comp_products_json = array();
+				foreach ($pkg['components'] as $c) {
+					$need_qty = (int)$c['quantity'] * $qty;
+					$erp_id = (int)$c['erp_product_id'];
+					if ($erp_id <= 0) {
+						return array('status' => 'error', 'message' => 'Unmapped component: ' . $c['display_name']);
+					}
+					$comp_sku = '';
+					$comp_isbn = '';
+					$comp_weight = 0.0;
+					if ($erp_id > 0 && $this->db->table_exists('erp_products')) {
+						$comp_prod = $this->db->select('sku, isbn, weight')->where('id', $erp_id)->get('erp_products')->row_array();
+						if ($comp_prod) {
+							$comp_sku = isset($comp_prod['sku']) ? (string)$comp_prod['sku'] : '';
+							$comp_isbn = isset($comp_prod['isbn']) ? (string)$comp_prod['isbn'] : '';
+							$comp_weight = isset($comp_prod['weight']) ? (float)$comp_prod['weight'] : 0;
+						}
+					}
+					$comp_rows[] = array(
+						'product_type' => $c['product_type'],
+						'legacy_product_id' => $c['legacy_product_id'],
+						'erp_product_id' => $erp_id,
+						'display_name' => $c['display_name'],
+						'quantity' => $need_qty,
+						'unit_price' => (float)$c['unit_price'],
+						'total_price' => (float)$c['unit_price'] * $need_qty,
+						'sku' => $comp_sku,
+						'isbn' => $comp_isbn,
+						'weight' => $comp_weight
+					);
+					$comp_products_json[] = array(
+						'product_type' => $c['product_type'],
+						'product_id' => (int)$c['legacy_product_id'],
+						'product_name' => $c['display_name'],
+						'display_name' => $c['display_name'],
+						'quantity' => $need_qty,
+						'unit_price' => (float)$c['unit_price'],
+						'total_price' => (float)$c['unit_price'] * $need_qty,
+						'product_sku' => $comp_sku,
+						'product_isbn' => $comp_isbn,
+						'weight' => $comp_weight
+					);
+				}
+
+				$gst_rate = isset($pkg['gst']) ? (float)$pkg['gst'] : 0;
+				$offer_price = 0;
+				if (isset($pkg['package_offer_price']) && (float)$pkg['package_offer_price'] > 0) {
+					$offer_price = (float)$pkg['package_offer_price'];
+				} else {
+					$offer_price = (float)$unit_price;
+				}
+				$bookset_packages_json = json_encode(array(
+					'bookset_id' => $bookset_id,
+					'bookset_name' => $detail['bookset_name'],
+					'packages' => array(array(
+						'package_id' => $package_id,
+						'package_name' => $pkg['package_name'],
+						'package_price' => $unit_price,
+						'package_offer_price' => $offer_price,
+						'gst' => $gst_rate,
+						'hsn' => isset($pkg['hsn']) ? $pkg['hsn'] : '',
+						'products' => $comp_products_json
+					))
+				));
+				$incl_total = max(0, $unit_price * $qty);
+				$excl_unit = $gst_rate > 0 ? ($unit_price / (1 + ($gst_rate / 100))) : $unit_price;
+				$excl_total = $gst_rate > 0 ? ($incl_total / (1 + ($gst_rate / 100))) : $incl_total;
+				$discounted_excl = max(0, $excl_total - $line_discount);
+				$gst_amt = $discounted_excl * ($gst_rate / 100);
+
+				$normalized[] = array(
+					'line_type' => 'bookset_package',
+					'bookset_id' => $bookset_id,
+					'package_id' => $package_id,
+					'package_name' => $pkg['package_name'],
+					'name' => $name,
+					'qty' => $qty,
+					'unit_price' => $unit_price,
+					'mrp' => (float)$pkg['package_price'],
+					'discount' => $line_discount,
+					'line_total' => $line_total,
+					'gst' => $gst_rate,
+					'gst_amt' => $gst_amt,
+					'excl_price' => $excl_unit,
+					'excl_price_total' => $excl_total,
+					'discounted_price_total' => $discounted_excl,
+					'hsn' => (string)$pkg['hsn'],
+					'sku' => 'BOOKSET-' . $bookset_id,
+					'school_id' => (int)$detail['school_id'],
+					'grade_id' => (int)$detail['grade_id'],
+					'board_id' => (int)$detail['board_id'],
+					'bookset_packages_json' => $bookset_packages_json,
+					'components' => $comp_rows
+				);
+			} else {
+				return array('status' => 'error', 'message' => 'Unknown line type on line ' . ($idx + 1));
+			}
+		}
+
+		if (empty($normalized)) {
+			return array('status' => 'error', 'message' => 'Cart is empty.');
+		}
+
+		return array(
+			'status' => 'ok',
+			'normalized' => $normalized,
+			'subtotal' => $subtotal,
+			'has_bookset' => $has_bookset,
+			'has_product' => $has_product
+		);
+	}
 }

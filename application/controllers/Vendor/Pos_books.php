@@ -362,4 +362,51 @@ class Pos_books extends Vendor_base
 		$code = (isset($result['status']) && $result['status'] === 'success') ? 200 : 400;
 		$this->json_out($result, $code);
 	}
+
+	/**
+	 * Load New Order for POS edit (paid or pending). GET ?order=KIR1642
+	 */
+	public function edit_order()
+	{
+		$ref = trim((string)$this->input->get('order'));
+		if ($ref === '') {
+			$ref = trim((string)$this->input->get('order_id'));
+		}
+		$result = $this->Pos_books_model->get_order_for_edit($ref);
+		if (empty($result)) {
+			$this->json_out(array('status' => 'error', 'message' => 'Order not found.'), 404);
+			return;
+		}
+		$code = (isset($result['status']) && $result['status'] === 'success') ? 200 : 400;
+		$this->json_out($result, $code);
+	}
+
+	/**
+	 * Save edits to an existing New Order (same order_unique_id, no stock).
+	 */
+	public function update_order()
+	{
+		if (strtoupper((string)$this->input->method(TRUE)) !== 'POST') {
+			$this->json_out(array('status' => 'error', 'message' => 'POST required.'), 405);
+			return;
+		}
+		$raw = $this->input->raw_input_stream;
+		$payload = json_decode($raw, TRUE);
+		if (!is_array($payload)) {
+			$payload = $this->input->post(NULL, TRUE);
+			if (!is_array($payload)) {
+				$payload = array();
+			}
+			if (isset($payload['items']) && is_string($payload['items'])) {
+				$decoded = json_decode($payload['items'], TRUE);
+				$payload['items'] = is_array($decoded) ? $decoded : array();
+			}
+		}
+		if (!isset($payload['actor_name']) || trim((string)$payload['actor_name']) === '') {
+			$payload['actor_name'] = $this->actorName();
+		}
+		$result = $this->Pos_books_model->update_order($this->ownerId(), $this->actorId(), $payload);
+		$code = (isset($result['status']) && $result['status'] === 'success') ? 200 : 400;
+		$this->json_out($result, $code);
+	}
 }

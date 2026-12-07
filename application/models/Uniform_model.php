@@ -435,37 +435,63 @@ class Uniform_model extends CI_Model
 	}
 	
 	/**
-	 * Get all size charts by vendor
+	 * Get active size charts by vendor, filtered by product_kind (shoe charts stay out of uniforms).
 	 *
-	 * @param	int	$vendor_id	Vendor ID
-	 * @return	array	Array of size charts
+	 * @param	int		$vendor_id
+	 * @param	string	$product_kind	uniform|shoe
+	 * @param	int|null	$include_chart_id	Always include this id (edit form)
+	 * @return	array
 	 */
-	public function getSizeChartsByVendor($vendor_id)
+	public function getSizeChartsByVendor($vendor_id, $product_kind = 'uniform', $include_chart_id = NULL)
 	{
-		$this->db->where('vendor_id', $vendor_id);
+		$this->load->model('Size_chart_model');
+		$this->Size_chart_model->ensureProductKindColumn();
+
+		$kind = $this->Size_chart_model->normalizeProductKind($product_kind);
+
+		$this->db->from('erp_size_charts');
+		$this->db->where('vendor_id', (int) $vendor_id);
+		$this->db->group_start();
+		$this->db->group_start();
 		$this->db->where('status', 'active');
+		if ($this->db->field_exists('product_kind', 'erp_size_charts')) {
+			$this->db->where('product_kind', $kind);
+		}
+		$this->db->group_end();
+		if ($include_chart_id !== NULL && (int) $include_chart_id > 0) {
+			$this->db->or_where('id', (int) $include_chart_id);
+		}
+		$this->db->group_end();
 		$this->db->order_by('name', 'ASC');
-		$query = $this->db->get('erp_size_charts');
-		
-		return $query->result_array();
+		return $this->db->get()->result_array();
 	}
 
 	/**
-	 * Master size chart image galleries for uniform form dropdown (active + optional current id).
+	 * Master size chart image galleries for uniform/shoe form dropdown (active + optional current id).
 	 *
 	 * @param	int		$vendor_id
 	 * @param	int|null	$include_chart_id	Always include this id even if inactive (edit form)
+	 * @param	string	$product_kind	uniform|shoe
 	 * @return	array
 	 */
-	public function getMasterSizeChartsByVendor($vendor_id, $include_chart_id = NULL)
+	public function getMasterSizeChartsByVendor($vendor_id, $include_chart_id = NULL, $product_kind = 'uniform')
 	{
 		if (!$this->db->table_exists('erp_master_size_charts')) {
 			return array();
 		}
+		$this->load->model('Master_size_chart_model');
+		$this->Master_size_chart_model->ensureProductKindColumn();
+		$kind = $this->Master_size_chart_model->normalizeProductKind($product_kind);
+
 		$this->db->from('erp_master_size_charts');
 		$this->db->where('vendor_id', (int) $vendor_id);
 		$this->db->group_start();
+		$this->db->group_start();
 		$this->db->where('status', 'active');
+		if ($this->db->field_exists('product_kind', 'erp_master_size_charts')) {
+			$this->db->where('product_kind', $kind);
+		}
+		$this->db->group_end();
 		if ($include_chart_id !== NULL && (int) $include_chart_id > 0) {
 			$this->db->or_where('id', (int) $include_chart_id);
 		}
@@ -482,14 +508,8 @@ class Uniform_model extends CI_Model
 	 */
 	public function createSizeChart($data)
 	{
-		$this->db->insert('erp_size_charts', $data);
-		
-		if ($this->db->affected_rows() > 0)
-		{
-			return $this->db->insert_id();
-		}
-		
-		return FALSE;
+		$this->load->model('Size_chart_model');
+		return $this->Size_chart_model->createSizeChart($data);
 	}
 	
 	/**

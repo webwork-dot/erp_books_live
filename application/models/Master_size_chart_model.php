@@ -6,15 +6,78 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  */
 class Master_size_chart_model extends CI_Model
 {
+	/** @var bool Avoid repeat ALTERs within the same request (CI field cache goes stale). */
+	private $product_kind_ready = false;
+
 	public function __construct()
 	{
 		parent::__construct();
 	}
 
+	/**
+	 * @param	mixed	$kind
+	 * @return	string	uniform|shoe
+	 */
+	public function normalizeProductKind($kind)
+	{
+		$kind = strtolower(trim((string) $kind));
+		return ($kind === 'shoe' || $kind === 'shoes') ? 'shoe' : 'uniform';
+	}
+
+	/**
+	 * True if column exists — bypasses CI list_fields cache.
+	 *
+	 * @param	string	$table
+	 * @param	string	$column
+	 * @return	bool
+	 */
+	private function columnExistsRaw($table, $column)
+	{
+		$table = preg_replace('/[^a-zA-Z0-9_]/', '', (string) $table);
+		$column = preg_replace('/[^a-zA-Z0-9_]/', '', (string) $column);
+		if ($table === '' || $column === '') {
+			return false;
+		}
+		$q = $this->db->query("SHOW COLUMNS FROM `{$table}` LIKE " . $this->db->escape($column));
+		return ($q && $q->num_rows() > 0);
+	}
+
+	/**
+	 * Ensure erp_master_size_charts.product_kind exists.
+	 *
+	 * @return	void
+	 */
+	public function ensureProductKindColumn()
+	{
+		if ($this->product_kind_ready) {
+			return;
+		}
+		if (!$this->db->table_exists('erp_master_size_charts')) {
+			$this->product_kind_ready = true;
+			return;
+		}
+		if (!$this->columnExistsRaw('erp_master_size_charts', 'product_kind')) {
+			$this->db->query("ALTER TABLE `erp_master_size_charts` ADD COLUMN `product_kind` ENUM('uniform','shoe') NOT NULL DEFAULT 'uniform' COMMENT 'uniform|shoe — shared table, filtered by catalog context' AFTER `name`");
+		}
+		$idx = $this->db->query("SHOW INDEX FROM `erp_master_size_charts` WHERE Key_name = 'idx_product_kind'");
+		if (!$idx || $idx->num_rows() === 0) {
+			$this->db->query("ALTER TABLE `erp_master_size_charts` ADD KEY `idx_product_kind` (`product_kind`)");
+		}
+		if (isset($this->db->data_cache['field_names']['erp_master_size_charts'])) {
+			unset($this->db->data_cache['field_names']['erp_master_size_charts']);
+		}
+		$this->product_kind_ready = true;
+	}
+
 	public function getChartsByVendor($vendor_id, $filters = array(), $limit = NULL, $offset = 0)
 	{
+		$this->ensureProductKindColumn();
 		$this->db->from('erp_master_size_charts');
 		$this->db->where('vendor_id', $vendor_id);
+		if ($this->db->field_exists('product_kind', 'erp_master_size_charts')) {
+			$kind = isset($filters['product_kind']) ? $this->normalizeProductKind($filters['product_kind']) : 'uniform';
+			$this->db->where('product_kind', $kind);
+		}
 		if (isset($filters['status']) && $filters['status'] !== '') {
 			$this->db->where('status', $filters['status']);
 		}
@@ -30,8 +93,13 @@ class Master_size_chart_model extends CI_Model
 
 	public function countChartsByVendor($vendor_id, $filters = array())
 	{
+		$this->ensureProductKindColumn();
 		$this->db->from('erp_master_size_charts');
 		$this->db->where('vendor_id', $vendor_id);
+		if ($this->db->field_exists('product_kind', 'erp_master_size_charts')) {
+			$kind = isset($filters['product_kind']) ? $this->normalizeProductKind($filters['product_kind']) : 'uniform';
+			$this->db->where('product_kind', $kind);
+		}
 		if (isset($filters['status']) && $filters['status'] !== '') {
 			$this->db->where('status', $filters['status']);
 		}
@@ -52,11 +120,15 @@ class Master_size_chart_model extends CI_Model
 
 	public function createChart($data)
 	{
+		$this->ensureProductKindColumn();
 		$now = date('Y-m-d H:i:s');
 		if (!isset($data['created_at'])) {
 			$data['created_at'] = $now;
 		}
 		$data['updated_at'] = $now;
+		if ($this->db->field_exists('product_kind', 'erp_master_size_charts')) {
+			$data['product_kind'] = $this->normalizeProductKind(isset($data['product_kind']) ? $data['product_kind'] : 'uniform');
+		}
 		$this->db->insert('erp_master_size_charts', $data);
 		return (int) $this->db->insert_id();
 	}
@@ -134,28 +206,36 @@ class Master_size_chart_model extends CI_Model
 			->count_all_results('erp_master_size_chart_images');
 	}
 
-	public function getAllSizesGroupedByChart($vendor_id)
+	public function getAllSizesGroupedByChart($vendor_id, $product_kind = 'uniform')
 	{
+		$this->ensureProductKindColumn();
 		$this->db->select('sc.id as chart_id, sc.name as chart_name, s.name as size_name, s.id as size_id');
 		$this->db->from('erp_sizes s');
 		$this->db->join('erp_size_charts sc', 'sc.id = s.size_chart_id');
 		$this->db->where('sc.vendor_id', (int) $vendor_id);
 		$this->db->where('sc.status', 'active');
 		$this->db->where('s.status', 'active');
+		if ($this->db->field_exists('product_kind', 'erp_size_charts')) {
+			$this->db->where('sc.product_kind', $this->normalizeProductKind($product_kind));
+		}
 		$this->db->order_by('sc.name', 'ASC');
 		$this->db->order_by('s.display_order', 'ASC');
 		$this->db->order_by('s.name', 'ASC');
 		return $this->db->get()->result_array();
 	}
 
-	public function getUniqueSizeNames($vendor_id)
+	public function getUniqueSizeNames($vendor_id, $product_kind = 'uniform')
 	{
+		$this->ensureProductKindColumn();
 		$this->db->select('DISTINCT(s.name) as size_name');
 		$this->db->from('erp_sizes s');
 		$this->db->join('erp_size_charts sc', 'sc.id = s.size_chart_id');
 		$this->db->where('sc.vendor_id', (int) $vendor_id);
 		$this->db->where('sc.status', 'active');
 		$this->db->where('s.status', 'active');
+		if ($this->db->field_exists('product_kind', 'erp_size_charts')) {
+			$this->db->where('sc.product_kind', $this->normalizeProductKind($product_kind));
+		}
 		$this->db->order_by('s.name', 'ASC');
 		return $this->db->get()->result_array();
 	}

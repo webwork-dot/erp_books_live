@@ -5,13 +5,64 @@ require_once(APPPATH . 'controllers/Vendor/Vendor_base.php');
 
 class Master_size_charts extends Vendor_base
 {
+	/** @var string uniform|shoe */
+	protected $product_kind = 'uniform';
+
 	public function __construct()
 	{
 		parent::__construct();
 		$this->load->model('Master_size_chart_model');
 		$this->load->library('form_validation');
 		$this->load->library('upload');
+		$this->Master_size_chart_model->ensureProductKindColumn();
+		$this->product_kind = $this->resolveProductKind();
 		$this->enforceUniformFeatureAccess();
+	}
+
+	private function resolveProductKind()
+	{
+		return $this->Master_size_chart_model->normalizeProductKind($this->input->get_post('kind'));
+	}
+
+	private function kindQuery()
+	{
+		return 'kind=' . rawurlencode($this->product_kind);
+	}
+
+	private function kindPath($path = 'master-size-charts')
+	{
+		return $path . '?' . $this->kindQuery();
+	}
+
+	private function kindLabel($plural = true)
+	{
+		if ($this->product_kind === 'shoe') {
+			return $plural ? 'Shoe Size Guides' : 'Shoe Size Guide';
+		}
+		return $plural ? 'Uniform Size Guides' : 'Uniform Size Guide';
+	}
+
+	private function viewDataExtras()
+	{
+		return array(
+			'product_kind' => $this->product_kind,
+			'kind_query' => $this->kindQuery(),
+		);
+	}
+
+	private function loadChartForKind($id)
+	{
+		$chart = $this->Master_size_chart_model->getChartById($id, $this->current_vendor['id']);
+		if (empty($chart)) {
+			show_404();
+		}
+		$chart_kind = isset($chart['product_kind'])
+			? $this->Master_size_chart_model->normalizeProductKind($chart['product_kind'])
+			: 'uniform';
+		if ($chart_kind !== $this->product_kind) {
+			$this->product_kind = $chart_kind;
+		}
+		return $chart;
 	}
 
 	private function enforceUniformFeatureAccess()
@@ -128,6 +179,7 @@ class Master_size_charts extends Vendor_base
 		if ($this->input->get('search')) {
 			$filters['search'] = $this->input->get('search');
 		}
+		$filters['product_kind'] = $this->product_kind;
 
 		$limit = 20;
 		$page = (int) $this->input->get('page');
@@ -141,6 +193,7 @@ class Master_size_charts extends Vendor_base
 			$c['image_count'] = $this->Master_size_chart_model->countImages($c['id']);
 		}
 		unset($c);
+		$data = $this->viewDataExtras();
 		$data['charts'] = $charts;
 		$data['total_count'] = $this->Master_size_chart_model->countChartsByVendor($this->current_vendor['id'], $filters);
 		$data['filters'] = $filters;
@@ -178,8 +231,9 @@ class Master_size_charts extends Vendor_base
 		$this->pagination->initialize($config);
 		$data['pagination'] = $this->pagination->create_links();
 
-		$data['title'] = 'Master Size Charts';
-		$data['page_title'] = 'Master Size Charts';
+		$label = $this->kindLabel(true);
+		$data['title'] = $label;
+		$data['page_title'] = $label;
 		$data['active_menu'] = 'master-size-charts';
 		$data['current_vendor'] = $this->current_vendor;
 		$data['vendor_domain'] = $this->getVendorDomainForUrl();
@@ -199,22 +253,25 @@ class Master_size_charts extends Vendor_base
 					'vendor_id' => $this->current_vendor['id'],
 					'name' => $this->input->post('chart_name'),
 					'status' => $this->input->post('status'),
+					'product_kind' => $this->product_kind,
 					'chart_data' => !empty($chart_data) ? $chart_data : NULL
 				));
 
 				if ($chart_id) {
-					$this->session->set_flashdata('success', 'Master size chart created successfully.');
-					redirect('master-size-charts');
+					$this->session->set_flashdata('success', 'Size guide created successfully.');
+					redirect($this->kindPath('master-size-charts'));
 					return;
 				}
-				$this->session->set_flashdata('error', 'Failed to create master size chart.');
+				$this->session->set_flashdata('error', 'Failed to create size guide.');
 			}
 		}
 
-		$data['all_sizes_grouped'] = $this->Master_size_chart_model->getAllSizesGroupedByChart($this->current_vendor['id']);
-		$data['unique_sizes'] = $this->Master_size_chart_model->getUniqueSizeNames($this->current_vendor['id']);
-		$data['title'] = 'Add Master Size Chart';
-		$data['page_title'] = 'Add Master Size Chart';
+		$data = $this->viewDataExtras();
+		$data['all_sizes_grouped'] = $this->Master_size_chart_model->getAllSizesGroupedByChart($this->current_vendor['id'], $this->product_kind);
+		$data['unique_sizes'] = $this->Master_size_chart_model->getUniqueSizeNames($this->current_vendor['id'], $this->product_kind);
+		$label = 'Add ' . $this->kindLabel(false);
+		$data['title'] = $label;
+		$data['page_title'] = $label;
 		$data['active_menu'] = 'master-size-charts';
 		$data['current_vendor'] = $this->current_vendor;
 		$data['vendor_domain'] = $this->getVendorDomainForUrl();
@@ -224,10 +281,7 @@ class Master_size_charts extends Vendor_base
 
 	public function edit($id)
 	{
-		$chart = $this->Master_size_chart_model->getChartById($id, $this->current_vendor['id']);
-		if (empty($chart)) {
-			show_404();
-		}
+		$chart = $this->loadChartForKind($id);
 
 		if ($this->input->post()) {
 			$this->form_validation->set_rules('chart_name', 'Name', 'required|trim|max_length[255]');
@@ -255,18 +309,20 @@ class Master_size_charts extends Vendor_base
 					}
 				}
 
-				$this->session->set_flashdata('success', 'Master size chart updated successfully.');
-				redirect('master-size-charts');
+				$this->session->set_flashdata('success', 'Size guide updated successfully.');
+				redirect($this->kindPath('master-size-charts'));
 				return;
 			}
 		}
 
-		$data['all_sizes_grouped'] = $this->Master_size_chart_model->getAllSizesGroupedByChart($this->current_vendor['id']);
-		$data['unique_sizes'] = $this->Master_size_chart_model->getUniqueSizeNames($this->current_vendor['id']);
+		$data = $this->viewDataExtras();
+		$data['all_sizes_grouped'] = $this->Master_size_chart_model->getAllSizesGroupedByChart($this->current_vendor['id'], $this->product_kind);
+		$data['unique_sizes'] = $this->Master_size_chart_model->getUniqueSizeNames($this->current_vendor['id'], $this->product_kind);
 		$data['chart'] = $chart;
 		$data['images'] = $this->Master_size_chart_model->getImagesByChartId($id);
-		$data['title'] = 'Edit Master Size Chart';
-		$data['page_title'] = 'Edit Master Size Chart';
+		$label = 'Edit ' . $this->kindLabel(false);
+		$data['title'] = $label;
+		$data['page_title'] = $label;
 		$data['active_menu'] = 'master-size-charts';
 		$data['current_vendor'] = $this->current_vendor;
 		$data['vendor_domain'] = $this->getVendorDomainForUrl();
@@ -276,12 +332,13 @@ class Master_size_charts extends Vendor_base
 
 	public function delete($id)
 	{
+		$this->loadChartForKind($id);
 		if ($this->Master_size_chart_model->softDeleteChart((int) $id, (int) $this->current_vendor['id'])) {
-			$this->session->set_flashdata('success', 'Master size chart inactivated.');
+			$this->session->set_flashdata('success', 'Size guide inactivated.');
 		} else {
-			$this->session->set_flashdata('error', 'Failed to update master size chart.');
+			$this->session->set_flashdata('error', 'Failed to update size guide.');
 		}
-		redirect('master-size-charts');
+		redirect($this->kindPath('master-size-charts'));
 	}
 
 	public function delete_image($image_id)
@@ -298,6 +355,6 @@ class Master_size_charts extends Vendor_base
 			redirect($ref);
 			return;
 		}
-		redirect('master-size-charts');
+		redirect($this->kindPath('master-size-charts'));
 	}
 }

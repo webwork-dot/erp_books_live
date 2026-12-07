@@ -291,6 +291,27 @@ if (!isset($data['total_products_count']) && isset($current_vendor['database_nam
 
 	$data['total_products_count'] = $total_products;
 }
+
+// Sidebar badges: New Order (pending) counts by product type
+if (!isset($data['sidebar_new_order_counts'])) {
+	$sidebar_new_order_counts = array(
+		'bookset' => 0,
+		'uniform' => 0,
+		'individual' => 0,
+		'shoe' => 0
+	);
+	try {
+		$CI =& get_instance();
+		$CI->load->model('Order_model');
+		$vendor_id_for_counts = isset($current_vendor['id']) ? (int) $current_vendor['id'] : 0;
+		$sidebar_new_order_counts = $CI->Order_model->get_sidebar_new_order_counts_by_type($vendor_id_for_counts);
+	} catch (Exception $e) {
+		log_message('error', 'Failed to load sidebar new order counts: ' . $e->getMessage());
+	}
+	$data['sidebar_new_order_counts'] = $sidebar_new_order_counts;
+	// Legacy single total (sum) for any old references
+	$data['sidebar_new_order_count'] = (int) array_sum($sidebar_new_order_counts);
+}
 ?>
 <?php $this->load->view('vendor/layouts/header_template', $data); ?>
 <?php $this->load->view('vendor/layouts/sidebar_template', $data); ?>

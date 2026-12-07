@@ -73,7 +73,7 @@ $total_pages = isset($total_pages) ? (int)$total_pages : 0;
 						<th>Branch</th>
 						<th>Address</th>
 						<th>Location</th>
-						<th>Payment Required?</th>
+						<th>Payment options</th>
 						<th>Deliver at School?</th>
 						<th>Status</th>
 						<th>Created</th>
@@ -94,11 +94,24 @@ $total_pages = isset($total_pages) ? (int)$total_pages : 0;
 								<td class="text-nowrap">
 									<?php echo htmlspecialchars($branch['city_name']); ?>, <?php echo htmlspecialchars($branch['state_name']); ?><?php if (!empty($branch['pincode'])): ?><span class="text-muted"> · <?php echo htmlspecialchars($branch['pincode']); ?></span><?php endif; ?>
 								</td>
-								<td>
-									<div class="form-check form-switch mb-0">
-										<input class="form-check-input payment-required-toggle border-primary" type="checkbox"
-											data-branch-id="<?php echo $branch['id']; ?>"
-											<?php echo (isset($branch['is_payment_required']) && $branch['is_payment_required'] == 1) ? 'checked' : ''; ?>>
+								<td class="text-nowrap">
+									<?php $pay_mode = isset($branch['is_payment_required']) ? (int)$branch['is_payment_required'] : 1; ?>
+									<div class="pay-mode-radios" data-branch-id="<?php echo (int)$branch['id']; ?>" data-prev-value="<?php echo $pay_mode; ?>">
+										<label class="pay-mode-opt" title="Pay online only">
+											<input type="radio" name="pay_mode_b_<?php echo (int)$branch['id']; ?>" value="1" <?php echo $pay_mode === 1 ? 'checked' : ''; ?>>
+											<span class="pay-mode-dot"></span>
+											<span class="pay-mode-lbl">Online</span>
+										</label>
+										<label class="pay-mode-opt" title="Pay later only">
+											<input type="radio" name="pay_mode_b_<?php echo (int)$branch['id']; ?>" value="0" <?php echo $pay_mode === 0 ? 'checked' : ''; ?>>
+											<span class="pay-mode-dot"></span>
+											<span class="pay-mode-lbl">Later</span>
+										</label>
+										<label class="pay-mode-opt" title="Pay online or later">
+											<input type="radio" name="pay_mode_b_<?php echo (int)$branch['id']; ?>" value="2" <?php echo $pay_mode === 2 ? 'checked' : ''; ?>>
+											<span class="pay-mode-dot"></span>
+											<span class="pay-mode-lbl">Both</span>
+										</label>
 									</div>
 								</td>
 								<td>
@@ -206,28 +219,80 @@ $total_pages = isset($total_pages) ? (int)$total_pages : 0;
 	</div>
 </div>
 
+<style>
+.pay-mode-radios {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.55rem;
+	flex-wrap: nowrap;
+}
+.pay-mode-opt {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.28rem;
+	margin: 0;
+	cursor: pointer;
+	user-select: none;
+	font-size: 0.72rem;
+	font-weight: 600;
+	color: #64748b;
+	line-height: 1;
+}
+.pay-mode-opt input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+.pay-mode-dot {
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	border: 2px solid #cbd5e1;
+	background: #fff;
+	box-sizing: border-box;
+	flex: 0 0 auto;
+}
+.pay-mode-opt input:checked + .pay-mode-dot {
+	border-color: #5b4dff;
+	background: radial-gradient(circle at center, #5b4dff 0 38%, #fff 42% 100%);
+	box-shadow: 0 0 0 2px rgba(91, 77, 255, 0.12);
+}
+.pay-mode-opt input:checked ~ .pay-mode-lbl {
+	color: #312e81;
+}
+.pay-mode-lbl { white-space: nowrap; }
+</style>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-	document.querySelectorAll('.payment-required-toggle').forEach(function(toggle) {
-		toggle.addEventListener('change', function() {
-			const branchId = this.getAttribute('data-branch-id');
-			const isRequired = this.checked ? 1 : 0;
+	document.querySelectorAll('.pay-mode-radios').forEach(function(group) {
+		group.querySelectorAll('input[type="radio"]').forEach(function(radio) {
+			radio.addEventListener('change', function() {
+				if (!this.checked) return;
+				var branchId = group.getAttribute('data-branch-id');
+				var status = parseInt(this.value, 10);
+				var prev = group.getAttribute('data-prev-value');
+				if (prev === null || prev === undefined) prev = String(status);
+				group.setAttribute('data-prev-value', String(status));
 
-			fetch('<?php echo base_url('branches/toggle_payment_required'); ?>', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-				body: 'branch_id=' + branchId + '&status=' + isRequired
-			})
-			.then(function(response) { return response.json(); })
-			.then(function(data) {
-				if (data.status !== 'success') {
-					toggle.checked = !toggle.checked;
-					alert(data.message || 'Failed to update payment required status');
-				}
-			})
-			.catch(function() {
-				toggle.checked = !toggle.checked;
-				alert('An error occurred. Please try again.');
+				fetch('<?php echo base_url('branches/toggle_payment_required'); ?>', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+					body: 'branch_id=' + branchId + '&status=' + status
+				})
+				.then(function(response) { return response.json(); })
+				.then(function(data) {
+					if (data.status === 'success') return;
+					var revert = group.querySelector('input[value="' + prev + '"]');
+					if (revert) revert.checked = true;
+					group.setAttribute('data-prev-value', prev);
+					alert(data.message || 'Failed to update payment options');
+				})
+				.catch(function() {
+					var revert = group.querySelector('input[value="' + prev + '"]');
+					if (revert) revert.checked = true;
+					group.setAttribute('data-prev-value', prev);
+					alert('An error occurred. Please try again.');
+				});
 			});
 		});
 	});

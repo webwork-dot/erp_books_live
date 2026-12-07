@@ -1,6 +1,13 @@
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; gap: 0.75rem; flex-wrap: wrap;">
     <h1 style="margin: 0;">Manage Vendors</h1>
-    <a href="<?php echo base_url('erp-admin/vendors/add'); ?>" class="btn btn-primary">Add New Vendor</a>
+    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <a href="<?php echo base_url('erp-admin/vendors/sync_structure_all'); ?>"
+           onclick="return confirm('Sync missing tables/columns from erp_master into ALL vendor databases? This does not delete data.');"
+           class="btn btn-outline-warning">
+            Sync All Structures
+        </a>
+        <a href="<?php echo base_url('erp-admin/vendors/add'); ?>" class="btn btn-primary">Add New Vendor</a>
+    </div>
 </div>
 
 <div class="card">
@@ -56,11 +63,18 @@
                                 <a href="<?php echo base_url('erp-admin/vendors/edit/' . $vendor['id']); ?>" class="btn btn-sm btn-outline-primary" data-bs-toggle="tooltip" title="Edit">
                                     <i class="isax isax-edit"></i>
                                 </a>
+                                <a href="<?php echo base_url('erp-admin/vendors/sync_structure/' . $vendor['id']); ?>"
+                                   onclick="return confirm('Sync missing tables/columns from erp_master into this vendor database? This does not delete data.');"
+                                   class="btn btn-sm btn-outline-warning"
+                                   data-bs-toggle="tooltip"
+                                   title="Sync Structure">
+                                    <i class="isax isax-document-text"></i>
+                                </a>
                                 <a href="<?php echo base_url('erp-admin/vendors/repair_sync/' . $vendor['id']); ?>"
                                    onclick="return confirm('This will re-sync required master data to this vendor database. Continue?');"
                                    class="btn btn-sm btn-outline-success"
                                    data-bs-toggle="tooltip"
-                                   title="Repair Sync">
+                                   title="Repair Sync (data)">
                                     <i class="isax isax-refresh"></i>
                                 </a>
                                 <button type="button" class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#featuresModal" data-vendor-id="<?php echo $vendor['id']; ?>" data-vendor-name="<?php echo htmlspecialchars($vendor['name']); ?>" title="Features">

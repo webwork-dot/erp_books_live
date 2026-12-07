@@ -1372,6 +1372,36 @@ a.btn:hover {
     max-width: none;
 }
 
+.erp-filter-field.is-pin {
+    flex: 0.7 1 0;
+    min-width: 120px;
+    max-width: 160px;
+}
+
+.erp-filter-field.is-grade {
+    flex: 0.9 1 0;
+    min-width: 140px;
+}
+
+.erp-filter-field.is-pay,
+.erp-filter-field.is-delivery {
+    flex: 1 1 0;
+    min-width: 150px;
+}
+
+.erp-filter-bar.is-flat {
+    padding: 0.7rem 0.9rem;
+}
+
+.erp-filter-bar.is-flat .erp-filter-row {
+    gap: 0.65rem;
+}
+
+.erp-filter-bar.erp-filter-live.is-submitting {
+    opacity: 0.72;
+    pointer-events: none;
+}
+
 .erp-filter-bar .select2-container {
     width: 100% !important;
 }

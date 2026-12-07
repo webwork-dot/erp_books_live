@@ -57,15 +57,44 @@
 					opacity: 0.92;
 					margin: 0 !important;
 				}
-				#sidebar-two .sidebar-menu > ul > li > ul > li > a > span:not(.menu-arrow) {
+				#sidebar-two .sidebar-menu > ul > li > ul > li > a > span:not(.menu-arrow):not(.sidebar-count-badge):not(.sidebar-count-dot) {
 					flex: 1 1 auto;
 					min-width: 0;
 					line-height: 1.25;
 					font-weight: 550;
 				}
 				#sidebar-two .sidebar-menu > ul > li > ul > li > a .menu-arrow {
-					margin-left: auto;
+					margin-left: 0.35rem;
 					flex: 0 0 auto;
+				}
+				#sidebar-two .sidebar-menu .sidebar-count-badge {
+					display: inline-flex !important;
+					align-items: center;
+					justify-content: center;
+					min-width: 18px;
+					height: 18px;
+					padding: 0 5px;
+					margin-left: 0.35rem;
+					border-radius: 999px;
+					font-size: 0.65rem;
+					font-weight: 700;
+					line-height: 1;
+					letter-spacing: 0;
+					background: #ef4444 !important;
+					color: #ffffff !important;
+					flex: 0 0 auto !important;
+					width: auto !important;
+					box-shadow: none !important;
+				}
+				#sidebar-two .sidebar-menu > ul > li > ul > li.submenu > a > .sidebar-count-badge {
+					margin-left: 0.35rem;
+					margin-right: 0;
+				}
+				#sidebar-two .sidebar-menu > ul > li > ul > li > a .menu-arrow {
+					margin-left: auto;
+				}
+				#sidebar-two .sidebar-menu > ul > li > ul > li.submenu > ul > li > a .sidebar-count-badge {
+					margin-left: auto;
 				}
 				/* Parent dropdown (Orders / Schools) */
 				#sidebar-two .sidebar-menu > ul > li > ul > li.submenu > a.subdrop {
@@ -335,25 +364,91 @@
 						<ul>
 							<?php
 							$current_uri = uri_string();
-							$is_orders_section = (strpos($current_uri, 'orders') !== false || (isset($current_page) && in_array($current_page, ['Orders', 'Order Details'])));
 							$is_schools_section = (strpos($current_uri, 'schools') !== false || strpos($current_uri, 'branches') !== false || strpos($current_uri, 'boards') !== false);
-
-							$orders_parent_active = $is_orders_section ? 'active subdrop' : '';
-							$orders_all_active = ($current_uri === 'orders' || $current_uri === 'orders/index') ? 'active' : '';
-							$orders_pending_active = strpos($current_uri, 'orders/pending') !== false ? 'active' : '';
-							$orders_processing_active = strpos($current_uri, 'orders/processing') !== false ? 'active' : '';
-							$orders_ready_active = strpos($current_uri, 'orders/ready_for_shipment') !== false ? 'active' : '';
-							$orders_ofd_active = strpos($current_uri, 'orders/out_for_delivery') !== false ? 'active' : '';
-							$orders_delivered_active = strpos($current_uri, 'orders/delivered') !== false ? 'active' : '';
-							$orders_return_active = strpos($current_uri, 'orders/return') !== false ? 'active' : '';
-							$orders_cancelled_active = strpos($current_uri, 'orders/cancelled-orders') !== false ? 'active' : '';
-							$orders_failed_payment_active = strpos($current_uri, 'orders/failed-payment') !== false ? 'active' : '';
 
 							$schools_parent_active = $is_schools_section ? 'active subdrop' : '';
 							$schools_all_active = ($current_uri === 'schools' || $current_uri === 'schools/index') ? 'active' : '';
 							$schools_branches_active = strpos($current_uri, 'branches') !== false ? 'active' : '';
 							$schools_boards_active = strpos($current_uri, 'schools/boards') !== false ? 'active' : '';
 							$schools_classes_active = (strpos($current_uri, 'schools/classes') !== false || strpos($current_uri, 'classes') !== false) ? 'active' : '';
+
+							$sidebar_new_order_counts = isset($sidebar_new_order_counts) && is_array($sidebar_new_order_counts)
+								? $sidebar_new_order_counts
+								: (isset($data['sidebar_new_order_counts']) && is_array($data['sidebar_new_order_counts']) ? $data['sidebar_new_order_counts'] : array());
+
+							$enabled_feature_slugs = array();
+							if (isset($enabled_features) && is_array($enabled_features)) {
+								foreach ($enabled_features as $ef) {
+									if (!empty($ef['slug'])) {
+										$enabled_feature_slugs[] = strtolower((string) $ef['slug']);
+									}
+								}
+							}
+
+							$typed_order_menus = array(
+								array(
+									'scope' => 'bookset',
+									'label' => 'Bookset Orders',
+									'icon' => 'isax-book',
+									'slugs' => array('bookset', 'booksets')
+								),
+								array(
+									'scope' => 'uniform',
+									'label' => 'Uniform Orders',
+									'icon' => 'isax-shopping-bag',
+									'slugs' => array('uniforms', 'uniform')
+								),
+								array(
+									'scope' => 'individual',
+									'label' => 'Individual Orders',
+									'icon' => 'isax-box-1',
+									'slugs' => array('individual', 'individual-product', 'individual_product', 'individual-products')
+								),
+								array(
+									'scope' => 'shoe',
+									'label' => 'Shoe Orders',
+									'icon' => 'isax-shopping-bag',
+									'slugs' => array('shoes', 'shoe')
+								),
+							);
+
+							$visible_typed_order_menus = array();
+							foreach ($typed_order_menus as $tom) {
+								$matched = empty($enabled_feature_slugs);
+								if (!$matched) {
+									foreach ($tom['slugs'] as $slug_check) {
+										if (in_array($slug_check, $enabled_feature_slugs, true)) {
+											$matched = true;
+											break;
+										}
+									}
+								}
+								if ($matched) {
+									$visible_typed_order_menus[] = $tom;
+								}
+							}
+							if (empty($visible_typed_order_menus)) {
+								$visible_typed_order_menus = $typed_order_menus;
+							}
+
+							if (!function_exists('sidebar_orders_status_active')) {
+								function sidebar_orders_status_active($uri, $scope, $status_slug) {
+									$typed = 'orders/' . $scope . '/' . $status_slug;
+									$untyped = 'orders/' . $status_slug;
+									if ($status_slug === 'all') {
+										// Only highlight typed "all" on that type's own list — never on bare /orders
+										return ($uri === 'orders/' . $scope || $uri === 'orders/' . $scope . '/all') ? 'active' : '';
+									}
+									if (strpos($uri, $typed) !== false) {
+										return 'active';
+									}
+									// Only mark untyped active when not inside another typed path
+									if (strpos($uri, 'orders/') === 0 && preg_match('#^orders/(bookset|uniform|individual|shoe)(/|$)#', $uri)) {
+										return '';
+									}
+									return (strpos($uri, $untyped) !== false) ? 'active' : '';
+								}
+							}
 							?>
 
 							<li class="menu-title"><span>Overview</span></li>
@@ -370,67 +465,40 @@
 							<li class="menu-title"><span>Orders</span></li>
 							<li>
 								<ul>
+									<?php foreach ($visible_typed_order_menus as $tom):
+										$scope = $tom['scope'];
+										$base = 'orders/' . $scope;
+										$type_pending = isset($sidebar_new_order_counts[$scope]) ? (int) $sidebar_new_order_counts[$scope] : 0;
+										$is_typed_view = (bool) preg_match('#^orders/' . preg_quote($scope, '#') . '/view(/|$)#', $current_uri);
+										$type_section_active = ((strpos($current_uri, $base) !== false) || $is_typed_view) ? 'active subdrop' : '';
+										$status_links = array(
+											array('slug' => 'pending', 'label' => 'New Order', 'path' => $base . '/pending', 'badge' => true),
+											array('slug' => 'processing', 'label' => 'Processing', 'path' => $base . '/processing'),
+											array('slug' => 'ready_for_shipment', 'label' => 'Ready for Shipment', 'path' => $base . '/ready_for_shipment'),
+											array('slug' => 'out_for_delivery', 'label' => 'Out for Delivery', 'path' => $base . '/out_for_delivery'),
+											array('slug' => 'delivered', 'label' => 'Delivered', 'path' => $base . '/delivered'),
+										);
+									?>
 									<li class="submenu">
-										<a href="javascript:void(0);" class="<?php echo $orders_parent_active; ?>">
-											<i class="isax isax-bag-2"></i><span>Orders</span>
+										<a href="javascript:void(0);" class="<?php echo $type_section_active; ?>">
+											<i class="isax <?php echo htmlspecialchars($tom['icon']); ?>"></i>
+											<span><?php echo htmlspecialchars($tom['label']); ?><?php if ($type_pending > 0): ?> <span class="sidebar-count-badge" title="<?php echo $type_pending; ?> new order(s)"><?php echo $type_pending > 99 ? '99+' : $type_pending; ?></span><?php endif; ?></span>
 											<span class="menu-arrow"></span>
 										</a>
 										<ul>
-											<li><a href="<?php echo base_url('orders'); ?>" class="<?php echo $orders_all_active; ?>">All Orders</a></li>
-											<li><a href="<?php echo base_url('orders/pending'); ?>" class="<?php echo $orders_pending_active; ?>">New Order</a></li>
-											<li><a href="<?php echo base_url('orders/processing'); ?>" class="<?php echo $orders_processing_active; ?>">Processing</a></li>
-											<li><a href="<?php echo base_url('orders/ready_for_shipment'); ?>" class="<?php echo $orders_ready_active; ?>">Ready for Shipment</a></li>
-											<li><a href="<?php echo base_url('orders/out_for_delivery'); ?>" class="<?php echo $orders_ofd_active; ?>">Out for Delivery</a></li>
-											<li><a href="<?php echo base_url('orders/delivered'); ?>" class="<?php echo $orders_delivered_active; ?>">Delivered</a></li>
-											<li><a href="<?php echo base_url('orders/return'); ?>" class="<?php echo $orders_return_active; ?>">Return / Refund</a></li>
-											<li><a href="<?php echo base_url('orders/cancelled-orders'); ?>" class="<?php echo $orders_cancelled_active; ?>">Cancelled</a></li>
-											<li><a href="<?php echo base_url('orders/failed-payment'); ?>" class="<?php echo $orders_failed_payment_active; ?>">Failed Payment</a></li>
+											<?php foreach ($status_links as $sl): ?>
+											<li>
+												<a href="<?php echo base_url($sl['path']); ?>" class="<?php echo sidebar_orders_status_active($current_uri, $scope, $sl['slug']); ?>">
+													<?php echo htmlspecialchars($sl['label']); ?>
+													<?php if (!empty($sl['badge']) && $type_pending > 0): ?>
+														<span class="sidebar-count-badge"><?php echo $type_pending > 99 ? '99+' : $type_pending; ?></span>
+													<?php endif; ?>
+												</a>
+											</li>
+											<?php endforeach; ?>
 										</ul>
 									</li>
-								</ul>
-							</li>
-
-							<li class="menu-title"><span>Customer & Support</span></li>
-							<li>
-								<ul>
-									<li>
-										<a href="<?php echo base_url('customers'); ?>" class="<?php echo (strpos($current_uri, 'customers') !== false) ? 'active' : ''; ?>">
-											<i class="isax isax-people"></i><span>Customers</span>
-										</a>
-									</li>
-									<li>
-										<a href="<?php echo base_url('concerns'); ?>" class="<?php echo (strpos($current_uri, 'concerns') !== false) ? 'active' : ''; ?>">
-											<i class="isax isax-messages-2"></i><span>Customer Concerns</span>
-										</a>
-									</li>
-									<li>
-										<a href="<?php echo base_url('reviews'); ?>" class="<?php echo (strpos($current_uri, 'reviews') !== false) ? 'active' : ''; ?>">
-											<i class="isax isax-star-1"></i><span>Product Reviews</span>
-										</a>
-									</li>
-								</ul>
-							</li>
-
-							<li class="menu-title"><span>Operations</span></li>
-							<li>
-								<ul>
-									<li class="submenu">
-										<a href="javascript:void(0);" class="<?php echo $schools_parent_active; ?>">
-											<i class="isax isax-teacher"></i><span>Schools</span>
-											<span class="menu-arrow"></span>
-										</a>
-										<ul>
-											<li><a href="<?php echo base_url('schools'); ?>" class="<?php echo $schools_all_active; ?>">All Schools</a></li>
-											<li><a href="<?php echo base_url('branches'); ?>" class="<?php echo $schools_branches_active; ?>">Branches</a></li>
-											<li><a href="<?php echo base_url('schools/boards'); ?>" class="<?php echo $schools_boards_active; ?>">Boards</a></li>
-											<li><a href="<?php echo base_url('classes'); ?>" class="<?php echo $schools_classes_active; ?>">Classes</a></li>
-										</ul>
-									</li>
-									<li>
-										<a href="<?php echo base_url('couriers'); ?>" class="<?php echo (strpos($current_uri, 'couriers') !== false) ? 'active' : ''; ?>">
-											<i class="isax isax-truck-fast"></i><span>Couriers</span>
-										</a>
-									</li>
+									<?php endforeach; ?>
 								</ul>
 							</li>
 
@@ -458,11 +526,276 @@
 									}
 								}
 							}
+							$total_products_count = isset($total_products_count) ? $total_products_count : 0;
+							$has_features = isset($enabled_features) && !empty($enabled_features);
+							$show_products = ($total_products_count > 0 || $has_features);
+							$catalog_icon_map = array(
+								'bookset' => 'isax-book',
+								'booksets' => 'isax-book',
+								'stationery' => 'isax-note-2',
+								'textbook' => 'isax-book-1',
+								'textbooks' => 'isax-book-1',
+								'notebook' => 'isax-note',
+								'notebooks' => 'isax-note',
+								'individual' => 'isax-box-1',
+								'individual-product' => 'isax-box-1',
+								'individual_product' => 'isax-box-1',
+								'individual-products' => 'isax-box-1',
+								'uniforms' => 'isax-shopping-bag',
+								'cloths' => 'isax-shopping-bag',
+								'shoes' => 'isax-shopping-bag',
+								'shoe' => 'isax-shopping-bag',
+								'stock_management' => 'isax-box-tick',
+								'stock-management' => 'isax-box-tick',
+								'inventory' => 'isax-box-search'
+							);
 							?>
-							<?php if ($pos_feature_enabled): ?>
-							<li class="menu-title"><span>POS</span></li>
+							<?php if ($show_products && isset($enabled_features) && !empty($enabled_features)): ?>
+							<?php
+								$chart_kind_param = isset($_GET['kind']) ? strtolower(trim((string) $_GET['kind'])) : '';
+								// master-size-charts contains the substring "size-charts" — check master first and exclude it.
+								$on_master_size_charts_page = (strpos($current_uri, 'master-size-charts') !== false || strpos($current_uri, 'master_size_charts') !== false);
+								$on_size_charts_page = !$on_master_size_charts_page && (
+									strpos($current_uri, 'size-charts') !== false || strpos($current_uri, 'size_charts') !== false
+								);
+
+								$individual_parent_slugs = array('individual', 'individual-product', 'individual_product', 'individual-products');
+								$individual_child_slugs = array('stationery', 'textbook', 'textbooks', 'notebook', 'notebooks');
+								$catalog_skip_slugs = array('pos', 'pos-books', 'pos_books', 'purchase-in-category', 'purchase_in', 'purchase-in');
+
+								$catalog_feature_url = function ($slug) {
+									$slug = strtolower(trim((string) $slug));
+									if ($slug === 'uniforms' || $slug === 'uniform') {
+										return base_url('products/uniforms');
+									}
+									if ($slug === 'shoes' || $slug === 'shoe') {
+										return base_url('products/shoes');
+									}
+									if ($slug === 'cloths') {
+										return base_url('products/cloths');
+									}
+									if ($slug === 'stationery') {
+										return base_url('products/stationery');
+									}
+									if ($slug === 'textbook' || $slug === 'textbooks') {
+										return base_url('products/textbook');
+									}
+									if ($slug === 'notebook' || $slug === 'notebooks') {
+										return base_url('products/notebooks');
+									}
+									if (in_array($slug, array('individual', 'individual-product', 'individual_product', 'individual-products'), true)) {
+										return base_url('products/individual-products');
+									}
+									return base_url('products/' . $slug);
+								};
+
+								// Nest Stationery / Textbook / Notebook under Individual
+								$individual_parent_feature = NULL;
+								$individual_nested_features = array();
+								$sidebar_features = array();
+								foreach ($enabled_features as $_feat) {
+									$_slug = strtolower(trim((string) $_feat['slug']));
+									if (in_array($_slug, $catalog_skip_slugs, true)) {
+										continue;
+									}
+									if (in_array($_slug, $individual_child_slugs, true)) {
+										$individual_nested_features[] = $_feat;
+										continue;
+									}
+									if (in_array($_slug, $individual_parent_slugs, true)) {
+										$individual_parent_feature = $_feat;
+									}
+									$sidebar_features[] = $_feat;
+								}
+								// If stationery/textbook/notebook are enabled but Individual is not, still show an Individual group
+								if ($individual_parent_feature === NULL && !empty($individual_nested_features)) {
+									$individual_parent_feature = array(
+										'id' => 0,
+										'name' => 'Individual',
+										'slug' => 'individual-products',
+									);
+									$sidebar_features[] = $individual_parent_feature;
+								}
+
+								// Preferred child order under Individual
+								$individual_child_order = array('stationery' => 1, 'textbook' => 2, 'textbooks' => 2, 'notebook' => 3, 'notebooks' => 3);
+								usort($individual_nested_features, function ($a, $b) use ($individual_child_order) {
+									$sa = strtolower(trim((string) $a['slug']));
+									$sb = strtolower(trim((string) $b['slug']));
+									$oa = isset($individual_child_order[$sa]) ? $individual_child_order[$sa] : 99;
+									$ob = isset($individual_child_order[$sb]) ? $individual_child_order[$sb] : 99;
+									if ($oa === $ob) {
+										return strcasecmp((string) $a['name'], (string) $b['name']);
+									}
+									return $oa - $ob;
+								});
+							?>
+							<?php foreach ($sidebar_features as $feature): ?>
+								<?php
+								$catalog_skip_slug = strtolower(trim((string)$feature['slug']));
+								$is_individual_section = in_array($catalog_skip_slug, $individual_parent_slugs, true);
+
+								$has_subcategories = isset($enabled_subcategories[$feature['id']]) && !empty($enabled_subcategories[$feature['id']]);
+								$is_active_parent = (strpos(uri_string(), 'products/' . $feature['slug']) !== false)
+									|| ($catalog_skip_slug === 'shoes' && strpos(uri_string(), 'products/shoes') !== false)
+									|| ($is_individual_section && (
+										strpos(uri_string(), 'products/individual-products') !== false
+										|| strpos(uri_string(), 'products/stationery') !== false
+										|| strpos(uri_string(), 'products/textbook') !== false
+										|| strpos(uri_string(), 'products/notebooks') !== false
+										|| strpos(uri_string(), 'products/notebook') !== false
+									));
+								$feature_icon = isset($catalog_icon_map[$catalog_skip_slug]) ? $catalog_icon_map[$catalog_skip_slug] : 'isax-category';
+								$feature_url = $catalog_feature_url($feature['slug']);
+
+								// Shared size-chart tables tagged by product_kind (shoe vs uniform).
+								$is_shoe_feature = in_array($catalog_skip_slug, array('shoes', 'shoe'), true);
+								$is_uniform_feature = in_array($catalog_skip_slug, array('uniforms', 'uniform', 'cloths'), true);
+								$show_size_chart_links = ($is_shoe_feature || $is_uniform_feature);
+								$chart_kind = $is_shoe_feature ? 'shoe' : 'uniform';
+								if ($is_shoe_feature) {
+									$size_chart_label = 'Shoe Size Charts';
+									$size_guide_label = 'Shoe Size Guides';
+								} elseif ($catalog_skip_slug === 'cloths') {
+									$size_chart_label = 'Cloth Size Charts';
+									$size_guide_label = 'Cloth Size Guides';
+								} else {
+									$size_chart_label = 'Uniform Size Charts';
+									$size_guide_label = 'Uniform Size Guides';
+								}
+								$chart_kind_active = ($chart_kind_param === $chart_kind) || ($chart_kind_param === '' && $chart_kind === 'uniform');
+								$size_charts_uri_active = ($on_size_charts_page && $chart_kind_active) ? 'active' : '';
+								$master_size_charts_uri_active = ($on_master_size_charts_page && $chart_kind_active) ? 'active' : '';
+
+								$section_title = htmlspecialchars($feature['name']);
+								$feat_slug_lc = strtolower(trim((string)$feature['slug']));
+								$show_stock_transfer = ($purchase_in_feature_enabled && ($feat_slug_lc === 'stock_management' || $feat_slug_lc === 'stock-management'));
+								$show_as_individual_group = ($is_individual_section && (!empty($individual_nested_features) || $has_subcategories));
+								?>
+							<li class="menu-title"><span><?php echo $section_title; ?></span></li>
 							<li>
 								<ul>
+									<?php if ($show_as_individual_group): ?>
+										<?php if (!empty($feature['id'])): ?>
+										<li>
+											<a href="<?php echo $feature_url; ?>" class="<?php echo (strpos(uri_string(), 'products/individual-products') !== false || strpos(uri_string(), 'products/' . $feature['slug']) !== false) && strpos(uri_string(), 'products/stationery') === false && strpos(uri_string(), 'products/textbook') === false && strpos(uri_string(), 'products/notebook') === false ? 'active' : ''; ?>">
+												<i class="isax <?php echo htmlspecialchars($feature_icon); ?>"></i><span><?php echo htmlspecialchars($feature['name']); ?></span>
+											</a>
+										</li>
+										<?php endif; ?>
+										<?php if ($has_subcategories): ?>
+											<?php foreach ($enabled_subcategories[$feature['id']] as $subcat): ?>
+												<li>
+													<a href="<?php echo base_url('products/' . $feature['slug'] . '/' . $subcat['slug']); ?>" class="<?php echo (strpos(uri_string(), 'products/' . $feature['slug'] . '/' . $subcat['slug']) !== false) ? 'active' : ''; ?>">
+														<?php echo htmlspecialchars($subcat['name']); ?>
+													</a>
+												</li>
+											<?php endforeach; ?>
+										<?php endif; ?>
+										<?php foreach ($individual_nested_features as $nested): ?>
+											<?php
+												$nested_slug = strtolower(trim((string) $nested['slug']));
+												$nested_url = $catalog_feature_url($nested_slug);
+												$nested_icon = isset($catalog_icon_map[$nested_slug]) ? $catalog_icon_map[$nested_slug] : 'isax-category';
+												$nested_active = (strpos(uri_string(), 'products/' . $nested_slug) !== false)
+													|| ($nested_slug === 'textbook' && strpos(uri_string(), 'products/textbook') !== false)
+													|| (($nested_slug === 'notebook' || $nested_slug === 'notebooks') && strpos(uri_string(), 'products/notebooks') !== false)
+													|| ($nested_slug === 'stationery' && strpos(uri_string(), 'products/stationery') !== false);
+											?>
+											<li>
+												<a href="<?php echo $nested_url; ?>" class="<?php echo $nested_active ? 'active' : ''; ?>">
+													<i class="isax <?php echo htmlspecialchars($nested_icon); ?>"></i><span><?php echo htmlspecialchars($nested['name']); ?></span>
+												</a>
+											</li>
+										<?php endforeach; ?>
+									<?php elseif ($has_subcategories): ?>
+										<li class="submenu">
+											<a href="<?php echo $feature_url; ?>" class="<?php echo $is_active_parent ? 'active subdrop' : ''; ?>">
+												<i class="isax <?php echo htmlspecialchars($feature_icon); ?>"></i><span><?php echo htmlspecialchars($feature['name']); ?></span>
+												<span class="menu-arrow" onclick="event.stopPropagation(); event.preventDefault(); toggleSubmenu(this);" style="cursor: pointer; pointer-events: auto;"></span>
+											</a>
+											<ul>
+												<?php foreach ($enabled_subcategories[$feature['id']] as $subcat): ?>
+													<li>
+														<a href="<?php echo base_url('products/' . $feature['slug'] . '/' . $subcat['slug']); ?>" class="<?php echo (strpos(uri_string(), 'products/' . $feature['slug'] . '/' . $subcat['slug']) !== false) ? 'active' : ''; ?>">
+															<?php echo htmlspecialchars($subcat['name']); ?>
+														</a>
+													</li>
+												<?php endforeach; ?>
+											</ul>
+										</li>
+									<?php else: ?>
+										<li>
+											<a href="<?php echo $feature_url; ?>" class="<?php echo $is_active_parent ? 'active' : ''; ?>">
+												<i class="isax <?php echo htmlspecialchars($feature_icon); ?>"></i><span><?php echo htmlspecialchars($feature['name']); ?></span>
+											</a>
+										</li>
+									<?php endif; ?>
+
+									<?php if ($show_size_chart_links): ?>
+										<li>
+											<a href="<?php echo base_url('size-charts?kind=' . $chart_kind); ?>" class="<?php echo $size_charts_uri_active; ?>">
+												<i class="isax isax-ruler"></i><span><?php echo htmlspecialchars($size_chart_label); ?></span>
+											</a>
+										</li>
+										<li>
+											<a href="<?php echo base_url('master-size-charts?kind=' . $chart_kind); ?>" class="<?php echo $master_size_charts_uri_active; ?>">
+												<i class="isax isax-image"></i><span><?php echo htmlspecialchars($size_guide_label); ?></span>
+											</a>
+										</li>
+									<?php endif; ?>
+
+									<?php if ($show_stock_transfer): ?>
+										<li>
+											<a href="<?php echo base_url('products/stock_transfer'); ?>" class="<?php echo (strpos($current_uri, 'products/stock_transfer') !== false) ? 'active' : ''; ?>">
+												<i class="isax isax-layer"></i><span>Stock Transfer</span>
+											</a>
+										</li>
+									<?php endif; ?>
+								</ul>
+							</li>
+							<?php endforeach; ?>
+							<?php endif; ?>
+
+							<li class="menu-title"><span>Schools</span></li>
+							<li>
+								<ul>
+									<li class="submenu">
+										<a href="javascript:void(0);" class="<?php echo $schools_parent_active; ?>">
+											<i class="isax isax-teacher"></i><span>Schools</span>
+											<span class="menu-arrow"></span>
+										</a>
+										<ul>
+											<li><a href="<?php echo base_url('schools'); ?>" class="<?php echo $schools_all_active; ?>">All Schools</a></li>
+											<li><a href="<?php echo base_url('branches'); ?>" class="<?php echo $schools_branches_active; ?>">Branches</a></li>
+											<li><a href="<?php echo base_url('schools/boards'); ?>" class="<?php echo $schools_boards_active; ?>">Boards</a></li>
+											<li><a href="<?php echo base_url('classes'); ?>" class="<?php echo $schools_classes_active; ?>">Classes</a></li>
+										</ul>
+									</li>
+								</ul>
+							</li>
+
+							<?php if ($pos_feature_enabled || $pos_books_feature_enabled): ?>
+							<?php
+								$pos_books_counter_active = (strpos($current_uri, 'pos-books') !== false && strpos($current_uri, 'pos-books/sales') === false) ? 'active' : '';
+								$pos_books_sales_active = strpos($current_uri, 'pos-books/sales') !== false ? 'active' : '';
+							?>
+							<li class="menu-title"><span>Sell</span></li>
+							<li>
+								<ul>
+									<?php if ($pos_books_feature_enabled): ?>
+									<li>
+										<a href="<?php echo base_url('pos-books'); ?>" class="<?php echo $pos_books_counter_active; ?>">
+											<i class="isax isax-card-pos"></i><span>POS Counter</span>
+										</a>
+									</li>
+									<li>
+										<a href="<?php echo base_url('pos-books/sales'); ?>" class="<?php echo $pos_books_sales_active; ?>">
+											<i class="isax isax-receipt-2"></i><span>POS Sales</span>
+										</a>
+									</li>
+									<?php endif; ?>
+									<?php if ($pos_feature_enabled): ?>
 									<li>
 										<a href="<?php echo base_url('pos-agents'); ?>" class="<?php echo (strpos($current_uri, 'pos-agents') !== false) ? 'active' : ''; ?>">
 											<i class="isax isax-profile-circle"></i><span>POS Agents</span>
@@ -473,153 +806,6 @@
 											<i class="isax isax-scanner"></i><span>School UPI QR</span>
 										</a>
 									</li>
-								</ul>
-							</li>
-							<?php endif; ?>
-							<?php if ($pos_books_feature_enabled): ?>
-							<?php
-								$pos_books_counter_active = (strpos($current_uri, 'pos-books') !== false && strpos($current_uri, 'pos-books/sales') === false) ? 'active' : '';
-								$pos_books_sales_active = strpos($current_uri, 'pos-books/sales') !== false ? 'active' : '';
-							?>
-							<li class="menu-title"><span>POS for Books</span></li>
-							<li>
-								<ul>
-									<li>
-										<a href="<?php echo base_url('pos-books'); ?>" class="<?php echo $pos_books_counter_active; ?>">
-											<i class="isax isax-card-pos"></i><span>Counter</span>
-										</a>
-									</li>
-									<li>
-										<a href="<?php echo base_url('pos-books/sales'); ?>" class="<?php echo $pos_books_sales_active; ?>">
-											<i class="isax isax-receipt-2"></i><span>Sales</span>
-										</a>
-									</li>
-								</ul>
-							</li>
-							<?php endif; ?>
-							<?php 
-							$total_products_count = isset($total_products_count) ? $total_products_count : 0;
-							$has_features = isset($enabled_features) && !empty($enabled_features);
-							$show_products = ($total_products_count > 0 || $has_features);
-							?>
-							<?php if ($show_products): ?>
-							<?php
-								$catalog_icon_map = array(
-									'bookset' => 'isax-book',
-									'booksets' => 'isax-book',
-									'stationery' => 'isax-note-2',
-									'textbook' => 'isax-book-1',
-									'textbooks' => 'isax-book-1',
-									'notebook' => 'isax-note',
-									'notebooks' => 'isax-note',
-									'individual' => 'isax-box-1',
-									'individual-product' => 'isax-box-1',
-									'individual_product' => 'isax-box-1',
-									'uniforms' => 'isax-shopping-bag',
-									'cloths' => 'isax-shopping-bag',
-									'shoes' => 'isax-shopping-bag',
-									'shoe' => 'isax-shopping-bag',
-									'stock_management' => 'isax-box-tick',
-									'stock-management' => 'isax-box-tick',
-									'inventory' => 'isax-box-search'
-								);
-							?>
-							<li class="menu-title"><span>Catalog</span></li>
-							<li>
-								<ul>
-									<?php if (isset($enabled_features) && !empty($enabled_features)): ?>
-									<?php $size_charts_menu_rendered = false; ?>
-									<?php foreach ($enabled_features as $feature): ?>
-										<?php 
-										// Skip POS / POS Books / Purchase In in Catalog; they have their own sidebar sections
-										$catalog_skip_slug = strtolower(trim((string)$feature['slug']));
-										if ($catalog_skip_slug === 'pos' || $catalog_skip_slug === 'pos-books' || $catalog_skip_slug === 'pos_books' || $catalog_skip_slug === 'purchase-in-category' || $catalog_skip_slug === 'purchase_in' || $catalog_skip_slug === 'purchase-in') {
-											continue;
-										}
-										
-										$has_subcategories = isset($enabled_subcategories[$feature['id']]) && !empty($enabled_subcategories[$feature['id']]);
-										$is_active_parent = (strpos(uri_string(), 'products/' . $feature['slug']) !== false)
-											|| ($catalog_skip_slug === 'shoes' && strpos(uri_string(), 'products/shoes') !== false);
-										$feature_icon = isset($catalog_icon_map[$catalog_skip_slug]) ? $catalog_icon_map[$catalog_skip_slug] : 'isax-category';
-										
-										// For uniforms and stationery, use specific routes
-										$feature_url = '';
-										if ($feature['slug'] == 'uniforms') {
-											$feature_url = base_url('products/uniforms');
-										} elseif ($feature['slug'] == 'shoes' || $feature['slug'] == 'shoe') {
-											$feature_url = base_url('products/shoes');
-										} elseif ($feature['slug'] == 'cloths') {
-											$feature_url = base_url('products/cloths');
-										} elseif ($feature['slug'] == 'stationery') {
-											$feature_url = base_url('products/stationery');
-										} else {
-											$feature_url = base_url('products/' . $feature['slug']);
-										}
-										$_show_size_charts = in_array($catalog_skip_slug, array('uniforms', 'uniform', 'cloths', 'shoes', 'shoe'), true);
-										$_render_size_charts_now = ($_show_size_charts && !$size_charts_menu_rendered);
-										if ($_render_size_charts_now) {
-											$size_charts_menu_rendered = true;
-										}
-										?>
-										<?php if ($has_subcategories): ?>
-											<li class="submenu">
-												<a href="<?php echo $feature_url; ?>" class="<?php echo $is_active_parent ? 'active subdrop' : ''; ?>">
-													<i class="isax <?php echo htmlspecialchars($feature_icon); ?>"></i><span><?php echo htmlspecialchars($feature['name']); ?></span>
-													<span class="menu-arrow" onclick="event.stopPropagation(); event.preventDefault(); toggleSubmenu(this);" style="cursor: pointer; pointer-events: auto;"></span>
-												</a>
-												<ul>
-													<?php foreach ($enabled_subcategories[$feature['id']] as $subcat): ?>
-														<li>
-															<a href="<?php echo base_url('products/' . $feature['slug'] . '/' . $subcat['slug']); ?>" class="<?php echo (strpos(uri_string(), 'products/' . $feature['slug'] . '/' . $subcat['slug']) !== false) ? 'active' : ''; ?>">
-																<?php echo htmlspecialchars($subcat['name']); ?>
-															</a>
-														</li>
-													<?php endforeach; ?>
-												</ul>
-											</li>
-											<?php if ($_render_size_charts_now): ?>
-												<li>
-													<a href="<?php echo base_url('size-charts'); ?>" class="<?php echo (strpos($current_uri, 'size-charts') !== false || strpos($current_uri, 'size_charts') !== false) ? 'active' : ''; ?>">
-														<i class="isax isax-ruler"></i><span>Size Charts</span>
-													</a>
-												</li>
-												<li>
-													<a href="<?php echo base_url('master-size-charts'); ?>" class="<?php echo (strpos($current_uri, 'master-size-charts') !== false || strpos($current_uri, 'master_size_charts') !== false) ? 'active' : ''; ?>">
-														<i class="isax isax-image"></i><span>Master Size Charts</span>
-													</a>
-												</li>
-											<?php endif; ?>
-										<?php else: ?>
-											<li>
-												<a href="<?php echo $feature_url; ?>" class="<?php echo $is_active_parent ? 'active' : ''; ?>">
-													<i class="isax <?php echo htmlspecialchars($feature_icon); ?>"></i><span><?php echo htmlspecialchars($feature['name']); ?></span>
-												</a>
-											</li>
-											<?php if ($_render_size_charts_now): ?>
-												<li>
-													<a href="<?php echo base_url('size-charts'); ?>" class="<?php echo (strpos($current_uri, 'size-charts') !== false || strpos($current_uri, 'size_charts') !== false) ? 'active' : ''; ?>">
-														<i class="isax isax-ruler"></i><span>Size Charts</span>
-													</a>
-												</li>
-												<li>
-													<a href="<?php echo base_url('master-size-charts'); ?>" class="<?php echo (strpos($current_uri, 'master-size-charts') !== false || strpos($current_uri, 'master_size_charts') !== false) ? 'active' : ''; ?>">
-														<i class="isax isax-image"></i><span>Master Size Charts</span>
-													</a>
-												</li>
-											<?php endif; ?>
-										<?php endif; ?>
-										<?php
-										// Stock Transfer sits under Stock Management when Purchase In is enabled
-										$feat_slug_lc = strtolower(trim((string)$feature['slug']));
-										if ($purchase_in_feature_enabled && ($feat_slug_lc === 'stock_management' || $feat_slug_lc === 'stock-management')):
-										?>
-											<li>
-												<a href="<?php echo base_url('products/stock_transfer'); ?>" class="<?php echo (strpos($current_uri, 'products/stock_transfer') !== false) ? 'active' : ''; ?>">
-													<i class="isax isax-layer"></i><span>Stock Transfer</span>
-												</a>
-											</li>
-										<?php endif; ?>
-									<?php endforeach; ?>
 									<?php endif; ?>
 								</ul>
 							</li>
@@ -634,7 +820,7 @@
 								$pi_receipts_active = strpos($current_uri, 'purchase-in/receipts') !== false ? 'active' : '';
 								$pi_logs_active = strpos($current_uri, 'purchase-in/logs') !== false ? 'active' : '';
 							?>
-							<li class="menu-title"><span>Purchase In</span></li>
+							<li class="menu-title"><span>Purchase</span></li>
 							<li>
 								<ul>
 									<li>
@@ -671,7 +857,28 @@
 							</li>
 							<?php endif; ?>
 
-							<li class="menu-title"><span>Analytics</span></li>
+							<li class="menu-title"><span>Customers</span></li>
+							<li>
+								<ul>
+									<li>
+										<a href="<?php echo base_url('customers'); ?>" class="<?php echo (strpos($current_uri, 'customers') !== false) ? 'active' : ''; ?>">
+											<i class="isax isax-people"></i><span>Customers</span>
+										</a>
+									</li>
+									<li>
+										<a href="<?php echo base_url('concerns'); ?>" class="<?php echo (strpos($current_uri, 'concerns') !== false) ? 'active' : ''; ?>">
+											<i class="isax isax-messages-2"></i><span>Concerns</span>
+										</a>
+									</li>
+									<li>
+										<a href="<?php echo base_url('reviews'); ?>" class="<?php echo (strpos($current_uri, 'reviews') !== false) ? 'active' : ''; ?>">
+											<i class="isax isax-star-1"></i><span>Reviews</span>
+										</a>
+									</li>
+								</ul>
+							</li>
+
+							<li class="menu-title"><span>Reports</span></li>
 							<li>
 								<ul>
 									<li>
@@ -688,6 +895,11 @@
 									<li>
 										<a href="<?php echo base_url('site-settings'); ?>" class="<?php echo (strpos($current_uri, 'site-settings') !== false) ? 'active' : ''; ?>">
 											<i class="isax isax-setting-2"></i><span>Site Settings</span>
+										</a>
+									</li>
+									<li>
+										<a href="<?php echo base_url('couriers'); ?>" class="<?php echo (strpos($current_uri, 'couriers') !== false) ? 'active' : ''; ?>">
+											<i class="isax isax-truck-fast"></i><span>Couriers</span>
 										</a>
 									</li>
 								</ul>

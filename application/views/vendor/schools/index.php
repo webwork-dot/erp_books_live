@@ -68,8 +68,8 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 							</span>
 						</th>
 						<th>
-							Payment Required?
-							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="When ON, customers must complete payment before the order is accepted.">
+							Payment options
+							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="Pay online only, pay later only, or allow customers to choose either at checkout.">
 								<i class="isax isax-info-circle"></i>
 							</span>
 						</th>
@@ -94,6 +94,12 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 						<th class="text-center">
 							Store Pickup
 							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="Collect at store. Change via Actions → Delivery Options.">
+								<i class="isax isax-info-circle"></i>
+							</span>
+						</th>
+						<th class="text-center">
+							Stall
+							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="Collect from stall (exclusive). Change via Actions → Delivery Options.">
 								<i class="isax isax-info-circle"></i>
 							</span>
 						</th>
@@ -154,11 +160,24 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 											<?php echo (isset($school['is_national_block']) && $school['is_national_block'] == 1) ? 'checked' : ''; ?>>
 									</div>
 								</td>
-								<td>
-									<div class="form-check form-switch">
-										<input class="form-check-input payment-required-toggle border-primary" type="checkbox"
-											data-school-id="<?php echo $school['id']; ?>"
-											<?php echo (isset($school['is_payment_required']) && $school['is_payment_required'] == 1) ? 'checked' : ''; ?>>
+								<td class="text-nowrap">
+									<?php $pay_mode = isset($school['is_payment_required']) ? (int)$school['is_payment_required'] : 1; ?>
+									<div class="pay-mode-radios" data-school-id="<?php echo (int)$school['id']; ?>" data-prev-value="<?php echo $pay_mode; ?>">
+										<label class="pay-mode-opt" title="Pay online only">
+											<input type="radio" name="pay_mode_<?php echo (int)$school['id']; ?>" value="1" <?php echo $pay_mode === 1 ? 'checked' : ''; ?>>
+											<span class="pay-mode-dot"></span>
+											<span class="pay-mode-lbl">Online</span>
+										</label>
+										<label class="pay-mode-opt" title="Pay later only">
+											<input type="radio" name="pay_mode_<?php echo (int)$school['id']; ?>" value="0" <?php echo $pay_mode === 0 ? 'checked' : ''; ?>>
+											<span class="pay-mode-dot"></span>
+											<span class="pay-mode-lbl">Later</span>
+										</label>
+										<label class="pay-mode-opt" title="Pay online or later">
+											<input type="radio" name="pay_mode_<?php echo (int)$school['id']; ?>" value="2" <?php echo $pay_mode === 2 ? 'checked' : ''; ?>>
+											<span class="pay-mode-dot"></span>
+											<span class="pay-mode-lbl">Both</span>
+										</label>
 									</div>
 								</td>
 								<td>
@@ -170,9 +189,10 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 									</div>
 								</td>
 								<?php
-								$del_school = !empty($school['deliver_at_school']);
-								$del_home = !isset($school['deliver_at_home']) || (int) $school['deliver_at_home'] === 1;
-								$del_store = !empty($school['deliver_at_store']);
+								$del_stall = !empty($school['deliver_at_stall']);
+								$del_school = !$del_stall && !empty($school['deliver_at_school']);
+								$del_home = !$del_stall && (!isset($school['deliver_at_home']) || (int) $school['deliver_at_home'] === 1);
+								$del_store = !$del_stall && !empty($school['deliver_at_store']);
 								?>
 								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="school">
 									<span class="school-del-mark <?php echo $del_school ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_school ? 'School delivery ON' : 'School delivery OFF'; ?>">
@@ -187,6 +207,11 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="store">
 									<span class="school-del-mark <?php echo $del_store ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_store ? 'Store pickup ON' : 'Store pickup OFF'; ?>">
 										<i class="isax <?php echo $del_store ? 'isax-tick-circle' : 'isax-close-circle'; ?>"></i>
+									</span>
+								</td>
+								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="stall">
+									<span class="school-del-mark <?php echo $del_stall ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_stall ? 'Stall collection ON' : 'Stall collection OFF'; ?>">
+										<i class="isax <?php echo $del_stall ? 'isax-tick-circle' : 'isax-close-circle'; ?>"></i>
 									</span>
 								</td>
 								<td>
@@ -239,7 +264,8 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 													data-school-name="<?php echo htmlspecialchars($school['school_name'], ENT_QUOTES, 'UTF-8'); ?>"
 													data-deliver-school="<?php echo (!empty($school['deliver_at_school'])) ? '1' : '0'; ?>"
 													data-deliver-home="<?php echo (!isset($school['deliver_at_home']) || (int)$school['deliver_at_home'] === 1) ? '1' : '0'; ?>"
-													data-deliver-store="<?php echo (!empty($school['deliver_at_store'])) ? '1' : '0'; ?>">
+													data-deliver-store="<?php echo (!empty($school['deliver_at_store'])) ? '1' : '0'; ?>"
+													data-deliver-stall="<?php echo (!empty($school['deliver_at_stall'])) ? '1' : '0'; ?>">
 													<i class="isax isax-truck me-2"></i>Delivery Options
 												</button>
 											</li>
@@ -412,22 +438,27 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			</div>
 			<div class="modal-body py-3">
 				<input type="hidden" id="do_school_id" value="">
-				<p class="text-muted small mb-3">School and Home cannot both be on — choose one. Store can be combined with either. At least one option is required.</p>
-				<div class="form-check form-switch mb-3">
+				<p class="text-muted small mb-3" id="do_help_text">School and Home cannot both be on — choose one. Store can be combined with either. Stall turns off all other options. At least one option is required.</p>
+				<div class="form-check form-switch mb-3" id="do_wrap_school">
 					<input class="form-check-input border-primary" type="checkbox" id="do_deliver_school">
 					<label class="form-check-label" for="do_deliver_school"><strong>Deliver at school</strong><br><span class="text-muted small">Collect from school · student details · no delivery charge</span></label>
 				</div>
-				<div class="form-check form-switch mb-3">
+				<div class="form-check form-switch mb-3" id="do_wrap_home">
 					<input class="form-check-input border-primary" type="checkbox" id="do_deliver_home" checked>
 					<label class="form-check-label" for="do_deliver_home"><strong>Deliver at home</strong><br><span class="text-muted small">Customer address · delivery charge applies</span></label>
 				</div>
-				<div class="form-check form-switch mb-3">
+				<div class="form-check form-switch mb-3" id="do_wrap_store">
 					<input class="form-check-input border-primary" type="checkbox" id="do_deliver_store">
 					<label class="form-check-label" for="do_deliver_store"><strong>Collect at store</strong><br><span class="text-muted small">Can work with school or home · Profile store address · no delivery charge</span></label>
 				</div>
-				<div id="do_store_preview_wrap" class="p-2 rounded border bg-light" style="display:none;">
+				<div id="do_store_preview_wrap" class="p-2 rounded border bg-light mb-3" style="display:none;">
 					<div class="small text-muted mb-1">Store address (from Profile)</div>
 					<pre id="do_store_address" class="mb-0 small" style="white-space:pre-wrap;font-family:inherit;"></pre>
+				</div>
+				<hr class="my-2">
+				<div class="form-check form-switch mb-0" id="do_wrap_stall">
+					<input class="form-check-input border-primary" type="checkbox" id="do_deliver_stall">
+					<label class="form-check-label" for="do_deliver_stall"><strong>Collect from stall</strong><br><span class="text-muted small">Exclusive · turns off school, home, and store above</span></label>
 				</div>
 			</div>
 			<div class="modal-footer py-2">
@@ -516,6 +547,59 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 	color: #b91c1c;
 	background: #fef2f2;
 }
+.pay-mode-radios {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.55rem;
+	flex-wrap: nowrap;
+}
+.pay-mode-opt {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.28rem;
+	margin: 0;
+	cursor: pointer;
+	user-select: none;
+	font-size: 0.72rem;
+	font-weight: 600;
+	color: #64748b;
+	line-height: 1;
+}
+.pay-mode-opt input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+.pay-mode-dot {
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	border: 2px solid #cbd5e1;
+	background: #fff;
+	box-sizing: border-box;
+	flex: 0 0 auto;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.pay-mode-opt:hover .pay-mode-dot {
+	border-color: #94a3b8;
+}
+.pay-mode-opt input:checked + .pay-mode-dot {
+	border-color: #5b4dff;
+	background: radial-gradient(circle at center, #5b4dff 0 38%, #fff 42% 100%);
+	box-shadow: 0 0 0 2px rgba(91, 77, 255, 0.12);
+}
+.pay-mode-opt input:checked ~ .pay-mode-lbl {
+	color: #312e81;
+}
+.pay-mode-lbl {
+	white-space: nowrap;
+}
+#do_wrap_school.is-disabled,
+#do_wrap_home.is-disabled,
+#do_wrap_store.is-disabled {
+	opacity: 0.45;
+	pointer-events: none;
+}
 </style>
 
 <script>
@@ -584,34 +668,40 @@ document.addEventListener('DOMContentLoaded', function() {
 		});
 	});
 
-	// Payment Required Toggle
-	document.querySelectorAll('.payment-required-toggle').forEach(function(toggle) {
-		toggle.addEventListener('change', function() {
-			const schoolId = this.getAttribute('data-school-id');
-			const isRequired = this.checked ? 1 : 0;
+	// Payment options: 1 = online, 0 = later, 2 = both (circle radios)
+	document.querySelectorAll('.pay-mode-radios').forEach(function(group) {
+		group.querySelectorAll('input[type="radio"]').forEach(function(radio) {
+			radio.addEventListener('change', function() {
+				if (!this.checked) return;
+				var schoolId = group.getAttribute('data-school-id');
+				var status = parseInt(this.value, 10);
+				var prev = group.getAttribute('data-prev-value');
+				if (prev === null || prev === undefined) prev = String(status);
+				group.setAttribute('data-prev-value', String(status));
 
-			fetch('<?php echo base_url('schools/toggle_payment_required'); ?>', {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/x-www-form-urlencoded',
-				},
-				body: 'school_id=' + schoolId + '&status=' + isRequired
-			})
-			.then(response => response.json())
-			.then(data => {
-				if (data.status === 'success') {
-					// Show success message if needed
-					console.log(data.message);
-				} else {
-					// Revert toggle on error
-					this.checked = !this.checked;
-					alert(data.message || 'Failed to update payment required status');
-				}
-			})
-			.catch(error => {
-				console.error('Error:', error);
-				this.checked = !this.checked;
-				alert('An error occurred. Please try again.');
+				fetch('<?php echo base_url('schools/toggle_payment_required'); ?>', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+					body: 'school_id=' + schoolId + '&status=' + status
+				})
+				.then(function(response) { return response.json(); })
+				.then(function(data) {
+					if (data.status === 'success') {
+						console.log(data.message);
+						return;
+					}
+					var revert = group.querySelector('input[value="' + prev + '"]');
+					if (revert) revert.checked = true;
+					group.setAttribute('data-prev-value', prev);
+					alert(data.message || 'Failed to update payment options');
+				})
+				.catch(function(error) {
+					console.error('Error:', error);
+					var revert = group.querySelector('input[value="' + prev + '"]');
+					if (revert) revert.checked = true;
+					group.setAttribute('data-prev-value', prev);
+					alert('An error occurred. Please try again.');
+				});
 			});
 		});
 	});
@@ -853,12 +943,19 @@ document.addEventListener('DOMContentLoaded', function() {
 		html += '<tr><td class="fw-bold p-1">Affiliation:</td><td class="p-1">' + (school.affiliation_no || '-') + '</td></tr>';
 		html += '<tr><td class="fw-bold p-1">Strength:</td><td class="p-1">' + (school.total_strength || '-') + '</td></tr>';
 		html += '<tr><td class="fw-bold p-1">Status:</td><td class="p-1"><span class="badge bg-' + (school.status == 'active' ? 'success' : 'secondary') + ' badge-sm">' + (school.status ? school.status.charAt(0).toUpperCase() + school.status.slice(1) : '-') + '</span></td></tr>';
-		html += '<tr><td class="fw-bold p-1">Payment:</td><td class="p-1"><span class="badge bg-' + (school.is_block_payment == 1 ? 'danger' : 'success') + ' badge-sm">' + (school.is_block_payment == 1 ? 'Blocked' : 'Allowed') + '</span></td></tr>';
+		html += '<tr><td class="fw-bold p-1">Orders:</td><td class="p-1"><span class="badge bg-' + (school.is_block_payment == 1 ? 'danger' : 'success') + ' badge-sm">' + (school.is_block_payment == 1 ? 'Blocked' : 'Allowed') + '</span></td></tr>';
+		var payMode = parseInt(school.is_payment_required, 10);
+		var payLabel = payMode === 0 ? 'Pay later' : (payMode === 2 ? 'Pay online or later' : 'Pay online');
+		html += '<tr><td class="fw-bold p-1">Payment:</td><td class="p-1"><span class="badge bg-primary badge-sm">' + payLabel + '</span></td></tr>';
 		html += '<tr><td class="fw-bold p-1">National:</td><td class="p-1"><span class="badge bg-' + (school.is_national_block == 1 ? 'danger' : 'success') + ' badge-sm">' + (school.is_national_block == 1 ? 'Blocked' : 'Allowed') + '</span></td></tr>';
 		var deliveryBits = [];
-		if (parseInt(school.deliver_at_school, 10) === 1) deliveryBits.push('School');
-		if (!school.hasOwnProperty('deliver_at_home') || parseInt(school.deliver_at_home, 10) === 1) deliveryBits.push('Home');
-		if (parseInt(school.deliver_at_store, 10) === 1) deliveryBits.push('Store');
+		if (parseInt(school.deliver_at_stall, 10) === 1) {
+			deliveryBits.push('Stall');
+		} else {
+			if (parseInt(school.deliver_at_school, 10) === 1) deliveryBits.push('School');
+			if (!school.hasOwnProperty('deliver_at_home') || parseInt(school.deliver_at_home, 10) === 1) deliveryBits.push('Home');
+			if (parseInt(school.deliver_at_store, 10) === 1) deliveryBits.push('Store');
+		}
 		html += '<tr><td class="fw-bold p-1">Delivery:</td><td class="p-1">' + (deliveryBits.length ? deliveryBits.join(', ') : '-') + '</td></tr>';
 		html += '</table>';
 		html += '</div>';
@@ -1074,13 +1171,39 @@ document.addEventListener('DOMContentLoaded', function() {
 	}
 
 	function updateStorePreviewVisibility() {
+		var stallOn = document.getElementById('do_deliver_stall') && document.getElementById('do_deliver_stall').checked;
 		var storeOn = document.getElementById('do_deliver_store') && document.getElementById('do_deliver_store').checked;
 		var wrap = document.getElementById('do_store_preview_wrap');
-		if (wrap) wrap.style.display = storeOn ? '' : 'none';
+		if (wrap) wrap.style.display = (!stallOn && storeOn) ? '' : 'none';
+	}
+
+	/** Stall exclusive: disables school / home / store. Otherwise school↔home exclusive. */
+	function applyStallExclusiveUi() {
+		var stallEl = document.getElementById('do_deliver_stall');
+		var schoolEl = document.getElementById('do_deliver_school');
+		var homeEl = document.getElementById('do_deliver_home');
+		var storeEl = document.getElementById('do_deliver_store');
+		var stallOn = !!(stallEl && stallEl.checked);
+		['do_wrap_school', 'do_wrap_home', 'do_wrap_store'].forEach(function (id) {
+			var wrap = document.getElementById(id);
+			if (wrap) wrap.classList.toggle('is-disabled', stallOn);
+		});
+		if (stallOn) {
+			if (schoolEl) { schoolEl.checked = false; schoolEl.disabled = true; }
+			if (homeEl) { homeEl.checked = false; homeEl.disabled = true; }
+			if (storeEl) { storeEl.checked = false; storeEl.disabled = true; }
+		} else {
+			if (schoolEl) schoolEl.disabled = false;
+			if (homeEl) homeEl.disabled = false;
+			if (storeEl) storeEl.disabled = false;
+		}
+		updateStorePreviewVisibility();
 	}
 
 	/** School and Home are mutually exclusive; Store can combine with either. */
 	function enforceSchoolHomeExclusive(changedId) {
+		var stallEl = document.getElementById('do_deliver_stall');
+		if (stallEl && stallEl.checked) return;
 		var schoolEl = document.getElementById('do_deliver_school');
 		var homeEl = document.getElementById('do_deliver_home');
 		if (!schoolEl || !homeEl) return;
@@ -1089,7 +1212,6 @@ document.addEventListener('DOMContentLoaded', function() {
 		} else if (changedId === 'do_deliver_home' && homeEl.checked) {
 			schoolEl.checked = false;
 		} else if (schoolEl.checked && homeEl.checked) {
-			// Opening with both on: keep school, turn home off
 			homeEl.checked = false;
 		}
 	}
@@ -1101,14 +1223,22 @@ document.addEventListener('DOMContentLoaded', function() {
 			currentDeliveryBtn = this;
 			document.getElementById('do_school_id').value = this.getAttribute('data-school-id') || '';
 			document.getElementById('do_school_name').textContent = this.getAttribute('data-school-name') || '';
+			var stallOn = this.getAttribute('data-deliver-stall') === '1';
 			var schoolOn = this.getAttribute('data-deliver-school') === '1';
 			var homeOn = this.getAttribute('data-deliver-home') !== '0';
-			// Mutual exclusivity when loading existing flags
-			if (schoolOn && homeOn) homeOn = false;
+			var storeOn = this.getAttribute('data-deliver-store') === '1';
+			if (stallOn) {
+				schoolOn = false;
+				homeOn = false;
+				storeOn = false;
+			} else if (schoolOn && homeOn) {
+				homeOn = false;
+			}
+			document.getElementById('do_deliver_stall').checked = stallOn;
 			document.getElementById('do_deliver_school').checked = schoolOn;
 			document.getElementById('do_deliver_home').checked = homeOn;
-			document.getElementById('do_deliver_store').checked = this.getAttribute('data-deliver-store') === '1';
-			updateStorePreviewVisibility();
+			document.getElementById('do_deliver_store').checked = storeOn;
+			applyStallExclusiveUi();
 			document.getElementById('do_store_address').textContent = 'Loading…';
 			fetch('<?php echo base_url('schools/get_store_address_preview'); ?>')
 				.then(function (r) { return r.json(); })
@@ -1148,22 +1278,35 @@ document.addEventListener('DOMContentLoaded', function() {
 		storeToggle.addEventListener('change', updateStorePreviewVisibility);
 	}
 
+	var stallToggle = document.getElementById('do_deliver_stall');
+	if (stallToggle) {
+		stallToggle.addEventListener('change', function () {
+			applyStallExclusiveUi();
+		});
+	}
+
 	var saveBtn = document.getElementById('do_save_btn');
 	if (saveBtn) {
 		saveBtn.addEventListener('click', function () {
-			enforceSchoolHomeExclusive();
-			var schoolId = document.getElementById('do_school_id').value;
-			var school = document.getElementById('do_deliver_school').checked ? 1 : 0;
-			var home = document.getElementById('do_deliver_home').checked ? 1 : 0;
-			var store = document.getElementById('do_deliver_store').checked ? 1 : 0;
-			if (school && home) {
-				home = 0;
-				document.getElementById('do_deliver_home').checked = false;
+			var stall = document.getElementById('do_deliver_stall').checked ? 1 : 0;
+			var school = 0;
+			var home = 0;
+			var store = 0;
+			if (!stall) {
+				enforceSchoolHomeExclusive();
+				school = document.getElementById('do_deliver_school').checked ? 1 : 0;
+				home = document.getElementById('do_deliver_home').checked ? 1 : 0;
+				store = document.getElementById('do_deliver_store').checked ? 1 : 0;
+				if (school && home) {
+					home = 0;
+					document.getElementById('do_deliver_home').checked = false;
+				}
 			}
-			if ((school + home + store) < 1) {
+			if ((school + home + store + stall) < 1) {
 				alert('At least one delivery option must be enabled.');
 				return;
 			}
+			var schoolId = document.getElementById('do_school_id').value;
 			saveBtn.disabled = true;
 			fetch('<?php echo base_url('schools/save_delivery_options'); ?>', {
 				method: 'POST',
@@ -1172,6 +1315,7 @@ document.addEventListener('DOMContentLoaded', function() {
 					+ '&deliver_at_school=' + school
 					+ '&deliver_at_home=' + home
 					+ '&deliver_at_store=' + store
+					+ '&deliver_at_stall=' + stall
 			})
 			.then(function (r) {
 				return r.text().then(function (text) {
@@ -1184,13 +1328,16 @@ document.addEventListener('DOMContentLoaded', function() {
 				saveBtn.disabled = false;
 				if (res.data && res.data.status === 'success') {
 					var d = res.data.data || {};
+					var sl = parseInt((typeof d.deliver_at_stall !== 'undefined') ? d.deliver_at_stall : stall, 10) === 1 ? 1 : 0;
 					var s = parseInt((typeof d.deliver_at_school !== 'undefined') ? d.deliver_at_school : school, 10) === 1 ? 1 : 0;
 					var h = parseInt((typeof d.deliver_at_home !== 'undefined') ? d.deliver_at_home : home, 10) === 1 ? 1 : 0;
 					var st = parseInt((typeof d.deliver_at_store !== 'undefined') ? d.deliver_at_store : store, 10) === 1 ? 1 : 0;
+					if (sl) { s = 0; h = 0; st = 0; }
 					if (currentDeliveryBtn) {
 						currentDeliveryBtn.setAttribute('data-deliver-school', String(s));
 						currentDeliveryBtn.setAttribute('data-deliver-home', String(h));
 						currentDeliveryBtn.setAttribute('data-deliver-store', String(st));
+						currentDeliveryBtn.setAttribute('data-deliver-stall', String(sl));
 					}
 					function setDeliveryMark(key, on, labelOn, labelOff) {
 						var cell = document.querySelector('.school-delivery-cell[data-school-id="' + schoolId + '"][data-deliver-key="' + key + '"]');
@@ -1201,6 +1348,7 @@ document.addEventListener('DOMContentLoaded', function() {
 					setDeliveryMark('school', !!s, 'School delivery ON', 'School delivery OFF');
 					setDeliveryMark('home', !!h, 'Home delivery ON', 'Home delivery OFF');
 					setDeliveryMark('store', !!st, 'Store pickup ON', 'Store pickup OFF');
+					setDeliveryMark('stall', !!sl, 'Stall collection ON', 'Stall collection OFF');
 					if (deliveryModal) deliveryModal.hide();
 				} else {
 					var msg = (res.data && res.data.message) ? res.data.message : ('Save failed (HTTP ' + res.status + ').');

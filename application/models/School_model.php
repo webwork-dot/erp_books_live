@@ -440,18 +440,19 @@ class School_model extends CI_Model
 	 * Toggle payment required status for school
 	 *
 	 * @param	int		$school_id	School ID
-	 * @param	int		$status		New status (1 = payment required, 0 = payment not required)
+	 * @param	int		$status		0 = pay later only, 1 = pay online only, 2 = both
 	 * @param	int		$vendor_id	Vendor ID (for security)
 	 * @return	array	Result array with status and message
 	 */
 	public function togglePaymentRequired($school_id, $status, $vendor_id = NULL)
 	{
+		$status = (int)$status;
 		// Validate status
-		if (!in_array($status, [0, 1]))
+		if (!in_array($status, array(0, 1, 2), TRUE))
 		{
 			return array(
 				'status' => 'error',
-				'message' => 'Invalid status value. Must be 0 or 1.'
+				'message' => 'Invalid status value. Must be 0 (pay later), 1 (pay online), or 2 (both).'
 			);
 		}
 
@@ -467,17 +468,23 @@ class School_model extends CI_Model
 
 		// Update payment required status
 		$update_data = array(
-			'is_payment_required' => (int)$status
+			'is_payment_required' => $status
 		);
 
 		$this->db->where('id', $school_id);
 		if ($this->db->update('erp_schools', $update_data))
 		{
-			$message = $status == 1 ? 'Payment is now required.' : 'Payment is now not required.';
+			if ($status === 1) {
+				$message = 'Pay online only.';
+			} elseif ($status === 2) {
+				$message = 'Customers can pay online or pay later.';
+			} else {
+				$message = 'Pay later only.';
+			}
 			return array(
 				'status' => 'success',
 				'message' => $message,
-				'data' => array('is_payment_required' => (int)$status)
+				'data' => array('is_payment_required' => $status)
 			);
 		}
 		else
@@ -543,14 +550,6 @@ class School_model extends CI_Model
 	}
 
 	/**
-	 * Save school delivery options (school / home / store). At least one must be ON.
-	 *
-	 * @param	int		$school_id
-	 * @param	array	$flags	keys: deliver_at_school, deliver_at_home, deliver_at_store
-	 * @param	int|null	$vendor_id
-	 * @return	array
-	 */
-	/**
 	 * Ensure delivery option columns exist on schools/branches (safe to call repeatedly).
 	 *
 	 * @return	void
@@ -567,6 +566,10 @@ class School_model extends CI_Model
 			{
 				$this->db->query("ALTER TABLE `erp_schools` ADD COLUMN `deliver_at_store` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Allow store pickup (1=Yes)' AFTER `deliver_at_home`");
 			}
+			if (!$this->db->field_exists('deliver_at_stall', 'erp_schools'))
+			{
+				$this->db->query("ALTER TABLE `erp_schools` ADD COLUMN `deliver_at_stall` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Collect from stall exclusive (1=Yes)' AFTER `deliver_at_store`");
+			}
 		}
 		if ($this->db->table_exists('erp_school_branches'))
 		{
@@ -578,12 +581,16 @@ class School_model extends CI_Model
 			{
 				$this->db->query("ALTER TABLE `erp_school_branches` ADD COLUMN `deliver_at_store` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Allow store pickup (1=Yes)' AFTER `deliver_at_home`");
 			}
+			if (!$this->db->field_exists('deliver_at_stall', 'erp_school_branches'))
+			{
+				$this->db->query("ALTER TABLE `erp_school_branches` ADD COLUMN `deliver_at_stall` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Collect from stall exclusive (1=Yes)' AFTER `deliver_at_store`");
+			}
 		}
 		if ($this->db->table_exists('tbl_order_details'))
 		{
 			if (!$this->db->field_exists('delivery_mode', 'tbl_order_details'))
 			{
-				$this->db->query("ALTER TABLE `tbl_order_details` ADD COLUMN `delivery_mode` VARCHAR(20) NOT NULL DEFAULT 'home' COMMENT 'home|school|store' AFTER `is_deliver_at_school`");
+				$this->db->query("ALTER TABLE `tbl_order_details` ADD COLUMN `delivery_mode` VARCHAR(20) NOT NULL DEFAULT 'home' COMMENT 'home|school|store|stall' AFTER `is_deliver_at_school`");
 			}
 			if (!$this->db->field_exists('store_address', 'tbl_order_details'))
 			{
@@ -604,6 +611,15 @@ class School_model extends CI_Model
 		}
 	}
 
+	/**
+	 * Save school delivery options (school / home / store / stall). At least one must be ON.
+	 * Stall is exclusive and clears the other three.
+	 *
+	 * @param	int		$school_id
+	 * @param	array	$flags	keys: deliver_at_school, deliver_at_home, deliver_at_store, deliver_at_stall
+	 * @param	int|null	$vendor_id
+	 * @return	array
+	 */
 	public function updateDeliveryOptions($school_id, $flags, $vendor_id = NULL)
 	{
 		$this->ensureDeliveryOptionColumns();
@@ -617,17 +633,24 @@ class School_model extends CI_Model
 			);
 		}
 
+		$deliver_at_stall = !empty($flags['deliver_at_stall']) ? 1 : 0;
 		$deliver_at_school = !empty($flags['deliver_at_school']) ? 1 : 0;
 		$deliver_at_home = !empty($flags['deliver_at_home']) ? 1 : 0;
 		$deliver_at_store = !empty($flags['deliver_at_store']) ? 1 : 0;
 
-		// School and Home are mutually exclusive; Store may combine with either
-		if ($deliver_at_school === 1 && $deliver_at_home === 1)
+		if ($deliver_at_stall === 1)
 		{
+			$deliver_at_school = 0;
+			$deliver_at_home = 0;
+			$deliver_at_store = 0;
+		}
+		elseif ($deliver_at_school === 1 && $deliver_at_home === 1)
+		{
+			// School and Home are mutually exclusive; Store may combine with either
 			$deliver_at_home = 0;
 		}
 
-		if (($deliver_at_school + $deliver_at_home + $deliver_at_store) < 1)
+		if (($deliver_at_school + $deliver_at_home + $deliver_at_store + $deliver_at_stall) < 1)
 		{
 			return array(
 				'status' => 'error',
@@ -638,7 +661,8 @@ class School_model extends CI_Model
 		$update_data = array(
 			'deliver_at_school' => $deliver_at_school,
 			'deliver_at_home' => $deliver_at_home,
-			'deliver_at_store' => $deliver_at_store
+			'deliver_at_store' => $deliver_at_store,
+			'deliver_at_stall' => $deliver_at_stall
 		);
 
 		$this->db->where('id', (int) $school_id);
@@ -653,7 +677,8 @@ class School_model extends CI_Model
 				'data' => array(
 					'deliver_at_school' => $deliver_at_school,
 					'deliver_at_home' => $deliver_at_home,
-					'deliver_at_store' => $deliver_at_store
+					'deliver_at_store' => $deliver_at_store,
+					'deliver_at_stall' => $deliver_at_stall
 				)
 			);
 		}

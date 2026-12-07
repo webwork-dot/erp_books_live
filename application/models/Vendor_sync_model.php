@@ -197,27 +197,52 @@ class Vendor_sync_model extends CI_Model
 	private function connectToVendorDatabase($vendor, $use_vendor_credentials = FALSE)
 	{
 		$hostname = $this->db->hostname;
-		$username = $this->db->username;
-		$password = $this->db->password;
+		$default_username = $this->db->username;
+		$default_password = $this->db->password;
 		$database_name = isset($vendor['database_name']) ? $vendor['database_name'] : '';
 
-		if ($use_vendor_credentials && !empty($vendor['db_username']))
+		if ($database_name === '')
 		{
-			$username = $vendor['db_username'];
-			$password = (array_key_exists('db_password', $vendor) && $vendor['db_password'] !== NULL)
-				? $vendor['db_password']
-				: '';
-		}
-		
-		$connection = new mysqli($hostname, $username, $password, $database_name);
-		
-		if ($connection->connect_error)
-		{
-			log_message('error', 'Failed to connect to vendor database: ' . $connection->connect_error);
 			return FALSE;
 		}
-		
-		return $connection;
+
+		$attempts = array();
+
+		// Prefer per-vendor MySQL users on live; fall back to app DB creds (local/dev).
+		if ($use_vendor_credentials && !empty($vendor['db_username']))
+		{
+			$attempts[] = array(
+				'username' => $vendor['db_username'],
+				'password' => (array_key_exists('db_password', $vendor) && $vendor['db_password'] !== NULL)
+					? $vendor['db_password']
+					: ''
+			);
+		}
+
+		$attempts[] = array(
+			'username' => $default_username,
+			'password' => $default_password
+		);
+
+		$last_error = '';
+		foreach ($attempts as $attempt)
+		{
+			$connection = @new mysqli($hostname, $attempt['username'], $attempt['password'], $database_name);
+			if ($connection instanceof mysqli && !$connection->connect_error)
+			{
+				return $connection;
+			}
+
+			if ($connection instanceof mysqli)
+			{
+				$last_error = $connection->connect_error;
+			}
+			// Do not close() a failed mysqli — PHP already marks it closed.
+			unset($connection);
+		}
+
+		log_message('error', 'Failed to connect to vendor database ' . $database_name . ': ' . $last_error);
+		return FALSE;
 	}
 
 	/**

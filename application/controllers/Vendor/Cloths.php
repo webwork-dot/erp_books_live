@@ -181,7 +181,7 @@ class Cloths extends Vendor_base
 			echo json_encode(array('status' => 'error', 'message' => 'Size Chart ID is required'));
 			return;
 		}
-		$charts = $this->Cloth_model->getSizeChartsByVendor($this->current_vendor['id']);
+		$charts = $this->Cloth_model->getSizeChartsByVendor($this->current_vendor['id'], 'uniform', (int) $size_chart_id);
 		$valid = FALSE;
 		foreach ($charts as $c) {
 			if ((int) $c['id'] === (int) $size_chart_id) {
@@ -395,9 +395,10 @@ class Cloths extends Vendor_base
 	{
 		$data['cloth_types'] = $this->Cloth_model->getAllClothTypes();
 		$data['materials'] = $this->Cloth_model->getAllMaterials();
-		$data['size_charts'] = $this->Cloth_model->getSizeChartsByVendor($this->current_vendor['id']);
+		$include_sc = $cloth && !empty($cloth['size_chart_id']) ? (int) $cloth['size_chart_id'] : NULL;
+		$data['size_charts'] = $this->Cloth_model->getSizeChartsByVendor($this->current_vendor['id'], 'uniform', $include_sc);
 		$include_msc = $cloth && !empty($cloth['master_size_chart_id']) ? (int) $cloth['master_size_chart_id'] : NULL;
-		$data['master_size_charts'] = $this->Cloth_model->getMasterSizeChartsByVendor($this->current_vendor['id'], $include_msc);
+		$data['master_size_charts'] = $this->Cloth_model->getMasterSizeChartsByVendor($this->current_vendor['id'], $include_msc, 'uniform');
 		$data['colors'] = $this->Cloth_model->getColorsByVendor($this->current_vendor['id']);
 		if ($cloth) {
 			$data['cloth'] = $cloth;

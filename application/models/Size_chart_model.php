@@ -20,6 +20,9 @@ class Size_chart_model extends CI_Model
 	 */
 	private $table_exists_cache = array();
 
+	/** @var bool Avoid repeat ALTERs within the same request (CI field cache goes stale). */
+	private $product_kind_ready = false;
+
 	/**
 	 * Constructor
 	 *
@@ -32,19 +35,84 @@ class Size_chart_model extends CI_Model
 	}
 
 	/**
+	 * Normalize catalog kind for size charts (shared table).
+	 *
+	 * @param	mixed	$kind
+	 * @return	string	uniform|shoe
+	 */
+	public function normalizeProductKind($kind)
+	{
+		$kind = strtolower(trim((string) $kind));
+		return ($kind === 'shoe' || $kind === 'shoes') ? 'shoe' : 'uniform';
+	}
+
+	/**
+	 * True if column exists — bypasses CI list_fields cache.
+	 *
+	 * @param	string	$table
+	 * @param	string	$column
+	 * @return	bool
+	 */
+	private function columnExistsRaw($table, $column)
+	{
+		$table = preg_replace('/[^a-zA-Z0-9_]/', '', (string) $table);
+		$column = preg_replace('/[^a-zA-Z0-9_]/', '', (string) $column);
+		if ($table === '' || $column === '') {
+			return false;
+		}
+		$q = $this->db->query("SHOW COLUMNS FROM `{$table}` LIKE " . $this->db->escape($column));
+		return ($q && $q->num_rows() > 0);
+	}
+
+	/**
+	 * Ensure erp_size_charts.product_kind exists (shared table, tagged by context).
+	 *
+	 * @return	void
+	 */
+	public function ensureProductKindColumn()
+	{
+		if ($this->product_kind_ready) {
+			return;
+		}
+		if (!$this->tableExists('erp_size_charts')) {
+			$this->product_kind_ready = true;
+			return;
+		}
+		if (!$this->columnExistsRaw('erp_size_charts', 'product_kind')) {
+			$this->db->query("ALTER TABLE `erp_size_charts` ADD COLUMN `product_kind` ENUM('uniform','shoe') NOT NULL DEFAULT 'uniform' COMMENT 'uniform|shoe — shared table, filtered by catalog context' AFTER `description`");
+		}
+		// Index may already exist from a prior partial migrate — ignore duplicate-key errors.
+		$idx = $this->db->query("SHOW INDEX FROM `erp_size_charts` WHERE Key_name = 'idx_product_kind'");
+		if (!$idx || $idx->num_rows() === 0) {
+			$this->db->query("ALTER TABLE `erp_size_charts` ADD KEY `idx_product_kind` (`product_kind`)");
+		}
+		if (isset($this->db->data_cache['field_names']['erp_size_charts'])) {
+			unset($this->db->data_cache['field_names']['erp_size_charts']);
+		}
+		$this->product_kind_ready = true;
+	}
+
+	/**
 	 * Get all size charts by vendor
 	 *
 	 * @param	int	$vendor_id	Vendor ID
-	 * @param	array	$filters	Optional filters
+	 * @param	array	$filters	Optional filters (status, search, product_kind)
 	 * @param	int	$limit		Limit (for pagination)
 	 * @param	int	$offset		Offset (for pagination)
 	 * @return	array	Array of size charts
 	 */
 	public function getSizeChartsByVendor($vendor_id, $filters = array(), $limit = NULL, $offset = 0)
 	{
+		$this->ensureProductKindColumn();
+
 		$this->db->select('*');
 		$this->db->from('erp_size_charts');
 		$this->db->where('vendor_id', $vendor_id);
+
+		if ($this->db->field_exists('product_kind', 'erp_size_charts')) {
+			$kind = isset($filters['product_kind']) ? $this->normalizeProductKind($filters['product_kind']) : 'uniform';
+			$this->db->where('product_kind', $kind);
+		}
 		
 		if (isset($filters['status']))
 		{
@@ -101,6 +169,8 @@ class Size_chart_model extends CI_Model
 	 */
 	public function createSizeChart($data)
 	{
+		$this->ensureProductKindColumn();
+
 		$now = date('Y-m-d H:i:s');
 		if ($this->db->field_exists('created_at', 'erp_size_charts') && !isset($data['created_at'])) {
 			$data['created_at'] = $now;
@@ -114,6 +184,10 @@ class Size_chart_model extends CI_Model
 			$data['name'] = $data['chart_name'];
 		}
 		unset($data['chart_name']);
+
+		if ($this->db->field_exists('product_kind', 'erp_size_charts')) {
+			$data['product_kind'] = $this->normalizeProductKind(isset($data['product_kind']) ? $data['product_kind'] : 'uniform');
+		}
 
 		$this->db->insert('erp_size_charts', $data);
 		return $this->db->insert_id();
@@ -181,8 +255,15 @@ class Size_chart_model extends CI_Model
 	 */
 	public function countSizeChartsByVendor($vendor_id, $filters = array())
 	{
+		$this->ensureProductKindColumn();
+
 		$this->db->from('erp_size_charts');
 		$this->db->where('vendor_id', $vendor_id);
+
+		if ($this->db->field_exists('product_kind', 'erp_size_charts')) {
+			$kind = isset($filters['product_kind']) ? $this->normalizeProductKind($filters['product_kind']) : 'uniform';
+			$this->db->where('product_kind', $kind);
+		}
 		
 		if (isset($filters['status']))
 		{

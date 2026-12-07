@@ -132,6 +132,106 @@ $(document).ajaxComplete(function (event, xhr) {
 	$(document).on('change input', '.erp-filter-bar .erp-filter-extra input, .erp-filter-bar .erp-filter-extra select', function () {
 		updateFilterBadge($(this).closest('.erp-filter-bar'));
 	});
+
+	/* Live filters: apply on select change / debounced text input (no Filter button) */
+	var erpLiveFilterTimers = {};
+	var ERP_LIVE_FOCUS_KEY = 'erpLiveFilterFocus';
+	function erpLiveFilterSerialize($form) {
+		var parts = [];
+		$form.find('input, select, textarea').each(function () {
+			var $el = $(this);
+			var name = $el.attr('name');
+			if (!name || $el.is(':disabled') || $el.attr('type') === 'submit' || $el.attr('type') === 'button') return;
+			var val = ($el.val() || '').toString();
+			if (val === '') return;
+			parts.push(encodeURIComponent(name) + '=' + encodeURIComponent(val));
+		});
+		parts.sort();
+		return parts.join('&');
+	}
+	function erpLiveFilterRememberFocus($form) {
+		try {
+			var el = document.activeElement;
+			if (!el || !$form.has(el).length) return;
+			var name = el.getAttribute('name');
+			if (!name) return;
+			sessionStorage.setItem(ERP_LIVE_FOCUS_KEY, JSON.stringify({
+				action: $form.attr('action') || '',
+				name: name,
+				start: typeof el.selectionStart === 'number' ? el.selectionStart : null,
+				end: typeof el.selectionEnd === 'number' ? el.selectionEnd : null
+			}));
+		} catch (e) {}
+	}
+	function erpLiveFilterRestoreFocus() {
+		var raw;
+		try { raw = sessionStorage.getItem(ERP_LIVE_FOCUS_KEY); } catch (e) { return; }
+		if (!raw) return;
+		try { sessionStorage.removeItem(ERP_LIVE_FOCUS_KEY); } catch (e) {}
+		var data;
+		try { data = JSON.parse(raw); } catch (e) { return; }
+		if (!data || !data.name) return;
+		var $form = $('.erp-filter-bar.erp-filter-live').filter(function () {
+			return !data.action || ($(this).attr('action') || '') === data.action;
+		}).first();
+		if (!$form.length) $form = $('.erp-filter-bar.erp-filter-live').first();
+		var $field = $form.find('[name="' + data.name + '"]').filter('input, textarea').first();
+		if (!$field.length) return;
+		var el = $field.get(0);
+		setTimeout(function () {
+			el.focus();
+			if (typeof el.setSelectionRange === 'function' && data.start !== null && data.end !== null) {
+				try { el.setSelectionRange(data.start, data.end); } catch (e) {}
+			}
+		}, 0);
+	}
+	function erpLiveFilterSubmit($form, fromField) {
+		if (!$form.length || $form.data('live-submitting')) return;
+		var next = erpLiveFilterSerialize($form);
+		var current = $form.data('live-snapshot');
+		if (typeof current === 'undefined') {
+			current = erpLiveFilterSerialize($form);
+			$form.data('live-snapshot', current);
+		}
+		if (next === current) return;
+		if (fromField && fromField.focus) {
+			fromField.focus();
+			erpLiveFilterRememberFocus($form);
+		} else {
+			erpLiveFilterRememberFocus($form);
+		}
+		$form.data('live-submitting', true);
+		$form.addClass('is-submitting');
+		$form[0].submit();
+	}
+	$(function () {
+		$('.erp-filter-bar.erp-filter-live').each(function () {
+			$(this).data('live-snapshot', erpLiveFilterSerialize($(this)));
+		});
+		erpLiveFilterRestoreFocus();
+	});
+	$(document).on('change', '.erp-filter-bar.erp-filter-live select', function () {
+		erpLiveFilterSubmit($(this).closest('form'));
+	});
+	$(document).on('input', '.erp-filter-bar.erp-filter-live input[type="text"], .erp-filter-bar.erp-filter-live input:not([type])', function () {
+		var $input = $(this);
+		var $form = $input.closest('form');
+		var key = $form.attr('action') || 'live';
+		clearTimeout(erpLiveFilterTimers[key]);
+		erpLiveFilterTimers[key] = setTimeout(function () {
+			erpLiveFilterSubmit($form, $input.get(0));
+		}, 450);
+	});
+	$(document).on('keydown', '.erp-filter-bar.erp-filter-live input[type="text"], .erp-filter-bar.erp-filter-live input:not([type])', function (e) {
+		if (e.key !== 'Enter') return;
+		e.preventDefault();
+		var $input = $(this);
+		var $form = $input.closest('form');
+		var key = $form.attr('action') || 'live';
+		clearTimeout(erpLiveFilterTimers[key]);
+		erpLiveFilterSubmit($form, $input.get(0));
+	});
+
 	function initErpSelect2(context) {
 		if (!$.fn.select2) return;
 		var $root = $(context || document);

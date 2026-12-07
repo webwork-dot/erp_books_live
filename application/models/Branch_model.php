@@ -244,11 +244,12 @@ class Branch_model extends CI_Model
 	public function togglePaymentRequired($branch_id, $status, $vendor_id = NULL)
 	{
 		// Validate status
-		if (!in_array($status, [0, 1]))
+		$status = (int)$status;
+		if (!in_array($status, array(0, 1, 2), TRUE))
 		{
 			return array(
 				'status' => 'error',
-				'message' => 'Invalid status value. Must be 0 or 1.'
+				'message' => 'Invalid status value. Must be 0 (pay later), 1 (pay online), or 2 (both).'
 			);
 		}
 
@@ -264,17 +265,23 @@ class Branch_model extends CI_Model
 
 		// Update payment required status
 		$update_data = array(
-			'is_payment_required' => (int)$status
+			'is_payment_required' => $status
 		);
 
 		$this->db->where('id', $branch_id);
 		if ($this->db->update('erp_school_branches', $update_data))
 		{
-			$message = $status == 1 ? 'Payment is now required.' : 'Payment is now not required.';
+			if ($status === 1) {
+				$message = 'Pay online only.';
+			} elseif ($status === 2) {
+				$message = 'Customers can pay online or pay later.';
+			} else {
+				$message = 'Pay later only.';
+			}
 			return array(
 				'status' => 'success',
 				'message' => $message,
-				'data' => array('is_payment_required' => (int)$status)
+				'data' => array('is_payment_required' => $status)
 			);
 		}
 		else
@@ -290,18 +297,19 @@ class Branch_model extends CI_Model
 	 * Update payment required status for all branches of a school
 	 *
 	 * @param	int		$school_id	School ID
-	 * @param	int		$status		New status (1 = payment required, 0 = payment not required)
+	 * @param	int		$status		0 = pay later, 1 = pay online, 2 = both
 	 * @param	int		$vendor_id	Vendor ID (for security)
 	 * @return	array	Result array with status and message
 	 */
 	public function updatePaymentRequiredForSchoolBranches($school_id, $status, $vendor_id = NULL)
 	{
+		$status = (int)$status;
 		// Validate status
-		if (!in_array($status, [0, 1]))
+		if (!in_array($status, array(0, 1, 2), TRUE))
 		{
 			return array(
 				'status' => 'error',
-				'message' => 'Invalid status value. Must be 0 or 1.'
+				'message' => 'Invalid status value. Must be 0 (pay later), 1 (pay online), or 2 (both).'
 			);
 		}
 
@@ -313,12 +321,18 @@ class Branch_model extends CI_Model
 		}
 
 		$update_data = array(
-			'is_payment_required' => (int)$status
+			'is_payment_required' => $status
 		);
 
 		if ($this->db->update('erp_school_branches', $update_data))
 		{
-			$message = $status == 1 ? 'Payment is now required for all branches.' : 'Payment is now not required for all branches.';
+			if ($status === 1) {
+				$message = 'Pay online only for all branches.';
+			} elseif ($status === 2) {
+				$message = 'Pay online or pay later for all branches.';
+			} else {
+				$message = 'Pay later only for all branches.';
+			}
 			return array(
 				'status' => 'success',
 				'message' => $message,
@@ -439,7 +453,7 @@ class Branch_model extends CI_Model
 	 * Sync delivery options to all branches of a school.
 	 *
 	 * @param	int		$school_id
-	 * @param	array	$flags	deliver_at_school, deliver_at_home, deliver_at_store
+	 * @param	array	$flags	deliver_at_school, deliver_at_home, deliver_at_store, deliver_at_stall
 	 * @param	int|null	$vendor_id
 	 * @return	array
 	 */
@@ -454,20 +468,32 @@ class Branch_model extends CI_Model
 			);
 		}
 
+		$deliver_at_stall = !empty($flags['deliver_at_stall']) ? 1 : 0;
 		$deliver_at_school = !empty($flags['deliver_at_school']) ? 1 : 0;
 		$deliver_at_home = !empty($flags['deliver_at_home']) ? 1 : 0;
 		$deliver_at_store = !empty($flags['deliver_at_store']) ? 1 : 0;
-		if ($deliver_at_school === 1 && $deliver_at_home === 1)
+		if ($deliver_at_stall === 1)
+		{
+			$deliver_at_school = 0;
+			$deliver_at_home = 0;
+			$deliver_at_store = 0;
+		}
+		elseif ($deliver_at_school === 1 && $deliver_at_home === 1)
 		{
 			$deliver_at_home = 0;
 		}
 
-		// Always write all three — School_model::ensureDeliveryOptionColumns() runs before this
+		// School_model::ensureDeliveryOptionColumns() runs before this
 		$update_data = array(
 			'deliver_at_school' => $deliver_at_school,
 			'deliver_at_home' => $deliver_at_home,
-			'deliver_at_store' => $deliver_at_store
+			'deliver_at_store' => $deliver_at_store,
+			'deliver_at_stall' => $deliver_at_stall
 		);
+		if (!$this->db->field_exists('deliver_at_stall', 'erp_school_branches'))
+		{
+			unset($update_data['deliver_at_stall']);
+		}
 
 		$this->db->where('school_id', (int) $school_id);
 		if ($vendor_id !== NULL)

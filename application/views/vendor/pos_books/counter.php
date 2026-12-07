@@ -488,6 +488,27 @@
 							</div>
 						</div>
 
+						<div id="posEditPaymentPanel" class="posb-edit-pay is-hidden">
+							<div class="posb-pay-label">Order payment</div>
+							<div class="posb-edit-pay-grid">
+								<div><span class="text-muted">Already paid</span><strong id="posEditAlreadyPaid">₹0</strong></div>
+								<div><span class="text-muted">New total</span><strong id="posEditNewTotal">₹0</strong></div>
+							</div>
+							<div id="posEditDueWrap" class="posb-edit-pay-due is-hidden">
+								<span>Amount due</span>
+								<strong id="posEditDue">₹0</strong>
+							</div>
+							<div id="posEditRefundWrap" class="posb-edit-pay-refund is-hidden">
+								<div class="d-flex justify-content-between align-items-center gap-2">
+									<span>Refund due <strong id="posEditRefund">₹0</strong></span>
+									<label class="posb-edit-refund-mark mb-0">
+										<input type="checkbox" id="posEditMarkRefunded"> Mark refunded
+									</label>
+								</div>
+							</div>
+							<p class="posb-edit-pay-note mb-0">Order number stays the same. Stock is not changed until Processing.</p>
+						</div>
+
 				<div class="posb-discount">
 							<input type="hidden" id="posDiscountType" value="amount">
 							<table class="posb-discount-table" aria-label="Order discount">
@@ -2488,6 +2509,14 @@
 }
 .posb-customer-hint.is-match { color: #15803d; }
 .posb-customer-hint.is-new { color: var(--posb-accent); }
+.posb-customer.is-locked input[readonly],
+.posb-customer.is-locked input:disabled {
+	background: #f1f5f9;
+	color: #475569;
+	cursor: not-allowed;
+	opacity: 1;
+}
+.posb-customer-hint.is-locked { color: #64748b; }
 .posb-checkout-steps [data-step-dot][hidden],
 .posb-checkout-steps [data-step-line][hidden] {
 	display: none !important;
@@ -3013,6 +3042,63 @@
 	gap: 0.4rem;
 	margin-bottom: 0.7rem;
 }
+.posb-edit-pay {
+	margin-top: 0.65rem;
+	padding: 0.65rem 0.7rem;
+	border: 1px solid #bbf7d0;
+	border-radius: 10px;
+	background: #f0fdf4;
+}
+.posb-edit-pay-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 0.45rem;
+	margin-bottom: 0.45rem;
+}
+.posb-edit-pay-grid > div {
+	display: flex;
+	flex-direction: column;
+	gap: 0.1rem;
+	font-size: 0.72rem;
+}
+.posb-edit-pay-grid strong {
+	font-size: 0.9rem;
+	color: #0f172a;
+}
+.posb-edit-pay-due,
+.posb-edit-pay-refund {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0.4rem 0.5rem;
+	border-radius: 8px;
+	font-size: 0.78rem;
+	font-weight: 650;
+	margin-bottom: 0.4rem;
+}
+.posb-edit-pay-due {
+	background: #fff7ed;
+	border: 1px solid #fed7aa;
+	color: #9a3412;
+}
+.posb-edit-pay-refund {
+	background: #eff6ff;
+	border: 1px solid #bfdbfe;
+	color: #1e40af;
+}
+.posb-edit-refund-mark {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	font-size: 0.72rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+.posb-edit-pay-note {
+	font-size: 0.68rem;
+	color: #64748b;
+}
 #posPayAmtReceived[readonly] {
 	background: #f8fafc;
 	color: #0f172a;
@@ -3215,6 +3301,8 @@
 		checkout: <?php echo json_encode(base_url('pos-books/checkout')); ?>,
 		pendingOrder: <?php echo json_encode(base_url('pos-books/pending-order')); ?>,
 		markPayment: <?php echo json_encode(base_url('pos-books/mark-payment')); ?>,
+		editOrder: <?php echo json_encode(base_url('pos-books/edit-order')); ?>,
+		updateOrder: <?php echo json_encode(base_url('pos-books/update-order')); ?>,
 		salesView: <?php echo json_encode(base_url('orders/view/')); ?>,
 		ordersView: <?php echo json_encode(base_url('orders/view/')); ?>,
 		placeholder: <?php echo json_encode(isset($default_product_image) ? $default_product_image : base_url('assets/template/img/pos-product-default.png')); ?>
@@ -3229,9 +3317,17 @@
 	var suppressFilterSearch = false;
 	var booksetsLoadedOnce = false;
 	var collectOrder = null;
+	var editOrder = null;
 
 	function isCollectMode() {
-		return !!(collectOrder && collectOrder.order_unique_id);
+		return !!(collectOrder && (
+			collectOrder.order_unique_id ||
+			(collectOrder.order && collectOrder.order.order_unique_id)
+		));
+	}
+
+	function isEditMode() {
+		return !!(editOrder && editOrder.order && editOrder.order.order_unique_id);
 	}
 
 	function collectRefFromUrl() {
@@ -3241,6 +3337,66 @@
 		} catch (e) {
 			var m = /[?&](?:collect|order)=([^&]+)/.exec(window.location.search || '');
 			return m ? decodeURIComponent(m[1]) : '';
+		}
+	}
+
+	function editRefFromUrl() {
+		try {
+			var u = new URL(window.location.href);
+			return (u.searchParams.get('edit') || '').trim();
+		} catch (e) {
+			var m = /[?&]edit=([^&]+)/.exec(window.location.search || '');
+			return m ? decodeURIComponent(m[1]) : '';
+		}
+	}
+
+	function editAlreadyPaid() {
+		if (!editOrder) return 0;
+		var n = parseFloat(editOrder.already_paid);
+		return isNaN(n) ? 0 : Math.max(0, n);
+	}
+
+	function syncEditPaymentPanel() {
+		var panel = document.getElementById('posEditPaymentPanel');
+		if (!panel) return;
+		if (!isEditMode()) {
+			panel.classList.add('is-hidden');
+			return;
+		}
+		panel.classList.remove('is-hidden');
+		var totals = computeCartTotals();
+		var newTotal = totals && totals.payable > 0 ? totals.payable : 0;
+		var paid = editAlreadyPaid();
+		var delta = Math.round((newTotal - paid) * 100) / 100;
+		var paidEl = document.getElementById('posEditAlreadyPaid');
+		var totalEl = document.getElementById('posEditNewTotal');
+		var dueWrap = document.getElementById('posEditDueWrap');
+		var dueEl = document.getElementById('posEditDue');
+		var refundWrap = document.getElementById('posEditRefundWrap');
+		var refundEl = document.getElementById('posEditRefund');
+		var markPay = document.getElementById('posPayMarkPanel');
+		var channelWrap = document.getElementById('posPayChannelChips');
+		if (paidEl) paidEl.textContent = money(paid);
+		if (totalEl) totalEl.textContent = money(newTotal);
+		if (dueWrap && dueEl) {
+			dueWrap.classList.toggle('is-hidden', !(delta > 0.009));
+			dueEl.textContent = money(Math.max(0, delta));
+		}
+		if (refundWrap && refundEl) {
+			refundWrap.classList.toggle('is-hidden', !(delta < -0.009));
+			refundEl.textContent = money(Math.abs(Math.min(0, delta)));
+		}
+		var needCollect = delta > 0.009;
+		if (markPay) markPay.classList.toggle('is-hidden', !needCollect);
+		if (channelWrap) channelWrap.classList.toggle('is-hidden', !needCollect);
+		if (needCollect) {
+			document.getElementById('posPayChannel').value = 'mark';
+			document.querySelectorAll('#posPayChannelChips .posb-pay-channel-btn').forEach(function (b) {
+				b.classList.toggle('active', b.getAttribute('data-pay-channel') === 'mark');
+			});
+			var amtEl = document.getElementById('posPayAmtReceived');
+			if (amtEl) amtEl.value = String(Math.round(delta));
+			syncPayChannelUI();
 		}
 	}
 
@@ -3532,11 +3688,11 @@
 		metaBits.push(pkgTypePill(line.pkg_is_it));
 		if (comps.length) metaBits.push(comps.length + ' book' + (comps.length === 1 ? '' : 's'));
 		if (line.qty > 1) metaBits.push(money(line.unit_price) + ' each');
-		if (makeable !== null && !isCollectMode()) {
+		if (makeable !== null && !(isCollectMode() && !isEditMode())) {
 			metaBits.push('<span class="posb-cart-makeable">' + makeableBadge(makeable) + '</span>');
 		}
 		metaBits.push('<span class="posb-cart-qty-pill">×' + line.qty + '</span>');
-		var removeHtml = isCollectMode()
+		var removeHtml = (isCollectMode() && !isEditMode())
 			? ''
 			: '<div class="posb-cart-line-bot"><button type="button" class="posb-cart-remove" data-remove="' + idx + '" title="Remove" aria-label="Remove"><i class="isax isax-trash"></i></button></div>';
 		return '<div class="posb-cart-line is-bookset">' +
@@ -3803,6 +3959,7 @@
 		if (payEl) payEl.textContent = money(totals.payable);
 		if (amtEl) amtEl.textContent = money(totals.payable);
 		syncPayAmountReceived();
+		syncEditPaymentPanel();
 
 		if (reviewSub) reviewSub.textContent = money(totals.subtotal);
 		if (reviewTaxableRow) reviewTaxableRow.style.display = totals.has_gst ? '' : 'none';
@@ -3841,6 +3998,7 @@
 	}
 
 	function saleModeLabel(mode) {
+		if (isEditMode()) return 'Edit order';
 		if (isCollectMode()) return 'Mark payment';
 		if (mode === 'order_only') return 'Place order only';
 		if (mode === 'order_pay') return 'Pay now';
@@ -3854,13 +4012,13 @@
 	}
 
 	function needsStudentDeliverySteps() {
-		if (isCollectMode()) return true;
+		if (isEditMode() || isCollectMode()) return true;
 		var mode = getSaleMode();
 		return mode === 'order_only' || mode === 'order_deliver_pay';
 	}
 
 	function needsPaymentStep() {
-		if (isCollectMode()) return true;
+		if (isEditMode() || isCollectMode()) return true;
 		return getSaleMode() === 'order_deliver_pay';
 	}
 
@@ -3891,7 +4049,7 @@
 	}
 
 	function getCheckoutFlowPanes() {
-		if (isCollectMode()) {
+		if (isEditMode() || isCollectMode()) {
 			var collectPanes = ['details'];
 			if (needsAddressStep()) collectPanes.push('address');
 			collectPanes.push('payment');
@@ -3967,9 +4125,9 @@
 	}
 
 	function canAdjustCartQty(idx) {
-		if (isCollectMode()) return false;
+		if (isCollectMode() && !isEditMode()) return false;
 		var line = cart[idx];
-		return !!(line && line.line_type !== 'bookset_package');
+		return !!(line && line.line_type !== 'bookset_package' && !line.locked);
 	}
 
 	function adjustCartQty(idx, nextQty) {
@@ -4290,14 +4448,18 @@
 		if (list) list.hidden = false;
 		if (summaryPanel) summaryPanel.hidden = !(isSummary || isPayPane);
 		if (title) {
-			if (isSummary) title.textContent = 'Order summary';
+			if (isEditMode()) title.textContent = isSummary ? 'Order summary' : 'Order items';
+			else if (isSummary) title.textContent = 'Order summary';
 			else if (isPayPane) title.textContent = 'Payment · Order';
 			else title.textContent = 'Your order';
 		}
 		if (count) {
 			var n = cartCount();
 			var itemsLabel = n + (n === 1 ? ' item' : ' items');
-			if (isSummary) {
+			if (isEditMode() && !isSummary) {
+				var ouid = (editOrder && editOrder.order && editOrder.order.order_unique_id) ? String(editOrder.order.order_unique_id) : '';
+				count.textContent = (ouid ? (ouid + ' · ') : '') + itemsLabel;
+			} else if (isSummary) {
 				count.textContent = 'Step ' + paneKindToStep('summary') + ' · Review & place · ' + itemsLabel;
 			} else if (isPayPane) {
 				count.textContent = 'Step ' + paneKindToStep(paneKind === 'payment' ? 'payment' : 'details') + ' · Payment · ' + itemsLabel;
@@ -4306,7 +4468,8 @@
 			}
 		}
 		if (footHint) {
-			if (isPayPane) footHint.textContent = 'Choose Online or Mark Payment on the right';
+			if (isEditMode()) footHint.textContent = 'Edit items here or add products; save from the right';
+			else if (isPayPane) footHint.textContent = 'Choose Online or Mark Payment on the right';
 			else if (isSummary) footHint.textContent = 'Confirm on the right to place the order';
 			else footHint.textContent = 'Use checkout on the right to continue';
 		}
@@ -4370,11 +4533,16 @@
 
 		syncCheckoutStepDots(next);
 		syncCartHeadCheckout(paneKind);
-		setPosPhase(next >= 2 ? 'checkout' : 'browse');
+		// Edit/collect start at step 1 = details (no type step). Use pane, not step number,
+		// so the left column shows order items instead of the product catalog.
+		var useCheckoutPhase = paneKind === 'details' || paneKind === 'address'
+			|| paneKind === 'payment' || paneKind === 'summary'
+			|| isEditMode() || isCollectMode();
+		setPosPhase(useCheckoutPhase ? 'checkout' : 'browse');
 		syncSaleModeUI();
 		if (paneKind === 'details') {
 			var focusEl = document.getElementById('posCustomerPhone');
-			if (focusEl && !(focusEl.value || '').trim()) focusEl.focus();
+			if (focusEl && !isEditMode() && !(focusEl.value || '').trim()) focusEl.focus();
 		} else if (paneKind === 'address') {
 			fillStatesSelect();
 			loadCustomerSavedAddresses().then(function () {
@@ -4617,9 +4785,29 @@
 		var hint = document.getElementById('posCustomerHint');
 		if (!hint) return;
 		hint.textContent = text || '';
-		hint.classList.remove('is-match', 'is-new');
+		hint.classList.remove('is-match', 'is-new', 'is-locked');
 		if (kind === 'match') hint.classList.add('is-match');
 		if (kind === 'new') hint.classList.add('is-new');
+		if (kind === 'locked') hint.classList.add('is-locked');
+	}
+
+	function setCustomerFieldsLocked(locked) {
+		var wrap = document.getElementById('posCustomerSimple');
+		var phoneEl = document.getElementById('posCustomerPhone');
+		var nameEl = document.getElementById('posCustomerName');
+		if (wrap) wrap.classList.toggle('is-locked', !!locked);
+		[phoneEl, nameEl].forEach(function (el) {
+			if (!el) return;
+			el.readOnly = !!locked;
+			el.setAttribute('aria-readonly', locked ? 'true' : 'false');
+			if (locked) el.blur();
+		});
+		hideCustomerSuggest();
+		if (locked) {
+			setCustomerHint('Customer is locked for this order edit — phone and name cannot be changed.', 'locked');
+		} else {
+			setCustomerHint('Enter phone to pick an existing customer, or continue to add a new one.');
+		}
 	}
 
 	function hideCustomerSuggest() {
@@ -4647,6 +4835,7 @@
 	}
 
 	function applyCustomerSelection(item) {
+		if (isEditMode()) return;
 		var phoneEl = document.getElementById('posCustomerPhone');
 		var nameEl = document.getElementById('posCustomerName');
 		var idEl = document.getElementById('posCustomerUserId');
@@ -4700,6 +4889,10 @@
 	}
 
 	function lookupCustomersByPhone() {
+		if (isEditMode()) {
+			hideCustomerSuggest();
+			return;
+		}
 		var phoneEl = document.getElementById('posCustomerPhone');
 		var idEl = document.getElementById('posCustomerUserId');
 		var digits = ((phoneEl && phoneEl.value) || '').replace(/\D+/g, '');
@@ -4753,6 +4946,15 @@
 		var amtEl = document.getElementById('posPayAmtReceived');
 		if (!amtEl) return;
 		var rounded = roundedPayableAmount();
+		if (isEditMode()) {
+			var totals = computeCartTotals();
+			var newTotal = totals && totals.payable > 0 ? totals.payable : 0;
+			var due = Math.round(Math.max(0, newTotal - editAlreadyPaid()));
+			amtEl.value = due > 0 ? String(due) : '';
+			amtEl.placeholder = due > 0 ? String(due) : 'Amount due';
+			amtEl.step = '1';
+			return;
+		}
 		amtEl.value = rounded > 0 ? String(rounded) : '';
 		amtEl.placeholder = rounded > 0 ? String(rounded) : 'Payable amount';
 		amtEl.step = '1';
@@ -4884,7 +5086,11 @@
 		syncStudentNameRequiredUi();
 		if (chips) chips.classList.toggle('is-required', !hasMode && cart.length > 0 && step === 1);
 		if (hint) {
-			if (isCollectMode()) {
+			if (isEditMode()) {
+				hint.textContent = 'Editing existing order — change cart freely; order number stays the same';
+				hint.className = 'posb-mode-hint is-ok';
+				hint.hidden = false;
+			} else if (isCollectMode()) {
 				hint.textContent = 'Mark payment for existing order — change delivery if needed, then collect payment';
 				hint.className = 'posb-mode-hint is-ok';
 				hint.hidden = false;
@@ -4921,7 +5127,9 @@
 		syncCheckoutStepDots(step);
 		syncCartHeadCheckout(paneKind);
 		if (label) {
-			if (isCollectMode()) {
+			if (isEditMode()) {
+				label.innerHTML = '<i class="isax isax-edit me-1"></i>Save Order';
+			} else if (isCollectMode()) {
 				label.innerHTML = '<i class="isax isax-tick-circle me-1"></i>Mark Payment';
 			} else if (mode === 'order_only') {
 				label.innerHTML = '<i class="isax isax-document-text me-1"></i>Place Order';
@@ -4932,14 +5140,21 @@
 			}
 		}
 		if (payableLabel) {
-			payableLabel.textContent = (mode === 'order_only' && !isCollectMode()) ? 'Order total' : 'Payable';
+			payableLabel.textContent = (mode === 'order_only' && !isCollectMode() && !isEditMode()) ? 'Order total' : 'Payable';
 		}
-		if (btn) btn.disabled = cart.length === 0 || !hasMode || paneKind !== 'summary';
+		if (btn) btn.disabled = cart.length === 0 || (!hasMode && !isEditMode()) || paneKind !== 'summary';
 		if (paneKind === 'summary' || paneKind === 'payment') renderCheckoutSummary();
 		var clearBtn = document.getElementById('posClearCart');
-		if (clearBtn) clearBtn.style.display = isCollectMode() ? 'none' : '';
+		if (clearBtn) clearBtn.style.display = (isCollectMode() && !isEditMode()) ? 'none' : '';
 		var backProducts = document.getElementById('posBackToProducts');
-		if (backProducts) backProducts.style.display = isCollectMode() ? 'none' : '';
+		if (backProducts) backProducts.style.display = (isCollectMode() && !isEditMode()) ? 'none' : '';
+		if (isEditMode()) {
+			var payBlockEdit = document.getElementById('posPayBlock');
+			if (payBlockEdit && paneKind === 'payment') {
+				payBlockEdit.classList.remove('is-hidden');
+				syncEditPaymentPanel();
+			}
+		}
 	}
 
 	function escapeHtml(s) {
@@ -5712,7 +5927,9 @@
 		return { bookset_name: booksetName, package_name: packageName, components: comps };
 	}
 
-	function mapPendingItemsToCart(items, booksetProducts) {
+	function mapPendingItemsToCart(items, booksetProducts, opts) {
+		opts = opts || {};
+		var lockLines = (opts.locked !== false);
 		var bpRows = booksetProducts || [];
 		var byItemId = {};
 		var byPkgId = {};
@@ -5776,7 +5993,7 @@
 					gst: gst,
 					components: comps,
 					meta: 'Bookset',
-					locked: true
+					locked: lockLines
 				});
 			} else {
 				next.push({
@@ -5788,7 +6005,7 @@
 					discount: disc,
 					gst: gst,
 					meta: orderType || 'Product',
-					locked: true
+					locked: lockLines
 				});
 			}
 		});
@@ -5905,6 +6122,273 @@
 			.catch(function () {
 				collectOrder = null;
 				setMsg('Network error loading order for payment.', false);
+			});
+	}
+
+	function applyEditOrder(data) {
+		editOrder = data || null;
+		collectOrder = null;
+		if (!editOrder || !editOrder.order) {
+			setMsg('Could not load order for edit.', false);
+			return;
+		}
+		var order = editOrder.order;
+		cart = mapPendingItemsToCart(editOrder.items || [], editOrder.bookset_products || [], { locked: false });
+		saleRef = String(order.order_unique_id || saleRef);
+
+		var discAmt = parseFloat(order.discount_amt) || 0;
+		var discEl = document.getElementById('posDiscount');
+		var discPctEl = document.getElementById('posDiscountPct');
+		var discTypeEl = document.getElementById('posDiscountType');
+		if (discEl) discEl.value = discAmt > 0 ? String(discAmt) : '';
+		if (discPctEl) discPctEl.value = '';
+		if (discTypeEl) discTypeEl.value = 'amount';
+
+		var phone = String(order.user_phone || order.user_mobile || order.customer_phone || order.mobile_no || '').replace(/\D+/g, '');
+		if (phone.length > 10) phone = phone.slice(-10);
+		var name = String(order.user_name || order.customer_name || order.name || '').trim();
+		document.getElementById('posCustomerPhone').value = phone;
+		document.getElementById('posCustomerName').value = name;
+		var cuid = document.getElementById('posCustomerUserId');
+		if (cuid) cuid.value = String(parseInt(order.user_id, 10) || 0);
+		setCustomerFieldsLocked(true);
+
+		var stu = editOrder.student || {};
+		document.getElementById('posStuFirst').value = stu.f_name || '';
+		document.getElementById('posStuLast').value = stu.s_name || '';
+		document.getElementById('posStuDob').value = stu.dob || '';
+		document.getElementById('posStuRoll').value = stu.roll_no || '';
+
+		var deliver = editOrder.delivery_mode || 'store';
+		document.getElementById('posSaleMode').value = 'order_only';
+		document.querySelectorAll('#posSaleModeChips .posb-mode-btn').forEach(function (b) {
+			b.classList.toggle('active', b.getAttribute('data-mode') === 'order_only');
+		});
+		setDeliverMode(deliver);
+
+		var addr = editOrder.address || null;
+		if (addr) {
+			document.getElementById('posShipName').value = addr.name || name || '';
+			document.getElementById('posShipMobile').value = addr.mobile_no || phone || '';
+			document.getElementById('posShipPincode').value = addr.pincode || '';
+			document.getElementById('posShipAddressLine').value = addr.address || '';
+			document.getElementById('posShipLandmark').value = addr.landmark || '';
+			document.getElementById('posShipAltMobile').value = addr.alter_mobile_no || '';
+			fillStatesSelect();
+			var stateSel = document.getElementById('posShipState');
+			if (stateSel && addr.state) {
+				for (var si = 0; si < stateSel.options.length; si++) {
+					if ((stateSel.options[si].value || '').toLowerCase() === String(addr.state).toLowerCase()) {
+						stateSel.selectedIndex = si;
+						break;
+					}
+				}
+				loadCitiesForState({ preferCity: addr.city || '' });
+			}
+		}
+
+		document.getElementById('posPayChannel').value = 'mark';
+		document.querySelectorAll('#posPayChannelChips .posb-pay-channel-btn').forEach(function (b) {
+			b.classList.toggle('active', b.getAttribute('data-pay-channel') === 'mark');
+		});
+		document.querySelectorAll('#posPayChips .posb-pay-btn').forEach(function (b) {
+			b.classList.toggle('active', b.getAttribute('data-pay') === 'cash');
+		});
+		var paySel = document.getElementById('posPayment');
+		if (paySel) paySel.value = 'cash';
+		var markRefund = document.getElementById('posEditMarkRefunded');
+		if (markRefund) markRefund.checked = !!(editOrder.is_refund);
+
+		var locFromOrder = parseInt(order.location_id || order.warehouse_id || 0, 10) || 0;
+		if (locFromOrder > 0) {
+			var locEl = document.getElementById('posLocation');
+			if (locEl) {
+				locEl.value = String(locFromOrder);
+				if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
+					window.jQuery(locEl).trigger('change.select2');
+				}
+			}
+		}
+
+		renderCart();
+		syncEditPaymentPanel();
+		setCheckoutStep(paneKindToStep('details'), { pane: 'details' });
+		setPosPhase('checkout');
+		setMsg('Editing order <strong>' + escapeHtml(order.order_unique_id) + '</strong> — order number will stay the same. Change packages/products, then save.', true);
+	}
+
+	function bootEditFromUrl() {
+		var ref = editRefFromUrl();
+		if (!ref) return false;
+		setMsg('Loading order ' + escapeHtml(ref) + ' for edit…', true);
+		fetch(urls.editOrder + '?order=' + encodeURIComponent(ref), {
+			headers: { 'Accept': 'application/json' }
+		})
+			.then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+			.then(function (res) {
+				if (!res.body || res.body.status !== 'success') {
+					editOrder = null;
+					setMsg((res.body && res.body.message) ? res.body.message : 'Could not load order for edit.', false);
+					return;
+				}
+				applyEditOrder(res.body);
+			})
+			.catch(function () {
+				editOrder = null;
+				setMsg('Network error loading order for edit.', false);
+			});
+		return true;
+	}
+
+	function submitUpdateOrder() {
+		if (!isEditMode()) return;
+		if (!cart.length) {
+			setMsg('Cart is empty.', false);
+			return;
+		}
+		if (locId() <= 0) {
+			setMsg('Select a warehouse first.', false);
+			return;
+		}
+		var deliverMode = getDeliverMode() || 'store';
+		if (deliverMode === 'home') {
+			var addrErr = validateAddressForm();
+			if (addrErr) {
+				setMsg(addrErr, false);
+				setCheckoutStep(paneKindToStep('address'), { pane: 'address' });
+				return;
+			}
+		}
+		var totals = computeCartTotals();
+		var newTotal = totals.payable || 0;
+		var paid = editAlreadyPaid();
+		var delta = Math.round((newTotal - paid) * 100) / 100;
+		var collectRemaining = delta > 0.009;
+		if (collectRemaining) {
+			var payGateErr = validatePayForm();
+			if (payGateErr) {
+				setMsg(payGateErr, false);
+				setCheckoutStep(paneKindToStep('payment'), { pane: 'payment' });
+				return;
+			}
+		}
+		var paymentMethod = document.getElementById('posPayment').value || 'cash';
+		var shipping = null;
+		if (deliverMode === 'home') {
+			shipping = {
+				address_id: parseInt((document.getElementById('posShipAddressId') || {}).value, 10) || 0,
+				name: (document.getElementById('posShipName').value || '').trim(),
+				mobile_no: (document.getElementById('posShipMobile').value || '').trim(),
+				pincode: (document.getElementById('posShipPincode').value || '').trim(),
+				state: (document.getElementById('posShipState').value || '').trim(),
+				city: (document.getElementById('posShipCity').value || '').trim(),
+				address: (document.getElementById('posShipAddressLine').value || '').trim(),
+				landmark: (document.getElementById('posShipLandmark').value || '').trim(),
+				alter_mobile_no: (document.getElementById('posShipAltMobile').value || '').trim()
+			};
+		}
+		var items = cart.map(function (l) {
+			return {
+				line_type: l.line_type,
+				product_id: l.product_id || 0,
+				bookset_id: l.bookset_id || 0,
+				package_id: l.package_id || 0,
+				name: l.name,
+				qty: l.qty,
+				unit_price: l.unit_price,
+				discount: l.discount || 0
+			};
+		});
+		var markRefunded = !!(document.getElementById('posEditMarkRefunded') && document.getElementById('posEditMarkRefunded').checked);
+		var payload = {
+			order_unique_id: editOrder.order.order_unique_id,
+			order_id: editOrder.order.id,
+			location_id: locId(),
+			customer_name: (document.getElementById('posCustomerName').value || '').trim(),
+			customer_phone: (document.getElementById('posCustomerPhone').value || '').trim(),
+			student: {
+				f_name: (document.getElementById('posStuFirst').value || '').trim(),
+				s_name: (document.getElementById('posStuLast').value || '').trim(),
+				dob: (document.getElementById('posStuDob').value || '').trim(),
+				roll_no: (document.getElementById('posStuRoll').value || '').trim()
+			},
+			delivery_mode: deliverMode,
+			delivery_charge: totals.shipping || 0,
+			shipping: shipping,
+			discount_type: (document.getElementById('posDiscountType') || {}).value || 'amount',
+			discount_amt: parseFloat((document.getElementById('posDiscount') || {}).value) || 0,
+			discount_value: parseFloat((document.getElementById('posDiscount') || {}).value) || 0,
+			items: items,
+			collect_remaining: collectRemaining ? 1 : 0,
+			mark_refunded: markRefunded ? 1 : 0,
+			payment_method: collectRemaining ? paymentMethod : '',
+			payment_info: collectRemaining ? {
+				channel: 'edit',
+				tender: paymentMethod,
+				amount_received: Math.round(delta),
+				reference: '',
+				notes: ''
+			} : {}
+		};
+		var btn = document.getElementById('posCheckoutBtn');
+		btn.disabled = true;
+		setMsg('Saving order edits…', true);
+		fetch(urls.updateOrder, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(payload)
+		})
+			.then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+			.then(function (res) {
+				btn.disabled = false;
+				if (!res.body || res.body.status !== 'success') {
+					setMsg((res.body && res.body.message) ? res.body.message : 'Failed to update order.', false);
+					return;
+				}
+				var ouid = res.body.order_unique_id || editOrder.order.order_unique_id;
+				var viewUrl = urls.ordersView + encodeURIComponent(ouid);
+				var extra = '';
+				if (res.body.refund_amt > 0) {
+					extra = res.body.is_refund
+						? (' · Refund ₹' + Math.round(res.body.refund_amt) + ' marked')
+						: (' · Refund due ₹' + Math.round(res.body.refund_amt));
+				} else if (res.body.delta > 0) {
+					extra = ' · Collected remaining';
+				}
+				setMsg('Order <strong>' + escapeHtml(ouid) + '</strong> updated' + extra +
+					' · <a href="' + viewUrl + '">View order</a>', true);
+				editOrder = null;
+				setCustomerFieldsLocked(false);
+				try {
+					var u = new URL(window.location.href);
+					u.searchParams.delete('edit');
+					window.history.replaceState({}, '', u.pathname + (u.search || '') + (u.hash || ''));
+				} catch (e) { /* ignore */ }
+				cart = [];
+				saleRef = 'POSB' + Date.now() + Math.floor(Math.random() * 900 + 100);
+				document.getElementById('posDiscount').value = '';
+				var pctReset = document.getElementById('posDiscountPct');
+				if (pctReset) pctReset.value = '';
+				document.getElementById('posDiscountType').value = 'amount';
+				document.getElementById('posCustomerName').value = '';
+				document.getElementById('posCustomerPhone').value = '';
+				var cuid2 = document.getElementById('posCustomerUserId');
+				if (cuid2) cuid2.value = '0';
+				document.getElementById('posSaleMode').value = '';
+				document.querySelectorAll('#posSaleModeChips .posb-mode-btn').forEach(function (b) { b.classList.remove('active'); });
+				['posStuFirst','posStuLast','posStuDob','posStuRoll','posShipName','posShipMobile','posShipPincode','posShipAddressLine','posShipLandmark','posShipAltMobile','posPayAmtReceived'].forEach(function (id) {
+					var el = document.getElementById(id);
+					if (el) el.value = '';
+				});
+				var markRefund2 = document.getElementById('posEditMarkRefunded');
+				if (markRefund2) markRefund2.checked = false;
+				syncEditPaymentPanel();
+				setCheckoutStep(1);
+				renderCart();
+			})
+			.catch(function () {
+				btn.disabled = false;
+				setMsg('Network error while updating order.', false);
 			});
 	}
 
@@ -6025,6 +6509,16 @@
 	}
 
 	function checkout() {
+		if (isEditMode()) {
+			var footEdit = document.getElementById('posCartFoot');
+			var paneEdit = footEdit ? (footEdit.getAttribute('data-checkout-pane') || '') : '';
+			if (paneEdit !== 'summary') {
+				setCheckoutStep(paneKindToStep('summary'), { forceSummary: true, pane: 'summary' });
+				return;
+			}
+			submitUpdateOrder();
+			return;
+		}
 		if (isCollectMode()) {
 			var footCollect = document.getElementById('posCartFoot');
 			var paneCollect = footCollect ? (footCollect.getAttribute('data-checkout-pane') || '') : '';
@@ -6327,6 +6821,7 @@
 	var customerPhoneEl = document.getElementById('posCustomerPhone');
 	if (customerPhoneEl) {
 		customerPhoneEl.addEventListener('input', function () {
+			if (isEditMode()) return;
 			var idEl = document.getElementById('posCustomerUserId');
 			if (idEl) idEl.value = '0';
 			clearTimeout(customerLookupTimer);
@@ -6334,16 +6829,31 @@
 			refreshLeftSummary();
 		});
 		customerPhoneEl.addEventListener('focus', function () {
+			if (isEditMode()) return;
 			var digits = (customerPhoneEl.value || '').replace(/\D+/g, '');
 			if (digits.length >= 3) lookupCustomersByPhone();
 		});
 		customerPhoneEl.addEventListener('keydown', function (e) {
+			if (isEditMode()) {
+				e.preventDefault();
+				return;
+			}
 			if (e.key === 'Escape') hideCustomerSuggest();
+		});
+	}
+	var customerNameEl = document.getElementById('posCustomerName');
+	if (customerNameEl) {
+		customerNameEl.addEventListener('keydown', function (e) {
+			if (isEditMode()) e.preventDefault();
 		});
 	}
 	var customerSuggestEl = document.getElementById('posCustomerSuggest');
 	if (customerSuggestEl) {
 		customerSuggestEl.addEventListener('click', function (e) {
+			if (isEditMode()) {
+				e.preventDefault();
+				return;
+			}
 			var neu = e.target.closest('[data-customer-new]');
 			if (neu) {
 				e.preventDefault();
@@ -6772,7 +7282,9 @@
 
 	renderCart();
 	doSearch(false);
-	bootCollectFromUrl();
+	if (!bootEditFromUrl()) {
+		bootCollectFromUrl();
+	}
 
 	function bootPosSelect2(tries) {
 		tries = tries || 0;
