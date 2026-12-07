@@ -3426,7 +3426,6 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
             <?php
           }
 
-          if ($view_delivery_mode === 'school' && isset($is_deliver_at_school) && $is_deliver_at_school) {
             ?>
         <div class="ov-package-extra">
           <strong>Student Details</strong>
@@ -3541,7 +3540,11 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 $addr_card_title = 'Billing & Shipping Address';
                 if (isset($delivery_mode)) {
                   if ($delivery_mode === 'store') $addr_card_title = 'Customer / Collect at Store';
+<<<<<<< Updated upstream
                   elseif ($delivery_mode === 'stall') $addr_card_title = 'Customer / At Stall';
+=======
+                  elseif ($delivery_mode === 'stall') $addr_card_title = 'Customer / Collect at Stall';
+>>>>>>> Stashed changes
                   elseif ($delivery_mode === 'school') $addr_card_title = 'Customer / School Delivery';
                   elseif ($delivery_mode === 'home') $addr_card_title = 'Shipping Address';
                 }
