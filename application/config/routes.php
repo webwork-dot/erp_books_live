@@ -173,6 +173,13 @@ $route['classes/add'] = 'Vendor/classes/add';
 $route['classes/edit/(:num)'] = 'Vendor/classes/edit/$1';
 $route['classes/delete/(:num)'] = 'Vendor/classes/delete/$1';
 
+// Vendor Staff Routes
+$route['staff'] = 'Vendor/staff/index';
+$route['staff/add'] = 'Vendor/staff/add';
+$route['staff/edit/(:num)'] = 'Vendor/staff/edit/$1';
+$route['staff/delete/(:num)'] = 'Vendor/staff/delete/$1';
+$route['staff/toggle-status'] = 'Vendor/staff/toggle_status';
+
 // Vendor POS Routes
 $route['pos-agents'] = 'Vendor/pos_agents/index';
 $route['pos-agents/add'] = 'Vendor/pos_agents/add';

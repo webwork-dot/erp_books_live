@@ -117,6 +117,20 @@ class Auth extends CI_Controller
 			return;
 		}
 
+		// Vendor staff login:
+		// - On vendor domain / ?domain=: check that tenant only
+		// - On master (no vendor resolved): scan active vendor tenants
+		$staff_ok = FALSE;
+		if (!empty($resolved['vendor']) && $resolved['vendor']['status'] === 'active') {
+			$staff_ok = $this->try_vendor_staff_login($resolved['vendor'], $username, $password);
+		} else {
+			$staff_ok = $this->try_vendor_staff_login_across_tenants($username, $password);
+		}
+		if ($staff_ok) {
+			redirect($this->resolve_staff_home_path(), 'refresh');
+			return;
+		}
+
 		$data = $this->prepare_login_view_data($resolved);
 		$data['error'] = 'Invalid username or password.';
 		$this->load->view('auth/login', $data);
@@ -381,9 +395,10 @@ class Auth extends CI_Controller
 	 *
 	 * @param	array		$vendor
 	 * @param	array|null	$user
+	 * @param	array|null	$staff	vendor_staff row when logging in as staff
 	 * @return	void
 	 */
-	private function set_vendor_session($vendor, $user = null)
+	private function set_vendor_session($vendor, $user = null, $staff = null)
 	{
 		$http_host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
 		if (strpos($http_host, ':') !== false) {
@@ -416,7 +431,12 @@ class Auth extends CI_Controller
 			'domain_url' => $vendor['domain'],
 			'vendor_username' => $vendor['username'],
 			'vendor_logged_in' => TRUE,
-			'user_type' => 'vendor'
+			'user_type' => 'vendor',
+			'vendor_is_owner' => empty($staff),
+			'vendor_staff_id' => null,
+			'vendor_staff_name' => null,
+			'vendor_staff_modules' => array(),
+			'vendor_staff_warehouse_ids' => array(),
 		);
 
 		if ($user) {
@@ -424,6 +444,137 @@ class Auth extends CI_Controller
 			$session_data['erp_role_name'] = 'vendor';
 		}
 
+		if (!empty($staff) && is_array($staff)) {
+			$session_data['vendor_is_owner'] = FALSE;
+			$session_data['vendor_staff_id'] = (int) $staff['id'];
+			$session_data['vendor_staff_name'] = isset($staff['name']) ? $staff['name'] : $staff['username'];
+			$session_data['vendor_username'] = $staff['username'];
+			$session_data['vendor_staff_modules'] = isset($staff['_modules']) && is_array($staff['_modules'])
+				? $staff['_modules']
+				: array();
+			$session_data['vendor_staff_warehouse_ids'] = isset($staff['_warehouse_ids']) && is_array($staff['_warehouse_ids'])
+				? $staff['_warehouse_ids']
+				: array();
+		}
+
 		$this->session->set_userdata($session_data);
+	}
+
+	/**
+	 * Attempt vendor_staff login against the tenant database.
+	 *
+	 * @param	array	$vendor
+	 * @param	string	$username
+	 * @param	string	$password
+	 * @return	bool
+	 */
+	private function try_vendor_staff_login($vendor, $username, $password)
+	{
+		if (empty($vendor['database_name'])) {
+			return FALSE;
+		}
+
+		$owner_username = isset($vendor['username']) ? trim((string) $vendor['username']) : '';
+		if ($owner_username !== '' && strcasecmp($owner_username, trim((string) $username)) === 0) {
+			return FALSE;
+		}
+
+		$this->load->library('Tenant');
+		if (!$this->tenant->switchDatabase($vendor)) {
+			log_message('error', 'Staff login: failed to switch to vendor DB ' . $vendor['database_name']);
+			return FALSE;
+		}
+
+		$this->load->model('Vendor_staff_model');
+		$staff = $this->Vendor_staff_model->get_by_username($username);
+		if (!$staff || !$this->Vendor_staff_model->verify_password($password, $staff['password'])) {
+			return FALSE;
+		}
+
+		$staff['_modules'] = $this->Vendor_staff_model->get_permission_keys((int) $staff['id']);
+		$staff['_warehouse_ids'] = $this->Vendor_staff_model->get_warehouse_ids((int) $staff['id']);
+		$this->Vendor_staff_model->touch_last_login((int) $staff['id']);
+		$this->set_vendor_session($vendor, null, $staff);
+		return TRUE;
+	}
+
+	/**
+	 * Master-domain staff login: find matching staff across active vendor DBs.
+	 *
+	 * @param	string	$username
+	 * @param	string	$password
+	 * @return	bool
+	 */
+	private function try_vendor_staff_login_across_tenants($username, $password)
+	{
+		$username = trim((string) $username);
+		if ($username === '' || $password === '') {
+			return FALSE;
+		}
+
+		$master_db = isset($this->db->database) ? (string) $this->db->database : '';
+		$vendors = $this->Erp_client_model->getAllClients(array('status' => 'active'));
+		if (empty($vendors) || !is_array($vendors)) {
+			return FALSE;
+		}
+
+		foreach ($vendors as $vendor) {
+			if (empty($vendor['database_name'])) {
+				continue;
+			}
+
+			// Local/master scan: ignore remote dedicated DB users (they fail on localhost)
+			$scan_vendor = $vendor;
+			$scan_vendor['db_username'] = '';
+			$scan_vendor['db_password'] = '';
+
+			if ($this->try_vendor_staff_login($scan_vendor, $username, $password)) {
+				return TRUE;
+			}
+		}
+
+		// Leave connection back on master DB after failed scan
+		if ($master_db !== '' && isset($this->db->conn_id) && is_object($this->db->conn_id)
+			&& method_exists($this->db->conn_id, 'select_db')) {
+			@$this->db->conn_id->select_db($master_db);
+			$this->db->database = $master_db;
+		}
+
+		return FALSE;
+	}
+
+	/**
+	 * Home path after staff login based on assigned modules.
+	 *
+	 * @return	string
+	 */
+	private function resolve_staff_home_path()
+	{
+		$map = array(
+			'dashboard' => 'dashboard',
+			'orders' => 'orders/bookset/pending',
+			'products' => 'dashboard',
+			'stock_management' => 'products/stock_management',
+			'schools' => 'schools',
+			'pos' => 'pos-books',
+			'purchase_in' => 'purchase-in/orders',
+			'customers' => 'customers',
+			'reports' => 'reports',
+			'settings' => 'site-settings',
+			'staff' => 'staff',
+		);
+
+		$modules = $this->session->userdata('vendor_staff_modules');
+		if (!is_array($modules)) {
+			$modules = array();
+		}
+
+		foreach ($map as $key => $path) {
+			if (in_array($key, $modules, TRUE)) {
+				return $path;
+			}
+		}
+
+		return 'dashboard';
 	}
 }

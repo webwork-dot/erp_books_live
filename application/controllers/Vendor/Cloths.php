@@ -13,6 +13,7 @@ class Cloths extends Vendor_base
 		$this->load->model('Uniform_model');
 		$this->load->library('form_validation');
 		$this->load->library('upload');
+		$this->requireStaffModule('products');
 	}
 
 	public function index()

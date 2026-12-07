@@ -26,6 +26,7 @@ class Customers extends Vendor_base
 	{
 		parent::__construct();
 		$this->load->model('Customer_model');
+		$this->requireStaffModule('customers');
 	}
 	
 	/**

@@ -18,6 +18,7 @@ class Concerns extends Vendor_base
 	{
 		parent::__construct();
 		$this->load->model('User_concerns_model');
+		$this->requireStaffModule('customers');
 	}
 
 	/**

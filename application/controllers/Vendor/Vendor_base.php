@@ -372,5 +372,133 @@ class Vendor_base extends CI_Controller
 		// Do not fallback to master DB for vendor runtime.
 		return FALSE;
 	}
+
+	/**
+	 * Whether the current session is the vendor owner (not a staff user).
+	 *
+	 * @return	bool
+	 */
+	protected function isVendorOwner()
+	{
+		$staff_id = (int) $this->session->userdata('vendor_staff_id');
+		if ($staff_id > 0) {
+			return FALSE;
+		}
+
+		$flag = $this->session->userdata('vendor_is_owner');
+		if ($flag === FALSE || $flag === 0 || $flag === '0') {
+			return FALSE;
+		}
+
+		// Legacy sessions without the flag are treated as owner.
+		return TRUE;
+	}
+
+	/**
+	 * Check staff module permission. Owners always pass.
+	 *
+	 * @param	string	$module_key
+	 * @return	bool
+	 */
+	protected function hasStaffModule($module_key)
+	{
+		$module_key = trim((string) $module_key);
+		if ($module_key === '') {
+			return FALSE;
+		}
+
+		if ($this->isVendorOwner()) {
+			return TRUE;
+		}
+
+		$modules = $this->session->userdata('vendor_staff_modules');
+		if (!is_array($modules)) {
+			return FALSE;
+		}
+
+		return in_array($module_key, $modules, TRUE);
+	}
+
+	/**
+	 * Block request when staff lacks module access.
+	 *
+	 * @param	string	$module_key
+	 * @return	void
+	 */
+	protected function requireStaffModule($module_key)
+	{
+		if ($this->hasStaffModule($module_key)) {
+			return;
+		}
+
+		$this->session->set_flashdata('error', 'You do not have permission to access this section.');
+
+		$fallback = $this->getStaffHomePath();
+		$current = trim((string) uri_string(), '/');
+		if ($fallback !== '' && $fallback !== $current && strpos($current, $fallback) !== 0) {
+			redirect($fallback, 'refresh');
+		}
+
+		show_error('You do not have permission to access this section.', 403, 'Access Denied');
+	}
+
+	/**
+	 * First path a staff user may open (owner → dashboard).
+	 *
+	 * @return	string
+	 */
+	protected function getStaffHomePath()
+	{
+		if ($this->isVendorOwner()) {
+			return 'dashboard';
+		}
+
+		$map = array(
+			'dashboard' => 'dashboard',
+			'orders' => 'orders/bookset/pending',
+			'products' => 'dashboard',
+			'stock_management' => 'products/stock_management',
+			'schools' => 'schools',
+			'pos' => 'pos-books',
+			'purchase_in' => 'purchase-in/orders',
+			'customers' => 'customers',
+			'reports' => 'reports',
+			'settings' => 'site-settings',
+			'staff' => 'staff',
+		);
+
+		$modules = $this->session->userdata('vendor_staff_modules');
+		if (!is_array($modules)) {
+			$modules = array();
+		}
+
+		foreach ($map as $key => $path) {
+			if (in_array($key, $modules, TRUE)) {
+				return $path;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Assigned warehouse IDs for current staff (empty for owner).
+	 * Stored for future hard-restrict; not enforced yet.
+	 *
+	 * @return	array
+	 */
+	protected function getStaffWarehouseIds()
+	{
+		if ($this->isVendorOwner()) {
+			return array();
+		}
+
+		$ids = $this->session->userdata('vendor_staff_warehouse_ids');
+		if (!is_array($ids)) {
+			return array();
+		}
+
+		return array_values(array_filter(array_map('intval', $ids)));
+	}
 }
 

@@ -14,6 +14,7 @@ class Size_charts extends Vendor_base
         $this->load->model('Size_chart_model');
         $this->load->model('Uniform_model');
         $this->load->library('form_validation');
+        $this->requireStaffModule('products');
 
         $this->Size_chart_model->ensureProductKindColumn();
         $this->product_kind = $this->resolveProductKind();

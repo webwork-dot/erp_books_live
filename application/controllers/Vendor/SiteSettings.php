@@ -29,6 +29,7 @@ class SiteSettings extends Vendor_base
 		$this->load->helper('form');
 		$this->load->library('form_validation');
 		$this->load->library('upload');
+		$this->requireStaffModule('settings');
 	}
 
 	/**

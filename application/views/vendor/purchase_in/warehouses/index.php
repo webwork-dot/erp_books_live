@@ -77,9 +77,10 @@ $reset_url = base_url('purchase-in/warehouses');
 				<thead>
 					<tr>
 						<th>#</th>
-						<th>Warehouse</th>
+						<th>Name</th>
+						<th>Type</th>
 						<th>Companies</th>
-						<th>City</th>
+						<th>City / School</th>
 						<th>Pincode</th>
 						<th>Status</th>
 						<th class="text-end">Actions</th>
@@ -90,13 +91,24 @@ $reset_url = base_url('purchase-in/warehouses');
 						<?php $sr = (($current_page - 1) * $per_page) + 1; foreach ($items as $row): ?>
 							<?php
 								$companies_text = !empty($row['company_names']) ? implode(', ', $row['company_names']) : '-';
+								$is_stall = !empty($row['is_stall']);
+								$place_text = $is_stall
+									? (!empty($row['school_name']) ? $row['school_name'] : '-')
+									: (!empty($row['city_name']) ? $row['city_name'] : '-');
 							?>
 							<tr>
 								<td class="text-nowrap"><?php echo $sr++; ?></td>
 								<td class="text-nowrap"><span class="fw-semibold"><?php echo htmlspecialchars((string)$row['warehouse_name']); ?></span></td>
+								<td class="text-nowrap">
+									<?php if ($is_stall): ?>
+										<span class="erp-badge erp-badge-blue">Stall</span>
+									<?php else: ?>
+										<span class="erp-badge erp-badge-gray">Warehouse</span>
+									<?php endif; ?>
+								</td>
 								<td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($companies_text); ?>"><?php echo htmlspecialchars($companies_text); ?></span></td>
-								<td class="text-nowrap"><?php echo htmlspecialchars((string)($row['city_name'] ?: '-')); ?></td>
-								<td class="text-nowrap"><?php echo htmlspecialchars((string)($row['pincode'] ?: '-')); ?></td>
+								<td class="text-nowrap"><?php echo htmlspecialchars((string)$place_text); ?></td>
+								<td class="text-nowrap"><?php echo $is_stall ? '—' : htmlspecialchars((string)($row['pincode'] ?: '-')); ?></td>
 								<td class="text-nowrap">
 									<?php if ((int)$row['status'] === 1): ?>
 										<span class="erp-badge erp-badge-green">Active</span>
@@ -132,7 +144,7 @@ $reset_url = base_url('purchase-in/warehouses');
 						<?php
 						$empty_action = ob_get_clean();
 						$this->load->view('vendor/layouts/partials/empty_state', array(
-							'colspan' => 7,
+							'colspan' => 8,
 							'icon' => 'building',
 							'message' => 'No warehouses found.',
 							'action_html' => $empty_action,

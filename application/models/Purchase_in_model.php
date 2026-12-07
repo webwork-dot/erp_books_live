@@ -68,6 +68,8 @@ class Purchase_in_model extends CI_Model
 				`id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
 				`vendor_id` INT UNSIGNED NOT NULL,
 				`warehouse_name` VARCHAR(200) NOT NULL,
+				`is_stall` TINYINT(1) NOT NULL DEFAULT 0,
+				`school_id` INT UNSIGNED DEFAULT NULL,
 				`address_1` TEXT DEFAULT NULL,
 				`address_2` TEXT DEFAULT NULL,
 				`address_3` TEXT DEFAULT NULL,
@@ -79,7 +81,9 @@ class Purchase_in_model extends CI_Model
 				`updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 				PRIMARY KEY (`id`),
 				KEY `idx_vendor_id` (`vendor_id`),
-				KEY `idx_status` (`status`)
+				KEY `idx_status` (`status`),
+				KEY `idx_is_stall` (`is_stall`),
+				KEY `idx_school_id` (`school_id`)
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
 
 			"CREATE TABLE IF NOT EXISTS `erp_purchase_warehouse_companies` (
@@ -234,6 +238,7 @@ class Purchase_in_model extends CI_Model
 			$this->db->query($sql);
 		}
 
+		$this->ensureWarehouseStallColumns();
 		$this->ensureActivityLogExtraColumns();
 		$this->ensurePurchaseOrderExtraColumns();
 		$this->ensurePurchaseOrderItemExtraColumns();
@@ -251,6 +256,19 @@ class Purchase_in_model extends CI_Model
 			log_message('error', 'reassignPurchaseReceiptStockToWarehouses: ' . $e->getMessage());
 		}
 		return TRUE;
+	}
+
+	/**
+	 * Stall metadata on warehouses (does not change stock/warehouse behaviour).
+	 *
+	 * @return void
+	 */
+	protected function ensureWarehouseStallColumns()
+	{
+		$this->ensureMissingColumns('erp_purchase_warehouses', array(
+			'is_stall' => "ALTER TABLE `erp_purchase_warehouses` ADD COLUMN `is_stall` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1=stall UI; still a normal warehouse'",
+			'school_id' => "ALTER TABLE `erp_purchase_warehouses` ADD COLUMN `school_id` INT UNSIGNED NULL DEFAULT NULL COMMENT 'Optional school when is_stall=1'",
+		));
 	}
 
 	/**
@@ -1020,8 +1038,9 @@ class Purchase_in_model extends CI_Model
 
 	public function get_warehouses($owner_vendor_id, $filters = array(), $limit = 0, $offset = 0)
 	{
-		$this->db->select('pw.*, s.name AS state_name, c.name AS city_name');
+		$this->db->select('pw.*, s.name AS state_name, c.name AS city_name, sch.school_name');
 		$this->apply_warehouse_filters($owner_vendor_id, $filters);
+		$this->db->join('erp_schools sch', 'sch.id = pw.school_id', 'left');
 		$this->db->order_by('pw.id', 'DESC');
 		if ((int)$limit > 0) {
 			$this->db->limit((int)$limit, (int)$offset);
@@ -1031,20 +1050,83 @@ class Purchase_in_model extends CI_Model
 		foreach ($rows as &$row) {
 			$row['company_ids'] = $this->get_warehouse_company_ids((int)$row['id']);
 			$row['company_names'] = $this->get_warehouse_company_names((int)$row['id']);
+			$row['staff_ids'] = $this->get_warehouse_staff_ids((int)$row['id']);
 		}
+		unset($row);
 		return $rows;
 	}
 
 	public function get_warehouse($id, $owner_vendor_id)
 	{
-		$this->db->where('id', (int)$id);
-		$this->db->where('vendor_id', (int)$owner_vendor_id);
-		$row = $this->db->get('erp_purchase_warehouses')->row_array();
+		$this->db->select('pw.*, sch.school_name');
+		$this->db->from('erp_purchase_warehouses pw');
+		$this->db->join('erp_schools sch', 'sch.id = pw.school_id', 'left');
+		$this->db->where('pw.id', (int)$id);
+		$this->db->where('pw.vendor_id', (int)$owner_vendor_id);
+		$row = $this->db->get()->row_array();
 		if (!$row) {
 			return NULL;
 		}
 		$row['company_ids'] = $this->get_warehouse_company_ids((int)$row['id']);
+		$row['staff_ids'] = $this->get_warehouse_staff_ids((int)$row['id']);
 		return $row;
+	}
+
+	/**
+	 * Staff assigned to a warehouse/stall (via vendor_staff_warehouses).
+	 *
+	 * @param int $warehouse_id
+	 * @return array
+	 */
+	public function get_warehouse_staff_ids($warehouse_id)
+	{
+		$warehouse_id = (int) $warehouse_id;
+		if ($warehouse_id <= 0 || !$this->db->table_exists('vendor_staff_warehouses')) {
+			return array();
+		}
+		$rows = $this->db->select('staff_id')
+			->from('vendor_staff_warehouses')
+			->where('warehouse_id', $warehouse_id)
+			->get()
+			->result_array();
+		$ids = array();
+		foreach ($rows as $r) {
+			$ids[] = (int) $r['staff_id'];
+		}
+		return $ids;
+	}
+
+	/**
+	 * Replace staff links for one warehouse (stall assignment). Does not alter other warehouses.
+	 *
+	 * @param int $warehouse_id
+	 * @param array $staff_ids
+	 * @return void
+	 */
+	public function sync_warehouse_staff($warehouse_id, $staff_ids = array())
+	{
+		$warehouse_id = (int) $warehouse_id;
+		if ($warehouse_id <= 0 || !$this->db->table_exists('vendor_staff_warehouses')) {
+			return;
+		}
+
+		$this->db->where('warehouse_id', $warehouse_id)->delete('vendor_staff_warehouses');
+		if (!is_array($staff_ids)) {
+			return;
+		}
+
+		$seen = array();
+		foreach ($staff_ids as $sid) {
+			$sid = (int) $sid;
+			if ($sid <= 0 || isset($seen[$sid])) {
+				continue;
+			}
+			$seen[$sid] = TRUE;
+			$this->db->insert('vendor_staff_warehouses', array(
+				'staff_id' => $sid,
+				'warehouse_id' => $warehouse_id,
+			));
+		}
 	}
 
 	public function get_warehouse_company_ids($warehouse_id)
@@ -1072,12 +1154,17 @@ class Purchase_in_model extends CI_Model
 		return $names;
 	}
 
-	public function add_warehouse($data, $company_ids = array())
+	public function add_warehouse($data, $company_ids = array(), $staff_ids = array())
 	{
 		$this->db->trans_begin();
 		$this->db->insert('erp_purchase_warehouses', $data);
 		$warehouse_id = (int)$this->db->insert_id();
 		$this->sync_warehouse_companies($warehouse_id, $company_ids);
+		if (!empty($data['is_stall'])) {
+			$this->sync_warehouse_staff($warehouse_id, $staff_ids);
+		} else {
+			$this->sync_warehouse_staff($warehouse_id, array());
+		}
 		if ($this->db->trans_status() === FALSE) {
 			$this->db->trans_rollback();
 			return 0;
@@ -1086,13 +1173,18 @@ class Purchase_in_model extends CI_Model
 		return $warehouse_id;
 	}
 
-	public function update_warehouse($id, $data, $owner_vendor_id, $company_ids = array())
+	public function update_warehouse($id, $data, $owner_vendor_id, $company_ids = array(), $staff_ids = array())
 	{
 		$this->db->trans_begin();
 		$this->db->where('id', (int)$id);
 		$this->db->where('vendor_id', (int)$owner_vendor_id);
 		$this->db->update('erp_purchase_warehouses', $data);
 		$this->sync_warehouse_companies((int)$id, $company_ids);
+		if (!empty($data['is_stall'])) {
+			$this->sync_warehouse_staff((int)$id, $staff_ids);
+		} else {
+			$this->sync_warehouse_staff((int)$id, array());
+		}
 		if ($this->db->trans_status() === FALSE) {
 			$this->db->trans_rollback();
 			return FALSE;
@@ -1124,6 +1216,9 @@ class Purchase_in_model extends CI_Model
 	public function delete_warehouse($id, $owner_vendor_id)
 	{
 		$this->db->where('warehouse_id', (int)$id)->delete('erp_purchase_warehouse_companies');
+		if ($this->db->table_exists('vendor_staff_warehouses')) {
+			$this->db->where('warehouse_id', (int)$id)->delete('vendor_staff_warehouses');
+		}
 		$this->db->where('id', (int)$id);
 		$this->db->where('vendor_id', (int)$owner_vendor_id);
 		return $this->db->delete('erp_purchase_warehouses');

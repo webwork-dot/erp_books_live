@@ -63,6 +63,13 @@
       padding: 0.35em 0.65em;
       border-radius: 4px;
    }
+   .badge-deliver-stall {
+      background-color: #7c3aed !important;
+      border: 1px solid #6d28d9;
+      color: #fff !important;
+      padding: 0.35em 0.65em;
+      border-radius: 4px;
+   }
 </style>
 
 <div class="erp-orders-shell mobile_view home">
@@ -176,10 +183,15 @@
                               <td><?php echo isset($item['grade_name']) ? $item['grade_name'] : '-'; ?></td>
                               <td><?php 
                                   $dm = isset($item['delivery_mode']) ? $item['delivery_mode'] : ((isset($item['is_deliver_at_school']) && $item['is_deliver_at_school']) ? 'school' : 'home');
+                                  if ($dm === 'at_stall' || $dm === 'at-stall') {
+                                      $dm = 'stall';
+                                  }
                                   if ($dm === 'store') {
                                       echo '<span class="badge badge-deliver-store">Collect at Store</span>';
                                   } elseif ($dm === 'school' || (isset($item['is_deliver_at_school']) && $item['is_deliver_at_school'])) {
                                       echo '<span class="badge badge-deliver-school">Deliver at School</span>';
+                                  } elseif ($dm === 'stall') {
+                                      echo '<span class="badge badge-deliver-stall">At Stall</span>';
                                   } else {
                                       echo '<span class="badge badge-address">Deliver at Home</span>';
                                   }

@@ -147,6 +147,14 @@
       padding: 0.35em 0.65em;
       border-radius: 4px;
    }
+   /* At Stall */
+   .badge-deliver-stall {
+      background-color: #7c3aed !important;
+      border: 1px solid #6d28d9;
+      color: #fff !important;
+      padding: 0.35em 0.65em;
+      border-radius: 4px;
+   }
    /* Deliver at Address - outline style */
    .badge-address {
       background-color: rgb(239 30 54 / 9%) !important;
@@ -375,6 +383,7 @@
                <option value="school" <?php echo (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] == 'school') ? 'selected' : ''; ?>>Deliver at School</option>
                <option value="address" <?php echo (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] == 'address') ? 'selected' : ''; ?>>Deliver at Home</option>
                <option value="store" <?php echo (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] == 'store') ? 'selected' : ''; ?>>Collect at Store</option>
+               <option value="stall" <?php echo (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] == 'stall') ? 'selected' : ''; ?>>At Stall</option>
             </select>
          </div>
          <div class="erp-filter-actions">
@@ -705,10 +714,15 @@
                                     <td class="text-nowrap"><?php echo isset($item['grade_name']) ? $item['grade_name'] : '-'; ?></td>
                                     <td class="text-nowrap"><?php
                                         $dm = isset($item['delivery_mode']) ? $item['delivery_mode'] : ($is_deliver_at_school ? 'school' : 'home');
+                                        if ($dm === 'at_stall' || $dm === 'at-stall') {
+                                            $dm = 'stall';
+                                        }
                                         if ($dm === 'store') {
                                             echo '<span class="badge badge-pill badge-deliver-store">Collect at Store</span>';
                                         } elseif ($dm === 'school' || $is_deliver_at_school) {
                                             echo '<span class="badge badge-pill badge-deliver-school">Deliver at School</span>';
+                                        } elseif ($dm === 'stall') {
+                                            echo '<span class="badge badge-pill badge-deliver-stall">At Stall</span>';
                                         } else {
                                             echo '<span class="badge badge-pill badge-address">Deliver at Home</span>';
                                         }

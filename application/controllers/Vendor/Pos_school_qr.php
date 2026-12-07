@@ -14,6 +14,7 @@ class Pos_school_qr extends Vendor_base
         $this->load->model('Pos_school_qr_model');
         $this->load->model('Pos_agent_model');
         $this->load->library('form_validation');
+        $this->requireStaffModule('pos');
 
         // if (!$this->checkFeatureAccess('pos')) {
         //     show_error('POS module is not enabled for this vendor.', 403);

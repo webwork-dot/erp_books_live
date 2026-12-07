@@ -473,6 +473,7 @@ CREATE TABLE `erp_booksets` (
   `board_id` int(11) NOT NULL COMMENT 'Foreign key to erp_school_boards table',
   `grade_id` int(11) unsigned NOT NULL COMMENT 'Foreign key to erp_textbook_grades table',
   `bookset_name` varchar(255) DEFAULT NULL COMMENT 'Bookset Name (optional)',
+  `note` text DEFAULT NULL COMMENT 'Optional bookset note (HTML)',
   `slug` varchar(255) DEFAULT NULL,
   `has_products` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1 = Bookset with products, 0 = Bookset without products',
   `mandatory_packages` int(11) NOT NULL DEFAULT 0 COMMENT 'Number of mandatory packages required',
@@ -1643,6 +1644,8 @@ CREATE TABLE `erp_purchase_warehouses` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `vendor_id` int(10) unsigned NOT NULL,
   `warehouse_name` varchar(200) NOT NULL,
+  `is_stall` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1=stall (school/staff UI); still a normal warehouse for stock',
+  `school_id` int(11) unsigned DEFAULT NULL COMMENT 'Optional school when is_stall=1',
   `address_1` text DEFAULT NULL,
   `address_2` text DEFAULT NULL,
   `address_3` text DEFAULT NULL,
@@ -1654,7 +1657,9 @@ CREATE TABLE `erp_purchase_warehouses` (
   `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_vendor_id` (`vendor_id`),
-  KEY `idx_status` (`status`)
+  KEY `idx_status` (`status`),
+  KEY `idx_is_stall` (`is_stall`),
+  KEY `idx_school_id` (`school_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -4109,6 +4114,71 @@ CREATE TABLE `vendor_features` (
   KEY `idx_is_enabled` (`is_enabled`),
   KEY `idx_image` (`image`)
 ) ENGINE=InnoDB AUTO_INCREMENT=622 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `vendor_staff`
+--
+
+DROP TABLE IF EXISTS `vendor_staff_warehouses`;
+DROP TABLE IF EXISTS `vendor_staff_permissions`;
+DROP TABLE IF EXISTS `vendor_staff`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `vendor_staff` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(150) NOT NULL,
+  `username` varchar(100) NOT NULL,
+  `email` varchar(255) DEFAULT NULL,
+  `password` varchar(255) NOT NULL COMMENT 'SHA1 hash (matches vendor auth)',
+  `status` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1=active, 0=inactive',
+  `is_owner` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Reserved; owner uses erp_clients login',
+  `last_login` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_vendor_staff_username` (`username`),
+  KEY `idx_vendor_staff_email` (`email`),
+  KEY `idx_vendor_staff_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Vendor panel staff users (per-tenant)';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `vendor_staff_permissions`
+--
+
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `vendor_staff_permissions` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `staff_id` int(11) unsigned NOT NULL,
+  `module_key` varchar(64) NOT NULL COMMENT 'Module permission key (orders, products, stock_management, ...)',
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_staff_module` (`staff_id`,`module_key`),
+  KEY `idx_staff_id` (`staff_id`),
+  KEY `idx_module_key` (`module_key`),
+  CONSTRAINT `fk_vendor_staff_permissions_staff` FOREIGN KEY (`staff_id`) REFERENCES `vendor_staff` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Staff module access (checkbox permissions)';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `vendor_staff_warehouses`
+--
+
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `vendor_staff_warehouses` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `staff_id` int(11) unsigned NOT NULL,
+  `warehouse_id` int(10) unsigned NOT NULL COMMENT 'erp_purchase_warehouses.id',
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_staff_warehouse` (`staff_id`,`warehouse_id`),
+  KEY `idx_staff_id` (`staff_id`),
+  KEY `idx_warehouse_id` (`warehouse_id`),
+  CONSTRAINT `fk_vendor_staff_warehouses_staff` FOREIGN KEY (`staff_id`) REFERENCES `vendor_staff` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Staff warehouse assignments (stored for future hard-restrict)';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --

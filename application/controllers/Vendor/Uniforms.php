@@ -43,6 +43,7 @@ class Uniforms extends Vendor_base
 		$this->load->model('House_model');
 		$this->load->library('form_validation');
 		$this->load->library('upload');
+		$this->requireStaffModule('products');
 	}
 
 	protected function catalog_url($suffix = '')

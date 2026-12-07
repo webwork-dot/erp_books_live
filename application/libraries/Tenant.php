@@ -111,138 +111,169 @@ class Tenant
 		$tenant_db_username = isset($tenant['db_username']) ? trim((string)$tenant['db_username']) : '';
 		$tenant_db_password = isset($tenant['db_password']) ? (string)$tenant['db_password'] : '';
 		$has_dedicated_credentials = ($tenant_db_username !== '');
-		
-		// Check if database connection already exists and try to switch directly
-		// NOTE: direct select_db works only when current MySQL user has access.
-		// If vendor has dedicated DB credentials, we must reconnect with those credentials.
-		if (!$has_dedicated_credentials && isset($this->CI->db) && is_object($this->CI->db))
-		{
-			// For mysqli driver, try to directly select the database
-			if (property_exists($this->CI->db, 'conn_id') && $this->CI->db->conn_id)
-			{
-				// Check if it's a mysqli connection
-				if (is_object($this->CI->db->conn_id) && get_class($this->CI->db->conn_id) === 'mysqli')
-				{
-					// Directly select the database using mysqli
-					try
-					{
-						if ($this->CI->db->conn_id->select_db($tenant['database_name']))
-						{
-							// Update the database property
-							$this->CI->db->database = $tenant['database_name'];
-							
-							// Store current tenant
-							$this->current_tenant = $tenant;
-							
-							// Load feature configuration from vendor database if Feature_access library is available
-							if (class_exists('Feature_access'))
-							{
-								$this->CI->load->library('Feature_access');
-								$feature_access_lib = NULL;
-								if (isset($this->CI->feature_access) && is_object($this->CI->feature_access))
-								{
-									$feature_access_lib = $this->CI->feature_access;
-								}
-								elseif (isset($this->CI->Feature_access) && is_object($this->CI->Feature_access))
-								{
-									$feature_access_lib = $this->CI->Feature_access;
-								}
 
-								if ($feature_access_lib)
-								{
-									$feature_access_lib->setVendorDatabase($tenant['database_name']);
-								}
-							}
-							
-							log_message('debug', 'Switched to tenant database: ' . $tenant['database_name']);
-							return TRUE;
-						}
-					}
-					catch (Exception $e)
-					{
-						log_message('error', 'Direct tenant DB switch failed for "' . $tenant['database_name'] . '": ' . $e->getMessage());
-					}
-				}
-			}
+		// Prefer select_db on the current connection first (works on local XAMPP / shared root access)
+		// even when dedicated credentials exist — those often fail on localhost.
+		if ($this->trySelectDb($tenant))
+		{
+			return TRUE;
 		}
-		
-		// Fallback: Reload database connection with new database name
-		// Build config from existing DB object first, then fallback to database.php
-		$db_config = $this->getDefaultDbConfig();
-		
-		// Ensure we have all required fields
-		if (empty($db_config) || !is_array($db_config))
+
+		// Fallback: reconnect. Keep a copy of current/default config so we can restore on failure.
+		$default_config = $this->getDefaultDbConfig();
+		if (empty($default_config) || !is_array($default_config))
 		{
 			log_message('error', 'Failed to load database configuration');
 			return FALSE;
 		}
-		
-		// Update database name to tenant database
-		$db_config['database'] = $tenant['database_name'];
 
-		// Prefer dedicated vendor DB credentials when configured
+		$attempts = array();
 		if ($has_dedicated_credentials)
 		{
-			$db_config['username'] = $tenant_db_username;
-			$db_config['password'] = $tenant_db_password;
+			$dedicated = $default_config;
+			$dedicated['database'] = $tenant['database_name'];
+			$dedicated['username'] = $tenant_db_username;
+			$dedicated['password'] = $tenant_db_password;
+			$attempts[] = $dedicated;
 		}
-		
-		// Ensure dbdriver is set
-		if (empty($db_config['dbdriver']))
+
+		// Always also try default/local credentials against the tenant DB name
+		$local = $default_config;
+		$local['database'] = $tenant['database_name'];
+		$attempts[] = $local;
+
+		foreach ($attempts as $db_config)
 		{
-			$db_config['dbdriver'] = 'mysqli';
-		}
-		
-		// Close existing connection if it exists
-		if (isset($this->CI->db) && is_object($this->CI->db))
-		{
-			if (method_exists($this->CI->db, 'close'))
+			if (empty($db_config['dbdriver']))
+			{
+				$db_config['dbdriver'] = 'mysqli';
+			}
+			// Avoid fatal "Unable to connect" page while probing credentials
+			$db_config['db_debug'] = FALSE;
+
+			if (isset($this->CI->db) && is_object($this->CI->db) && method_exists($this->CI->db, 'close'))
 			{
 				$this->CI->db->close();
 			}
+			unset($this->CI->db);
+
+			try
+			{
+				$this->CI->load->database($db_config, FALSE, FALSE);
+			}
+			catch (Exception $e)
+			{
+				log_message('error', 'Tenant DB connection failed for "' . $tenant['database_name'] . '": ' . $e->getMessage());
+				continue;
+			}
+
+			if ($this->isDbConnected())
+			{
+				$this->current_tenant = $tenant;
+				$this->applyFeatureAccessDb($tenant['database_name']);
+				log_message('debug', 'Switched to tenant database: ' . $tenant['database_name']);
+				return TRUE;
+			}
 		}
-		
-		// Unset the db object
+
+		// Restore original/default connection so the request can continue
+		$restore = $default_config;
+		$restore['db_debug'] = isset($default_config['db_debug']) ? $default_config['db_debug'] : FALSE;
+		if (isset($this->CI->db) && is_object($this->CI->db) && method_exists($this->CI->db, 'close'))
+		{
+			$this->CI->db->close();
+		}
 		unset($this->CI->db);
-		
-		// Load tenant database as the default connection
-		// Parameters: config array, return DB object (FALSE), replace default (FALSE = replace default)
 		try
 		{
-			$this->CI->load->database($db_config, FALSE, FALSE);
+			$this->CI->load->database($restore, FALSE, FALSE);
 		}
 		catch (Exception $e)
 		{
-			log_message('error', 'Tenant DB connection failed for "' . $tenant['database_name'] . '": ' . $e->getMessage());
+			log_message('error', 'Failed to restore default DB after tenant switch failure: ' . $e->getMessage());
+		}
+
+		log_message('error', 'Unable to switch to tenant database: ' . $tenant['database_name']);
+		return FALSE;
+	}
+
+	/**
+	 * Try mysqli select_db on the active connection.
+	 *
+	 * @param	array	$tenant
+	 * @return	bool
+	 */
+	private function trySelectDb($tenant)
+	{
+		if (!isset($this->CI->db) || !is_object($this->CI->db))
+		{
 			return FALSE;
 		}
-		
-		// Store current tenant
-		$this->current_tenant = $tenant;
-		
-		// Load feature configuration from vendor database if Feature_access library is available
-		if (class_exists('Feature_access'))
+		if (empty($this->CI->db->conn_id) || !is_object($this->CI->db->conn_id))
 		{
-			$this->CI->load->library('Feature_access');
-			$feature_access_lib = NULL;
-			if (isset($this->CI->feature_access) && is_object($this->CI->feature_access))
-			{
-				$feature_access_lib = $this->CI->feature_access;
-			}
-			elseif (isset($this->CI->Feature_access) && is_object($this->CI->Feature_access))
-			{
-				$feature_access_lib = $this->CI->Feature_access;
-			}
+			return FALSE;
+		}
+		if (get_class($this->CI->db->conn_id) !== 'mysqli')
+		{
+			return FALSE;
+		}
 
-			if ($feature_access_lib)
+		try
+		{
+			// Suppress warning when DB does not exist on this host (common in local scans)
+			if (@$this->CI->db->conn_id->select_db($tenant['database_name']))
 			{
-				$feature_access_lib->setVendorDatabase($tenant['database_name']);
+				$this->CI->db->database = $tenant['database_name'];
+				$this->current_tenant = $tenant;
+				$this->applyFeatureAccessDb($tenant['database_name']);
+				log_message('debug', 'Switched to tenant database: ' . $tenant['database_name']);
+				return TRUE;
 			}
 		}
-		
-		log_message('debug', 'Switched to tenant database: ' . $tenant['database_name']);
-		
-		return TRUE;
+		catch (Exception $e)
+		{
+			log_message('error', 'Direct tenant DB switch failed for "' . $tenant['database_name'] . '": ' . $e->getMessage());
+		}
+
+		return FALSE;
+	}
+
+	/**
+	 * @return	bool
+	 */
+	private function isDbConnected()
+	{
+		return isset($this->CI->db)
+			&& is_object($this->CI->db)
+			&& !empty($this->CI->db->conn_id);
+	}
+
+	/**
+	 * @param	string	$database_name
+	 * @return	void
+	 */
+	private function applyFeatureAccessDb($database_name)
+	{
+		if (!class_exists('Feature_access'))
+		{
+			return;
+		}
+
+		$this->CI->load->library('Feature_access');
+		$feature_access_lib = NULL;
+		if (isset($this->CI->feature_access) && is_object($this->CI->feature_access))
+		{
+			$feature_access_lib = $this->CI->feature_access;
+		}
+		elseif (isset($this->CI->Feature_access) && is_object($this->CI->Feature_access))
+		{
+			$feature_access_lib = $this->CI->Feature_access;
+		}
+
+		if ($feature_access_lib)
+		{
+			$feature_access_lib->setVendorDatabase($database_name);
+		}
 	}
 
 	/**

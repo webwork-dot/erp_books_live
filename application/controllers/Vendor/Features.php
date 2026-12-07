@@ -27,6 +27,7 @@ class Features extends Vendor_base
 		parent::__construct();
 		$this->load->library('upload');
 		$this->load->helper('file');
+		$this->requireStaffModule('settings');
 	}
 	
 	/**

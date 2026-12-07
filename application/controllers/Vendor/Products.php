@@ -28,6 +28,16 @@ class Products extends Vendor_base
 		$this->load->model('Erp_client_model');
 		$this->load->model('Erp_feature_model');
 		$this->load->model('Product_model');
+
+		$uri = uri_string();
+		$is_stock_route = (strpos($uri, 'stock_management') !== false)
+			|| (strpos($uri, 'stock-management') !== false)
+			|| (strpos($uri, 'stock_transfer') !== false);
+		if ($is_stock_route) {
+			$this->requireStaffModule('stock_management');
+		} else {
+			$this->requireStaffModule('products');
+		}
 	}
 	
 	/**
@@ -9023,6 +9033,7 @@ class Products extends Vendor_base
 			$this->form_validation->set_rules('school_id', 'School', 'required');
 			$this->form_validation->set_rules('board_id', 'Board', 'required');
 			$this->form_validation->set_rules('grade_id', 'Grade', 'required');
+			$this->form_validation->set_rules('bookset_name', 'Bookset Name', 'required|trim|max_length[255]');
 
 			// Only require mandatory_packages if there are mandatory+optional packages
 			if ($has_mandatory_optional)
@@ -9102,12 +9113,15 @@ class Products extends Vendor_base
 						}
 						
 						// Create bookset
+						$this->ensure_bookset_note_column();
+						$bookset_note = trim((string) $this->input->post('note', FALSE));
 						$bookset_data = array(
 							'vendor_id' => $this->current_vendor['id'],
 							'school_id' => $this->input->post('school_id'),
 							'board_id' => $this->input->post('board_id'),
 							'grade_id' => $this->input->post('grade_id'),
-							'bookset_name' => $this->input->post('bookset_name') ? $this->input->post('bookset_name') : NULL,
+							'bookset_name' => trim((string) $this->input->post('bookset_name', TRUE)) ?: NULL,
+							'note' => $bookset_note !== '' ? $bookset_note : NULL,
 							'has_products' => 1,
 							'mandatory_packages' => $this->input->post('mandatory_packages'),
 							'total_packages' => count($packages_data),
@@ -9688,6 +9702,7 @@ class Products extends Vendor_base
 			$this->form_validation->set_rules('school_id', 'School', 'required');
 			$this->form_validation->set_rules('board_id', 'Board', 'required');
 			$this->form_validation->set_rules('grade_id', 'Grade', 'required');
+			$this->form_validation->set_rules('bookset_name', 'Bookset Name', 'required|trim|max_length[255]');
 
 			// Only require mandatory_packages if there are mandatory+optional packages
 			if ($has_mandatory_optional)
@@ -9746,11 +9761,14 @@ class Products extends Vendor_base
 						$this->db->trans_start();
 						
 						// Update bookset
+					$this->ensure_bookset_note_column();
+					$bookset_note = trim((string) $this->input->post('note', FALSE));
 					$bookset_data = array(
 						'school_id' => $this->input->post('school_id'),
 						'board_id' => $this->input->post('board_id'),
 						'grade_id' => $this->input->post('grade_id'),
-						'bookset_name' => $this->input->post('bookset_name') ? $this->input->post('bookset_name') : NULL,
+						'bookset_name' => trim((string) $this->input->post('bookset_name', TRUE)) ?: NULL,
+						'note' => $bookset_note !== '' ? $bookset_note : NULL,
 						'mandatory_packages' => $this->input->post('mandatory_packages'),
 						'total_packages' => count($packages_data),
 						'status' => $this->input->post('status'),
@@ -11643,37 +11661,51 @@ class Products extends Vendor_base
 	 * @param array $bookset_data Bookset data array
 	 * @return string Unique slug
 	 */
+	/**
+	 * Ensure erp_booksets.note exists on older tenant DBs.
+	 *
+	 * @return void
+	 */
+	private function ensure_bookset_note_column()
+	{
+		if (!$this->db->table_exists('erp_booksets')) {
+			return;
+		}
+		if ($this->db->field_exists('note', 'erp_booksets')) {
+			return;
+		}
+		$this->db->query("ALTER TABLE `erp_booksets` ADD COLUMN `note` TEXT NULL DEFAULT NULL COMMENT 'Optional bookset note (HTML)' AFTER `bookset_name`");
+	}
+
 	private function generate_bookset_slug($bookset_data)
 	{
 		$base_slug = '';
-		
-		// Get school name for slug
-		if (!empty($bookset_data['school_id'])) {
-			$school = $this->db->get_where('erp_schools', ['id' => $bookset_data['school_id']])->row_array();
-			if ($school) {
-				$base_slug .= strtolower(url_title($school['school_name'] ?? $school['name'] ?? '')) . '-';
-			}
-		}
-		
-		// Get board name for slug
-		if (!empty($bookset_data['board_id'])) {
-			$board = $this->db->get_where('erp_school_boards', ['id' => $bookset_data['board_id']])->row_array();
-			if ($board) {
-				$base_slug .= strtolower(url_title($board['board_name'] ?? '')) . '-';
-			}
-		}
-		
-		// Get grade for slug
-		if (!empty($bookset_data['grade_id'])) {
-			$grade = $this->db->get_where('erp_textbook_grades', ['id' => $bookset_data['grade_id']])->row_array();
-			if ($grade) {
-				$base_slug .= strtolower(url_title($grade['name'] ?? '')) . '-';
-			}
-		}
-		
-		// Add bookset name
+
+		// Prefer explicit bookset name (already school-board-grade style when auto-filled)
 		if (!empty($bookset_data['bookset_name'])) {
-			$base_slug .= strtolower(url_title($bookset_data['bookset_name']));
+			$base_slug = strtolower(url_title($bookset_data['bookset_name']));
+		} else {
+			// Fallback: build from school + board + grade
+			if (!empty($bookset_data['school_id'])) {
+				$school = $this->db->get_where('erp_schools', ['id' => $bookset_data['school_id']])->row_array();
+				if ($school) {
+					$base_slug .= strtolower(url_title($school['school_name'] ?? $school['name'] ?? '')) . '-';
+				}
+			}
+
+			if (!empty($bookset_data['board_id'])) {
+				$board = $this->db->get_where('erp_school_boards', ['id' => $bookset_data['board_id']])->row_array();
+				if ($board) {
+					$base_slug .= strtolower(url_title($board['board_name'] ?? '')) . '-';
+				}
+			}
+
+			if (!empty($bookset_data['grade_id'])) {
+				$grade = $this->db->get_where('erp_textbook_grades', ['id' => $bookset_data['grade_id']])->row_array();
+				if ($grade) {
+					$base_slug .= strtolower(url_title($grade['name'] ?? '')) . '-';
+				}
+			}
 		}
 		
 		// Clean up the slug (remove special characters, multiple hyphens, etc.)

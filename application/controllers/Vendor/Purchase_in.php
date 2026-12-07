@@ -15,6 +15,7 @@ class Purchase_in extends Vendor_base
 		$this->load->model('Purchase_in_model');
 		$this->load->model('Location_model');
 		$this->load->library('form_validation');
+		$this->requireStaffModule('purchase_in');
 
 		if (!$this->checkFeatureAccess('purchase-in-category') && !$this->checkFeatureAccess('purchase-in') && !$this->checkFeatureAccess('purchase_in')) {
 			redirect('dashboard');
@@ -393,18 +394,20 @@ class Purchase_in extends Vendor_base
 
 	public function warehouses_add()
 	{
+		$data = $this->warehouseFormBaseData();
 		$data['title'] = 'Add Warehouse - ' . $this->current_vendor['name'];
-		$data['states'] = $this->Location_model->getAllStates();
-		$data['cities'] = array();
-		$data['companies'] = $this->Purchase_in_model->get_companies($this->ownerId(), TRUE);
 		$data['breadcrumb'] = array(
 			array('label' => 'Purchase In', 'url' => '#'),
 			array('label' => 'Warehouse', 'url' => base_url('purchase-in/warehouses')),
 			array('label' => 'Add', 'active' => TRUE)
 		);
 
-		$this->form_validation->set_rules('warehouse_name', 'Warehouse Name', 'required|trim|max_length[200]');
-		$this->form_validation->set_rules('company_ids[]', 'Companies', 'required');
+		$this->form_validation->set_rules('warehouse_name', 'Name', 'required|trim|max_length[200]');
+		if ($this->input->post('is_stall')) {
+			$this->form_validation->set_rules('staff_ids[]', 'Staff', 'required');
+		} else {
+			$this->form_validation->set_rules('company_ids[]', 'Companies', 'required');
+		}
 
 		if ($this->form_validation->run() === FALSE) {
 			$state_id = (int)$this->input->post('state_id');
@@ -417,12 +420,27 @@ class Purchase_in extends Vendor_base
 
 		$payload = $this->warehousePayload();
 		$payload['vendor_id'] = $this->ownerId();
-		$company_ids = $this->input->post('company_ids');
-		$id = $this->Purchase_in_model->add_warehouse($payload, is_array($company_ids) ? $company_ids : array());
-		if ($id) {
-			$this->piLog('warehouse', (int)$id, $payload['warehouse_name'], 'create', 'Warehouse created', array('company_ids' => $company_ids));
+		$company_ids = !empty($payload['is_stall']) ? array() : $this->input->post('company_ids');
+		$staff_ids = $this->sanitizeWarehouseStaffIds($this->input->post('staff_ids'));
+		if (!empty($payload['is_stall']) && empty($staff_ids)) {
+			$this->session->set_flashdata('error', 'Please assign at least one staff member to this stall.');
+			$this->render('vendor/purchase_in/warehouses/form', $data);
+			return;
 		}
-		$this->session->set_flashdata($id ? 'success' : 'error', $id ? 'Warehouse saved successfully.' : 'Failed to save warehouse.');
+
+		$id = $this->Purchase_in_model->add_warehouse(
+			$payload,
+			is_array($company_ids) ? $company_ids : array(),
+			$staff_ids
+		);
+		if ($id) {
+			$this->piLog('warehouse', (int)$id, $payload['warehouse_name'], 'create', !empty($payload['is_stall']) ? 'Stall created' : 'Warehouse created', array(
+				'company_ids' => $company_ids,
+				'is_stall' => !empty($payload['is_stall']) ? 1 : 0,
+				'staff_ids' => $staff_ids,
+			));
+		}
+		$this->session->set_flashdata($id ? 'success' : 'error', $id ? 'Saved successfully.' : 'Failed to save.');
 		redirect('purchase-in/warehouses');
 	}
 
@@ -435,19 +453,22 @@ class Purchase_in extends Vendor_base
 			return;
 		}
 
+		$data = $this->warehouseFormBaseData();
 		$data['title'] = 'Edit Warehouse - ' . $this->current_vendor['name'];
 		$data['item'] = $item;
-		$data['states'] = $this->Location_model->getAllStates();
 		$data['cities'] = !empty($item['state_id']) ? $this->Location_model->getCitiesByState((int)$item['state_id']) : array();
-		$data['companies'] = $this->Purchase_in_model->get_companies($this->ownerId(), TRUE);
 		$data['breadcrumb'] = array(
 			array('label' => 'Purchase In', 'url' => '#'),
 			array('label' => 'Warehouse', 'url' => base_url('purchase-in/warehouses')),
 			array('label' => 'Edit', 'active' => TRUE)
 		);
 
-		$this->form_validation->set_rules('warehouse_name', 'Warehouse Name', 'required|trim|max_length[200]');
-		$this->form_validation->set_rules('company_ids[]', 'Companies', 'required');
+		$this->form_validation->set_rules('warehouse_name', 'Name', 'required|trim|max_length[200]');
+		if ($this->input->post('is_stall')) {
+			$this->form_validation->set_rules('staff_ids[]', 'Staff', 'required');
+		} else {
+			$this->form_validation->set_rules('company_ids[]', 'Companies', 'required');
+		}
 
 		if ($this->form_validation->run() === FALSE) {
 			$state_id = (int)$this->input->post('state_id');
@@ -458,13 +479,30 @@ class Purchase_in extends Vendor_base
 			return;
 		}
 
-		$company_ids = $this->input->post('company_ids');
 		$payload = $this->warehousePayload();
-		$ok = $this->Purchase_in_model->update_warehouse((int)$id, $payload, $this->ownerId(), is_array($company_ids) ? $company_ids : array());
-		if ($ok) {
-			$this->piLog('warehouse', (int)$id, $payload['warehouse_name'], 'update', 'Warehouse updated', array('company_ids' => $company_ids));
+		$company_ids = !empty($payload['is_stall']) ? array() : $this->input->post('company_ids');
+		$staff_ids = $this->sanitizeWarehouseStaffIds($this->input->post('staff_ids'));
+		if (!empty($payload['is_stall']) && empty($staff_ids)) {
+			$this->session->set_flashdata('error', 'Please assign at least one staff member to this stall.');
+			$this->render('vendor/purchase_in/warehouses/form', $data);
+			return;
 		}
-		$this->session->set_flashdata($ok ? 'success' : 'error', $ok ? 'Warehouse updated successfully.' : 'Failed to update warehouse.');
+
+		$ok = $this->Purchase_in_model->update_warehouse(
+			(int)$id,
+			$payload,
+			$this->ownerId(),
+			is_array($company_ids) ? $company_ids : array(),
+			$staff_ids
+		);
+		if ($ok) {
+			$this->piLog('warehouse', (int)$id, $payload['warehouse_name'], 'update', !empty($payload['is_stall']) ? 'Stall updated' : 'Warehouse updated', array(
+				'company_ids' => $company_ids,
+				'is_stall' => !empty($payload['is_stall']) ? 1 : 0,
+				'staff_ids' => $staff_ids,
+			));
+		}
+		$this->session->set_flashdata($ok ? 'success' : 'error', $ok ? 'Updated successfully.' : 'Failed to update.');
 		redirect('purchase-in/warehouses');
 	}
 
@@ -479,18 +517,97 @@ class Purchase_in extends Vendor_base
 		redirect('purchase-in/warehouses');
 	}
 
+	/**
+	 * Shared dropdown data for warehouse/stall form.
+	 *
+	 * @return array
+	 */
+	private function warehouseFormBaseData()
+	{
+		$this->load->model('School_model');
+		$this->load->model('Vendor_staff_model');
+
+		return array(
+			'states' => $this->Location_model->getAllStates(),
+			'cities' => array(),
+			'companies' => $this->Purchase_in_model->get_companies($this->ownerId(), TRUE),
+			'schools' => $this->School_model->getSchoolsByVendor($this->ownerId(), array('status' => 'active')),
+			'staff_list' => $this->Vendor_staff_model->get_all(array('status' => 1)),
+		);
+	}
+
+	/**
+	 * @param mixed $raw
+	 * @return array
+	 */
+	private function sanitizeWarehouseStaffIds($raw)
+	{
+		$this->load->model('Vendor_staff_model');
+		$allowed = array();
+		foreach ($this->Vendor_staff_model->get_all(array('status' => 1)) as $staff) {
+			$allowed[(int) $staff['id']] = TRUE;
+		}
+
+		$out = array();
+		foreach ((array) $raw as $id) {
+			$id = (int) $id;
+			if ($id > 0 && isset($allowed[$id]) && !in_array($id, $out, TRUE)) {
+				$out[] = $id;
+			}
+		}
+		return $out;
+	}
+
 	private function warehousePayload()
 	{
 		$status = $this->input->post('status');
+		$is_stall = $this->input->post('is_stall') ? 1 : 0;
+		$school_id = (int) $this->input->post('school_id');
+
+		if ($is_stall) {
+			$address_1 = NULL;
+			$state_id = NULL;
+			$city_id = NULL;
+			$pincode = NULL;
+			$resolved_school_id = NULL;
+
+			if ($school_id > 0) {
+				$this->load->model('School_model');
+				$school = $this->School_model->getSchoolById($school_id, $this->ownerId());
+				if ($school) {
+					$resolved_school_id = (int) $school['id'];
+					$address_1 = trim((string) (isset($school['address']) ? $school['address'] : '')) ?: NULL;
+					$state_id = !empty($school['state_id']) ? (int) $school['state_id'] : NULL;
+					$city_id = !empty($school['city_id']) ? (int) $school['city_id'] : NULL;
+					$pincode = trim((string) (isset($school['pincode']) ? $school['pincode'] : '')) ?: NULL;
+				}
+			}
+
+			return array(
+				'warehouse_name' => trim((string)$this->input->post('warehouse_name', TRUE)),
+				'is_stall' => 1,
+				'school_id' => $resolved_school_id,
+				'address_1' => $address_1,
+				'address_2' => NULL,
+				'address_3' => NULL,
+				'state_id' => $state_id,
+				'city_id' => $city_id,
+				'pincode' => $pincode,
+				'status' => ($status === NULL || $status === '' || (string)$status === '1') ? 1 : 0,
+			);
+		}
+
 		return array(
 			'warehouse_name' => trim((string)$this->input->post('warehouse_name', TRUE)),
+			'is_stall' => 0,
+			'school_id' => NULL,
 			'address_1' => trim((string)$this->input->post('address_1', TRUE)) ?: NULL,
 			'address_2' => trim((string)$this->input->post('address_2', TRUE)) ?: NULL,
 			'address_3' => trim((string)$this->input->post('address_3', TRUE)) ?: NULL,
 			'state_id' => (int)$this->input->post('state_id') ?: NULL,
 			'city_id' => (int)$this->input->post('city_id') ?: NULL,
 			'pincode' => trim((string)$this->input->post('pincode', TRUE)) ?: NULL,
-			'status' => ($status === NULL || $status === '' || (string)$status === '1') ? 1 : 0
+			'status' => ($status === NULL || $status === '' || (string)$status === '1') ? 1 : 0,
 		);
 	}
 

@@ -11,6 +11,7 @@ class Reviews extends Vendor_base
 	{
 		parent::__construct();
 		$this->load->model('Product_reviews_model');
+		$this->requireStaffModule('customers');
 	}
 
 	public function index()

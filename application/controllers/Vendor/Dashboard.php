@@ -29,6 +29,7 @@ class Dashboard extends Vendor_base
 		$this->load->model('Individual_product_model');
 		$this->load->model('Uniform_model');
 		$this->load->model('School_model');
+		// Dashboard is always reachable as a landing page; sidebar Overview still uses vendor_has_module('dashboard').
 	}
 	
 	/**
@@ -70,6 +71,81 @@ class Dashboard extends Vendor_base
 		$order_counts = $this->Order_model->get_order_status_counts($vendor_id);
 		$order_kpis = $this->Order_model->get_order_status_kpis($vendor_id);
 		$data['order_kpis'] = $order_kpis;
+
+		// Orders type breakdown (Bookset / Uniform / Individual / Shoe) — match sidebar visibility
+		$typed_order_defs = array(
+			array(
+				'scope' => 'bookset',
+				'label' => 'Bookset Orders',
+				'icon' => 'isax-book',
+				'slugs' => array('bookset', 'booksets'),
+			),
+			array(
+				'scope' => 'uniform',
+				'label' => 'Uniform Orders',
+				'icon' => 'isax-shopping-bag',
+				'slugs' => array('uniforms', 'uniform'),
+			),
+			array(
+				'scope' => 'individual',
+				'label' => 'Individual Orders',
+				'icon' => 'isax-box-1',
+				'slugs' => array('individual', 'individual-product', 'individual_product', 'individual-products'),
+			),
+			array(
+				'scope' => 'shoe',
+				'label' => 'Shoe Orders',
+				'icon' => 'isax-shopping-bag',
+				'slugs' => array('shoes', 'shoe'),
+			),
+		);
+
+		$enabled_feature_slugs = array();
+		if (!empty($data['enabled_features']) && is_array($data['enabled_features'])) {
+			foreach ($data['enabled_features'] as $ef) {
+				if (!empty($ef['slug'])) {
+					$enabled_feature_slugs[] = strtolower(trim((string) $ef['slug']));
+				} elseif (!empty($ef['feature_slug'])) {
+					$enabled_feature_slugs[] = strtolower(trim((string) $ef['feature_slug']));
+				}
+			}
+		}
+
+		$visible_order_types = array();
+		foreach ($typed_order_defs as $tom) {
+			$matched = empty($enabled_feature_slugs);
+			if (!$matched) {
+				foreach ($tom['slugs'] as $slug_check) {
+					if (in_array(strtolower($slug_check), $enabled_feature_slugs, TRUE)) {
+						$matched = TRUE;
+						break;
+					}
+				}
+			}
+			if ($matched) {
+				$visible_order_types[] = $tom;
+			}
+		}
+		if (empty($visible_order_types)) {
+			$visible_order_types = $typed_order_defs;
+		}
+
+		$scopes = array();
+		foreach ($visible_order_types as $vot) {
+			$scopes[] = $vot['scope'];
+		}
+		$order_kpis_by_type = $this->Order_model->get_order_status_kpis_by_type($vendor_id, $scopes);
+
+		$data['order_type_sections'] = array();
+		foreach ($visible_order_types as $vot) {
+			$scope = $vot['scope'];
+			$data['order_type_sections'][] = array(
+				'scope' => $scope,
+				'label' => $vot['label'],
+				'icon' => $vot['icon'],
+				'kpis' => isset($order_kpis_by_type[$scope]) ? $order_kpis_by_type[$scope] : array(),
+			);
+		}
 		
 		// Individual Orders Statistics - using tbl_order_details structure
 		$data['individual_orders'] = array(

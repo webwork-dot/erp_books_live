@@ -1,5 +1,8 @@
 		<!-- Sidenav Menu Start -->
-		<?php $this->load->helper('common'); ?>
+		<?php
+		$this->load->helper('common');
+		$this->load->helper('vendor_staff');
+		?>
 		<div class="two-col-sidebar" id="two-col-sidebar">
 			<div class="sidebar" id="sidebar-two">
 
@@ -451,6 +454,7 @@
 							}
 							?>
 
+							<?php if (vendor_has_module('dashboard')): ?>
 							<li class="menu-title"><span>Overview</span></li>
 							<li>
 								<ul>
@@ -461,7 +465,9 @@
 									</li>
 								</ul>
 							</li>
+							<?php endif; ?>
 
+							<?php if (vendor_has_module('orders') && !empty($visible_typed_order_menus)): ?>
 							<li class="menu-title"><span>Orders</span></li>
 							<li>
 								<ul>
@@ -501,6 +507,7 @@
 									<?php endforeach; ?>
 								</ul>
 							</li>
+							<?php endif; ?>
 
 							<?php
 							$pos_feature_enabled = false;
@@ -528,7 +535,9 @@
 							}
 							$total_products_count = isset($total_products_count) ? $total_products_count : 0;
 							$has_features = isset($enabled_features) && !empty($enabled_features);
-							$show_products = ($total_products_count > 0 || $has_features);
+							$can_products = vendor_has_module('products');
+							$can_stock = vendor_has_module('stock_management');
+							$show_products = ($can_products || $can_stock) && ($total_products_count > 0 || $has_features);
 							$catalog_icon_map = array(
 								'bookset' => 'isax-book',
 								'booksets' => 'isax-book',
@@ -596,6 +605,13 @@
 								foreach ($enabled_features as $_feat) {
 									$_slug = strtolower(trim((string) $_feat['slug']));
 									if (in_array($_slug, $catalog_skip_slugs, true)) {
+										continue;
+									}
+									$is_stock_slug = ($_slug === 'stock_management' || $_slug === 'stock-management' || $_slug === 'inventory');
+									if ($is_stock_slug && !$can_stock) {
+										continue;
+									}
+									if (!$is_stock_slug && !$can_products) {
 										continue;
 									}
 									if (in_array($_slug, $individual_child_slugs, true)) {
@@ -669,7 +685,7 @@
 
 								$section_title = htmlspecialchars($feature['name']);
 								$feat_slug_lc = strtolower(trim((string)$feature['slug']));
-								$show_stock_transfer = ($purchase_in_feature_enabled && ($feat_slug_lc === 'stock_management' || $feat_slug_lc === 'stock-management'));
+								$show_stock_transfer = ($can_stock && $purchase_in_feature_enabled && ($feat_slug_lc === 'stock_management' || $feat_slug_lc === 'stock-management'));
 								$show_as_individual_group = ($is_individual_section && (!empty($individual_nested_features) || $has_subcategories));
 								?>
 							<li class="menu-title"><span><?php echo $section_title; ?></span></li>
@@ -757,6 +773,7 @@
 							<?php endforeach; ?>
 							<?php endif; ?>
 
+							<?php if (vendor_has_module('schools')): ?>
 							<li class="menu-title"><span>Schools</span></li>
 							<li>
 								<ul>
@@ -774,8 +791,9 @@
 									</li>
 								</ul>
 							</li>
+							<?php endif; ?>
 
-							<?php if ($pos_feature_enabled || $pos_books_feature_enabled): ?>
+							<?php if (vendor_has_module('pos') && ($pos_feature_enabled || $pos_books_feature_enabled)): ?>
 							<?php
 								$pos_books_counter_active = (strpos($current_uri, 'pos-books') !== false && strpos($current_uri, 'pos-books/sales') === false) ? 'active' : '';
 								$pos_books_sales_active = strpos($current_uri, 'pos-books/sales') !== false ? 'active' : '';
@@ -811,7 +829,7 @@
 							</li>
 							<?php endif; ?>
 
-							<?php if ($purchase_in_feature_enabled): ?>
+							<?php if (vendor_has_module('purchase_in') && $purchase_in_feature_enabled): ?>
 							<?php
 								$pi_vendors_active = strpos($current_uri, 'purchase-in/vendors') !== false ? 'active' : '';
 								$pi_companies_active = strpos($current_uri, 'purchase-in/companies') !== false ? 'active' : '';
@@ -857,6 +875,7 @@
 							</li>
 							<?php endif; ?>
 
+							<?php if (vendor_has_module('customers')): ?>
 							<li class="menu-title"><span>Customers</span></li>
 							<li>
 								<ul>
@@ -877,7 +896,9 @@
 									</li>
 								</ul>
 							</li>
+							<?php endif; ?>
 
+							<?php if (vendor_has_module('reports')): ?>
 							<li class="menu-title"><span>Reports</span></li>
 							<li>
 								<ul>
@@ -888,10 +909,13 @@
 									</li>
 								</ul>
 							</li>
+							<?php endif; ?>
 
+							<?php if (vendor_has_module('settings') || vendor_has_module('staff')): ?>
 							<li class="menu-title"><span>Settings</span></li>
 							<li>
 								<ul>
+									<?php if (vendor_has_module('settings')): ?>
 									<li>
 										<a href="<?php echo base_url('site-settings'); ?>" class="<?php echo (strpos($current_uri, 'site-settings') !== false) ? 'active' : ''; ?>">
 											<i class="isax isax-setting-2"></i><span>Site Settings</span>
@@ -902,8 +926,17 @@
 											<i class="isax isax-truck-fast"></i><span>Couriers</span>
 										</a>
 									</li>
+									<?php endif; ?>
+									<?php if (vendor_has_module('staff')): ?>
+									<li>
+										<a href="<?php echo base_url('staff'); ?>" class="<?php echo (strpos($current_uri, 'staff') !== false) ? 'active' : ''; ?>">
+											<i class="isax isax-people"></i><span>Staff</span>
+										</a>
+									</li>
+									<?php endif; ?>
 								</ul>
 							</li>
+							<?php endif; ?>
 						</ul>
 						<script>
 						function toggleSubmenu(arrowElement) {

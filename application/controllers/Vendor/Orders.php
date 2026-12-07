@@ -32,6 +32,7 @@ class Orders extends Vendor_base
 		$this->load->model('Courier_model');
 		$this->load->model('Purchase_in_model');
 		$this->load->model('Inventory_stock_model');
+		$this->requireStaffModule('orders');
 	}
 
 	/**
@@ -867,10 +868,15 @@ class Orders extends Vendor_base
 				$payment = ucfirst(str_replace('_', ' ', $payment));
 			}
 			$dm_export = isset($o['delivery_mode']) ? $o['delivery_mode'] : (!empty($o['is_deliver_at_school']) ? 'school' : 'home');
+			if ($dm_export === 'at_stall' || $dm_export === 'at-stall') {
+				$dm_export = 'stall';
+			}
 			if ($dm_export === 'store') {
 				$delivery = 'Collect at Store';
 			} elseif ($dm_export === 'school' || !empty($o['is_deliver_at_school'])) {
 				$delivery = 'Deliver at School';
+			} elseif ($dm_export === 'stall') {
+				$delivery = 'At Stall';
 			} else {
 				$delivery = 'Deliver at Home';
 			}
@@ -1759,13 +1765,16 @@ class Orders extends Vendor_base
 			}
 		}
 
-		// Delivery mode: prefer delivery_type (POS), then flags/remark — never assume home when store/pickup.
+		// Delivery mode: prefer delivery_type (POS), then flags/remark — never assume home when store/pickup/stall.
 		$is_deliver_at_school = (isset($order_data[0]->is_deliver_at_school) && (int) $order_data[0]->is_deliver_at_school === 1);
 		$delivery_mode = '';
 		if (isset($order_data[0]->delivery_mode) && is_string($order_data[0]->delivery_mode)) {
 			$delivery_mode = strtolower(trim((string) $order_data[0]->delivery_mode));
 		}
-		if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store'), true)) {
+		if ($delivery_mode === 'at_stall' || $delivery_mode === 'at-stall') {
+			$delivery_mode = 'stall';
+		}
+		if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store', 'stall'), true)) {
 			$delivery_mode = '';
 			if (isset($order_data[0]->delivery_type)) {
 				$dt = strtolower(trim((string) $order_data[0]->delivery_type));
@@ -1773,6 +1782,8 @@ class Orders extends Vendor_base
 					$delivery_mode = 'store';
 				} elseif ($dt === 'school') {
 					$delivery_mode = 'school';
+				} elseif ($dt === 'stall' || $dt === 'at_stall' || $dt === 'at-stall') {
+					$delivery_mode = 'stall';
 				} elseif ($dt === 'delivery' || $dt === 'home') {
 					$delivery_mode = 'home';
 				}
@@ -1781,19 +1792,22 @@ class Orders extends Vendor_base
 		if ($delivery_mode === '' && $is_deliver_at_school) {
 			$delivery_mode = 'school';
 		}
-		if ($delivery_mode === '' && !empty($order_data[0]->remark) && preg_match('/delivery=(school|store|home)/i', (string) $order_data[0]->remark, $dm_m)) {
+		if ($delivery_mode === '' && !empty($order_data[0]->remark) && preg_match('/delivery=(school|store|home|stall)/i', (string) $order_data[0]->remark, $dm_m)) {
 			$delivery_mode = strtolower($dm_m[1]);
 		}
 		if ($delivery_mode === '' && !empty($order_data[0]->payment_response)) {
 			$pr = json_decode((string) $order_data[0]->payment_response, true);
 			if (is_array($pr) && !empty($pr['delivery_mode'])) {
 				$pdm = strtolower(trim((string) $pr['delivery_mode']));
-				if (in_array($pdm, array('home', 'school', 'store'), true)) {
+				if ($pdm === 'at_stall' || $pdm === 'at-stall') {
+					$pdm = 'stall';
+				}
+				if (in_array($pdm, array('home', 'school', 'store', 'stall'), true)) {
 					$delivery_mode = $pdm;
 				}
 			}
 		}
-		if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store'), true)) {
+		if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store', 'stall'), true)) {
 			$delivery_mode = 'home';
 		}
 		if ($delivery_mode === 'school') {
@@ -2149,6 +2163,7 @@ class Orders extends Vendor_base
 		if ($mode === 'school' || $mode === 'pickup_school') return 'At school';
 		if ($mode === 'home' || $mode === 'delivery') return 'At home';
 		if ($mode === 'store' || $mode === 'pickup') return 'At store';
+		if ($mode === 'stall' || $mode === 'at_stall' || $mode === 'at-stall') return 'At stall';
 		return $mode !== '' ? ucfirst($mode) : '';
 	}
 
@@ -2213,14 +2228,15 @@ class Orders extends Vendor_base
 		$delivery_mode = '';
 		if (isset($od->delivery_type)) {
 			$dt = strtolower(trim((string)$od->delivery_type));
-			if ($dt === 'pickup') $delivery_mode = 'store';
+			if ($dt === 'pickup' || $dt === 'store') $delivery_mode = 'store';
 			elseif ($dt === 'school') $delivery_mode = 'school';
-			elseif ($dt === 'delivery') $delivery_mode = 'home';
+			elseif ($dt === 'stall' || $dt === 'at_stall' || $dt === 'at-stall') $delivery_mode = 'stall';
+			elseif ($dt === 'delivery' || $dt === 'home') $delivery_mode = 'home';
 		}
 		if ($delivery_mode === '' && !empty($od->is_deliver_at_school)) {
 			$delivery_mode = 'school';
 		}
-		if ($delivery_mode === '' && !empty($od->remark) && preg_match('/delivery=(school|store|home)/i', (string)$od->remark, $m)) {
+		if ($delivery_mode === '' && !empty($od->remark) && preg_match('/delivery=(school|store|home|stall)/i', (string)$od->remark, $m)) {
 			$delivery_mode = strtolower($m[1]);
 		}
 		$deliver_label = $this->_timeline_delivery_label($delivery_mode);

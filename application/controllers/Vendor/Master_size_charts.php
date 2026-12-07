@@ -14,6 +14,7 @@ class Master_size_charts extends Vendor_base
 		$this->load->model('Master_size_chart_model');
 		$this->load->library('form_validation');
 		$this->load->library('upload');
+		$this->requireStaffModule('products');
 		$this->Master_size_chart_model->ensureProductKindColumn();
 		$this->product_kind = $this->resolveProductKind();
 		$this->enforceUniformFeatureAccess();

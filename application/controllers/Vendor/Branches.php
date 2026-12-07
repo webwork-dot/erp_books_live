@@ -29,6 +29,7 @@ class Branches extends Vendor_base
 		$this->load->model('School_model');
 		$this->load->model('Location_model');
 		$this->load->library('form_validation');
+		$this->requireStaffModule('schools');
 	}
 	
 	/**

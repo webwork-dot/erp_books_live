@@ -12,6 +12,7 @@ class Pos_books extends Vendor_base
 	{
 		parent::__construct();
 		$this->load->model('Pos_books_model');
+		$this->requireStaffModule('pos');
 
 		if (!$this->checkFeatureAccess('pos-books') && !$this->checkFeatureAccess('pos_books')) {
 			redirect('dashboard');

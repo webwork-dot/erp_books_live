@@ -32,6 +32,7 @@ class Schools extends Vendor_base
 		$this->load->model('Activity_log_model');
 		$this->load->library('form_validation');
 		$this->load->helper('file');
+		$this->requireStaffModule('schools');
 	}
 
 	/**

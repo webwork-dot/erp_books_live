@@ -14,6 +14,7 @@ class Couriers extends Vendor_base
         parent::__construct();
         $this->load->model('Courier_model');
         $this->load->library('form_validation');
+        $this->requireStaffModule('settings');
     }
 
     /**

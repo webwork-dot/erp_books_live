@@ -19,6 +19,7 @@ class Reports extends Vendor_base
     {
         parent::__construct();
         $this->load->model('Reports_model');
+        $this->requireStaffModule('reports');
     }
 
     /**

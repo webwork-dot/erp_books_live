@@ -649,6 +649,15 @@
     padding: 0.42em 0.72em;
   }
 
+  .order-page .badge-deliver-stall {
+    background: #f5f3ff !important;
+    border-color: #c4b5fd !important;
+    color: #6d28d9 !important;
+    font-size: 0.72rem !important;
+    border-radius: 999px;
+    padding: 0.42em 0.72em;
+  }
+
   .order-page .badge-danger,
   .order-page .bg-danger {
     background: #fef2f2 !important;
@@ -2138,6 +2147,13 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
   $ov_customer_phone = isset($address_arr[0]->mobile_no) ? $address_arr[0]->mobile_no : (isset($order_data[0]->user_phone) ? $order_data[0]->user_phone : '');
   $header_source = isset($order_data[0]->source) ? strtolower(trim((string) $order_data[0]->source)) : '';
   $view_delivery_mode = isset($delivery_mode) ? $delivery_mode : ((isset($is_deliver_at_school) && $is_deliver_at_school) ? 'school' : 'home');
+  $view_delivery_mode = strtolower(trim((string) $view_delivery_mode));
+  if ($view_delivery_mode === 'at_stall' || $view_delivery_mode === 'at-stall') {
+    $view_delivery_mode = 'stall';
+  }
+  if (!in_array($view_delivery_mode, array('home', 'school', 'store', 'stall'), true)) {
+    $view_delivery_mode = 'home';
+  }
   ?>
 
   <div class="card ov-summary-bar">
@@ -2276,6 +2292,8 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           <?php endif; ?>
           <?php if ($view_delivery_mode === 'store'): ?>
             <span class="badge badge-pill badge-deliver-store">Collect at Store</span>
+            <?php elseif ($view_delivery_mode === 'stall'): ?>
+              <span class="badge badge-pill badge-deliver-stall">At Stall</span>
             <?php elseif ($view_delivery_mode === 'school' || (isset($is_deliver_at_school) && $is_deliver_at_school)): ?>
               <span class="badge badge-pill badge-deliver-school">Deliver at School</span>
             <?php else: ?>
@@ -3342,7 +3360,10 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
         } elseif (!empty($is_deliver_at_school)) {
           $view_delivery_mode = 'school';
         }
-        if (!in_array($view_delivery_mode, array('home', 'school', 'store'), true)) {
+        if ($view_delivery_mode === 'at_stall' || $view_delivery_mode === 'at-stall') {
+          $view_delivery_mode = 'stall';
+        }
+        if (!in_array($view_delivery_mode, array('home', 'school', 'store', 'stall'), true)) {
           $view_delivery_mode = 'home';
         }
       ?>
@@ -3372,6 +3393,14 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 <?php if (!empty($store_pincode)): ?>
                   <div class="text-muted small mt-1">Pincode: <?= htmlspecialchars($store_pincode) ?></div>
                 <?php endif; ?>
+              </div>
+            </div>
+          <?php elseif ($view_delivery_mode === 'stall'): ?>
+        <div class="ov-package-extra">
+          <strong>At Stall</strong>
+          <div class="ov-info-panel mb-0">
+                <i class="fa fa-store me-2" style="color:#7c3aed;"></i>
+                Customer collects / receives at stall.
               </div>
             </div>
           <?php endif; ?>
@@ -3512,6 +3541,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 $addr_card_title = 'Billing & Shipping Address';
                 if (isset($delivery_mode)) {
                   if ($delivery_mode === 'store') $addr_card_title = 'Customer / Collect at Store';
+                  elseif ($delivery_mode === 'stall') $addr_card_title = 'Customer / At Stall';
                   elseif ($delivery_mode === 'school') $addr_card_title = 'Customer / School Delivery';
                   elseif ($delivery_mode === 'home') $addr_card_title = 'Shipping Address';
                 }
@@ -3541,6 +3571,27 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                     <?php if (!empty($store_pincode)): ?>
                       <span class="ov-addr-chip"><i class="fa fa-map-pin"></i> <?= htmlspecialchars($store_pincode) ?></span>
                     <?php endif; ?>
+                  </div>
+                </div>
+              <?php elseif (isset($delivery_mode) && $delivery_mode === 'stall'): ?>
+                <div class="ov-addr-person">
+                  <span class="ov-addr-avatar"><i class="fa fa-user"></i></span>
+                  <div>
+                    <strong><?= htmlspecialchars($order_data[0]->user_name) ?></strong>
+                    <?php if (!empty($order_data[0]->user_phone)): ?>
+                      <a href="tel:<?= htmlspecialchars($order_data[0]->user_phone) ?>">
+                        <i class="fa fa-phone"></i> <?= htmlspecialchars($order_data[0]->user_phone) ?>
+                      </a>
+                    <?php endif; ?>
+                  </div>
+                </div>
+                <div class="ov-addr-panel">
+                  <span class="ov-addr-label">Stall delivery</span>
+                  <div class="ov-addr-line">
+                    Customer collects / receives at stall.
+                  </div>
+                  <div class="ov-addr-chips">
+                    <span class="badge badge-pill badge-deliver-stall">At Stall</span>
                   </div>
                 </div>
               <?php elseif (isset($address_arr[0])):

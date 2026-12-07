@@ -88,6 +88,8 @@
 .kpi-card.theme-school .kpi-icon { background: #0d8abc; }
 .kpi-card.theme-home { border-color: #f3e2b8; border-left-color: #d4a017 !important; }
 .kpi-card.theme-home .kpi-icon { background: #d4a017; }
+.kpi-card.theme-stall { border-color: #d9c7f3; border-left-color: #7c3aed !important; }
+.kpi-card.theme-stall .kpi-icon { background: #7c3aed; }
 
 /* Delivery nested payment boxes */
 .delivery-stat-card .kpi-head { margin-bottom: 0.75rem; }
@@ -165,70 +167,61 @@ if (!function_exists('dashboard_inr')) {
 		return '₹' . number_format($n, 2);
 	}
 }
-$order_kpis = isset($order_kpis) && is_array($order_kpis) ? $order_kpis : array();
-$order_kpi_cards = array(
-	array(
-		'label' => 'New Order',
-		'theme' => 'theme-primary',
-		'icon' => 'isax-add-circle',
-		'url' => base_url('orders/pending'),
-		'count' => isset($order_kpis['pending']['count']) ? (int) $order_kpis['pending']['count'] : (isset($individual_orders['new_order']) ? (int) $individual_orders['new_order'] : 0),
-		'amount' => isset($order_kpis['pending']['amount']) ? (float) $order_kpis['pending']['amount'] : 0,
-	),
-	array(
-		'label' => 'Processing',
-		'theme' => 'theme-info',
-		'icon' => 'isax-refresh',
-		'url' => base_url('orders/processing'),
-		'count' => isset($order_kpis['processing']['count']) ? (int) $order_kpis['processing']['count'] : (isset($individual_orders['processing']) ? (int) $individual_orders['processing'] : 0),
-		'amount' => isset($order_kpis['processing']['amount']) ? (float) $order_kpis['processing']['amount'] : 0,
-	),
-	array(
-		'label' => 'Ready For Shipment',
-		'theme' => 'theme-warning',
-		'icon' => 'isax-box-tick',
-		'url' => base_url('orders/ready_for_shipment'),
-		'count' => isset($order_kpis['ready_for_shipment']['count']) ? (int) $order_kpis['ready_for_shipment']['count'] : (isset($individual_orders['ready_for_ship']) ? (int) $individual_orders['ready_for_ship'] : 0),
-		'amount' => isset($order_kpis['ready_for_shipment']['amount']) ? (float) $order_kpis['ready_for_shipment']['amount'] : 0,
-	),
-	array(
-		'label' => 'Out For Delivery',
-		'theme' => 'theme-secondary',
-		'icon' => 'isax-truck-fast',
-		'url' => base_url('orders/out_for_delivery'),
-		'count' => isset($order_kpis['out_for_delivery']['count']) ? (int) $order_kpis['out_for_delivery']['count'] : (isset($individual_orders['out_for_delivery']) ? (int) $individual_orders['out_for_delivery'] : 0),
-		'amount' => isset($order_kpis['out_for_delivery']['amount']) ? (float) $order_kpis['out_for_delivery']['amount'] : 0,
-	),
-	array(
-		'label' => 'Delivered',
-		'theme' => 'theme-success',
-		'icon' => 'isax-tick-circle',
-		'url' => base_url('orders/delivered'),
-		'count' => isset($order_kpis['delivered']['count']) ? (int) $order_kpis['delivered']['count'] : (isset($individual_orders['delivered']) ? (int) $individual_orders['delivered'] : 0),
-		'amount' => isset($order_kpis['delivered']['amount']) ? (float) $order_kpis['delivered']['amount'] : 0,
-	),
+
+$order_type_sections = isset($order_type_sections) && is_array($order_type_sections) ? $order_type_sections : array();
+$status_card_defs = array(
+	array('key' => 'pending', 'label' => 'New Order', 'theme' => 'theme-primary', 'icon' => 'isax-add-circle', 'slug' => 'pending'),
+	array('key' => 'processing', 'label' => 'Processing', 'theme' => 'theme-info', 'icon' => 'isax-refresh', 'slug' => 'processing'),
+	array('key' => 'ready_for_shipment', 'label' => 'Ready For Shipment', 'theme' => 'theme-warning', 'icon' => 'isax-box-tick', 'slug' => 'ready_for_shipment'),
+	array('key' => 'out_for_delivery', 'label' => 'Out For Delivery', 'theme' => 'theme-secondary', 'icon' => 'isax-truck-fast', 'slug' => 'out_for_delivery'),
+	array('key' => 'delivered', 'label' => 'Delivered', 'theme' => 'theme-success', 'icon' => 'isax-tick-circle', 'slug' => 'delivered'),
 );
+
+// Fallback: single combined Orders row if type sections are unavailable
+if (empty($order_type_sections)) {
+	$order_kpis = isset($order_kpis) && is_array($order_kpis) ? $order_kpis : array();
+	$order_type_sections = array(
+		array(
+			'scope' => '',
+			'label' => 'Orders',
+			'icon' => 'isax-shopping-bag',
+			'kpis' => $order_kpis,
+		),
+	);
+}
 ?>
-<!-- Orders Section (universal for all product types) -->
+<!-- Orders type breakdown -->
+<?php foreach ($order_type_sections as $section):
+	$scope = isset($section['scope']) ? (string) $section['scope'] : '';
+	$section_kpis = isset($section['kpis']) && is_array($section['kpis']) ? $section['kpis'] : array();
+	$section_icon = !empty($section['icon']) ? $section['icon'] : 'isax-shopping-bag';
+	$section_label = !empty($section['label']) ? $section['label'] : 'Orders';
+?>
 <div style="border-bottom: 1px solid #e0e0e0; padding-bottom: 10px;">
 	<div class="card-header py-2">
 		<h6 class="mb-0 fs-14">
-			<i class="isax isax-shopping-bag me-2"></i>Orders
+			<i class="isax <?php echo htmlspecialchars($section_icon); ?> me-2"></i><?php echo htmlspecialchars($section_label); ?>
 		</h6>
 	</div>
 	<div class="card-body">
 		<div class="row g-2">
-			<?php foreach ($order_kpi_cards as $card): ?>
+			<?php foreach ($status_card_defs as $def):
+				$kpi = isset($section_kpis[$def['key']]) && is_array($section_kpis[$def['key']]) ? $section_kpis[$def['key']] : array('count' => 0, 'amount' => 0);
+				$count = isset($kpi['count']) ? (int) $kpi['count'] : 0;
+				$url = $scope !== ''
+					? base_url('orders/' . $scope . '/' . $def['slug'])
+					: base_url('orders/' . $def['slug']);
+			?>
 			<div class="col-xl kpi-col-5" style="flex: 0 0 calc(20% - 0.4rem); max-width: calc(20% - 0.4rem);">
-				<a href="<?php echo $card['url']; ?>" class="text-decoration-none text-reset d-block h-100">
-					<div class="card order-counter-card kpi-card <?php echo $card['theme']; ?>" style="cursor: pointer;">
+				<a href="<?php echo $url; ?>" class="text-decoration-none text-reset d-block h-100">
+					<div class="card order-counter-card kpi-card <?php echo $def['theme']; ?>" style="cursor: pointer;">
 						<div class="card-body">
 							<div class="kpi-head">
 								<div class="min-w-0">
-									<p class="kpi-title"><?php echo htmlspecialchars($card['label']); ?></p>
-									<p class="kpi-value"><?php echo number_format((int) $card['count']); ?></p>
+									<p class="kpi-title"><?php echo htmlspecialchars($def['label']); ?></p>
+									<p class="kpi-value"><?php echo number_format($count); ?></p>
 								</div>
-								<span class="kpi-icon"><i class="isax <?php echo $card['icon']; ?>"></i></span>
+								<span class="kpi-icon"><i class="isax <?php echo $def['icon']; ?>"></i></span>
 							</div>
 						</div>
 					</div>
@@ -238,6 +231,7 @@ $order_kpi_cards = array(
 		</div>
 	</div>
 </div>
+<?php endforeach; ?>
 
 <!-- Delivery pending (not delivered yet) — website + POS -->
 <?php
@@ -246,7 +240,7 @@ $delivery_empty = array(
 	'total_amt' => 0, 'pending_amt' => 0, 'paid_amt' => 0
 );
 $delivery_pending = isset($delivery_pending) && is_array($delivery_pending) ? $delivery_pending : array();
-foreach (array('store', 'school', 'home') as $_dt) {
+foreach (array('store', 'school', 'home', 'stall') as $_dt) {
 	if (!isset($delivery_pending[$_dt]) || !is_array($delivery_pending[$_dt])) {
 		$flat = isset($delivery_pending[$_dt]) ? (int) $delivery_pending[$_dt] : 0;
 		$delivery_pending[$_dt] = array_merge($delivery_empty, array('total' => $flat, 'paid' => $flat));
@@ -277,6 +271,13 @@ $delivery_cards = array(
 		'icon' => 'isax-home-2',
 		'url' => base_url('orders/undelivered?delivery_type=home')
 	),
+	array(
+		'key' => 'stall',
+		'label' => 'At Stall',
+		'theme' => 'theme-stall',
+		'icon' => 'isax-courthouse',
+		'url' => base_url('orders/undelivered?delivery_type=stall')
+	),
 );
 ?>
 <div style="border-bottom: 1px solid #e0e0e0; padding-bottom: 10px;">
@@ -293,7 +294,7 @@ $delivery_cards = array(
 				$pending_label = ((int) $stats['pending'] === 1) ? 'order' : 'orders';
 				$paid_label = ((int) $stats['paid'] === 1) ? 'order' : 'orders';
 			?>
-			<div class="col-xl delivery-stat-col kpi-col-3" style="flex: 0 0 calc(33.33% - 0.4rem); max-width: calc(33.33% - 0.4rem);">
+			<div class="col-xl delivery-stat-col kpi-col-4" style="flex: 0 0 calc(25% - 0.4rem); max-width: calc(25% - 0.4rem);">
 				<a href="<?php echo $card['url']; ?>" class="text-decoration-none text-reset d-block h-100">
 					<div class="card order-counter-card kpi-card delivery-stat-card <?php echo $card['theme']; ?>" style="cursor: pointer;">
 						<div class="card-body">

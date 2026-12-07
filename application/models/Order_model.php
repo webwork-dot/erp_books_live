@@ -26,10 +26,10 @@ class Order_model extends CI_Model
 	}
 
 	/**
-	 * SQL fragment classifying delivery: store | school | home/address.
-	 * Uses delivery_type (POS: pickup/school/delivery), delivery_mode, is_deliver_at_school, remark.
+	 * SQL fragment classifying delivery: store | school | home/address | stall.
+	 * Uses delivery_type (POS: pickup/school/delivery/stall), delivery_mode, is_deliver_at_school, remark.
 	 *
-	 * @param	string	$type	store|school|home|address
+	 * @param	string	$type	store|school|home|address|stall
 	 * @param	string	$alias	Table alias (default d)
 	 * @return	string	AND (...) clause, or empty string
 	 */
@@ -39,7 +39,10 @@ class Order_model extends CI_Model
 		if ($type === 'address') {
 			$type = 'home';
 		}
-		if (!in_array($type, array('store', 'school', 'home'), true)) {
+		if ($type === 'at_stall' || $type === 'at-stall') {
+			$type = 'stall';
+		}
+		if (!in_array($type, array('store', 'school', 'home', 'stall'), true)) {
 			return '';
 		}
 
@@ -78,8 +81,18 @@ class Order_model extends CI_Model
 			if ($has_remark) {
 				$parts[] = "{$a}.remark LIKE '%delivery=store%'";
 			}
+		} elseif ($type === 'stall') {
+			if ($has_delivery_type) {
+				$parts[] = "LOWER(TRIM(COALESCE({$a}.delivery_type, ''))) IN ('stall','at_stall','at-stall')";
+			}
+			if ($has_delivery_mode) {
+				$parts[] = "LOWER(TRIM(COALESCE({$a}.delivery_mode, ''))) IN ('stall','at_stall','at-stall')";
+			}
+			if ($has_remark) {
+				$parts[] = "{$a}.remark LIKE '%delivery=stall%'";
+			}
 		} else {
-			// home: explicit home/delivery, or legacy website (not school / not store)
+			// home: explicit home/delivery, or legacy website (not school / not store / not stall)
 			$explicit = array();
 			if ($has_delivery_type) {
 				$explicit[] = "LOWER(TRIM(COALESCE({$a}.delivery_type, ''))) IN ('delivery','home')";
@@ -93,23 +106,23 @@ class Order_model extends CI_Model
 
 			$not_school = array();
 			if ($has_delivery_type) {
-				$not_school[] = "LOWER(TRIM(COALESCE({$a}.delivery_type, ''))) NOT IN ('school','pickup','store')";
+				$not_school[] = "LOWER(TRIM(COALESCE({$a}.delivery_type, ''))) NOT IN ('school','pickup','store','stall','at_stall','at-stall')";
 			}
 			if ($has_delivery_mode) {
-				$not_school[] = "LOWER(TRIM(COALESCE({$a}.delivery_mode, ''))) NOT IN ('school','store')";
+				$not_school[] = "LOWER(TRIM(COALESCE({$a}.delivery_mode, ''))) NOT IN ('school','store','stall','at_stall','at-stall')";
 			}
 			if ($has_school_flag) {
 				$not_school[] = "COALESCE({$a}.is_deliver_at_school, 0) = 0";
 			}
 			if ($has_remark) {
-				$not_school[] = "({$a}.remark IS NULL OR ({$a}.remark NOT LIKE '%delivery=school%' AND {$a}.remark NOT LIKE '%delivery=store%'))";
+				$not_school[] = "({$a}.remark IS NULL OR ({$a}.remark NOT LIKE '%delivery=school%' AND {$a}.remark NOT LIKE '%delivery=store%' AND {$a}.remark NOT LIKE '%delivery=stall%'))";
 			}
 
 			if (!empty($explicit)) {
 				$parts[] = '(' . implode(' OR ', $explicit) . ')';
 			}
 			if (!empty($not_school)) {
-				// Legacy / website home when nothing marks school or store
+				// Legacy / website home when nothing marks school, store, or stall
 				$parts[] = '(' . implode(' AND ', $not_school) . ')';
 			}
 		}
@@ -234,7 +247,7 @@ class Order_model extends CI_Model
 	 * Excludes delivered (4), cancelled (5), return (7).
 	 *
 	 * @param	int	$vendor_id	Vendor ID (tenant DB already switched)
-	 * @return	array{store:array,school:array,home:array}
+	 * @return	array{store:array,school:array,home:array,stall:array}
 	 */
 	public function get_undelivered_delivery_counts($vendor_id = 0)
 	{
@@ -242,7 +255,7 @@ class Order_model extends CI_Model
 			'total' => 0, 'pending' => 0, 'paid' => 0,
 			'total_amt' => 0.0, 'pending_amt' => 0.0, 'paid_amt' => 0.0
 		);
-		$counts = array('store' => $empty, 'school' => $empty, 'home' => $empty);
+		$counts = array('store' => $empty, 'school' => $empty, 'home' => $empty, 'stall' => $empty);
 		$pay_ok = "(d.payment_status='success' OR d.payment_status='cod' OR d.payment_status='payment_at_school' OR d.payment_status='payment_at_scho' OR d.payment_method='cod' OR d.payment_method='payment_at_school' OR d.payment_method='payment_at_scho' OR (d.source='pos' AND (d.payment_status='pending' OR d.payment_method='pending')))";
 		$undelivered = "d.order_status IN ('1','2','3','6')";
 		$is_pending = "(d.payment_status='pending' OR d.payment_method='pending')";
@@ -256,7 +269,7 @@ class Order_model extends CI_Model
 			$amt_expr = 'COALESCE(d.payable_amt, 0)';
 		}
 
-		foreach (array('store', 'school', 'home') as $type) {
+		foreach (array('store', 'school', 'home', 'stall') as $type) {
 			$delivery_sql = $this->build_delivery_type_sql($type, 'd');
 			if ($delivery_sql === '') {
 				continue;
@@ -1156,22 +1169,26 @@ class Order_model extends CI_Model
 				$is_payment_at_school = ($item['payment_method'] == 'payment_at_school' || $item['payment_method'] == 'payment_at_scho');
 				$is_deliver_at_school = (isset($item['is_deliver_at_school']) && (int)$item['is_deliver_at_school'] === 1);
 				$delivery_mode = isset($item['delivery_mode']) ? strtolower(trim((string)$item['delivery_mode'])) : '';
-				if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store'), true)) {
+				if ($delivery_mode === 'at_stall' || $delivery_mode === 'at-stall') {
+					$delivery_mode = 'stall';
+				}
+				if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store', 'stall'), true)) {
 					$delivery_mode = '';
 					if (!empty($item['delivery_type'])) {
 						$dt = strtolower(trim((string)$item['delivery_type']));
 						if ($dt === 'pickup' || $dt === 'store') $delivery_mode = 'store';
 						elseif ($dt === 'school') $delivery_mode = 'school';
+						elseif ($dt === 'stall' || $dt === 'at_stall' || $dt === 'at-stall') $delivery_mode = 'stall';
 						elseif ($dt === 'delivery' || $dt === 'home') $delivery_mode = 'home';
 					}
 				}
 				if ($delivery_mode === '' && $is_deliver_at_school) {
 					$delivery_mode = 'school';
 				}
-				if ($delivery_mode === '' && !empty($item['remark']) && preg_match('/delivery=(school|store|home)/i', (string)$item['remark'], $dm_m)) {
+				if ($delivery_mode === '' && !empty($item['remark']) && preg_match('/delivery=(school|store|home|stall)/i', (string)$item['remark'], $dm_m)) {
 					$delivery_mode = strtolower($dm_m[1]);
 				}
-				if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store'), true)) {
+				if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store', 'stall'), true)) {
 					$delivery_mode = 'home';
 				}
 				if ($delivery_mode === 'school') {
@@ -1318,9 +1335,10 @@ class Order_model extends CI_Model
 	 * Dashboard KPIs: count + amount by order status (website + POS).
 	 *
 	 * @param	int	$vendor_id
+	 * @param	string	$order_type_scope	Optional: bookset|uniform|individual|shoe
 	 * @return	array
 	 */
-	public function get_order_status_kpis($vendor_id = 0)
+	public function get_order_status_kpis($vendor_id = 0, $order_type_scope = '')
 	{
 		$empty = array('count' => 0, 'amount' => 0.0);
 		$kpis = array(
@@ -1347,6 +1365,8 @@ class Order_model extends CI_Model
 			'4' => 'delivered'
 		);
 
+		$type_scope_filter = $this->build_order_type_scope_sql($order_type_scope, 'd');
+
 		$sql = "SELECT d.order_status AS st,
 				COUNT(*) AS cnt,
 				COALESCE(SUM({$amt_expr}), 0) AS amt
@@ -1354,6 +1374,7 @@ class Order_model extends CI_Model
 			WHERE {$pay_ok}
 				AND d.order_status IN ('1','2','3','4','6')
 				AND EXISTS (SELECT 1 FROM tbl_order_items oi WHERE oi.order_id = d.id)
+				{$type_scope_filter}
 			GROUP BY d.order_status";
 		$rows = $this->db->query($sql)->result();
 		foreach ($rows as $row) {
@@ -1368,6 +1389,29 @@ class Order_model extends CI_Model
 		}
 
 		return $kpis;
+	}
+
+	/**
+	 * Dashboard KPIs split by order type scope.
+	 *
+	 * @param	int	$vendor_id
+	 * @param	array	$scopes	e.g. bookset, uniform, individual, shoe
+	 * @return	array	scope => kpi map
+	 */
+	public function get_order_status_kpis_by_type($vendor_id = 0, $scopes = array())
+	{
+		$out = array();
+		if (!is_array($scopes) || empty($scopes)) {
+			$scopes = array('bookset', 'uniform', 'individual', 'shoe');
+		}
+		foreach ($scopes as $scope) {
+			$scope = strtolower(trim((string) $scope));
+			if ($scope === '') {
+				continue;
+			}
+			$out[$scope] = $this->get_order_status_kpis($vendor_id, $scope);
+		}
+		return $out;
 	}
 
 	public function get_order($order_no)
