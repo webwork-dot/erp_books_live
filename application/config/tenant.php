@@ -52,13 +52,14 @@ $config['tenant_db_prefix'] = 'erp_client_'; // Prefix for client database names
 // Auto-create database on client creation
 $config['auto_create_database'] = TRUE;
 
-// Database template file path (SQL file to use as template for new clients)
-// Using erp_master.sql to give vendors complete database structure
-$config['database_template_path'] = APPPATH . '../erp_master.sql';
+// Database template for NEW vendor DBs only (full schema copy).
+// Prefer database/bootstrap/vendor_schema.sql; fall back to erp_master.sql beside the app or one level up.
+// Keep this dump current (mysqldump from a good vendor DB). Existing live vendors are updated manually via SQL commands.
+$config['database_template_path'] = APPPATH . '../database/bootstrap/vendor_schema.sql';
 
-// Feature tables SQL file path
-$config['feature_tables_path'] = APPPATH . '../database/feature_tables.sql';
+// Feature tables SQL file path (bootstrap for new vendor DBs)
+$config['feature_tables_path'] = APPPATH . '../database/bootstrap/feature_tables.sql';
 
-// Feature enforcement SQL file path
-$config['feature_enforcement_path'] = APPPATH . '../database/feature_enforcement.sql';
+// Feature enforcement SQL file path (bootstrap for new vendor DBs)
+$config['feature_enforcement_path'] = APPPATH . '../database/bootstrap/feature_enforcement.sql';
 

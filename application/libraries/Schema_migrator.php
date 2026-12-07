@@ -297,6 +297,159 @@ class Schema_migrator
 	}
 
 	/**
+	 * Whether a stored procedure or function exists.
+	 *
+	 * @param mysqli $mysqli
+	 * @param string $name
+	 * @param string $type PROCEDURE|FUNCTION
+	 * @return bool
+	 */
+	public function routine_exists($mysqli, $name, $type = 'PROCEDURE')
+	{
+		$type = strtoupper($type) === 'FUNCTION' ? 'FUNCTION' : 'PROCEDURE';
+		$db = $mysqli->real_escape_string($this->current_database_name($mysqli));
+		$name = $mysqli->real_escape_string($name);
+		$sql = "SELECT 1 FROM information_schema.ROUTINES
+			WHERE ROUTINE_SCHEMA = '{$db}'
+			AND ROUTINE_NAME = '{$name}'
+			AND ROUTINE_TYPE = '{$type}'
+			LIMIT 1";
+		$res = $mysqli->query($sql);
+		return $res && $res->num_rows > 0;
+	}
+
+	/**
+	 * Expected feature-enforcement routines for vendor DBs.
+	 *
+	 * @return array list of array(name, type)
+	 */
+	public function expected_routines()
+	{
+		return array(
+			array('name' => 'check_feature_enabled', 'type' => 'PROCEDURE'),
+			array('name' => 'check_subcategory_enabled', 'type' => 'PROCEDURE'),
+			array('name' => 'is_feature_enabled', 'type' => 'FUNCTION'),
+		);
+	}
+
+	/**
+	 * Routines audit for Schema Sync UI (vendor DBs only; skip master).
+	 *
+	 * @return array
+	 */
+	public function routines_status()
+	{
+		$expected = $this->expected_routines();
+		$targets = $this->target_databases();
+		$result = array();
+
+		foreach ($targets as $db_name) {
+			if ($db_name === $this->master_db) {
+				continue;
+			}
+			$row = array(
+				'database_name' => $db_name,
+				'routines' => array(),
+				'missing' => 0,
+				'present' => 0,
+			);
+			try {
+				$mysqli = $this->connect($db_name);
+				foreach ($expected as $routine) {
+					$exists = $this->routine_exists($mysqli, $routine['name'], $routine['type']);
+					$row['routines'][] = array(
+						'name' => $routine['name'],
+						'type' => $routine['type'],
+						'status' => $exists ? 'present' : 'missing',
+					);
+					if ($exists) {
+						$row['present']++;
+					} else {
+						$row['missing']++;
+					}
+				}
+				$mysqli->close();
+			} catch (Exception $e) {
+				$row['error'] = $e->getMessage();
+				foreach ($expected as $routine) {
+					$row['routines'][] = array(
+						'name' => $routine['name'],
+						'type' => $routine['type'],
+						'status' => 'error',
+					);
+					$row['missing']++;
+				}
+			}
+			$result[] = $row;
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Add a column if missing. $definition is everything after ADD COLUMN `name`.
+	 *
+	 * @param mysqli $mysqli
+	 * @param string $table
+	 * @param string $column
+	 * @param string $definition e.g. "decimal(10,2) NULL DEFAULT 0 COMMENT 'x' AFTER `y`"
+	 * @return string message
+	 */
+	public function add_column_if_missing($mysqli, $table, $column, $definition)
+	{
+		if (!$this->table_exists($mysqli, $table)) {
+			return "Skipped {$table}.{$column} (table missing)";
+		}
+		if ($this->column_exists($mysqli, $table, $column)) {
+			return "Column {$table}.{$column} already exists";
+		}
+		$sql = "ALTER TABLE `{$table}` ADD COLUMN `{$column}` {$definition}";
+		if (!$mysqli->query($sql)) {
+			throw new RuntimeException("ADD {$table}.{$column} failed: " . $mysqli->error);
+		}
+		return "Added column {$table}.{$column}";
+	}
+
+	/**
+	 * Add an index if missing.
+	 *
+	 * @param mysqli $mysqli
+	 * @param string $table
+	 * @param string $index
+	 * @param string $columns e.g. "(`col`)" or "(`a`,`b`)"
+	 * @param string $type INDEX|UNIQUE
+	 * @return string
+	 */
+	public function add_index_if_missing($mysqli, $table, $index, $columns, $type = 'INDEX')
+	{
+		if (!$this->table_exists($mysqli, $table)) {
+			return "Skipped index {$index} (table {$table} missing)";
+		}
+		if ($this->index_exists($mysqli, $table, $index)) {
+			return "Index {$index} already exists";
+		}
+		$type_sql = (strtoupper($type) === 'UNIQUE') ? 'UNIQUE KEY' : 'INDEX';
+		$sql = "ALTER TABLE `{$table}` ADD {$type_sql} `{$index}` {$columns}";
+		if (!$mysqli->query($sql)) {
+			throw new RuntimeException("ADD INDEX {$index} failed: " . $mysqli->error);
+		}
+		return "Added index {$index}";
+	}
+
+	/**
+	 * @param mysqli $mysqli
+	 * @return string
+	 */
+	protected function current_database_name($mysqli)
+	{
+		$res = $mysqli->query('SELECT DATABASE() AS db');
+		if ($res && ($row = $res->fetch_assoc())) {
+			return (string) $row['db'];
+		}
+		return '';
+	}
+
+	/**
 	 * @param string $database
 	 * @return mysqli
 	 */

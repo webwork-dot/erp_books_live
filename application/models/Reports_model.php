@@ -336,8 +336,16 @@ class Reports_model extends CI_Model
                         // Only process selected packages
                         if (in_array($pkg_id, $selected_pkg_ids)) {
                             $qty = (int)$item['product_qty'];
-                            $taxable_value = (float)$pkg['package_offer_price'] * $qty;
-                            $tax_rate = (float)$pkg['gst'];
+                            $unit_price = 0;
+                            if (isset($pkg['package_offer_price']) && (float)$pkg['package_offer_price'] > 0) {
+                                $unit_price = (float)$pkg['package_offer_price'];
+                            } elseif (isset($pkg['package_price'])) {
+                                $unit_price = (float)$pkg['package_price'];
+                            }
+                            $taxable_value = $unit_price * $qty;
+                            $tax_rate = isset($pkg['gst'])
+                                ? (float)$pkg['gst']
+                                : (isset($item['item_tax_rate']) ? (float)$item['item_tax_rate'] : 0);
                             
                             // Look up precise tax in pgs_data
                             if (isset($pgs_data[$order_id][$pkg_id])) {

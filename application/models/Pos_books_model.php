@@ -1901,6 +1901,14 @@ class Pos_books_model extends CI_Model
 					);
 				}
 
+				$gst_rate = isset($pkg['gst']) ? (float)$pkg['gst'] : 0;
+				$offer_price = 0;
+				if (isset($pkg['package_offer_price']) && (float)$pkg['package_offer_price'] > 0) {
+					$offer_price = (float)$pkg['package_offer_price'];
+				} else {
+					$offer_price = (float)$unit_price;
+				}
+
 				$bookset_packages_json = json_encode(array(
 					'bookset_id' => $bookset_id,
 					'bookset_name' => $detail['bookset_name'],
@@ -1908,11 +1916,12 @@ class Pos_books_model extends CI_Model
 						'package_id' => $package_id,
 						'package_name' => $pkg['package_name'],
 						'package_price' => $unit_price,
+						'package_offer_price' => $offer_price,
+						'gst' => $gst_rate,
+						'hsn' => isset($pkg['hsn']) ? $pkg['hsn'] : '',
 						'products' => $comp_products_json
 					))
 				));
-
-				$gst_rate = (float)$pkg['gst'];
 				$incl_total = max(0, $unit_price * $qty);
 				$excl_unit = $gst_rate > 0 ? ($unit_price / (1 + ($gst_rate / 100))) : $unit_price;
 				$excl_total = $gst_rate > 0 ? ($incl_total / (1 + ($gst_rate / 100))) : $incl_total;

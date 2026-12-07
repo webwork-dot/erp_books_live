@@ -174,10 +174,9 @@ class Vendors extends Erp_base
 			redirect('erp-admin/vendors/add');
 		}
 
-		$template_path = $this->config->item('database_template_path', 'tenant');
-		if (empty($template_path)) {
-			$template_path = APPPATH . '../erp_master.sql';
-		}
+		$template_path = $this->Tenant_model->resolveDatabaseTemplatePath(
+			$this->config->item('database_template_path', 'tenant')
+		);
 
 		$result = $this->Tenant_model->initializeClientDatabase(
 			$vendor['database_name'],
@@ -1720,16 +1719,19 @@ class Vendors extends Erp_base
 		
 		$connection->close();
 		
-		// Load config explicitly
+		// Load config + tenant model explicitly
 		$this->load->config('tenant');
-		$template_path = $this->config->item('database_template_path', 'tenant');
-		
-		// If template path is empty, use default
+		$this->load->model('Tenant_model');
+		$template_path = $this->Tenant_model->resolveDatabaseTemplatePath(
+			$this->config->item('database_template_path', 'tenant')
+		);
 		if (empty($template_path))
 		{
-			$template_path = APPPATH . '../erp_master.sql';
-			log_message('info', 'Template path was empty, using default: ' . $template_path);
+			log_message('error', 'No vendor schema template found (database/bootstrap/vendor_schema.sql or erp_master.sql).');
+			$this->session->set_flashdata('error', 'Vendor schema template not found. Place vendor_schema.sql in database/bootstrap/ or erp_master.sql in the app root.');
+			redirect('erp-admin/vendors');
 		}
+		log_message('info', 'Using vendor schema template: ' . $template_path);
 		
 		// Create database if it doesn't exist
 		if (!$db_exists)

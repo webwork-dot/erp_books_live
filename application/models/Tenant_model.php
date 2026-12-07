@@ -206,12 +206,16 @@ class Tenant_model extends CI_Model
 		{
 			$template_path = $this->config->item('database_template_path', 'tenant');
 		}
+
+		$template_path = $this->resolveDatabaseTemplatePath($template_path);
 		
-		if (!file_exists($template_path))
+		if (!$template_path || !file_exists($template_path))
 		{
-			log_message('error', 'Database template file not found: ' . $template_path);
+			log_message('error', 'Database template file not found. Place vendor_schema.sql in database/bootstrap/ or erp_master.sql in the app root.');
 			return FALSE;
 		}
+
+		log_message('info', 'Initializing vendor database ' . $database_name . ' from template: ' . $template_path);
 		
 		// Read SQL template
 		$sql = file_get_contents($template_path);
@@ -372,7 +376,37 @@ class Tenant_model extends CI_Model
 	}
 
 	/**
-	 * Ensure vendor DB has all required base tables from master schema.
+	 * Resolve the SQL dump used as the new-vendor schema starter.
+	 *
+	 * @param	string|null	$configured_path
+	 * @return	string|null
+	 */
+	public function resolveDatabaseTemplatePath($configured_path = NULL)
+	{
+		$candidates = array();
+		if (!empty($configured_path))
+		{
+			$candidates[] = $configured_path;
+		}
+
+		$candidates[] = APPPATH . '../database/bootstrap/vendor_schema.sql';
+		$candidates[] = FCPATH . 'erp_master.sql';
+		$candidates[] = APPPATH . '../erp_master.sql';
+		$candidates[] = FCPATH . '../erp_master.sql';
+
+		foreach ($candidates as $path)
+		{
+			if (!empty($path) && file_exists($path) && is_readable($path) && filesize($path) > 0)
+			{
+				return $path;
+			}
+		}
+
+		return NULL;
+	}
+
+	/**
+	 * Ensure vendor DB has all required base tables (and missing columns) from master schema.
 	 *
 	 * @param mysqli $connection
 	 * @param string $database_name
@@ -401,7 +435,6 @@ class Tenant_model extends CI_Model
 			return FALSE;
 		}
 
-		$created_count = 0;
 		while ($row = $table_result->fetch_array(MYSQLI_NUM))
 		{
 			if (!isset($row[0]))
@@ -415,15 +448,85 @@ class Tenant_model extends CI_Model
 				continue;
 			}
 
-			if ($this->ensureTableExistsFromMaster($master_connection, $connection, $table, $database_name, $excluded_tables))
-			{
-				$created_count++;
-			}
+			$this->ensureTableExistsFromMaster($master_connection, $connection, $table, $database_name, $excluded_tables);
+			$this->ensureMissingColumnsFromMaster($master_connection, $connection, $table);
 		}
 
 		$master_connection->close();
 		log_message('info', 'Completed required schema sync for vendor database ' . $database_name . '.');
 		return TRUE;
+	}
+
+	/**
+	 * Add columns that exist on master table but are missing on the vendor table.
+	 *
+	 * @param mysqli $master_connection
+	 * @param mysqli $vendor_connection
+	 * @param string $table
+	 * @return void
+	 */
+	private function ensureMissingColumnsFromMaster($master_connection, $vendor_connection, $table)
+	{
+		$safe_table = $vendor_connection->real_escape_string($table);
+		$vendor_check = $vendor_connection->query("SHOW TABLES LIKE '{$safe_table}'");
+		if (!$vendor_check || $vendor_check->num_rows === 0)
+		{
+			return;
+		}
+
+		$master_cols = $master_connection->query("SHOW COLUMNS FROM `{$safe_table}`");
+		if (!$master_cols)
+		{
+			return;
+		}
+
+		$vendor_cols = $vendor_connection->query("SHOW COLUMNS FROM `{$safe_table}`");
+		if (!$vendor_cols)
+		{
+			return;
+		}
+
+		$existing = array();
+		while ($col = $vendor_cols->fetch_assoc())
+		{
+			$existing[strtolower($col['Field'])] = TRUE;
+		}
+
+		while ($col = $master_cols->fetch_assoc())
+		{
+			$field = $col['Field'];
+			if (isset($existing[strtolower($field)]))
+			{
+				continue;
+			}
+
+			$null_sql = (strtoupper($col['Null']) === 'YES') ? 'NULL' : 'NOT NULL';
+			$default_sql = '';
+			if ($col['Default'] === NULL)
+			{
+				if (strtoupper($col['Null']) === 'YES')
+				{
+					$default_sql = ' DEFAULT NULL';
+				}
+			}
+			else
+			{
+				$default_sql = " DEFAULT '" . $vendor_connection->real_escape_string($col['Default']) . "'";
+			}
+
+			$extra = trim((string) $col['Extra']);
+			$extra_sql = $extra !== '' ? ' ' . $extra : '';
+
+			$sql = "ALTER TABLE `{$safe_table}` ADD COLUMN `{$field}` {$col['Type']} {$null_sql}{$default_sql}{$extra_sql}";
+			if (!$vendor_connection->query($sql))
+			{
+				log_message('warning', 'Failed to add missing column ' . $table . '.' . $field . ': ' . $vendor_connection->error);
+			}
+			else
+			{
+				log_message('info', 'Added missing column ' . $table . '.' . $field . ' from master schema.');
+			}
+		}
 	}
 	
 	/**
@@ -539,7 +642,7 @@ class Tenant_model extends CI_Model
 		// If path is empty, use default
 		if (empty($feature_tables_path))
 		{
-			$feature_tables_path = APPPATH . '../database/feature_tables.sql';
+			$feature_tables_path = APPPATH . '../database/bootstrap/feature_tables.sql';
 			log_message('info', 'Feature tables path was empty, using default: ' . $feature_tables_path);
 		}
 		
@@ -663,7 +766,7 @@ class Tenant_model extends CI_Model
 		// If path is empty, use default
 		if (empty($feature_enforcement_path))
 		{
-			$feature_enforcement_path = APPPATH . '../database/feature_enforcement.sql';
+			$feature_enforcement_path = APPPATH . '../database/bootstrap/feature_enforcement.sql';
 			log_message('info', 'Feature enforcement path was empty, using default: ' . $feature_enforcement_path);
 		}
 		

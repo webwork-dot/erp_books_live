@@ -127,9 +127,11 @@ class Clients extends Erp_base
 					// Create database
 					if ($this->tenant->createClientDatabase($client['database_name']))
 					{
-						// Initialize database with template
-						$template_path = $this->config->item('database_template_path', 'tenant');
+						// Initialize database with template (resolved dump path)
 						$this->load->model('Tenant_model');
+						$template_path = $this->Tenant_model->resolveDatabaseTemplatePath(
+							$this->config->item('database_template_path', 'tenant')
+						);
 						$this->Tenant_model->initializeClientDatabase($client['database_name'], $template_path);
 					}
 				}
