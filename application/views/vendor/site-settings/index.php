@@ -1,12 +1,27 @@
-<style>
+<link rel="stylesheet" href="<?php echo base_url('assets/css/site-settings.css'); ?>">
+<style>.banner-card { background: transparent !important; }</style>
 
-    .banner-card {
-        background: transparent !important;
-    }
-</style>
+<?php
+$receipt_config = (isset($receipt_config) && is_array($receipt_config)) ? $receipt_config : array('default_id' => 'classic', 'templates' => array());
+$receipt_templates = !empty($receipt_config['templates']) && is_array($receipt_config['templates']) ? $receipt_config['templates'] : array();
+$page_size_labels = array('a4' => 'A4', 'a5' => 'A5', '80mm' => '80mm thermal', '58mm' => '58mm thermal');
+$field_labels = array(
+	'logo' => 'Logo',
+	'company_address' => 'Company address',
+	'gstin' => 'GSTIN',
+	'pan' => 'PAN',
+	'order_meta' => 'Order meta',
+	'customer' => 'Customer',
+	'school' => 'School',
+	'student' => 'Student',
+	'payment' => 'Payment',
+	'item_hsn' => 'Item HSN',
+	'item_gst' => 'Item GST',
+	'totals' => 'Totals',
+	'footer_note' => 'Footer note',
+);
+?>
 
-
-<!-- Page Header -->
 <div class="page-header">
     <div class="row align-items-center">
         <div class="col">
@@ -19,68 +34,61 @@
     </div>
 </div>
 
-<!-- Settings Form -->
-<div class="row">
-    <div class="col-lg-12">
-        <div class="card">
-            <div class="card-header">
-                <h4 class="card-title mb-0">Customize Your Live Site Appearance</h4>
-            </div>
-            <div class="card-body">
-                <?php echo form_open_multipart('site-settings/save', array('id' => 'site-settings-form', 'class' => 'custom-form')); ?>
+<?php echo form_open_multipart('site-settings/save', array('id' => 'site-settings-form', 'class' => 'custom-form')); ?>
+<input type="hidden" name="active_tab" id="active_tab" value="general">
 
-                <!-- Tab Navigation -->
-                <div class="bookset-tabs-wrapper">
-                    <ul class="nav nav-tabs bookset-tabs" id="site-settings-tabs" role="tablist">
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link active" id="general-tab" data-bs-toggle="tab" data-bs-target="#general" type="button" role="tab" aria-controls="general" aria-selected="true">
-                                <i class="fas fa-info-circle"></i>
-                                <span>General</span>
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="branding-tab" data-bs-toggle="tab" data-bs-target="#branding" type="button" role="tab" aria-controls="branding" aria-selected="false">
-                                <i class="fas fa-image"></i>
-                                <span>Branding</span>
-                            </button>
-                        </li>
-                       
+<div class="erp-settings-shell">
+	<aside class="erp-settings-nav" aria-label="Settings sections">
+		<p class="erp-settings-nav-title">Settings</p>
+		<ul class="nav" id="site-settings-tabs" role="tablist">
+			<li class="nav-item" role="presentation">
+				<button class="nav-link active" id="general-tab" data-bs-toggle="tab" data-bs-target="#general" type="button" role="tab" aria-controls="general" aria-selected="true">
+					<i class="fas fa-info-circle"></i><span>General</span>
+				</button>
+			</li>
+			<li class="nav-item" role="presentation">
+				<button class="nav-link" id="branding-tab" data-bs-toggle="tab" data-bs-target="#branding" type="button" role="tab" aria-controls="branding" aria-selected="false">
+					<i class="fas fa-palette"></i><span>Branding</span>
+				</button>
+			</li>
+			<li class="nav-item" role="presentation">
+				<button class="nav-link" id="seo-tab" data-bs-toggle="tab" data-bs-target="#seo" type="button" role="tab" aria-controls="seo" aria-selected="false">
+					<i class="fas fa-search"></i><span>SEO</span>
+				</button>
+			</li>
+			<li class="nav-item" role="presentation">
+				<button class="nav-link" id="advanced-tab" data-bs-toggle="tab" data-bs-target="#advanced" type="button" role="tab" aria-controls="advanced" aria-selected="false">
+					<i class="fas fa-cogs"></i><span>Advanced</span>
+				</button>
+			</li>
+			<li class="nav-item" role="presentation">
+				<button class="nav-link" id="banner-tab" data-bs-toggle="tab" data-bs-target="#banner" type="button" role="tab" aria-controls="banner" aria-selected="false">
+					<i class="fas fa-images"></i><span>Banner</span>
+				</button>
+			</li>
+			<?php if (!empty($purchase_in_enabled)): ?>
+			<li class="nav-item" role="presentation">
+				<button class="nav-link" id="purchase-in-tab" data-bs-toggle="tab" data-bs-target="#purchase-in" type="button" role="tab" aria-controls="purchase-in" aria-selected="false">
+					<i class="fas fa-box"></i><span>Purchase In</span>
+				</button>
+			</li>
+			<?php endif; ?>
+			<li class="nav-item" role="presentation">
+				<button class="nav-link" id="print-receipt-tab" data-bs-toggle="tab" data-bs-target="#print-receipt" type="button" role="tab" aria-controls="print-receipt" aria-selected="false">
+					<i class="fas fa-receipt"></i><span>Print Receipt</span>
+				</button>
+			</li>
+		</ul>
+	</aside>
 
-                       
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="seo-tab" data-bs-toggle="tab" data-bs-target="#seo" type="button" role="tab" aria-controls="seo" aria-selected="false">
-                                <i class="fas fa-search"></i>
-                                <span>SEO</span>
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="advanced-tab" data-bs-toggle="tab" data-bs-target="#advanced" type="button" role="tab" aria-controls="advanced" aria-selected="false">
-                                <i class="fas fa-cogs"></i>
-                                <span>Advanced</span>
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="banner-tab" data-bs-toggle="tab" data-bs-target="#banner" type="button" role="tab" aria-controls="banner" aria-selected="false">
-                                <i class="fas fa-image"></i>
-                                <span>Banner</span>
-                            </button>
-                        </li>
-                        <?php if (!empty($purchase_in_enabled)): ?>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="purchase-in-tab" data-bs-toggle="tab" data-bs-target="#purchase-in" type="button" role="tab" aria-controls="purchase-in" aria-selected="false">
-                                <i class="fas fa-box"></i>
-                                <span>Purchase In Settings</span>
-                            </button>
-                        </li>
-                        <?php endif; ?>
-                    </ul>
-                </div>
-                <input type="hidden" name="active_tab" id="active_tab" value="general">
-
-                <!-- Tab Content -->
-                <div class="tab-content mt-4" id="site-settings-tab-content">
-                    <!-- General Tab -->
-                    <div class="tab-pane fade show active" id="general" role="tabpanel" aria-labelledby="general-tab">
+	<div class="erp-settings-main">
+		<div class="tab-content erp-settings-panel" id="site-settings-tab-content">
+			<!-- General Tab -->
+			<div class="tab-pane fade show active" id="general" role="tabpanel" aria-labelledby="general-tab">
+				<div class="erp-settings-panel-head">
+					<h4>General</h4>
+					<p>Site title, shipping charge, order prefix, and delivery limits.</p>
+				</div>
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="form-group">
@@ -156,6 +164,10 @@
 
                     <!-- Branding Tab -->
                     <div class="tab-pane fade" id="branding" role="tabpanel" aria-labelledby="branding-tab">
+						<div class="erp-settings-panel-head">
+							<h4>Branding</h4>
+							<p>Logo and favicon used on your live storefront.</p>
+						</div>
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="form-group">
@@ -217,6 +229,10 @@
                  
                     <!-- SEO Tab -->
                     <div class="tab-pane fade" id="seo" role="tabpanel" aria-labelledby="seo-tab">
+						<div class="erp-settings-panel-head">
+							<h4>SEO</h4>
+							<p>Search engine title, keywords, and description.</p>
+						</div>
                         <div class="row">
                             <div class="col-md-12">
                                 <div class="form-group mb-3">
@@ -258,6 +274,10 @@
 
                     <!-- Advanced Tab -->
                     <div class="tab-pane fade" id="advanced" role="tabpanel" aria-labelledby="advanced-tab">
+						<div class="erp-settings-panel-head">
+							<h4>Advanced</h4>
+							<p>Enable or disable custom live-site settings.</p>
+						</div>
                         <div class="row">
                             <div class="col-md-12">
                                 <h5 class="mb-3">Additional Options</h5>
@@ -287,6 +307,10 @@
                     ?>
                     <!-- Purchase In Tab -->
                     <div class="tab-pane fade" id="purchase-in" role="tabpanel" aria-labelledby="purchase-in-tab">
+						<div class="erp-settings-panel-head">
+							<h4>Purchase In</h4>
+							<p>Stock deduction mode and PO invoice content.</p>
+						</div>
                         <div class="row">
                             <div class="col-md-12">
                                 <h5 class="mb-2">Purchase In Settings</h5>
@@ -337,6 +361,10 @@
 
                     <!-- Banner Tab -->
                     <div class="tab-pane fade" id="banner" role="tabpanel" aria-labelledby="banner-tab">
+						<div class="erp-settings-panel-head">
+							<h4>Banner</h4>
+							<p>Upload and manage storefront banner images.</p>
+						</div>
                         <div class="row">
                             <div class="col-md-12">
                                 <h5 class="mb-3">Manage Banners</h5>
@@ -447,154 +475,183 @@
                             </div>
                         </div>
                     </div>
+
+					<!-- Print Receipt Tab -->
+					<div class="tab-pane fade" id="print-receipt" role="tabpanel" aria-labelledby="print-receipt-tab">
+						<div class="erp-settings-panel-head">
+							<h4>Print Receipt</h4>
+							<p>Choose a preset, paper size, and fields shown on order receipts. Tax invoice PDF stays unchanged.</p>
+						</div>
+						<div id="receipt-tpl-grid" class="receipt-tpl-grid">
+							<?php foreach ($receipt_templates as $tpl):
+								$tid = isset($tpl['id']) ? $tpl['id'] : '';
+								$tname = isset($tpl['name']) ? $tpl['name'] : 'Template';
+								$preset = isset($tpl['preset_key']) ? $tpl['preset_key'] : 'classic';
+								$psize = isset($tpl['page_size']) ? $tpl['page_size'] : 'a4';
+								$is_default = !empty($tpl['is_default']);
+								$is_preset = !empty($tpl['is_preset']);
+								$narrow = in_array($psize, array('80mm', '58mm'), true);
+							?>
+							<div class="receipt-tpl-card<?php echo $is_default ? ' is-default' : ''; ?>" data-template-id="<?php echo htmlspecialchars($tid); ?>">
+								<div class="receipt-tpl-card-head">
+									<h6><?php echo htmlspecialchars($tname); ?></h6>
+									<div class="receipt-tpl-badges">
+										<span class="receipt-tpl-badge"><?php echo $is_preset ? 'Preset' : 'Custom'; ?></span>
+										<?php if ($is_default): ?>
+										<span class="receipt-tpl-badge is-default"><i class="fas fa-check"></i> Default</span>
+										<?php endif; ?>
+									</div>
+								</div>
+								<div class="receipt-tpl-preview">
+									<div class="receipt-tpl-mini preset-<?php echo htmlspecialchars($preset); ?><?php echo $narrow ? ' is-narrow' : ''; ?>">
+										<div class="bar"></div>
+										<div class="line"></div>
+										<div class="line w60"></div>
+										<div class="line"></div>
+										<div class="line w40"></div>
+										<div class="line"></div>
+									</div>
+								</div>
+								<div class="receipt-tpl-meta mt-2"><?php echo isset($page_size_labels[$psize]) ? $page_size_labels[$psize] : strtoupper($psize); ?> · <?php echo htmlspecialchars(ucfirst($preset)); ?></div>
+								<div class="receipt-tpl-actions">
+									<button type="button" class="btn btn-outline-secondary btn-preview-receipt" data-id="<?php echo htmlspecialchars($tid); ?>">Preview</button>
+									<?php if ($is_default): ?>
+									<button type="button" class="btn btn-outline-primary" disabled>Default</button>
+									<?php else: ?>
+									<button type="button" class="btn btn-primary btn-use-receipt" data-id="<?php echo htmlspecialchars($tid); ?>">Use this</button>
+									<?php endif; ?>
+									<button type="button" class="btn btn-outline-secondary btn-customize-receipt" data-id="<?php echo htmlspecialchars($tid); ?>">Customize</button>
+									<button type="button" class="btn btn-outline-secondary btn-dup btn-duplicate-receipt" data-id="<?php echo htmlspecialchars($tid); ?>">Duplicate</button>
+								</div>
+							</div>
+							<?php endforeach; ?>
+						</div>
+					</div>
                 </div>
 
-                <!-- Banner Edit Modal -->
-                <div class="modal fade" id="bannerEditModal" tabindex="-1" aria-labelledby="bannerEditModalLabel" aria-hidden="true">
-                    <div class="modal-dialog modal-lg">
-                        <div class="modal-content">
-                            <div class="modal-header">
-                                <h5 class="modal-title" id="bannerEditModalLabel">Edit Banner</h5>
-                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                            </div>
-                            <div class="modal-body">
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="banner-preview-container text-center p-3" style="background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 0.375rem;">
-                                            <img id="modal_banner_image" src="" alt="Banner Preview" style="max-width: 100%; height: auto; max-height: 300px; object-fit: contain;" class="border rounded">
-                                            <p class="text-muted mt-2">Current Banner Image</p>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label for="modal_banner_alt_text">Alt Text</label>
-                                            <input type="text" class="form-control" id="modal_banner_alt_text" name="modal_banner_alt_text" placeholder="Alternative text for accessibility">
-                                        </div>
-                                        <div class="form-group mb-3">
-                                            <label for="modal_banner_caption">Caption</label>
-                                            <input type="text" class="form-control" id="modal_banner_caption" name="modal_banner_caption" placeholder="Caption for the banner">
-                                        </div>
-                                        <div class="form-group mb-3">
-                                            <label for="modal_banner_sort_order">Display Order</label>
-                                            <input type="number" class="form-control" id="modal_banner_sort_order" name="modal_banner_sort_order" min="0" value="0" placeholder="Sort order (lower numbers appear first)">
-                                        </div>
-                                        <div class="form-check mb-3">
-                                            <input class="form-check-input" type="checkbox" id="modal_banner_is_active" name="modal_banner_is_active" value="1">
-                                            <label class="form-check-label" for="modal_banner_is_active">
-                                                Make this banner active
-                                            </label>
-                                        </div>
-                                        <div class="form-group mb-3">
-                                            <label for="modal_new_banner_image">Replace Banner Image (optional)</label>
-                                            <input type="file" class="form-control" id="modal_new_banner_image" name="modal_new_banner_image" accept="image/*">
-                                            <small class="form-text text-muted">Leave empty to keep current image</small>
-                                        </div>
-                                        <input type="hidden" id="modal_banner_id" name="modal_banner_id">
-                                                                                <input type="hidden" id="modal_banner_image_url" name="modal_banner_image_url">
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                <button type="button" class="btn btn-primary" id="saveBannerChangesBtn">Save Changes</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+				<div class="erp-settings-footer">
+					<button type="submit" class="btn btn-primary" id="save-settings-btn">
+						<i class="fas fa-save"></i> Save All Settings
+					</button>
+					<a href="<?php echo base_url('dashboard'); ?>" class="btn btn-outline-secondary">Cancel</a>
+				</div>
+			</div>
+</div>
+<?php echo form_close(); ?>
 
-                <!-- Submit Button -->
-                <div class="row mt-4">
-                    <div class="col-md-12">
-                        <button type="submit" class="btn btn-primary" id="save-settings-btn">
-                            <i class="fas fa-save"></i> Save All Settings
-                        </button>
-                        <a href="<?php echo base_url('dashboard'); ?>" class="btn btn-secondary ml-2">
-                            <i class="fas fa-times"></i> Cancel
-                        </a>
-                    </div>
-                </div>
-
-                <?php echo form_close(); ?>
-            </div>
-        </div>
-    </div>
+<!-- Banner Edit Modal -->
+<div class="modal fade" id="bannerEditModal" tabindex="-1" aria-labelledby="bannerEditModalLabel" aria-hidden="true">
+	<div class="modal-dialog modal-lg">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title" id="bannerEditModalLabel">Edit Banner</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+			</div>
+			<div class="modal-body">
+				<div class="row">
+					<div class="col-md-6">
+						<div class="banner-preview-container text-center p-3" style="background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 0.375rem;">
+							<img id="modal_banner_image" src="" alt="Banner Preview" style="max-width: 100%; height: auto; max-height: 300px; object-fit: contain;" class="border rounded">
+							<p class="text-muted mt-2">Current Banner Image</p>
+						</div>
+					</div>
+					<div class="col-md-6">
+						<div class="form-group mb-3">
+							<label for="modal_banner_alt_text">Alt Text</label>
+							<input type="text" class="form-control" id="modal_banner_alt_text" name="modal_banner_alt_text" placeholder="Alternative text for accessibility">
+						</div>
+						<div class="form-group mb-3">
+							<label for="modal_banner_caption">Caption</label>
+							<input type="text" class="form-control" id="modal_banner_caption" name="modal_banner_caption" placeholder="Caption for the banner">
+						</div>
+						<div class="form-group mb-3">
+							<label for="modal_banner_sort_order">Display Order</label>
+							<input type="number" class="form-control" id="modal_banner_sort_order" name="modal_banner_sort_order" min="0" value="0" placeholder="Sort order (lower numbers appear first)">
+						</div>
+						<div class="form-check mb-3">
+							<input class="form-check-input" type="checkbox" id="modal_banner_is_active" name="modal_banner_is_active" value="1">
+							<label class="form-check-label" for="modal_banner_is_active">Make this banner active</label>
+						</div>
+						<div class="form-group mb-3">
+							<label for="modal_new_banner_image">Replace Banner Image (optional)</label>
+							<input type="file" class="form-control" id="modal_new_banner_image" name="modal_new_banner_image" accept="image/*">
+							<small class="form-text text-muted">Leave empty to keep current image</small>
+						</div>
+						<input type="hidden" id="modal_banner_id" name="modal_banner_id">
+						<input type="hidden" id="modal_banner_image_url" name="modal_banner_image_url">
+					</div>
+				</div>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+				<button type="button" class="btn btn-primary" id="saveBannerChangesBtn">Save Changes</button>
+			</div>
+		</div>
+	</div>
 </div>
 
+<!-- Receipt Customize Modal -->
+<div class="modal fade" id="receiptCustomizeModal" tabindex="-1" aria-hidden="true">
+	<div class="modal-dialog modal-lg modal-dialog-scrollable">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title">Customize receipt template</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+			</div>
+			<div class="modal-body">
+				<input type="hidden" id="receipt_edit_id" value="">
+				<div class="row g-3">
+					<div class="col-md-6">
+						<label class="form-label" for="receipt_edit_name">Name</label>
+						<input type="text" class="form-control" id="receipt_edit_name">
+					</div>
+					<div class="col-md-3">
+						<label class="form-label" for="receipt_edit_page_size">Paper size</label>
+						<select class="form-select" id="receipt_edit_page_size">
+							<option value="a4">A4</option>
+							<option value="a5">A5</option>
+							<option value="80mm">80mm thermal</option>
+							<option value="58mm">58mm thermal</option>
+						</select>
+					</div>
+					<div class="col-md-3">
+						<label class="form-label" for="receipt_edit_preset">Layout style</label>
+						<select class="form-select" id="receipt_edit_preset">
+							<option value="classic">Classic</option>
+							<option value="compact">Compact</option>
+							<option value="modern">Modern</option>
+							<option value="education">Education</option>
+						</select>
+					</div>
+					<div class="col-12">
+						<label class="form-label d-block mb-2">Fields to show</label>
+						<div class="row g-2" id="receipt_edit_fields">
+							<?php foreach ($field_labels as $fkey => $flabel): ?>
+							<div class="col-md-4 col-sm-6">
+								<div class="form-check">
+									<input class="form-check-input receipt-field-toggle" type="checkbox" value="<?php echo htmlspecialchars($fkey); ?>" id="rf_<?php echo htmlspecialchars($fkey); ?>">
+									<label class="form-check-label" for="rf_<?php echo htmlspecialchars($fkey); ?>"><?php echo htmlspecialchars($flabel); ?></label>
+								</div>
+							</div>
+							<?php endforeach; ?>
+						</div>
+					</div>
+				</div>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+				<button type="button" class="btn btn-primary" id="receipt_save_customize_btn">Save template</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<script type="application/json" id="receipt-config-json"><?php echo json_encode($receipt_config); ?></script>
+
 <style>
-/* Bookset-style Tab Navigation */
-.bookset-tabs-wrapper {
-    background: #ffffff;
-    border-bottom: 1px solid #dee2e6;
-    margin-bottom: 1.5rem;
-    padding: 0;
-}
-.bookset-tabs {
-    border-bottom: 1px solid #dee2e6;
-    margin-bottom: 0;
-    padding-left: 0;
-    padding-right: 0;
-}
-.bookset-tabs .nav-link {
-    color: #6c757d;
-    font-weight: 500;
-    font-size: 0.875rem;
-    padding: 0.75rem 1.25rem;
-    border: 1px solid transparent;
-    border-top-left-radius: 0.375rem;
-    border-top-right-radius: 0.375rem;
-    border-bottom: none;
-    margin-bottom: -1px;
-    transition: all 0.2s ease;
-    background: transparent;
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    white-space: nowrap;
-}
-.bookset-tabs .nav-link:hover {
-    color: #495057;
-    background: #f8f9fa;
-    border-color: #dee2e6 #dee2e6 transparent;
-}
-.bookset-tabs .nav-link.active {
-    color: #ffffff;
-    background: #3550dc;
-    border-color: #dee2e6 #dee2e6 #ffffff;
-    font-weight: 600;
-    z-index: 1;
-}
-.bookset-tabs .nav-link.active::after {
-    content: '';
-    position: absolute;
-    bottom: -1px;
-    left: 0;
-    right: 0;
-    height: 1px;
-    background: #ffffff;
-}
-.bookset-tabs .nav-link i {
-    font-size: 1em;
-}
-.bookset-tabs .nav-link.active i {
-    color: #ffffff;
-}
-.bookset-tabs .nav-item {
-    margin-bottom: 0;
-}
-
-/* Tab Content */
-.tab-content {
-    padding: 1.5rem 0;
-}
-
-/* Form Styling */
-.form-control {
-    border: 2px solid #e9ecef;
-    border-radius: 0.5rem;
-    padding: 0.75rem 1rem;
-    font-size: 0.95rem;
-    transition: border-color 0.2s ease;
+/* Banner cards (local) */
+.banner-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .form-control:focus {
@@ -1330,5 +1387,112 @@ $(document).ready(function() {
     $('#saveBannerChangesBtn').click(function() {
         saveBannerChanges();
     });
+
+	// —— Receipt templates ——
+	var receiptConfig = {};
+	try {
+		var cfgEl = document.getElementById('receipt-config-json');
+		receiptConfig = cfgEl ? JSON.parse(cfgEl.textContent || '{}') : {};
+	} catch (e) {
+		receiptConfig = { templates: [] };
+	}
+
+	function findReceiptTpl(id) {
+		var list = (receiptConfig && receiptConfig.templates) ? receiptConfig.templates : [];
+		for (var i = 0; i < list.length; i++) {
+			if (list[i].id === id) return list[i];
+		}
+		return null;
+	}
+
+	function reloadReceiptPage() {
+		window.location.href = base_url + 'site-settings#print-receipt';
+		window.location.reload();
+	}
+
+	$(document).on('click', '.btn-preview-receipt', function() {
+		var id = $(this).data('id');
+		window.open(base_url + 'site-settings/receipt-template/preview/' + encodeURIComponent(id), '_blank');
+	});
+
+	$(document).on('click', '.btn-use-receipt', function() {
+		var id = $(this).data('id');
+		var $btn = $(this).prop('disabled', true);
+		$.post(base_url + 'site-settings/receipt-template/set-default', { template_id: id }, function(resp) {
+			if (resp && resp.success) {
+				reloadReceiptPage();
+			} else {
+				alert((resp && resp.message) ? resp.message : 'Failed to set default');
+				$btn.prop('disabled', false);
+			}
+		}, 'json').fail(function() {
+			alert('Request failed');
+			$btn.prop('disabled', false);
+		});
+	});
+
+	$(document).on('click', '.btn-duplicate-receipt', function() {
+		var id = $(this).data('id');
+		var $btn = $(this).prop('disabled', true);
+		$.post(base_url + 'site-settings/receipt-template/duplicate', { template_id: id }, function(resp) {
+			if (resp && resp.success) {
+				reloadReceiptPage();
+			} else {
+				alert((resp && resp.message) ? resp.message : 'Failed to duplicate');
+				$btn.prop('disabled', false);
+			}
+		}, 'json').fail(function() {
+			alert('Request failed');
+			$btn.prop('disabled', false);
+		});
+	});
+
+	$(document).on('click', '.btn-customize-receipt', function() {
+		var id = $(this).data('id');
+		var tpl = findReceiptTpl(id);
+		if (!tpl) {
+			alert('Template not found');
+			return;
+		}
+		$('#receipt_edit_id').val(tpl.id);
+		$('#receipt_edit_name').val(tpl.name || '');
+		$('#receipt_edit_page_size').val(tpl.page_size || 'a4');
+		$('#receipt_edit_preset').val(tpl.preset_key || 'classic');
+		$('.receipt-field-toggle').each(function() {
+			var key = $(this).val();
+			var on = tpl.fields && Object.prototype.hasOwnProperty.call(tpl.fields, key) ? !!tpl.fields[key] : false;
+			$(this).prop('checked', on);
+		});
+		var modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('receiptCustomizeModal'));
+		modal.show();
+	});
+
+	$('#receipt_save_customize_btn').on('click', function() {
+		var id = $('#receipt_edit_id').val();
+		var fields = {};
+		$('.receipt-field-toggle').each(function() {
+			fields[$(this).val()] = $(this).is(':checked') ? 1 : 0;
+		});
+		var $btn = $(this).prop('disabled', true).text('Saving...');
+		$.post(base_url + 'site-settings/receipt-template/save', {
+			template_id: id,
+			name: $('#receipt_edit_name').val(),
+			page_size: $('#receipt_edit_page_size').val(),
+			preset_key: $('#receipt_edit_preset').val(),
+			fields: JSON.stringify(fields)
+		}, function(resp) {
+			$btn.prop('disabled', false).text('Save template');
+			if (resp && resp.success) {
+				var modal = bootstrap.Modal.getInstance(document.getElementById('receiptCustomizeModal'));
+				if (modal) modal.hide();
+				reloadReceiptPage();
+			} else {
+				alert((resp && resp.message) ? resp.message : 'Save failed');
+			}
+		}, 'json').fail(function() {
+			$btn.prop('disabled', false).text('Save template');
+			alert('Request failed');
+		});
+	});
 });
 </script>

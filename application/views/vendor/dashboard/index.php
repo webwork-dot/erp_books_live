@@ -1,65 +1,71 @@
 <div class="vendor-dashboard">
 
 <style>
-/* —— Section panels —— */
+/* —— Section panels (flat, space + one divider between types) —— */
 .vendor-dashboard .vd-panel {
-	background: #fff;
-	border: 1px solid #e8edf3;
-	border-radius: 14px;
-	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-	padding: 0.85rem 1rem 1rem;
-	margin-bottom: 0.9rem;
+	background: transparent;
+	border: none;
+	border-radius: 0;
+	box-shadow: none;
+	padding: 0 0 1.25rem;
+	margin-bottom: 1.25rem;
+	border-bottom: 1px solid #e2e8f0;
+}
+.vendor-dashboard .vd-panel:last-of-type {
+	border-bottom: none;
+	margin-bottom: 0;
+	padding-bottom: 0;
 }
 .vendor-dashboard .vd-panel-head {
 	display: flex;
 	align-items: center;
-	gap: 0.7rem;
-	margin-bottom: 0.85rem;
-	padding-bottom: 0.7rem;
-	border-bottom: 1px solid #eef2f6;
+	gap: 0.65rem;
+	margin-bottom: 0.7rem;
+	padding: 0;
+	border-bottom: none;
 }
 .vendor-dashboard .vd-panel-head--sub {
-	margin-top: 1rem;
-	padding-top: 0.85rem;
-	border-top: 1px dashed #e5ebf2;
+	margin-top: 0.95rem;
+	padding-top: 0;
+	border-top: none;
 	border-bottom: none;
 	padding-bottom: 0;
-	margin-bottom: 0.75rem;
+	margin-bottom: 0.6rem;
 }
 .vendor-dashboard .vd-panel-icon {
-	width: 34px;
-	height: 34px;
-	border-radius: 10px;
+	width: 30px;
+	height: 30px;
+	border-radius: 8px;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	flex-shrink: 0;
-	background: #f1f5f9;
+	background: #e8eef6;
 	color: #334155 !important;
-	font-size: 16px !important;
+	font-size: 15px !important;
 }
 .vendor-dashboard .vd-panel-icon .isax {
-	font-size: 16px !important;
+	font-size: 15px !important;
 	color: #334155 !important;
 	line-height: 1 !important;
 }
 .vendor-dashboard .vd-panel-icon.is-delivery {
-	background: #eff6ff;
+	background: #e8f1ff;
 	color: #1d4ed8 !important;
 }
 .vendor-dashboard .vd-panel-icon.is-delivery .isax { color: #1d4ed8 !important; }
 .vendor-dashboard .vd-panel-copy { min-width: 0; }
 .vendor-dashboard .vd-panel-title {
 	margin: 0 !important;
-	font-size: 0.95rem !important;
+	font-size: 0.92rem !important;
 	font-weight: 700 !important;
 	color: #0f172a !important;
 	line-height: 1.25 !important;
 	letter-spacing: -0.01em;
 }
 .vendor-dashboard .vd-panel-sub {
-	margin: 0.12rem 0 0 !important;
-	font-size: 0.72rem !important;
+	margin: 0.1rem 0 0 !important;
+	font-size: 0.7rem !important;
 	font-weight: 500 !important;
 	color: #64748b !important;
 	line-height: 1.3 !important;
@@ -90,7 +96,7 @@
 	box-shadow: 0 6px 14px rgba(15, 23, 42, 0.07);
 }
 .vendor-dashboard .kpi-card .card-body {
-	padding: 0.2rem 0.4rem !important;
+	padding: 0.45rem 0.6rem !important;
 }
 .vendor-dashboard .kpi-card .kpi-head {
 	display: flex;
@@ -129,20 +135,20 @@
 	letter-spacing: 0;
 }
 .vendor-dashboard .kpi-card .kpi-icon {
-	width: 1.4rem;
-	height: 1.4rem;
-	border-radius: 6px;
+	width: 1.65rem;
+	height: 1.65rem;
+	border-radius: 7px;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	flex-shrink: 0;
-	font-size: 0.75rem;
+	font-size: 0.85rem;
 	color: #fff !important;
 	box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
 }
 .vendor-dashboard .kpi-card .kpi-icon .isax {
 	color: #fff !important;
-	font-size: 0.75rem !important;
+	font-size: 0.85rem !important;
 	line-height: 1 !important;
 }
 
@@ -229,9 +235,9 @@
 
 /* —— Delivery nested boxes (compact) —— */
 .vendor-dashboard .delivery-stat-card .card-body {
-	padding: 0.4rem 0.5rem !important;
+	padding: 0.45rem 0.55rem !important;
 }
-.vendor-dashboard .delivery-stat-card .kpi-head { margin-bottom: 0.3rem; }
+.vendor-dashboard .delivery-stat-card .kpi-head { margin-bottom: 0.4rem; }
 .vendor-dashboard .delivery-stat-card .kpi-value,
 .vendor-dashboard .delivery-stat-card p.kpi-value {
 	font-size: 1.35rem !important;
@@ -239,52 +245,69 @@
 .vendor-dashboard .delivery-stat-card .delivery-stat-grid {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
-	gap: 0.35rem;
+	gap: 0.4rem;
 }
 .vendor-dashboard .delivery-stat-card .delivery-stat-box {
-	border-radius: 7px;
-	padding: 0.32rem 0.4rem;
+	border-radius: 8px;
+	padding: 0.4rem 0.5rem 0.4rem 0.55rem;
 	min-width: 0;
 	border: 1px solid transparent;
-	background: rgba(255, 255, 255, 0.7);
+	border-left-width: 3px;
+	background: rgba(255, 255, 255, 0.75);
 }
 .vendor-dashboard .delivery-stat-card .delivery-stat-box.is-pending {
-	background: #fff8e8;
+	background: #fffaf0;
 	border-color: #f0dfb0;
+	border-left-color: #d97706;
 }
 .vendor-dashboard .delivery-stat-card .delivery-stat-box.is-paid {
-	background: #eef8f1;
+	background: #f3faf5;
 	border-color: #c7e6d1;
+	border-left-color: #16a34a;
+}
+.vendor-dashboard .delivery-stat-card .delivery-stat-box .dsb-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.3rem;
+	margin-bottom: 0.2rem;
 }
 .vendor-dashboard .delivery-stat-card .delivery-stat-box .lbl {
 	display: block;
-	font-size: 0.58rem;
+	font-size: 0.6rem;
 	font-weight: 700;
-	letter-spacing: 0.02em;
-	text-transform: none;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
 	color: #64748b;
-	margin-bottom: 0.12rem;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-width: 0;
+}
+.vendor-dashboard .delivery-stat-card .delivery-stat-box.is-pending .lbl { color: #b45309; }
+.vendor-dashboard .delivery-stat-card .delivery-stat-box.is-paid .lbl { color: #15803d; }
+.vendor-dashboard .delivery-stat-card .delivery-stat-box .amt {
+	display: block;
+	font-size: 0.95rem;
+	font-weight: 750;
+	line-height: 1.15;
+	letter-spacing: -0.02em;
+	color: #0f172a;
+	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-.vendor-dashboard .delivery-stat-card .delivery-stat-box .amt {
-	display: block;
-	font-size: 0.82rem;
-	font-weight: 700;
-	line-height: 1.15;
-	letter-spacing: -0.01em;
-	color: #0f172a;
-	font-variant-numeric: tabular-nums;
-}
 .vendor-dashboard .delivery-stat-card .delivery-stat-box .cnt {
-	display: inline-block;
-	margin-top: 0.15rem;
-	font-size: 0.62rem;
-	font-weight: 650;
+	display: inline-flex;
+	align-items: center;
+	flex-shrink: 0;
+	font-size: 0.58rem;
+	font-weight: 700;
 	line-height: 1;
-	padding: 0.14rem 0.32rem;
+	padding: 0.18rem 0.35rem;
 	border-radius: 999px;
+	white-space: nowrap;
 }
 .vendor-dashboard .delivery-stat-card .delivery-stat-box.is-pending .cnt {
 	color: #9a6b00;
@@ -350,9 +373,9 @@ $delivery_empty = array(
 );
 $delivery_card_defs = array(
 	array('key' => 'store', 'label' => 'At Store', 'theme' => 'theme-store', 'icon' => 'isax-shop'),
-	array('key' => 'school', 'label' => 'At School', 'theme' => 'theme-school', 'icon' => 'isax-building'),
-	array('key' => 'home', 'label' => 'At Home', 'theme' => 'theme-home', 'icon' => 'isax-home-2'),
 	array('key' => 'stall', 'label' => 'At Stall', 'theme' => 'theme-stall', 'icon' => 'isax-courthouse'),
+	array('key' => 'home', 'label' => 'At Home', 'theme' => 'theme-home', 'icon' => 'isax-home-2'),
+	array('key' => 'school', 'label' => 'At School', 'theme' => 'theme-school', 'icon' => 'isax-building'),
 );
 
 // Fallback: single combined Orders row if type sections are unavailable
@@ -458,14 +481,18 @@ if (empty($order_type_sections)) {
 							</div>
 							<div class="delivery-stat-grid">
 								<div class="delivery-stat-box is-pending">
-									<span class="lbl">Pending Payment</span>
+									<div class="dsb-top">
+										<span class="lbl">Payment Pending</span>
+										<span class="cnt"><?php echo number_format((int) $stats['pending']); ?> <?php echo $pending_label; ?></span>
+									</div>
 									<span class="amt"><?php echo dashboard_inr($stats['pending_amt']); ?></span>
-									<span class="cnt"><?php echo number_format((int) $stats['pending']); ?> <?php echo $pending_label; ?></span>
 								</div>
 								<div class="delivery-stat-box is-paid">
-									<span class="lbl">Paid Payment</span>
+									<div class="dsb-top">
+										<span class="lbl">Payment Paid</span>
+										<span class="cnt"><?php echo number_format((int) $stats['paid']); ?> <?php echo $paid_label; ?></span>
+									</div>
 									<span class="amt"><?php echo dashboard_inr($stats['paid_amt']); ?></span>
-									<span class="cnt"><?php echo number_format((int) $stats['paid']); ?> <?php echo $paid_label; ?></span>
 								</div>
 							</div>
 						</div>

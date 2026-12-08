@@ -202,7 +202,8 @@ class Vendor_site_settings_model extends CI_Model
 			'order_prefix' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `order_prefix` VARCHAR(20) DEFAULT NULL",
 			'delivery_state_name' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `delivery_state_name` VARCHAR(100) DEFAULT NULL",
 			'delivery_city_name' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `delivery_city_name` VARCHAR(100) DEFAULT NULL",
-			'delivery_pincode' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `delivery_pincode` VARCHAR(100) DEFAULT NULL"
+			'delivery_pincode' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `delivery_pincode` VARCHAR(100) DEFAULT NULL",
+			'receipt_print_json' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `receipt_print_json` TEXT DEFAULT NULL"
 		);
 		foreach ($targets as $conn) {
 			try {
@@ -415,5 +416,237 @@ class Vendor_site_settings_model extends CI_Model
 
 		$this->master_db->where('vendor_id', $vendor_id);
 		return $this->master_db->update('vendor_site_settings', array('is_active' => $status));
+	}
+
+	/**
+	 * Default field toggles for receipt templates.
+	 */
+	public function default_receipt_fields()
+	{
+		return array(
+			'logo' => true,
+			'company_address' => true,
+			'gstin' => true,
+			'pan' => true,
+			'order_meta' => true,
+			'customer' => true,
+			'school' => true,
+			'student' => true,
+			'payment' => true,
+			'item_hsn' => false,
+			'item_gst' => true,
+			'totals' => true,
+			'footer_note' => true,
+		);
+	}
+
+	/**
+	 * Built-in receipt preset seed.
+	 */
+	public function default_receipt_config()
+	{
+		$fields = $this->default_receipt_fields();
+		$presets = array(
+			array(
+				'id' => 'classic',
+				'name' => 'Classic',
+				'preset_key' => 'classic',
+				'page_size' => 'a4',
+				'fields' => $fields,
+				'is_preset' => true,
+				'is_default' => true,
+			),
+			array(
+				'id' => 'compact',
+				'name' => 'Compact',
+				'preset_key' => 'compact',
+				'page_size' => '80mm',
+				'fields' => array_merge($fields, array('item_hsn' => false, 'pan' => false, 'school' => false)),
+				'is_preset' => true,
+				'is_default' => false,
+			),
+			array(
+				'id' => 'modern',
+				'name' => 'Modern',
+				'preset_key' => 'modern',
+				'page_size' => 'a5',
+				'fields' => $fields,
+				'is_preset' => true,
+				'is_default' => false,
+			),
+			array(
+				'id' => 'education',
+				'name' => 'Education / Academic',
+				'preset_key' => 'education',
+				'page_size' => 'a4',
+				'fields' => array_merge($fields, array('school' => true, 'student' => true)),
+				'is_preset' => true,
+				'is_default' => false,
+			),
+		);
+		return array(
+			'default_id' => 'classic',
+			'templates' => $presets,
+		);
+	}
+
+	/**
+	 * Get receipt print config (always returns valid structure).
+	 */
+	public function get_receipt_config($vendor_id)
+	{
+		$this->ensure_po_invoice_columns();
+		$settings = $this->get_settings($vendor_id);
+		$raw = (!empty($settings['receipt_print_json'])) ? $settings['receipt_print_json'] : '';
+		$decoded = is_string($raw) ? json_decode($raw, true) : null;
+		if (!is_array($decoded) || empty($decoded['templates']) || !is_array($decoded['templates'])) {
+			$config = $this->default_receipt_config();
+			$this->save_receipt_config($vendor_id, $config);
+			return $config;
+		}
+		if (empty($decoded['default_id'])) {
+			$decoded['default_id'] = $decoded['templates'][0]['id'];
+		}
+		foreach ($decoded['templates'] as &$tpl) {
+			$tpl['is_default'] = (!empty($decoded['default_id']) && $tpl['id'] === $decoded['default_id']);
+			if (empty($tpl['fields']) || !is_array($tpl['fields'])) {
+				$tpl['fields'] = $this->default_receipt_fields();
+			} else {
+				$tpl['fields'] = array_merge($this->default_receipt_fields(), $tpl['fields']);
+			}
+			if (empty($tpl['page_size'])) {
+				$tpl['page_size'] = 'a4';
+			}
+			if (empty($tpl['preset_key'])) {
+				$tpl['preset_key'] = 'classic';
+			}
+		}
+		unset($tpl);
+		return $decoded;
+	}
+
+	/**
+	 * Persist receipt config JSON.
+	 */
+	public function save_receipt_config($vendor_id, array $config)
+	{
+		$json = json_encode($config);
+		return $this->save_settings($vendor_id, array(
+			'receipt_print_json' => $json,
+			'updated_at' => date('Y-m-d H:i:s'),
+		));
+	}
+
+	/**
+	 * Find one template by id.
+	 */
+	public function get_receipt_template($vendor_id, $template_id = null)
+	{
+		$config = $this->get_receipt_config($vendor_id);
+		$id = $template_id !== null && $template_id !== '' ? $template_id : (isset($config['default_id']) ? $config['default_id'] : '');
+		foreach ($config['templates'] as $tpl) {
+			if (isset($tpl['id']) && $tpl['id'] === $id) {
+				return $tpl;
+			}
+		}
+		return !empty($config['templates'][0]) ? $config['templates'][0] : null;
+	}
+
+	/**
+	 * Set default receipt template.
+	 */
+	public function set_default_receipt_template($vendor_id, $template_id)
+	{
+		$config = $this->get_receipt_config($vendor_id);
+		$found = false;
+		foreach ($config['templates'] as &$tpl) {
+			$is = ($tpl['id'] === $template_id);
+			$tpl['is_default'] = $is;
+			if ($is) {
+				$found = true;
+			}
+		}
+		unset($tpl);
+		if (!$found) {
+			return false;
+		}
+		$config['default_id'] = $template_id;
+		return $this->save_receipt_config($vendor_id, $config);
+	}
+
+	/**
+	 * Update one template (customize).
+	 */
+	public function update_receipt_template($vendor_id, $template_id, array $patch)
+	{
+		$config = $this->get_receipt_config($vendor_id);
+		$updated = false;
+		foreach ($config['templates'] as &$tpl) {
+			if ($tpl['id'] !== $template_id) {
+				continue;
+			}
+			if (isset($patch['name']) && trim((string) $patch['name']) !== '') {
+				$tpl['name'] = trim((string) $patch['name']);
+			}
+			if (isset($patch['page_size'])) {
+				$allowed = array('a4', 'a5', '80mm', '58mm');
+				$ps = strtolower(trim((string) $patch['page_size']));
+				if (in_array($ps, $allowed, true)) {
+					$tpl['page_size'] = $ps;
+				}
+			}
+			if (isset($patch['fields']) && is_array($patch['fields'])) {
+				$merged = array_merge($this->default_receipt_fields(), is_array($tpl['fields']) ? $tpl['fields'] : array());
+				foreach ($merged as $key => $_) {
+					if (array_key_exists($key, $patch['fields'])) {
+						$val = $patch['fields'][$key];
+						$merged[$key] = ($val === true || $val === 1 || $val === '1' || $val === 'true');
+					}
+				}
+				$tpl['fields'] = $merged;
+			}
+			if (isset($patch['preset_key'])) {
+				$allowed_presets = array('classic', 'compact', 'modern', 'education');
+				$pk = strtolower(trim((string) $patch['preset_key']));
+				if (in_array($pk, $allowed_presets, true)) {
+					$tpl['preset_key'] = $pk;
+				}
+			}
+			$updated = true;
+			break;
+		}
+		unset($tpl);
+		if (!$updated) {
+			return false;
+		}
+		return $this->save_receipt_config($vendor_id, $config);
+	}
+
+	/**
+	 * Duplicate a template.
+	 */
+	public function duplicate_receipt_template($vendor_id, $template_id)
+	{
+		$config = $this->get_receipt_config($vendor_id);
+		$source = null;
+		foreach ($config['templates'] as $tpl) {
+			if ($tpl['id'] === $template_id) {
+				$source = $tpl;
+				break;
+			}
+		}
+		if (!$source) {
+			return false;
+		}
+		$clone = $source;
+		$clone['id'] = 'custom_' . substr(md5(uniqid((string) mt_rand(), true)), 0, 10);
+		$clone['name'] = rtrim($source['name']) . ' Copy';
+		$clone['is_preset'] = false;
+		$clone['is_default'] = false;
+		$config['templates'][] = $clone;
+		if (!$this->save_receipt_config($vendor_id, $config)) {
+			return false;
+		}
+		return $clone;
 	}
 }

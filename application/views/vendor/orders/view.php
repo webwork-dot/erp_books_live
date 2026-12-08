@@ -2268,6 +2268,10 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
               </a>
             <?php endif; ?>
           <?php endif; ?>
+          <a href="<?php echo base_url('orders/print_receipt/' . $order_data[0]->order_unique_id); ?>"
+            class="btn btn-sm btn-outline-secondary" target="_blank">
+            <i class="fa fa-print"></i> Print Receipt
+          </a>
           </div>
         <div class="ov-summary-badges">
           <span class="badge <?= $status_badge ?>"><?= $status_text ?></span>

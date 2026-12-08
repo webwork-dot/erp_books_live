@@ -56,6 +56,7 @@ class SiteSettings extends Vendor_base
 		}
 
 		$data['settings'] = $settings;
+		$data['receipt_config'] = $this->Vendor_site_settings_model->get_receipt_config($vendor_id);
 		
 		// Load banners for this vendor
 		$this->load->model('Banners_model');
@@ -1316,6 +1317,170 @@ class SiteSettings extends Vendor_base
 
 		// Copy file
 		return copy($source_path, $target_path);
+	}
+
+	/**
+	 * JSON list of receipt templates.
+	 */
+	public function receipt_templates()
+	{
+		$vendor_id = $this->current_vendor['id'];
+		$config = $this->Vendor_site_settings_model->get_receipt_config($vendor_id);
+		$this->output
+			->set_content_type('application/json')
+			->set_output(json_encode(array('success' => true, 'data' => $config)));
+	}
+
+	/**
+	 * Set default receipt template.
+	 */
+	public function receipt_template_set_default()
+	{
+		$vendor_id = $this->current_vendor['id'];
+		$template_id = $this->input->post('template_id');
+		if ($template_id === null || $template_id === '') {
+			$this->output->set_content_type('application/json')->set_output(json_encode(array('success' => false, 'message' => 'Missing template_id')));
+			return;
+		}
+		$ok = $this->Vendor_site_settings_model->set_default_receipt_template($vendor_id, $template_id);
+		$config = $this->Vendor_site_settings_model->get_receipt_config($vendor_id);
+		$this->output->set_content_type('application/json')->set_output(json_encode(array(
+			'success' => (bool) $ok,
+			'message' => $ok ? 'Default template updated' : 'Template not found',
+			'data' => $config,
+		)));
+	}
+
+	/**
+	 * Save customize options for a template.
+	 */
+	public function receipt_template_save()
+	{
+		$vendor_id = $this->current_vendor['id'];
+		$template_id = $this->input->post('template_id');
+		if ($template_id === null || $template_id === '') {
+			$this->output->set_content_type('application/json')->set_output(json_encode(array('success' => false, 'message' => 'Missing template_id')));
+			return;
+		}
+		$fields_raw = $this->input->post('fields');
+		$fields = array();
+		if (is_string($fields_raw) && $fields_raw !== '') {
+			$decoded = json_decode($fields_raw, true);
+			if (is_array($decoded)) {
+				$fields = $decoded;
+			}
+		} elseif (is_array($fields_raw)) {
+			$fields = $fields_raw;
+		}
+		$patch = array(
+			'name' => $this->input->post('name'),
+			'page_size' => $this->input->post('page_size'),
+			'preset_key' => $this->input->post('preset_key'),
+			'fields' => $fields,
+		);
+		$ok = $this->Vendor_site_settings_model->update_receipt_template($vendor_id, $template_id, $patch);
+		$config = $this->Vendor_site_settings_model->get_receipt_config($vendor_id);
+		$this->output->set_content_type('application/json')->set_output(json_encode(array(
+			'success' => (bool) $ok,
+			'message' => $ok ? 'Template saved' : 'Template not found',
+			'data' => $config,
+		)));
+	}
+
+	/**
+	 * Duplicate a receipt template.
+	 */
+	public function receipt_template_duplicate()
+	{
+		$vendor_id = $this->current_vendor['id'];
+		$template_id = $this->input->post('template_id');
+		if ($template_id === null || $template_id === '') {
+			$this->output->set_content_type('application/json')->set_output(json_encode(array('success' => false, 'message' => 'Missing template_id')));
+			return;
+		}
+		$clone = $this->Vendor_site_settings_model->duplicate_receipt_template($vendor_id, $template_id);
+		$config = $this->Vendor_site_settings_model->get_receipt_config($vendor_id);
+		$this->output->set_content_type('application/json')->set_output(json_encode(array(
+			'success' => (bool) $clone,
+			'message' => $clone ? 'Template duplicated' : 'Template not found',
+			'clone' => $clone,
+			'data' => $config,
+		)));
+	}
+
+	/**
+	 * HTML preview of a receipt template (sample data).
+	 */
+	public function receipt_template_preview($template_id = null)
+	{
+		$vendor_id = $this->current_vendor['id'];
+		if ($template_id === null || $template_id === '') {
+			$template_id = $this->input->get('template_id');
+		}
+		$template = $this->Vendor_site_settings_model->get_receipt_template($vendor_id, $template_id);
+		if (!$template) {
+			show_error('Template not found', 404);
+			return;
+		}
+
+		$company = array();
+		if ($this->db->table_exists('erp_clients')) {
+			$cols = array('name', 'address', 'pincode', 'pan', 'gstin');
+			if ($this->db->field_exists('contact_number', 'erp_clients')) {
+				$cols[] = 'contact_number';
+			}
+			$row = $this->db->select(implode(', ', $cols))->from('erp_clients')->limit(1)->get()->row_array();
+			if (is_array($row)) {
+				$company = $row;
+			}
+		}
+
+		$data = array(
+			'template' => $template,
+			'is_preview' => true,
+			'auto_print' => false,
+			'company' => array(
+				'name' => !empty($company['name']) ? $company['name'] : (!empty($this->current_vendor['name']) ? $this->current_vendor['name'] : 'Your Company'),
+				'address' => !empty($company['address']) ? $company['address'] : '',
+				'pincode' => !empty($company['pincode']) ? $company['pincode'] : '',
+				'gstin' => !empty($company['gstin']) ? $company['gstin'] : '22AAAAA0000A1Z5',
+				'pan' => !empty($company['pan']) ? $company['pan'] : 'ABCDE1234F',
+				'phone' => isset($company['contact_number']) ? $company['contact_number'] : '',
+				'logo_src' => '',
+			),
+			'order' => array(
+				'order_unique_id' => 'SAMPLE-1001',
+				'order_date' => date('d M Y | h:i A'),
+				'invoice_no' => 'INV/SAMPLE/001',
+				'user_name' => 'Sample Customer',
+				'user_phone' => '9876543210',
+				'user_email' => 'customer@example.com',
+				'payment_method' => 'Online',
+				'payment_status' => 'success',
+				'school_name' => 'Sample Public School',
+				'student_name' => 'Aarav Sharma',
+				'grade_name' => 'Class 5',
+				'payable_amt' => 2499.00,
+				'discount_amt' => 100.00,
+				'delivery_charge' => 60.00,
+				'currency_code' => '₹',
+			),
+			'items' => array(
+				array('product_title' => 'Class 5 Bookset', 'product_qty' => 1, 'product_price' => 1999, 'total_price' => 1999, 'hsn' => '4901', 'product_gst' => 0, 'total_gst_amt' => 0),
+				array('product_title' => 'Notebook Pack', 'product_qty' => 2, 'product_price' => 220, 'total_price' => 440, 'hsn' => '4820', 'product_gst' => 12, 'total_gst_amt' => 47.14),
+			),
+			'shipping' => array(
+				'name' => 'Sample Customer',
+				'address' => '12 Sample Street',
+				'city' => 'Pune',
+				'state' => 'Maharashtra',
+				'pincode' => '411001',
+				'mobile_no' => '9876543210',
+			),
+			'footer_note' => 'This is a sample preview. Thank you for your order.',
+		);
+
+		$this->load->view('vendor/orders/print_receipt', $data);
 	}
 }
 

@@ -30,7 +30,7 @@ if ($initials === '') $initials = 'WW';
 	<title><?php echo htmlspecialchars($page_title); ?></title>
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 	<link rel="stylesheet" href="<?php echo base_url('assets/template/css/iconsax.css'); ?>">
 	<link rel="stylesheet" href="<?php echo base_url('assets/template/plugins/toastr/toatr.css'); ?>">
 	<link rel="stylesheet" href="<?php echo base_url('assets/css/erp-toastr.css'); ?>">
@@ -56,7 +56,7 @@ if ($initials === '') $initials = 'WW';
 
 		body {
 			min-height: 100vh;
-			font-family: 'Outfit', sans-serif;
+			font-family: 'Inter', 'Segoe UI', Roboto, sans-serif;
 			color: var(--ink);
 			background: var(--page);
 		}
@@ -137,7 +137,7 @@ if ($initials === '') $initials = 'WW';
 		}
 
 		.brand-logo-fallback {
-			font-family: 'Fraunces', serif;
+			font-family: 'Inter', 'Segoe UI', Roboto, sans-serif;
 			font-size: 1.35rem;
 			font-weight: 700;
 			letter-spacing: -0.03em;
@@ -153,7 +153,7 @@ if ($initials === '') $initials = 'WW';
 		}
 
 		.brand-main h1 {
-			font-family: 'Fraunces', serif;
+			font-family: 'Inter', 'Segoe UI', Roboto, sans-serif;
 			font-size: clamp(2.2rem, 4vw, 3.4rem);
 			line-height: 1.08;
 			letter-spacing: -0.03em;
@@ -248,7 +248,7 @@ if ($initials === '') $initials = 'WW';
 		}
 
 		.login-card-head h2 {
-			font-family: 'Fraunces', serif;
+			font-family: 'Inter', 'Segoe UI', Roboto, sans-serif;
 			font-size: 1.85rem;
 			letter-spacing: -0.03em;
 			margin-bottom: 0.35rem;

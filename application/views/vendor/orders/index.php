@@ -250,7 +250,7 @@
    <?php
    $kpi_cards = array(
       array(
-         'label' => 'Total Order',
+         'label' => 'Successful Orders',
          'value' => $kpi_total,
          'theme' => 'is-blue',
          'icon' => 'isax-chart-2',

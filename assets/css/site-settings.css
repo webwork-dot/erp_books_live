@@ -1,0 +1,279 @@
+/* Site Settings — vertical shell + receipt gallery */
+.erp-settings-shell {
+	display: grid;
+	grid-template-columns: 240px minmax(0, 1fr);
+	gap: 1rem;
+	align-items: start;
+	margin-bottom: 1.5rem;
+}
+.erp-settings-nav {
+	position: sticky;
+	top: 1rem;
+	background: var(--erp-card, #fff);
+	border: 1px solid var(--erp-border, #E6E8EC);
+	border-radius: var(--erp-radius, 8px);
+	padding: 0.5rem;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.erp-settings-nav-title {
+	font-size: 0.68rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--erp-muted, #8B93A1);
+	padding: 0.55rem 0.75rem 0.45rem;
+	margin: 0;
+}
+.erp-settings-nav .nav {
+	flex-direction: column;
+	gap: 0.15rem;
+	border: 0;
+}
+.erp-settings-nav .nav-link {
+	display: flex;
+	align-items: center;
+	gap: 0.55rem;
+	width: 100%;
+	text-align: left;
+	border: 0 !important;
+	border-radius: 8px !important;
+	border-left: 3px solid transparent !important;
+	padding: 0.65rem 0.75rem !important;
+	color: var(--erp-text, #1F2937) !important;
+	font-size: 0.875rem;
+	font-weight: 550;
+	background: transparent !important;
+	margin: 0 !important;
+}
+.erp-settings-nav .nav-link i {
+	width: 1.1rem;
+	text-align: center;
+	color: var(--erp-muted, #8B93A1);
+	font-size: 0.9rem;
+}
+.erp-settings-nav .nav-link:hover {
+	background: #f5f7fa !important;
+	color: var(--erp-text, #1F2937) !important;
+}
+.erp-settings-nav .nav-link.active {
+	background: color-mix(in srgb, var(--erp-accent, #1F8A4C) 10%, #fff) !important;
+	border-left-color: var(--erp-accent, #1F8A4C) !important;
+	color: var(--erp-text, #1F2937) !important;
+	font-weight: 650;
+}
+.erp-settings-nav .nav-link.active i {
+	color: var(--erp-accent, #1F8A4C);
+}
+
+.erp-settings-main {
+	background: var(--erp-card, #fff);
+	border: 1px solid var(--erp-border, #E6E8EC);
+	border-radius: var(--erp-radius, 8px);
+	min-height: 420px;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+	display: flex;
+	flex-direction: column;
+}
+.erp-settings-panel {
+	padding: 1.25rem 1.35rem 1.5rem;
+	flex: 1;
+}
+.erp-settings-panel-head {
+	margin-bottom: 1.15rem;
+	padding-bottom: 0.85rem;
+	border-bottom: 1px solid var(--erp-border, #E6E8EC);
+}
+.erp-settings-panel-head h4 {
+	margin: 0;
+	font-size: 1.05rem;
+	font-weight: 700;
+	color: var(--erp-text, #1F2937);
+	letter-spacing: -0.01em;
+}
+.erp-settings-panel-head p {
+	margin: 0.3rem 0 0;
+	font-size: 0.82rem;
+	color: var(--erp-muted, #8B93A1);
+}
+.erp-settings-footer {
+	position: sticky;
+	bottom: 0;
+	padding: 0.85rem 1.35rem;
+	border-top: 1px solid var(--erp-border, #E6E8EC);
+	background: rgba(255, 255, 255, 0.96);
+	backdrop-filter: blur(6px);
+	display: flex;
+	gap: 0.5rem;
+	align-items: center;
+	z-index: 5;
+}
+.erp-settings-shell .form-label,
+.erp-settings-shell label:not(.form-check-label) {
+	font-size: 0.8rem;
+	font-weight: 650;
+	color: var(--erp-text, #1F2937);
+	margin-bottom: 0.35rem;
+}
+.erp-settings-shell .form-control,
+.erp-settings-shell .form-select {
+	border: 1px solid var(--erp-border, #E6E8EC);
+	border-radius: 8px;
+	font-size: 0.9rem;
+	padding: 0.55rem 0.75rem;
+}
+.erp-settings-shell .form-control:focus {
+	border-color: color-mix(in srgb, var(--erp-accent, #1F8A4C) 55%, #fff);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--erp-accent, #1F8A4C) 18%, transparent);
+}
+.erp-settings-shell .form-text,
+.erp-settings-shell small.text-muted {
+	font-size: 0.75rem;
+	color: var(--erp-muted, #8B93A1) !important;
+}
+.erp-settings-shell .form-group {
+	margin-bottom: 1rem;
+}
+
+/* Receipt template gallery */
+.receipt-tpl-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	gap: 1rem;
+}
+.receipt-tpl-card {
+	border: 1px solid var(--erp-border, #E6E8EC);
+	border-radius: 10px;
+	background: #fff;
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+	transition: border-color .15s ease, box-shadow .15s ease;
+}
+.receipt-tpl-card.is-default {
+	border-color: #3B82F6;
+	box-shadow: 0 0 0 1px #3B82F6;
+}
+.receipt-tpl-card-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0.75rem 0.85rem 0.5rem;
+}
+.receipt-tpl-card-head h6 {
+	margin: 0;
+	font-size: 0.9rem;
+	font-weight: 700;
+	color: var(--erp-text, #1F2937);
+}
+.receipt-tpl-badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem;
+	justify-content: flex-end;
+}
+.receipt-tpl-badge {
+	font-size: 0.65rem;
+	font-weight: 700;
+	padding: 0.18rem 0.4rem;
+	border-radius: 999px;
+	background: #f1f5f9;
+	color: #475569;
+	white-space: nowrap;
+}
+.receipt-tpl-badge.is-default {
+	background: #dbeafe;
+	color: #1d4ed8;
+}
+.receipt-tpl-preview {
+	margin: 0 0.85rem;
+	height: 160px;
+	border-radius: 8px;
+	background: #f3f5f8;
+	border: 1px solid #e8edf3;
+	position: relative;
+	overflow: hidden;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.receipt-tpl-mini {
+	width: 72%;
+	max-height: 88%;
+	background: #fff;
+	border: 1px solid #e2e8f0;
+	border-radius: 4px;
+	padding: 0.45rem;
+	font-size: 0.48rem;
+	line-height: 1.25;
+	color: #64748b;
+	box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+.receipt-tpl-mini.is-narrow { width: 42%; }
+.receipt-tpl-mini .bar {
+	height: 6px;
+	border-radius: 2px;
+	background: #0f172a;
+	margin-bottom: 4px;
+}
+.receipt-tpl-mini.preset-modern .bar { background: #5b21b6; }
+.receipt-tpl-mini.preset-education .bar { background: #15803d; }
+.receipt-tpl-mini.preset-compact .bar { background: #0369a1; }
+.receipt-tpl-mini .line {
+	height: 3px;
+	background: #e2e8f0;
+	margin: 3px 0;
+	border-radius: 2px;
+}
+.receipt-tpl-mini .line.w60 { width: 60%; }
+.receipt-tpl-mini .line.w40 { width: 40%; }
+.receipt-tpl-actions {
+	padding: 0.75rem 0.85rem 0.9rem;
+	display: grid;
+	grid-template-columns: 1fr 1fr 1fr;
+	gap: 0.35rem;
+	margin-top: auto;
+}
+.receipt-tpl-actions .btn {
+	font-size: 0.72rem;
+	padding: 0.35rem 0.4rem;
+	border-radius: 7px;
+	white-space: nowrap;
+}
+.receipt-tpl-actions .btn-use {
+	grid-column: span 1;
+}
+.receipt-tpl-actions .btn-dup {
+	grid-column: 1 / -1;
+}
+.receipt-tpl-meta {
+	padding: 0 0.85rem;
+	font-size: 0.7rem;
+	color: var(--erp-muted, #8B93A1);
+}
+
+@media (max-width: 991.98px) {
+	.erp-settings-shell {
+		grid-template-columns: 1fr;
+	}
+	.erp-settings-nav {
+		position: static;
+	}
+	.erp-settings-nav .nav {
+		flex-direction: row;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		gap: 0.25rem;
+		padding-bottom: 0.15rem;
+	}
+	.erp-settings-nav .nav-link {
+		white-space: nowrap;
+		border-left: 0 !important;
+		border-bottom: 2px solid transparent !important;
+		border-radius: 8px !important;
+	}
+	.erp-settings-nav .nav-link.active {
+		border-bottom-color: var(--erp-accent, #1F8A4C) !important;
+	}
+	.erp-settings-nav-title { display: none; }
+}

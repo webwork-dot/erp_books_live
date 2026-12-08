@@ -5964,6 +5964,129 @@ class Orders extends Vendor_base
 	 * @param	string	$order_no	Order unique ID
 	 * @return	void
 	 */
+	/**
+	 * Browser print receipt (separate from tax invoice PDF).
+	 * Uses Site Settings receipt template (preset + page size + field toggles).
+	 */
+	public function print_receipt($order_no)
+	{
+		$order_data = $this->Order_model->get_order($order_no);
+		if (!$order_data || empty($order_data)) {
+			show_error('Order not found', 404);
+			return;
+		}
+
+		$order = $order_data[0];
+		$order_id = $order->id;
+
+		$this->db->select('*');
+		$this->db->from('tbl_order_details');
+		$this->db->where('id', $order_id);
+		$query = $this->db->get();
+		if ($query->num_rows() == 0) {
+			show_error('Order details not found', 404);
+			return;
+		}
+		$order_row = $query->row_array();
+
+		$shipping = array();
+		$this->db->select('*');
+		$this->db->from('tbl_order_address');
+		$this->db->where('order_id', $order_id);
+		$this->db->limit(1);
+		$address_query = $this->db->get();
+		if ($address_query->num_rows() > 0) {
+			$shipping = $address_query->row_array();
+		}
+
+		$items_arr = $this->_get_invoice_items_arr($order_id);
+		if (empty($items_arr)) {
+			$this->db->select('id,product_id,product_title,product_sku,product_qty,product_mrp,product_price,product_gst,total_gst_amt,total_price,discount_amt,hsn');
+			$this->db->from('tbl_order_items');
+			$this->db->where('order_id', $order_id);
+			$items_arr = $this->db->get()->result_array();
+		}
+
+		$cloth_map = $this->_get_cloth_product_id_map($items_arr);
+		$school_name = $this->_get_order_school_name($order_id, $order_row, $cloth_map);
+
+		$student_name = '';
+		$grade_name = '';
+		if ($this->db->table_exists('tbl_order_items')) {
+			$cols = array();
+			foreach (array('student_first_name', 'student_last_name', 'student_name', 'grade_name', 'class_name') as $c) {
+				if ($this->db->field_exists($c, 'tbl_order_items')) {
+					$cols[] = $c;
+				}
+			}
+			if (!empty($cols)) {
+				$si = $this->db->select(implode(',', $cols))
+					->from('tbl_order_items')
+					->where('order_id', $order_id)
+					->limit(1)
+					->get()
+					->row_array();
+				if (is_array($si)) {
+					if (!empty($si['student_name'])) {
+						$student_name = trim((string) $si['student_name']);
+					} else {
+						$student_name = trim(trim(isset($si['student_first_name']) ? $si['student_first_name'] : '') . ' ' . trim(isset($si['student_last_name']) ? $si['student_last_name'] : ''));
+					}
+					if (!empty($si['grade_name'])) {
+						$grade_name = $si['grade_name'];
+					} elseif (!empty($si['class_name'])) {
+						$grade_name = $si['class_name'];
+					}
+				}
+			}
+		}
+
+		$company_row = $this->_get_invoice_company_from_erp_clients();
+		$company = array(
+			'name' => !empty($company_row['name']) ? $company_row['name'] : (!empty($this->current_vendor['name']) ? $this->current_vendor['name'] : '-'),
+			'address' => !empty($company_row['address']) ? $company_row['address'] : (!empty($this->current_vendor['address']) ? $this->current_vendor['address'] : ''),
+			'pincode' => !empty($company_row['pincode']) ? $company_row['pincode'] : '',
+			'gstin' => !empty($company_row['gstin']) ? $company_row['gstin'] : (!empty($this->current_vendor['gstin']) ? $this->current_vendor['gstin'] : ''),
+			'pan' => !empty($company_row['pan']) ? $company_row['pan'] : (!empty($this->current_vendor['pan']) ? $this->current_vendor['pan'] : ''),
+			'phone' => isset($company_row['contact_number']) ? $company_row['contact_number'] : '',
+			'logo_src' => $this->_get_invoice_logo_base64(),
+		);
+
+		$this->load->model('Vendor_site_settings_model');
+		$vendor_id = !empty($this->current_vendor['id']) ? $this->current_vendor['id'] : 0;
+		$template_id = $this->input->get('template_id');
+		$template = $this->Vendor_site_settings_model->get_receipt_template($vendor_id, $template_id);
+
+		$data = array(
+			'template' => $template ? $template : array('page_size' => 'a4', 'preset_key' => 'classic', 'fields' => $this->Vendor_site_settings_model->default_receipt_fields()),
+			'is_preview' => false,
+			'auto_print' => ($this->input->get('autoprint') === '1'),
+			'company' => $company,
+			'order' => array(
+				'order_unique_id' => $order->order_unique_id,
+				'order_date' => date('d M Y | h:i A', strtotime($order_row['order_date'])),
+				'invoice_no' => !empty($order_row['invoice_no']) ? $order_row['invoice_no'] : '',
+				'user_name' => isset($order_row['user_name']) ? $order_row['user_name'] : '',
+				'user_phone' => isset($order_row['user_phone']) ? $order_row['user_phone'] : '',
+				'user_email' => isset($order_row['user_email']) ? $order_row['user_email'] : '',
+				'payment_method' => isset($order_row['payment_method']) ? $order_row['payment_method'] : '',
+				'payment_status' => isset($order_row['payment_status']) ? $order_row['payment_status'] : '',
+				'school_name' => $school_name,
+				'student_name' => $student_name,
+				'grade_name' => $grade_name,
+				'payable_amt' => isset($order_row['payable_amt']) ? $order_row['payable_amt'] : 0,
+				'discount_amt' => isset($order_row['discount_amt']) ? $order_row['discount_amt'] : 0,
+				'delivery_charge' => isset($order_row['delivery_charge']) ? $order_row['delivery_charge'] : 0,
+				'currency_code' => !empty($order_row['currency_code']) ? $order_row['currency_code'] : '₹',
+			),
+			'items' => $items_arr,
+			'shipping' => $shipping,
+			'footer_note' => 'Thank you for your order.',
+		);
+
+		$this->load->view('vendor/orders/print_receipt', $data);
+	}
+
 	public function download_invoice($order_no)
 	{
 		// Get order details

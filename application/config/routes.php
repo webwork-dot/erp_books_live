@@ -510,6 +510,13 @@ $route['site-settings/add-banner-ajax'] = 'Vendor/SiteSettings/add_banner_ajax';
 $route['site-settings/update-banner-ajax'] = 'Vendor/SiteSettings/update_banner_ajax';
 $route['site-settings/get-banner-data/(:num)'] = 'Vendor/SiteSettings/get_banner_data/$1';
 $route['site-settings/preview'] = 'Vendor/SiteSettings/preview';
+$route['site-settings/receipt-templates'] = 'Vendor/SiteSettings/receipt_templates';
+$route['site-settings/receipt-template/set-default'] = 'Vendor/SiteSettings/receipt_template_set_default';
+$route['site-settings/receipt-template/save'] = 'Vendor/SiteSettings/receipt_template_save';
+$route['site-settings/receipt-template/duplicate'] = 'Vendor/SiteSettings/receipt_template_duplicate';
+$route['site-settings/receipt-template/preview'] = 'Vendor/SiteSettings/receipt_template_preview';
+$route['site-settings/receipt-template/preview/(:any)'] = 'Vendor/SiteSettings/receipt_template_preview/$1';
+$route['orders/print_receipt/(:any)'] = 'Vendor/orders/print_receipt/$1';
 
 // Individual products routes
 $route['products/individual-products'] = 'Vendor/products/individual_products';
