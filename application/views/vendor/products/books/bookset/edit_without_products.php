@@ -1,17 +1,26 @@
 <link rel="stylesheet" href="<?php echo base_url('assets/css/bookset-form.css'); ?>">
+<script src="<?php echo base_url('assets/ckeditor/ckeditor.js'); ?>"></script>
 <script src="<?php echo base_url('assets/js/bookset-form-select2.js'); ?>"></script>
-<?php echo form_open(base_url('products/bookset/edit/' . $bookset['id']), array('id' => 'bookset-without-products-form', 'class' => 'bookset-form')); ?>
+<?php
+$is_duplicate = !empty($is_duplicate);
+$bookset_form_action = $is_duplicate
+	? base_url('products/bookset/duplicate/' . $bookset['id'])
+	: base_url('products/bookset/edit/' . $bookset['id']);
+$bookset_page_title = $is_duplicate ? 'Duplicate Bookset' : 'Edit Bookset';
+$bookset_submit_label = $is_duplicate ? 'Save Duplicate' : 'Update Bookset';
+?>
+<?php echo form_open($bookset_form_action, array('id' => 'bookset-without-products-form', 'class' => 'bookset-form')); ?>
 <?php
 $bookset_actions_html = '
 	<a href="' . base_url('products/bookset?tab=without_product') . '" class="btn btn-outline-secondary btn-sm">
 		<i class="isax isax-close-circle me-1"></i>Cancel
 	</a>
 	<button type="submit" class="btn btn-primary btn-sm">
-		<i class="isax isax-tick-circle me-1"></i>Update Bookset
+		<i class="isax isax-tick-circle me-1"></i>' . htmlspecialchars($bookset_submit_label) . '
 	</button>
 ';
 $this->load->view('vendor/layouts/partials/page_topbar', array(
-	'title' => 'Edit Bookset',
+	'title' => $bookset_page_title,
 	'subtitle' => 'Home · Products · Bookset',
 	'back_url' => base_url('products/bookset?tab=without_product'),
 	'actions_html' => $bookset_actions_html
@@ -23,6 +32,18 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		<h6>Bookset Information</h6>
 	</div>
 	<div class="be-panel-body">
+		<?php if ($is_duplicate): ?>
+			<div class="alert alert-info alert-dismissible fade show" role="alert">
+				Packages are copied. Change <strong>School</strong>, <strong>Board</strong> or <strong>Grade</strong> before saving — the same combination cannot be used twice for booksets without products.
+				<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+			</div>
+		<?php endif; ?>
+		<?php if (!empty($error_message)): ?>
+			<div class="alert alert-danger alert-dismissible fade show" role="alert">
+				<?php echo $error_message; ?>
+				<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+			</div>
+		<?php endif; ?>
 		<?php if (validation_errors()): ?>
 			<div class="alert alert-danger alert-dismissible fade show" role="alert">
 				<strong>Please fix the following errors:</strong>
@@ -34,21 +55,36 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		<?php endif; ?>
 
 		<div class="row gx-3">
-			<div class="col-lg-4 col-md-6">
+			<div class="col-lg-3 col-md-6">
 				<div class="mb-3">
 					<label class="form-label">School <span class="text-danger">*</span></label>
 					<select name="school_id" id="school_id" class="select" required>
 						<option value="">Select School</option>
 						<?php if (!empty($schools)): ?>
 							<?php foreach ($schools as $school): ?>
-								<option value="<?php echo $school['id']; ?>" <?php echo (isset($bookset['school_id']) && $bookset['school_id'] == $school['id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($school['school_name']); ?></option>
+								<?php
+								if (!empty($school['type']) && $school['type'] == 'branch' && !empty($school['parent_school_name'])) {
+									$displayText = $school['parent_school_name'] . ' ' . $school['school_name'];
+									$optionLabel = $school['parent_school_name'] . ' - ' . $school['school_name'];
+								} else {
+									$displayText = $school['school_name'];
+									$optionLabel = $school['school_name'];
+								}
+								$selected = (isset($bookset['school_id']) && $bookset['school_id'] == $school['id']) ? 'selected' : '';
+								?>
+								<option value="<?php echo $school['id']; ?>"
+									data-type="<?php echo isset($school['type']) ? $school['type'] : 'school'; ?>"
+									data-label="<?php echo htmlspecialchars($displayText); ?>"
+									<?php echo $selected; ?>>
+									<?php echo htmlspecialchars($optionLabel); ?>
+								</option>
 							<?php endforeach; ?>
 						<?php endif; ?>
 					</select>
 					<?php echo form_error('school_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
 				</div>
 			</div>
-			<div class="col-lg-4 col-md-6">
+			<div class="col-lg-3 col-md-6">
 				<div class="mb-3">
 					<label class="form-label">Board <span class="text-danger">*</span></label>
 					<select name="board_id" id="board_id" class="select" required>
@@ -57,18 +93,36 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 					<?php echo form_error('board_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
 				</div>
 			</div>
-			<div class="col-lg-4 col-md-6">
+			<div class="col-lg-3 col-md-6">
 				<div class="mb-3">
 					<label class="form-label">Grade <span class="text-danger">*</span></label>
 					<select name="grade_id" id="grade_id" class="select" required>
 						<option value="">Select Grade</option>
 						<?php if (!empty($grades)): ?>
 							<?php foreach ($grades as $grade): ?>
-								<option value="<?php echo $grade['id']; ?>" <?php echo (isset($bookset['grade_id']) && $bookset['grade_id'] == $grade['id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($grade['name']); ?></option>
+								<option value="<?php echo $grade['id']; ?>"
+									data-label="<?php echo htmlspecialchars($grade['name']); ?>"
+									<?php echo (isset($bookset['grade_id']) && $bookset['grade_id'] == $grade['id']) ? 'selected' : ''; ?>>
+									<?php echo htmlspecialchars($grade['name']); ?>
+								</option>
 							<?php endforeach; ?>
 						<?php endif; ?>
 					</select>
 					<?php echo form_error('grade_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+				</div>
+			</div>
+			<div class="col-lg-3 col-md-6">
+				<div class="mb-3">
+					<label class="form-label d-flex align-items-center justify-content-between gap-2">
+						<span>Bookset Name <span class="text-danger">*</span></span>
+						<button type="button" class="btn btn-link btn-sm p-0" id="regenerate_bookset_name" title="Rebuild from school, board and grade">Regenerate</button>
+					</label>
+					<input type="text" name="bookset_name" id="bookset_name" class="form-control text-capitalize" required
+						value="<?php echo htmlspecialchars((string) set_value('bookset_name', isset($bookset['bookset_name']) ? $bookset['bookset_name'] : '')); ?>"
+						placeholder="Auto-filled from school, board and grade"
+						autocomplete="off"
+						style="text-transform: capitalize;">
+					<?php echo form_error('bookset_name', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
 				</div>
 			</div>
 		</div>
@@ -111,6 +165,10 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 				</select>
 			</div>
 		</div>
+		<div class="mt-3">
+			<label class="form-label">Note <span class="text-muted">(optional)</span></label>
+			<textarea name="note" id="bookset_note" class="form-control" rows="3" placeholder="Optional bookset note"><?php echo set_value('note', isset($bookset['note']) ? $bookset['note'] : ''); ?></textarea>
+		</div>
 		<input type="hidden" name="packages_data" id="packages_data" value="">
 	</div>
 </div>
@@ -140,6 +198,130 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		// Declare variables first
 		var packages = <?php echo json_encode($existing_packages ?? []); ?>;
 		var packageCounter = 0;
+		var lastAutoBooksetName = '';
+		var booksetNameManual = $.trim($('#bookset_name').val()) !== '';
+
+		function slugifyText(text) {
+			return String(text || '')
+				.toLowerCase()
+				.replace(/&/g, ' and ')
+				.replace(/[^a-z0-9]+/g, '-')
+				.replace(/-+/g, '-')
+				.replace(/^-+|-+$/g, '');
+		}
+
+		function selectedLabel($select) {
+			var $opt = $select.find('option:selected');
+			if (!$opt.length || !$opt.val()) return '';
+			return $.trim($opt.attr('data-label') || $opt.text() || '');
+		}
+
+		function capitalizeBooksetName(text) {
+			return String(text || '')
+				.toLowerCase()
+				.replace(/(^|[\s\-_\/])([a-z])/g, function(_, sep, ch) {
+					return sep + ch.toUpperCase();
+				});
+		}
+
+		function buildBooksetName() {
+			var parts = [
+				selectedLabel($('#school_id')),
+				selectedLabel($('#board_id')),
+				selectedLabel($('#grade_id'))
+			].filter(Boolean).map(slugifyText).filter(Boolean);
+			return capitalizeBooksetName(parts.join('-'));
+		}
+
+		function autofillBooksetName(force) {
+			var autoName = buildBooksetName();
+			if (!autoName) return;
+			var $input = $('#bookset_name');
+			var current = $.trim($input.val());
+			if (!force && booksetNameManual && current !== '' && current !== lastAutoBooksetName) {
+				return;
+			}
+			lastAutoBooksetName = autoName;
+			booksetNameManual = false;
+			$input.val(autoName);
+		}
+
+		$('#bookset_name').on('input', function() {
+			booksetNameManual = true;
+		}).on('blur', function() {
+			var v = $.trim($(this).val());
+			if (v) $(this).val(capitalizeBooksetName(v));
+		});
+
+		function initPackageNoteEditor(packageId, initialHtml) {
+			var editorId = 'package_note_' + packageId;
+			var $textarea = $('#' + editorId);
+			if (!$textarea.length) return;
+			if (typeof initialHtml === 'string') {
+				$textarea.val(initialHtml);
+			}
+			function replaceEditor() {
+				if (typeof CKEDITOR === 'undefined') {
+					setTimeout(replaceEditor, 100);
+					return;
+				}
+				if (CKEDITOR.instances[editorId]) {
+					try { CKEDITOR.instances[editorId].destroy(true); } catch (e) {}
+				}
+				CKEDITOR.replace(editorId, {
+					height: 140,
+					removePlugins: 'elementspath',
+					resize_enabled: true,
+					toolbar: [
+						{ name: 'basicstyles', items: ['Bold', 'Italic', 'Underline', 'Strike'] },
+						{ name: 'paragraph', items: ['NumberedList', 'BulletedList', '-', 'Outdent', 'Indent'] },
+						{ name: 'links', items: ['Link', 'Unlink'] },
+						{ name: 'clipboard', items: ['Undo', 'Redo'] }
+					]
+				});
+				CKEDITOR.instances[editorId].on('change', function() {
+					var packageObj = packages.find(function(p) { return p.id === packageId; });
+					if (packageObj) {
+						packageObj.note = CKEDITOR.instances[editorId].getData();
+					}
+				});
+			}
+			replaceEditor();
+		}
+
+		function getPackageNoteValue(packageId) {
+			var editorId = 'package_note_' + packageId;
+			if (typeof CKEDITOR !== 'undefined' && CKEDITOR.instances[editorId]) {
+				return CKEDITOR.instances[editorId].getData();
+			}
+			return $('.package-note-input[data-package-id="' + packageId + '"]').val() || '';
+		}
+
+		function destroyPackageNoteEditor(packageId) {
+			var editorId = 'package_note_' + packageId;
+			if (typeof CKEDITOR !== 'undefined' && CKEDITOR.instances[editorId]) {
+				try { CKEDITOR.instances[editorId].destroy(true); } catch (e) {}
+			}
+		}
+
+		(function initBooksetNoteEditor() {
+			if (typeof CKEDITOR === 'undefined') {
+				setTimeout(initBooksetNoteEditor, 100);
+				return;
+			}
+			if (!document.getElementById('bookset_note') || CKEDITOR.instances['bookset_note']) return;
+			CKEDITOR.replace('bookset_note', {
+				height: 140,
+				removePlugins: 'elementspath',
+				resize_enabled: true,
+				toolbar: [
+					{ name: 'basicstyles', items: ['Bold', 'Italic', 'Underline', 'Strike'] },
+					{ name: 'paragraph', items: ['NumberedList', 'BulletedList', '-', 'Outdent', 'Indent'] },
+					{ name: 'links', items: ['Link', 'Unlink'] },
+					{ name: 'clipboard', items: ['Undo', 'Redo'] }
+				]
+			});
+		})();
 		
 		// Debug: Log packages
 		console.log('Existing packages loaded:', packages);
@@ -171,6 +353,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 				S2.destroy($boardSelect);
 				$boardSelect.empty().append('<option value="">Select School First</option>');
 				S2.init($boardSelect, { allowClear: true, placeholder: 'Select School First' });
+				autofillBooksetName(false);
 				return;
 			}
 			
@@ -188,19 +371,36 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 						$boardSelect.empty().append('<option value="">Select Board</option>');
 						var boardFound = false;
 						response.boards.forEach(function(board) {
-							var selected = (preferredBoardId && String(board.id) === String(preferredBoardId)) ? 'selected' : '';
-							if (selected) {
+							var label = board.board_name || '';
+							var $opt = $('<option></option>')
+								.attr('value', board.id)
+								.attr('data-label', label)
+								.text(label);
+							if (preferredBoardId && String(board.id) === String(preferredBoardId)) {
+								$opt.prop('selected', true);
 								boardFound = true;
 							}
-							$boardSelect.append('<option value="' + board.id + '" ' + selected + '>' + board.board_name + '</option>');
+							$boardSelect.append($opt);
 						});
 						if (preferredBoardId && !boardFound) {
-							$boardSelect.append('<option value="' + preferredBoardId + '" selected>Board #' + preferredBoardId + '</option>');
+							$boardSelect.append(
+								$('<option></option>')
+									.attr('value', preferredBoardId)
+									.attr('data-label', 'Board #' + preferredBoardId)
+									.prop('selected', true)
+									.text('Board #' + preferredBoardId)
+							);
 						}
 					} else {
 						$boardSelect.empty().append('<option value="">No boards available</option>');
 						if (preferredBoardId) {
-							$boardSelect.append('<option value="' + preferredBoardId + '" selected>Board #' + preferredBoardId + '</option>');
+							$boardSelect.append(
+								$('<option></option>')
+									.attr('value', preferredBoardId)
+									.attr('data-label', 'Board #' + preferredBoardId)
+									.prop('selected', true)
+									.text('Board #' + preferredBoardId)
+							);
 						}
 					}
 					
@@ -210,6 +410,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 					} else {
 						$boardSelect.trigger('change');
 					}
+					autofillBooksetName(false);
 				},
 				error: function() {
 					S2.destroy($boardSelect);
@@ -229,6 +430,19 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 				$('#board_id').empty().append('<option value="">Select School First</option>');
 				S2.init($('#board_id'), { allowClear: true, placeholder: 'Select School First' });
 			}
+			autofillBooksetName(false);
+		});
+
+		$('#board_id').off('change.booksetName').on('change.booksetName', function() {
+			autofillBooksetName(false);
+		});
+
+		$('#grade_id').off('change.booksetName').on('change.booksetName', function() {
+			autofillBooksetName(false);
+		});
+
+		$('#regenerate_bookset_name').on('click', function() {
+			autofillBooksetName(true);
 		});
 		
 		
@@ -288,9 +502,9 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 							</div>
 						</div>
 						<div class="row g-2 mb-3">
-							<div class="col-md-12 col-sm-12">
+							<div class="col-12">
 								<label class="form-label small fw-semibold mb-1">Note</label>
-								<input type="text" class="form-control form-control-sm package-note-input" data-package-id="${packageCounter}" placeholder="Optional note" value="${existingPackage ? (existingPackage.note || '') : ''}">
+								<textarea id="package_note_${packageCounter}" class="form-control form-control-sm package-note-input" data-package-id="${packageCounter}" rows="3" placeholder="Optional note"></textarea>
 							</div>
 						</div>
 					</div>
@@ -331,6 +545,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			
 			// Bind events
 			bindPackageEvents(packageCounter);
+			initPackageNoteEditor(packageCounter, packageObj.note || '');
 			
 			// Update package status initially
 			updatePackageStatus(packageCounter);
@@ -347,6 +562,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			}
 			
 			if (confirm('Are you sure you want to remove this package?')) {
+				destroyPackageNoteEditor(packageId);
 				$('#package_' + packageId).fadeOut(300, function() {
 					$(this).remove();
 					packages = packages.filter(function(pkg) {
@@ -495,13 +711,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 				}
 			});
 			
-			// Note
-			$('.package-note-input[data-package-id="' + packageId + '"]').on('input', function() {
-				var packageObj = packages.find(function(p) { return p.id === packageId; });
-				if (packageObj) {
-					packageObj.note = $(this).val();
-				}
-			});
+			// Note is handled by CKEditor change listener in initPackageNoteEditor
 		}
 		
 		// Update package summary
@@ -540,11 +750,14 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		
 		// Form submission
 		$('#bookset-without-products-form').on('submit', function(e) {
-			if (!$('#school_id').val() || !$('#board_id').val() || !$('#grade_id').val()) {
+			if (typeof CKEDITOR !== 'undefined' && CKEDITOR.instances['bookset_note']) {
+				CKEDITOR.instances['bookset_note'].updateElement();
+			}
+			if (!$('#school_id').val() || !$('#board_id').val() || !$('#grade_id').val() || !$.trim($('#bookset_name').val())) {
 				e.preventDefault();
-				toastr.error('Please fill all required fields in Bookset Information section (School, Board, Grade).', 'Validation Error');
+				toastr.error('Please fill all required fields in Bookset Information section (Bookset Name, School, Board, Grade).', 'Validation Error');
 				$('html, body').animate({
-					scrollTop: $('#school_id').closest('.card').offset().top - 100
+					scrollTop: $('#bookset_name').closest('.be-panel').offset().top - 100
 				}, 500);
 				return false;
 			}
@@ -566,7 +779,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 				
 				var weightValue = $('.package-weight-input[data-package-id="' + pkg.id + '"]').val();
 				pkg.weight = weightValue;
-				pkg.note = $('.package-note-input[data-package-id="' + pkg.id + '"]').val();
+				pkg.note = getPackageNoteValue(pkg.id);
 			});
 			
 			if (packages.length === 0) {

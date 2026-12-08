@@ -52,9 +52,9 @@ $config['tenant_db_prefix'] = 'erp_client_'; // Prefix for client database names
 // Auto-create database on client creation
 $config['auto_create_database'] = TRUE;
 
-// Database template for NEW vendor DBs only (full schema copy).
+// Schema template: new vendor create + Sync All (refreshes erp_master first, then tenants).
 // Prefer database/bootstrap/vendor_schema.sql; fall back to erp_master.sql beside the app or one level up.
-// Keep this dump current (mysqldump from a good vendor DB). Existing live vendors are updated manually via SQL commands.
+// Keep this dump current (mysqldump --no-data from a good vendor DB).
 $config['database_template_path'] = APPPATH . '../database/bootstrap/vendor_schema.sql';
 
 // Feature tables SQL file path (bootstrap for new vendor DBs)

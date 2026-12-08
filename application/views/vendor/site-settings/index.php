@@ -2,24 +2,15 @@
 <style>.banner-card { background: transparent !important; }</style>
 
 <?php
-$receipt_config = (isset($receipt_config) && is_array($receipt_config)) ? $receipt_config : array('default_id' => 'classic', 'templates' => array());
+$receipt_config = (isset($receipt_config) && is_array($receipt_config)) ? $receipt_config : array('default_id' => 'tax_invoice', 'templates' => array());
 $receipt_templates = !empty($receipt_config['templates']) && is_array($receipt_config['templates']) ? $receipt_config['templates'] : array();
 $page_size_labels = array('a4' => 'A4', 'a5' => 'A5', '80mm' => '80mm thermal', '58mm' => '58mm thermal');
-$field_labels = array(
-	'logo' => 'Logo',
-	'company_address' => 'Company address',
-	'gstin' => 'GSTIN',
-	'pan' => 'PAN',
-	'order_meta' => 'Order meta',
-	'customer' => 'Customer',
-	'school' => 'School',
-	'student' => 'Student',
-	'payment' => 'Payment',
-	'item_hsn' => 'Item HSN',
-	'item_gst' => 'Item GST',
-	'totals' => 'Totals',
-	'footer_note' => 'Footer note',
-);
+if (empty($receipt_templates)) {
+	$receipt_templates = array(
+		array('id' => 'tax_invoice', 'name' => 'Tax Invoice', 'page_size' => 'a4', 'preset_key' => 'tax_invoice', 'is_default' => true),
+		array('id' => 'classic_delivery_note', 'name' => 'Classic with Delivery Note', 'page_size' => 'a4', 'preset_key' => 'classic_delivery_note', 'is_default' => false),
+	);
+}
 ?>
 
 <div class="page-header">
@@ -43,27 +34,27 @@ $field_labels = array(
 		<ul class="nav" id="site-settings-tabs" role="tablist">
 			<li class="nav-item" role="presentation">
 				<button class="nav-link active" id="general-tab" data-bs-toggle="tab" data-bs-target="#general" type="button" role="tab" aria-controls="general" aria-selected="true">
-					<i class="fas fa-info-circle"></i><span>General</span>
+					<i class="fas fa-info-circle"></i><span>Site General</span>
 				</button>
 			</li>
 			<li class="nav-item" role="presentation">
 				<button class="nav-link" id="branding-tab" data-bs-toggle="tab" data-bs-target="#branding" type="button" role="tab" aria-controls="branding" aria-selected="false">
-					<i class="fas fa-palette"></i><span>Branding</span>
+					<i class="fas fa-palette"></i><span>Site Branding</span>
 				</button>
 			</li>
 			<li class="nav-item" role="presentation">
 				<button class="nav-link" id="seo-tab" data-bs-toggle="tab" data-bs-target="#seo" type="button" role="tab" aria-controls="seo" aria-selected="false">
-					<i class="fas fa-search"></i><span>SEO</span>
+					<i class="fas fa-search"></i><span>Site SEO</span>
 				</button>
 			</li>
 			<li class="nav-item" role="presentation">
 				<button class="nav-link" id="advanced-tab" data-bs-toggle="tab" data-bs-target="#advanced" type="button" role="tab" aria-controls="advanced" aria-selected="false">
-					<i class="fas fa-cogs"></i><span>Advanced</span>
+					<i class="fas fa-cogs"></i><span>Site Advanced</span>
 				</button>
 			</li>
 			<li class="nav-item" role="presentation">
 				<button class="nav-link" id="banner-tab" data-bs-toggle="tab" data-bs-target="#banner" type="button" role="tab" aria-controls="banner" aria-selected="false">
-					<i class="fas fa-images"></i><span>Banner</span>
+					<i class="fas fa-images"></i><span>Site Banner</span>
 				</button>
 			</li>
 			<?php if (!empty($purchase_in_enabled)): ?>
@@ -74,8 +65,8 @@ $field_labels = array(
 			</li>
 			<?php endif; ?>
 			<li class="nav-item" role="presentation">
-				<button class="nav-link" id="print-receipt-tab" data-bs-toggle="tab" data-bs-target="#print-receipt" type="button" role="tab" aria-controls="print-receipt" aria-selected="false">
-					<i class="fas fa-receipt"></i><span>Print Receipt</span>
+				<button class="nav-link" id="invoice-template-tab" data-bs-toggle="tab" data-bs-target="#invoice-template" type="button" role="tab" aria-controls="invoice-template" aria-selected="false">
+					<i class="fas fa-file-invoice"></i><span>Invoice Template</span>
 				</button>
 			</li>
 		</ul>
@@ -86,86 +77,180 @@ $field_labels = array(
 			<!-- General Tab -->
 			<div class="tab-pane fade show active" id="general" role="tabpanel" aria-labelledby="general-tab">
 				<div class="erp-settings-panel-head">
-					<h4>General</h4>
-					<p>Site title, shipping charge, order prefix, and delivery limits.</p>
+					<div class="erp-settings-panel-head-main">
+						<span class="erp-settings-panel-kicker">Site</span>
+						<h4>General</h4>
+						<p>Storefront identity, checkout defaults, and delivery limits.</p>
+					</div>
 				</div>
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label for="site_title">Site Title</label>
-                                    <input type="text" class="form-control" id="site_title" name="site_title"
-                                           value="<?php echo isset($settings['site_title']) ? htmlspecialchars($settings['site_title']) : ''; ?>"
-                                           placeholder="Enter your site title">
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label for="site_description">Site Description</label>
-                                    <textarea class="form-control" id="site_description" name="site_description" rows="2"
-                                              placeholder="Enter site description"><?php echo isset($settings['site_description']) ? htmlspecialchars($settings['site_description']) : ''; ?></textarea>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="row mt-3">
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label for="shipping_charge">Shipping Charge (₹)</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text">₹</span>
-                                        <input type="number" step="0.01" min="0" class="form-control" id="shipping_charge" name="shipping_charge"
-                                               value="<?php echo isset($settings['shipping_charge']) ? htmlspecialchars($settings['shipping_charge']) : '60.00'; ?>"
-                                               placeholder="e.g. 60.00">
-                                    </div>
-                                    <small class="form-text text-muted">Fixed shipping charge applied during checkout for home delivery orders.</small>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label for="order_prefix">Order Prefix</label>
-                                    <input type="text" class="form-control" id="order_prefix" name="order_prefix" maxlength="10"
-                                           value="<?php echo isset($settings['order_prefix']) ? htmlspecialchars($settings['order_prefix']) : ''; ?>"
-                                           placeholder="e.g. KIR, WWW, ORD">
-                                    <small class="form-text text-muted">Used for website order numbers (e.g. KIR0123). Letters/numbers only. Leave blank to use first 3 letters of vendor name.</small>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="row mt-3">
-                            <div class="col-12">
-                                <h6 class="mb-2">National delivery restriction (when school has National Delivery Block)</h6>
-                                <p class="text-muted small mb-3">Home delivery is limited to this city/state (and optional pincode list). Defaults stay Maharashtra / Pune if empty.</p>
-                            </div>
-                            <div class="col-md-4">
-                                <div class="form-group">
-                                    <label for="delivery_state_name">Delivery State</label>
-                                    <input type="text" class="form-control" id="delivery_state_name" name="delivery_state_name"
-                                           value="<?php echo isset($settings['delivery_state_name']) && $settings['delivery_state_name'] !== '' ? htmlspecialchars($settings['delivery_state_name']) : 'Maharashtra'; ?>"
-                                           placeholder="Maharashtra">
-                                </div>
-                            </div>
-                            <div class="col-md-4">
-                                <div class="form-group">
-                                    <label for="delivery_city_name">Delivery City</label>
-                                    <input type="text" class="form-control" id="delivery_city_name" name="delivery_city_name"
-                                           value="<?php echo isset($settings['delivery_city_name']) && $settings['delivery_city_name'] !== '' ? htmlspecialchars($settings['delivery_city_name']) : 'Pune'; ?>"
-                                           placeholder="Pune">
-                                </div>
-                            </div>
-                            <div class="col-md-4">
-                                <div class="form-group">
-                                    <label for="delivery_pincode">Allowed Pincode(s)</label>
-                                    <input type="text" class="form-control" id="delivery_pincode" name="delivery_pincode"
-                                           value="<?php echo isset($settings['delivery_pincode']) ? htmlspecialchars($settings['delivery_pincode']) : ''; ?>"
-                                           placeholder="e.g. 411001,411007">
-                                    <small class="form-text text-muted">Optional. Comma-separated. Empty = any pincode in the city.</small>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+
+				<div class="erp-settings-stack">
+					<section class="erp-settings-section">
+						<div class="erp-settings-section-head">
+							<span class="erp-settings-section-icon"><i class="fas fa-store"></i></span>
+							<div>
+								<h5>Storefront identity</h5>
+								<p>Name and short description shown on your live site.</p>
+							</div>
+						</div>
+						<div class="erp-settings-section-body">
+							<div class="row g-3">
+								<div class="col-md-6">
+									<div class="form-group mb-0">
+										<label for="site_title">Site Title</label>
+										<input type="text" class="form-control" id="site_title" name="site_title"
+											value="<?php echo isset($settings['site_title']) ? htmlspecialchars($settings['site_title']) : ''; ?>"
+											placeholder="Enter your site title">
+									</div>
+								</div>
+								<div class="col-md-6">
+									<div class="form-group mb-0">
+										<label for="site_description">Site Description</label>
+										<textarea class="form-control" id="site_description" name="site_description" rows="2"
+											placeholder="Enter site description"><?php echo isset($settings['site_description']) ? htmlspecialchars($settings['site_description']) : ''; ?></textarea>
+									</div>
+								</div>
+							</div>
+						</div>
+					</section>
+
+					<section class="erp-settings-section">
+						<div class="erp-settings-section-head">
+							<span class="erp-settings-section-icon"><i class="fas fa-receipt"></i></span>
+							<div>
+								<h5>Checkout &amp; orders</h5>
+								<p>Shipping fee, order numbers, and invoice initials. Invoice sequence resets each financial year (Apr–Mar).</p>
+							</div>
+						</div>
+						<div class="erp-settings-section-body">
+							<div class="row g-3">
+								<div class="col-md-6">
+									<div class="form-group mb-0">
+										<label for="shipping_charge" class="erp-settings-label-with-tip">
+											Shipping Charge
+											<span class="erp-settings-tip" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top" title="Used for website home delivery and POS when delivery is at home.">
+												<i class="fas fa-info-circle" aria-hidden="true"></i>
+											</span>
+										</label>
+										<div class="input-group erp-settings-input-group">
+											<span class="input-group-text">₹</span>
+											<input type="number" step="0.01" min="0" class="form-control" id="shipping_charge" name="shipping_charge"
+												value="<?php echo isset($settings['shipping_charge']) ? htmlspecialchars($settings['shipping_charge']) : '60.00'; ?>"
+												placeholder="e.g. 60.00">
+										</div>
+									</div>
+								</div>
+								<div class="col-md-6">
+									<div class="form-group mb-0">
+										<label for="order_prefix" class="erp-settings-label-with-tip">
+											Order Prefix
+											<span class="erp-settings-tip" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top" title="Website orders like KIR-0001. Blank uses the first 3 letters of the vendor name. Shared with POS when POS Order Prefix is blank.">
+												<i class="fas fa-info-circle" aria-hidden="true"></i>
+											</span>
+										</label>
+										<input type="text" class="form-control" id="order_prefix" name="order_prefix" maxlength="10"
+											value="<?php echo isset($settings['order_prefix']) ? htmlspecialchars($settings['order_prefix']) : ''; ?>"
+											placeholder="e.g. KIR, WWW, ORD">
+									</div>
+								</div>
+								<div class="col-md-6">
+									<div class="form-group mb-0">
+										<label for="invoice_prefix" class="erp-settings-label-with-tip">
+											Invoice Prefix
+											<span class="erp-settings-tip" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top" title="Becomes INV/26-27/001 (prefix / financial year / sequence). Sequence resets each FY (Apr–Mar). Shared with POS when POS Invoice Prefix is blank.">
+												<i class="fas fa-info-circle" aria-hidden="true"></i>
+											</span>
+										</label>
+										<input type="text" class="form-control" id="invoice_prefix" name="invoice_prefix" maxlength="10"
+											value="<?php echo isset($settings['invoice_prefix']) && $settings['invoice_prefix'] !== '' ? htmlspecialchars($settings['invoice_prefix']) : 'INV'; ?>"
+											placeholder="INV">
+									</div>
+								</div>
+							</div>
+
+							<hr class="my-3" style="border-color: var(--erp-border, #E6E8EC); opacity: 1;">
+							<div class="mb-2 d-flex align-items-center gap-2">
+								<div class="fw-semibold mb-0" style="font-size: 0.86rem;">POS numbering</div>
+								<span class="erp-settings-tip" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top" title="Leave blank to continue the same website order/invoice series. Set a different prefix to run a separate locked series (no clashes across staff).">
+									<i class="fas fa-info-circle" aria-hidden="true"></i>
+								</span>
+							</div>
+							<div class="row g-3">
+								<div class="col-md-6">
+									<div class="form-group mb-0">
+										<label for="pos_order_prefix" class="erp-settings-label-with-tip">
+											POS Order Prefix
+											<span class="erp-settings-tip" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top" title="Blank = same series as Order Prefix. Different value = its own sequential series (e.g. POS-0001).">
+												<i class="fas fa-info-circle" aria-hidden="true"></i>
+											</span>
+										</label>
+										<input type="text" class="form-control" id="pos_order_prefix" name="pos_order_prefix" maxlength="10"
+											value="<?php echo isset($settings['pos_order_prefix']) ? htmlspecialchars($settings['pos_order_prefix']) : ''; ?>"
+											placeholder="Same as Order Prefix">
+									</div>
+								</div>
+								<div class="col-md-6">
+									<div class="form-group mb-0">
+										<label for="pos_invoice_prefix" class="erp-settings-label-with-tip">
+											POS Invoice Prefix
+											<span class="erp-settings-tip" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top" title="Blank = same invoice series as Invoice Prefix. Different value = separate FY series (e.g. POSINV/26-27/001).">
+												<i class="fas fa-info-circle" aria-hidden="true"></i>
+											</span>
+										</label>
+										<input type="text" class="form-control" id="pos_invoice_prefix" name="pos_invoice_prefix" maxlength="10"
+											value="<?php echo isset($settings['pos_invoice_prefix']) ? htmlspecialchars($settings['pos_invoice_prefix']) : ''; ?>"
+											placeholder="Same as Invoice Prefix">
+									</div>
+								</div>
+							</div>
+						</div>
+					</section>
+
+					<section class="erp-settings-section">
+						<div class="erp-settings-section-head">
+							<span class="erp-settings-section-icon"><i class="fas fa-map-marker-alt"></i></span>
+							<div>
+								<h5>National delivery limits</h5>
+								<p>Applies when a school uses the National Delivery Block. Defaults to Maharashtra / Pune if empty.</p>
+							</div>
+						</div>
+						<div class="erp-settings-section-body">
+							<div class="row g-3">
+								<div class="col-md-4">
+									<div class="form-group mb-0">
+										<label for="delivery_state_name">Delivery State</label>
+										<input type="text" class="form-control" id="delivery_state_name" name="delivery_state_name"
+											value="<?php echo isset($settings['delivery_state_name']) && $settings['delivery_state_name'] !== '' ? htmlspecialchars($settings['delivery_state_name']) : 'Maharashtra'; ?>"
+											placeholder="Maharashtra">
+									</div>
+								</div>
+								<div class="col-md-4">
+									<div class="form-group mb-0">
+										<label for="delivery_city_name">Delivery City</label>
+										<input type="text" class="form-control" id="delivery_city_name" name="delivery_city_name"
+											value="<?php echo isset($settings['delivery_city_name']) && $settings['delivery_city_name'] !== '' ? htmlspecialchars($settings['delivery_city_name']) : 'Pune'; ?>"
+											placeholder="Pune">
+									</div>
+								</div>
+								<div class="col-md-4">
+									<div class="form-group mb-0">
+										<label for="delivery_pincode">Allowed Pincode(s)</label>
+										<input type="text" class="form-control" id="delivery_pincode" name="delivery_pincode"
+											value="<?php echo isset($settings['delivery_pincode']) ? htmlspecialchars($settings['delivery_pincode']) : ''; ?>"
+											placeholder="e.g. 411001, 411007">
+										<small class="form-text text-muted">Optional. Comma-separated. Empty = any pincode in the city.</small>
+									</div>
+								</div>
+							</div>
+						</div>
+					</section>
+				</div>
+			</div>
 
                     <!-- Branding Tab -->
                     <div class="tab-pane fade" id="branding" role="tabpanel" aria-labelledby="branding-tab">
 						<div class="erp-settings-panel-head">
-							<h4>Branding</h4>
+							<h4>Site Branding</h4>
 							<p>Logo and favicon used on your live storefront.</p>
 						</div>
                         <div class="row">
@@ -230,7 +315,7 @@ $field_labels = array(
                     <!-- SEO Tab -->
                     <div class="tab-pane fade" id="seo" role="tabpanel" aria-labelledby="seo-tab">
 						<div class="erp-settings-panel-head">
-							<h4>SEO</h4>
+							<h4>Site SEO</h4>
 							<p>Search engine title, keywords, and description.</p>
 						</div>
                         <div class="row">
@@ -275,7 +360,7 @@ $field_labels = array(
                     <!-- Advanced Tab -->
                     <div class="tab-pane fade" id="advanced" role="tabpanel" aria-labelledby="advanced-tab">
 						<div class="erp-settings-panel-head">
-							<h4>Advanced</h4>
+							<h4>Site Advanced</h4>
 							<p>Enable or disable custom live-site settings.</p>
 						</div>
                         <div class="row">
@@ -308,61 +393,84 @@ $field_labels = array(
                     <!-- Purchase In Tab -->
                     <div class="tab-pane fade" id="purchase-in" role="tabpanel" aria-labelledby="purchase-in-tab">
 						<div class="erp-settings-panel-head">
-							<h4>Purchase In</h4>
-							<p>Stock deduction mode and PO invoice content.</p>
+							<div class="erp-settings-panel-head-main">
+								<span class="erp-settings-panel-kicker">Inventory</span>
+								<h4>Purchase In</h4>
+								<p>Control website stock deduction and the content printed on purchase order invoices.</p>
+							</div>
 						</div>
-                        <div class="row">
-                            <div class="col-md-12">
-                                <h5 class="mb-2">Purchase In Settings</h5>
-                                <p class="text-muted mb-3">Website order stock deduction</p>
-                            </div>
-                            <div class="col-md-10 col-lg-8">
-                                <div class="mb-3">
-                                    <label class="form-label fw-semibold">Stock deduction mode</label>
-                                    <div class="form-check mb-2">
-                                        <input class="form-check-input" type="radio" name="stock_deduct_mode" id="mode_automatic" value="automatic" <?php echo $pi_mode === 'automatic' ? 'checked' : ''; ?>>
-                                        <label class="form-check-label" for="mode_automatic">
-                                            <strong>Automatic</strong> — deduct from the location with the <em>highest stock</em> when the customer places the order.
-                                        </label>
-                                    </div>
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="radio" name="stock_deduct_mode" id="mode_manual" value="manual" <?php echo $pi_mode === 'manual' ? 'checked' : ''; ?>>
-                                        <label class="form-check-label" for="mode_manual">
-                                            <strong>Manual</strong> — pick a warehouse when moving the order to processing.
-                                        </label>
-                                    </div>
-                                </div>
 
-                                <h5 class="mb-2 mt-4">PO Invoice Content</h5>
-                                <p class="text-muted mb-3">Used on Purchase Order invoice PDF (terms, declaration, signature).</p>
-                                <div class="mb-3">
-                                    <label class="form-label fw-semibold" for="po_terms">Terms &amp; Conditions</label>
-                                    <textarea class="form-control ckeditor" id="po_terms" name="po_terms" rows="5" placeholder="Enter terms & conditions for PO invoice"><?php echo isset($settings['po_terms']) ? $settings['po_terms'] : ''; ?></textarea>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label fw-semibold" for="po_declaration">Declaration</label>
-                                    <textarea class="form-control ckeditor" id="po_declaration" name="po_declaration" rows="4" placeholder="Enter declaration text for PO invoice"><?php echo isset($settings['po_declaration']) ? $settings['po_declaration'] : ''; ?></textarea>
-                                </div>
-                                <div class="mb-0">
-                                    <label class="form-label fw-semibold" for="po_signature">Authorised Signature</label>
-                                    <input type="file" class="form-control form-control-sm" id="po_signature" name="po_signature" accept="image/*">
-                                    <small class="form-text text-muted">PNG/JPG, Max 2MB. Shown under “Authorised Signatory” on PO invoice.</small>
-                                    <?php if (!empty($settings['po_signature_path'])): ?>
-                                        <div class="mt-2 p-2 border rounded bg-light d-inline-block">
-                                            <small class="text-muted d-block mb-1">Current signature:</small>
-                                            <img src="<?php echo base_url(ltrim((string)$settings['po_signature_path'], '/')); ?>" alt="Signature" style="max-height:70px;max-width:180px;object-fit:contain;">
-                                        </div>
-                                    <?php endif; ?>
-                                </div>
-                            </div>
-                        </div>
+						<div class="erp-settings-stack">
+							<section class="erp-settings-section">
+								<div class="erp-settings-section-head">
+									<span class="erp-settings-section-icon"><i class="fas fa-warehouse"></i></span>
+									<div>
+										<h5>Website stock deduction</h5>
+										<p>Choose how inventory is deducted when a customer places an order.</p>
+									</div>
+								</div>
+								<div class="erp-settings-section-body">
+									<div class="erp-settings-choice-grid" role="radiogroup" aria-label="Stock deduction mode">
+										<label class="erp-settings-choice<?php echo $pi_mode === 'automatic' ? ' is-selected' : ''; ?>" for="mode_automatic">
+											<input class="form-check-input" type="radio" name="stock_deduct_mode" id="mode_automatic" value="automatic" <?php echo $pi_mode === 'automatic' ? 'checked' : ''; ?>>
+											<span class="erp-settings-choice-body">
+												<span class="erp-settings-choice-title">Automatic</span>
+												<span class="erp-settings-choice-desc">Deduct from the location with the highest stock when the order is placed.</span>
+											</span>
+										</label>
+										<label class="erp-settings-choice<?php echo $pi_mode === 'manual' ? ' is-selected' : ''; ?>" for="mode_manual">
+											<input class="form-check-input" type="radio" name="stock_deduct_mode" id="mode_manual" value="manual" <?php echo $pi_mode === 'manual' ? 'checked' : ''; ?>>
+											<span class="erp-settings-choice-body">
+												<span class="erp-settings-choice-title">Manual</span>
+												<span class="erp-settings-choice-desc">Pick a warehouse when moving the order to processing.</span>
+											</span>
+										</label>
+									</div>
+								</div>
+							</section>
+
+							<section class="erp-settings-section">
+								<div class="erp-settings-section-head">
+									<span class="erp-settings-section-icon"><i class="fas fa-file-invoice"></i></span>
+									<div>
+										<h5>PO invoice content</h5>
+										<p>Terms, declaration, and signature used on the Purchase Order PDF.</p>
+									</div>
+								</div>
+								<div class="erp-settings-section-body">
+									<div class="erp-settings-stack" style="gap: 1rem;">
+										<div class="form-group mb-0">
+											<label for="po_terms">Terms &amp; Conditions</label>
+											<textarea class="form-control ckeditor" id="po_terms" name="po_terms" rows="5" placeholder="Enter terms & conditions for PO invoice"><?php echo isset($settings['po_terms']) ? $settings['po_terms'] : ''; ?></textarea>
+										</div>
+										<div class="form-group mb-0">
+											<label for="po_declaration">Declaration</label>
+											<textarea class="form-control ckeditor" id="po_declaration" name="po_declaration" rows="4" placeholder="Enter declaration text for PO invoice"><?php echo isset($settings['po_declaration']) ? $settings['po_declaration'] : ''; ?></textarea>
+										</div>
+										<div class="form-group mb-0">
+											<label for="po_signature">Authorised Signature</label>
+											<input type="file" class="form-control" id="po_signature" name="po_signature" accept="image/*">
+											<small class="form-text text-muted">PNG/JPG, max 2MB. Shown under “Authorised Signatory” on the PO invoice.</small>
+											<?php if (!empty($settings['po_signature_path'])): ?>
+											<div class="erp-settings-media-chip mt-2">
+												<img src="<?php echo base_url(ltrim((string)$settings['po_signature_path'], '/')); ?>" alt="Current signature">
+												<div>
+													<span class="erp-settings-media-label">Current signature</span>
+												</div>
+											</div>
+											<?php endif; ?>
+										</div>
+									</div>
+								</div>
+							</section>
+						</div>
                     </div>
                     <?php endif; ?>
 
                     <!-- Banner Tab -->
                     <div class="tab-pane fade" id="banner" role="tabpanel" aria-labelledby="banner-tab">
 						<div class="erp-settings-panel-head">
-							<h4>Banner</h4>
+							<h4>Site Banner</h4>
 							<p>Upload and manage storefront banner images.</p>
 						</div>
                         <div class="row">
@@ -421,12 +529,13 @@ $field_labels = array(
                                                 Make this banner active
                                             </label>
                                         </div>
-                                    <div class="mt-3">
-                                        <button type="button" class="btn btn-primary" id="upload-banner-btn" onclick="uploadBanner()">
-                                            <i class="fas fa-upload"></i> Upload Banner
-                                        </button>
-                                    </div>
-                                </div>
+										<div class="mt-3">
+											<button type="button" class="btn btn-primary" id="upload-banner-btn" onclick="uploadBanner()">
+												<i class="fas fa-upload"></i> Upload Banner
+											</button>
+										</div>
+									</div><!-- /.card-body -->
+								</div><!-- /.card -->
                             </div>
                         </div>
                                         
@@ -476,52 +585,60 @@ $field_labels = array(
                         </div>
                     </div>
 
-					<!-- Print Receipt Tab -->
-					<div class="tab-pane fade" id="print-receipt" role="tabpanel" aria-labelledby="print-receipt-tab">
+					<!-- Invoice Template Tab: Tax Invoice + Classic with Delivery Note -->
+					<div class="tab-pane fade" id="invoice-template" role="tabpanel" aria-labelledby="invoice-template-tab">
 						<div class="erp-settings-panel-head">
-							<h4>Print Receipt</h4>
-							<p>Choose a preset, paper size, and fields shown on order receipts. Tax invoice PDF stays unchanged.</p>
+							<h4>Invoice Template</h4>
+							<p>Same confirmed Tax Invoice layout used by the Invoice button. Classic with Delivery Note is a duplicate with delivery-note labeling.</p>
 						</div>
 						<div id="receipt-tpl-grid" class="receipt-tpl-grid">
-							<?php foreach ($receipt_templates as $tpl):
-								$tid = isset($tpl['id']) ? $tpl['id'] : '';
-								$tname = isset($tpl['name']) ? $tpl['name'] : 'Template';
-								$preset = isset($tpl['preset_key']) ? $tpl['preset_key'] : 'classic';
-								$psize = isset($tpl['page_size']) ? $tpl['page_size'] : 'a4';
-								$is_default = !empty($tpl['is_default']);
-								$is_preset = !empty($tpl['is_preset']);
-								$narrow = in_array($psize, array('80mm', '58mm'), true);
+							<?php foreach ($receipt_templates as $tpl_card):
+								$tid = isset($tpl_card['id']) ? $tpl_card['id'] : '';
+								$tname = isset($tpl_card['name']) ? $tpl_card['name'] : 'Invoice';
+								$tps = isset($tpl_card['page_size']) ? $tpl_card['page_size'] : 'a4';
+								$tps_label = isset($page_size_labels[$tps]) ? $page_size_labels[$tps] : strtoupper($tps);
+								$tpreset = isset($tpl_card['preset_key']) ? $tpl_card['preset_key'] : $tid;
+								$tis_default = !empty($tpl_card['is_default']) || (isset($receipt_config['default_id']) && $receipt_config['default_id'] === $tid);
+								$is_delivery = ($tid === 'classic_delivery_note' || $tpreset === 'classic_delivery_note');
+								$mini_class = 'preset-tax-invoice' . ($is_delivery ? ' preset-delivery-note' : '');
+								$badge = $is_delivery ? 'Delivery Note' : 'Invoice';
 							?>
-							<div class="receipt-tpl-card<?php echo $is_default ? ' is-default' : ''; ?>" data-template-id="<?php echo htmlspecialchars($tid); ?>">
+							<div class="receipt-tpl-card<?php echo $tis_default ? ' is-default' : ''; ?>" data-template-id="<?php echo htmlspecialchars($tid); ?>">
 								<div class="receipt-tpl-card-head">
 									<h6><?php echo htmlspecialchars($tname); ?></h6>
 									<div class="receipt-tpl-badges">
-										<span class="receipt-tpl-badge"><?php echo $is_preset ? 'Preset' : 'Custom'; ?></span>
-										<?php if ($is_default): ?>
-										<span class="receipt-tpl-badge is-default"><i class="fas fa-check"></i> Default</span>
+										<span class="receipt-tpl-badge"><?php echo htmlspecialchars($badge); ?></span>
+										<?php if ($tis_default): ?>
+											<span class="receipt-tpl-badge is-default"><i class="fas fa-check"></i> Default</span>
 										<?php endif; ?>
 									</div>
 								</div>
 								<div class="receipt-tpl-preview">
-									<div class="receipt-tpl-mini preset-<?php echo htmlspecialchars($preset); ?><?php echo $narrow ? ' is-narrow' : ''; ?>">
-										<div class="bar"></div>
-										<div class="line"></div>
-										<div class="line w60"></div>
-										<div class="line"></div>
-										<div class="line w40"></div>
-										<div class="line"></div>
+									<div class="receipt-tpl-mini <?php echo htmlspecialchars($mini_class); ?>">
+										<div class="inv-mini-head">
+											<div class="inv-mini-logo"></div>
+											<div class="inv-mini-title">TAX INVOICE</div>
+										</div>
+										<div class="inv-mini-meta">
+											<div class="line w50"></div>
+											<div class="line w40"></div>
+										</div>
+										<div class="rule"></div>
+										<div class="table-row"><div class="line dark"></div><div class="line"></div><div class="line"></div><div class="line"></div></div>
+										<div class="table-row"><div class="line"></div><div class="line"></div><div class="line"></div><div class="line"></div></div>
+										<div class="table-row"><div class="line"></div><div class="line"></div><div class="line"></div><div class="line"></div></div>
+										<div class="tot"></div>
 									</div>
 								</div>
-								<div class="receipt-tpl-meta mt-2"><?php echo isset($page_size_labels[$psize]) ? $page_size_labels[$psize] : strtoupper($psize); ?> · <?php echo htmlspecialchars(ucfirst($preset)); ?></div>
+								<div class="receipt-tpl-meta mt-2"><?php echo htmlspecialchars($tps_label); ?> · <?php echo htmlspecialchars($tname); ?></div>
 								<div class="receipt-tpl-actions">
 									<button type="button" class="btn btn-outline-secondary btn-preview-receipt" data-id="<?php echo htmlspecialchars($tid); ?>">Preview</button>
-									<?php if ($is_default): ?>
-									<button type="button" class="btn btn-outline-primary" disabled>Default</button>
+									<?php if ($tis_default): ?>
+										<button type="button" class="btn btn-outline-primary" disabled>Default</button>
 									<?php else: ?>
-									<button type="button" class="btn btn-primary btn-use-receipt" data-id="<?php echo htmlspecialchars($tid); ?>">Use this</button>
+										<button type="button" class="btn btn-outline-primary btn-set-default-receipt" data-id="<?php echo htmlspecialchars($tid); ?>">Set Default</button>
 									<?php endif; ?>
-									<button type="button" class="btn btn-outline-secondary btn-customize-receipt" data-id="<?php echo htmlspecialchars($tid); ?>">Customize</button>
-									<button type="button" class="btn btn-outline-secondary btn-dup btn-duplicate-receipt" data-id="<?php echo htmlspecialchars($tid); ?>">Duplicate</button>
+									<button type="button" class="btn btn-outline-secondary btn-customize-receipt" data-id="<?php echo htmlspecialchars($tid); ?>" data-preset="<?php echo htmlspecialchars($tpreset); ?>">Customize</button>
 								</div>
 							</div>
 							<?php endforeach; ?>
@@ -590,22 +707,23 @@ $field_labels = array(
 	</div>
 </div>
 
-<!-- Receipt Customize Modal -->
+<!-- Invoice Template Customize Modal -->
 <div class="modal fade" id="receiptCustomizeModal" tabindex="-1" aria-hidden="true">
-	<div class="modal-dialog modal-lg modal-dialog-scrollable">
+	<div class="modal-dialog modal-dialog-scrollable">
 		<div class="modal-content">
 			<div class="modal-header">
-				<h5 class="modal-title">Customize receipt template</h5>
+				<h5 class="modal-title">Customize invoice template</h5>
 				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 			</div>
 			<div class="modal-body">
-				<input type="hidden" id="receipt_edit_id" value="">
+				<input type="hidden" id="receipt_edit_id" value="tax_invoice">
+				<input type="hidden" id="receipt_edit_preset" value="tax_invoice">
 				<div class="row g-3">
-					<div class="col-md-6">
+					<div class="col-md-8">
 						<label class="form-label" for="receipt_edit_name">Name</label>
-						<input type="text" class="form-control" id="receipt_edit_name">
+						<input type="text" class="form-control" id="receipt_edit_name" value="Tax Invoice">
 					</div>
-					<div class="col-md-3">
+					<div class="col-md-4">
 						<label class="form-label" for="receipt_edit_page_size">Paper size</label>
 						<select class="form-select" id="receipt_edit_page_size">
 							<option value="a4">A4</option>
@@ -614,27 +732,8 @@ $field_labels = array(
 							<option value="58mm">58mm thermal</option>
 						</select>
 					</div>
-					<div class="col-md-3">
-						<label class="form-label" for="receipt_edit_preset">Layout style</label>
-						<select class="form-select" id="receipt_edit_preset">
-							<option value="classic">Classic</option>
-							<option value="compact">Compact</option>
-							<option value="modern">Modern</option>
-							<option value="education">Education</option>
-						</select>
-					</div>
 					<div class="col-12">
-						<label class="form-label d-block mb-2">Fields to show</label>
-						<div class="row g-2" id="receipt_edit_fields">
-							<?php foreach ($field_labels as $fkey => $flabel): ?>
-							<div class="col-md-4 col-sm-6">
-								<div class="form-check">
-									<input class="form-check-input receipt-field-toggle" type="checkbox" value="<?php echo htmlspecialchars($fkey); ?>" id="rf_<?php echo htmlspecialchars($fkey); ?>">
-									<label class="form-check-label" for="rf_<?php echo htmlspecialchars($fkey); ?>"><?php echo htmlspecialchars($flabel); ?></label>
-								</div>
-							</div>
-							<?php endforeach; ?>
-						</div>
+						<p class="text-muted small mb-0">Layout matches the Invoice download (Tax Invoice / Bill of Supply). Only paper size changes the PDF output.</p>
 					</div>
 				</div>
 			</div>
@@ -839,6 +938,14 @@ function initSiteSettings() {
     }
 
     $(document).ready(function() {
+        if (window.bootstrap && bootstrap.Tooltip) {
+            document.querySelectorAll('.erp-settings-tip[data-bs-toggle="tooltip"]').forEach(function(el) {
+                new bootstrap.Tooltip(el);
+            });
+        } else if (typeof $.fn.tooltip === 'function') {
+            $('.erp-settings-tip[data-bs-toggle="tooltip"]').tooltip();
+        }
+
         // Track active tab + open from hash (e.g. #purchase-in)
         function setActiveTabInput(tabId) {
             var clean = (tabId || 'general').replace(/^#/, '');
@@ -862,6 +969,12 @@ function initSiteSettings() {
             }
         });
         var hash = (window.location.hash || '').replace(/^#/, '');
+        if (hash === 'print-receipt') {
+            hash = 'invoice-template';
+            if (history.replaceState) {
+                history.replaceState(null, '', '#invoice-template');
+            }
+        }
         if (hash) {
             var $tabBtn = $('#site-settings-tabs button[data-bs-target="#' + hash + '"]');
             if ($tabBtn.length) {
@@ -1384,11 +1497,11 @@ $(document).ready(function() {
     });
     
     // Handle save banner changes button click
-    $('#saveBannerChangesBtn').click(function() {
+	$('#saveBannerChangesBtn').click(function() {
         saveBannerChanges();
     });
 
-	// —— Receipt templates ——
+	// —— Invoice template (Tax Invoice / download invoice UI) ——
 	var receiptConfig = {};
 	try {
 		var cfgEl = document.getElementById('receipt-config-json');
@@ -1402,84 +1515,59 @@ $(document).ready(function() {
 		for (var i = 0; i < list.length; i++) {
 			if (list[i].id === id) return list[i];
 		}
-		return null;
+		return list.length ? list[0] : null;
 	}
 
 	function reloadReceiptPage() {
-		window.location.href = base_url + 'site-settings#print-receipt';
+		window.location.href = base_url + 'site-settings#invoice-template';
 		window.location.reload();
 	}
 
 	$(document).on('click', '.btn-preview-receipt', function() {
-		var id = $(this).data('id');
+		var id = $(this).data('id') || 'tax_invoice';
 		window.open(base_url + 'site-settings/receipt-template/preview/' + encodeURIComponent(id), '_blank');
 	});
 
-	$(document).on('click', '.btn-use-receipt', function() {
+	$(document).on('click', '.btn-set-default-receipt', function() {
 		var id = $(this).data('id');
-		var $btn = $(this).prop('disabled', true);
-		$.post(base_url + 'site-settings/receipt-template/set-default', { template_id: id }, function(resp) {
+		if (!id) return;
+		var $btn = $(this).prop('disabled', true).text('Saving...');
+		$.post(base_url + 'site-settings/receipt-template/set-default', {
+			template_id: id
+		}, function(resp) {
 			if (resp && resp.success) {
 				reloadReceiptPage();
 			} else {
-				alert((resp && resp.message) ? resp.message : 'Failed to set default');
-				$btn.prop('disabled', false);
+				$btn.prop('disabled', false).text('Set Default');
+				alert((resp && resp.message) ? resp.message : 'Could not set default');
 			}
 		}, 'json').fail(function() {
+			$btn.prop('disabled', false).text('Set Default');
 			alert('Request failed');
-			$btn.prop('disabled', false);
-		});
-	});
-
-	$(document).on('click', '.btn-duplicate-receipt', function() {
-		var id = $(this).data('id');
-		var $btn = $(this).prop('disabled', true);
-		$.post(base_url + 'site-settings/receipt-template/duplicate', { template_id: id }, function(resp) {
-			if (resp && resp.success) {
-				reloadReceiptPage();
-			} else {
-				alert((resp && resp.message) ? resp.message : 'Failed to duplicate');
-				$btn.prop('disabled', false);
-			}
-		}, 'json').fail(function() {
-			alert('Request failed');
-			$btn.prop('disabled', false);
 		});
 	});
 
 	$(document).on('click', '.btn-customize-receipt', function() {
-		var id = $(this).data('id');
-		var tpl = findReceiptTpl(id);
-		if (!tpl) {
-			alert('Template not found');
-			return;
-		}
-		$('#receipt_edit_id').val(tpl.id);
-		$('#receipt_edit_name').val(tpl.name || '');
+		var id = $(this).data('id') || 'tax_invoice';
+		var preset = $(this).data('preset') || id;
+		var tpl = findReceiptTpl(id) || { id: id, name: 'Invoice', page_size: 'a4', preset_key: preset };
+		$('#receipt_edit_id').val(tpl.id || id);
+		$('#receipt_edit_name').val(tpl.name || 'Invoice');
 		$('#receipt_edit_page_size').val(tpl.page_size || 'a4');
-		$('#receipt_edit_preset').val(tpl.preset_key || 'classic');
-		$('.receipt-field-toggle').each(function() {
-			var key = $(this).val();
-			var on = tpl.fields && Object.prototype.hasOwnProperty.call(tpl.fields, key) ? !!tpl.fields[key] : false;
-			$(this).prop('checked', on);
-		});
+		$('#receipt_edit_preset').val(tpl.preset_key || preset);
 		var modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('receiptCustomizeModal'));
 		modal.show();
 	});
 
 	$('#receipt_save_customize_btn').on('click', function() {
-		var id = $('#receipt_edit_id').val();
-		var fields = {};
-		$('.receipt-field-toggle').each(function() {
-			fields[$(this).val()] = $(this).is(':checked') ? 1 : 0;
-		});
+		var id = $('#receipt_edit_id').val() || 'tax_invoice';
 		var $btn = $(this).prop('disabled', true).text('Saving...');
 		$.post(base_url + 'site-settings/receipt-template/save', {
 			template_id: id,
 			name: $('#receipt_edit_name').val(),
 			page_size: $('#receipt_edit_page_size').val(),
-			preset_key: $('#receipt_edit_preset').val(),
-			fields: JSON.stringify(fields)
+			preset_key: $('#receipt_edit_preset').val() || 'tax_invoice',
+			fields: JSON.stringify({})
 		}, function(resp) {
 			$btn.prop('disabled', false).text('Save template');
 			if (resp && resp.success) {

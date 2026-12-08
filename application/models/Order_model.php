@@ -26,6 +26,84 @@ class Order_model extends CI_Model
 	}
 
 	/**
+	 * List/export address line for an order. Placeholder labels (Store Pickup, etc.) become "-".
+	 *
+	 * @param	int	$order_id
+	 * @return	array{address:string,hint:string,line_raw:string}
+	 */
+	protected function format_order_list_address($order_id)
+	{
+		$out = array('address' => '-', 'hint' => '', 'line_raw' => '');
+		$order_id = (int) $order_id;
+		if ($order_id <= 0 || !$this->db->table_exists('tbl_order_address')) {
+			return $out;
+		}
+		$addr_select = 'address, city, state, pincode';
+		if ($this->db->field_exists('address_type', 'tbl_order_address')) {
+			$addr_select .= ', address_type';
+		}
+		$row = $this->db->select($addr_select)->where('order_id', $order_id)->limit(1)->get('tbl_order_address')->row_array();
+		if (empty($row)) {
+			return $out;
+		}
+		$line_raw = isset($row['address']) ? trim((string) $row['address']) : '';
+		$hint = isset($row['address_type']) ? strtolower(trim((string) $row['address_type'])) : '';
+		$out['line_raw'] = $line_raw;
+		$out['hint'] = $hint;
+		$placeholders = array(
+			'store pickup', 'counter sale', 'deliver at school', 'pickup', 'collect at store', 'at store', 'at school'
+		);
+		$is_placeholder = ($line_raw === '' || in_array(strtolower($line_raw), $placeholders, true));
+		if ($is_placeholder || in_array($hint, array('pickup', 'school'), true)) {
+			// Store/school pickup: leave Address column empty ("-")
+			$out['address'] = '-';
+			if ($hint === '' && $is_placeholder) {
+				$ll = strtolower($line_raw);
+				if (strpos($ll, 'store') !== false || $ll === 'pickup' || $ll === 'counter sale') {
+					$out['hint'] = 'pickup';
+				} elseif (strpos($ll, 'school') !== false) {
+					$out['hint'] = 'school';
+				}
+			}
+			return $out;
+		}
+		$parts = array_filter(array($line_raw, isset($row['city']) ? $row['city'] : '', isset($row['state']) ? $row['state'] : '', isset($row['pincode']) ? $row['pincode'] : ''));
+		$out['address'] = !empty($parts) ? implode(', ', $parts) : '-';
+		return $out;
+	}
+
+	/**
+	 * School/branch display name from order items.
+	 *
+	 * @param	int	$order_id
+	 * @return	string
+	 */
+	protected function get_order_list_school_name($order_id)
+	{
+		$order_id = (int) $order_id;
+		if ($order_id <= 0) {
+			return '-';
+		}
+		$school_query = $this->db->query("
+			SELECT
+				CASE
+					WHEN oi.branch_id IS NOT NULL THEN (SELECT CONCAT(sb.branch_name, ' (', s.school_name, ')') FROM erp_school_branches sb LEFT JOIN erp_schools s ON s.id = sb.school_id WHERE sb.id = oi.branch_id LIMIT 1)
+					WHEN oi.school_id IS NOT NULL THEN (SELECT school_name FROM erp_schools WHERE id = oi.school_id LIMIT 1)
+					ELSE NULL
+				END as school_name
+			FROM tbl_order_items oi
+			WHERE oi.order_id = " . $order_id . "
+			AND (oi.school_id IS NOT NULL OR oi.branch_id IS NOT NULL)
+			ORDER BY oi.id ASC
+			LIMIT 1
+		");
+		if ($school_query->num_rows() > 0 && !empty($school_query->row()->school_name)) {
+			return (string) $school_query->row()->school_name;
+		}
+		return '-';
+	}
+
+	/**
 	 * SQL fragment classifying delivery: store | school | home/address | stall.
 	 * Uses delivery_type (POS: pickup/school/delivery/stall), delivery_mode, is_deliver_at_school, remark.
 	 *
@@ -1126,41 +1204,14 @@ class Order_model extends CI_Model
 				}
 				$product_name = (count($product_names) > 0) ? implode(', ', $product_names) : '-';
 
-				// Get address
-				$address = '-';
-				$address_query = $this->db->select('address, city, state, pincode')->where('order_id', $item['id'])->limit(1)->get('tbl_order_address');
-				if ($address_query->num_rows() > 0) {
-					$addr = $address_query->row_array();
-					$address_parts = array_filter([
-						$addr['address'],
-						$addr['city'],
-						$addr['state'],
-						$addr['pincode']
-					]);
-					$address = !empty($address_parts) ? implode(', ', $address_parts) : '-';
-				}
-
-				// Get school/branch name from order items (for bookset, uniform - deliver at school)
-				$school_name = '-';
-				$school_query = $this->db->query("
-					SELECT 
-						CASE 
-							WHEN oi.branch_id IS NOT NULL THEN (SELECT CONCAT(sb.branch_name, ' (', s.school_name, ')') FROM erp_school_branches sb LEFT JOIN erp_schools s ON s.id = sb.school_id WHERE sb.id = oi.branch_id LIMIT 1)
-							WHEN oi.school_id IS NOT NULL THEN (SELECT school_name FROM erp_schools WHERE id = oi.school_id LIMIT 1)
-							ELSE NULL
-						END as school_name
-					FROM tbl_order_items oi
-					WHERE oi.order_id = '" . (int)$item['id'] . "'
-					AND (oi.school_id IS NOT NULL OR oi.branch_id IS NOT NULL)
-					ORDER BY oi.id ASC
-					LIMIT 1
-				");
-				if ($school_query->num_rows() > 0 && !empty($school_query->row()->school_name)) {
-					$school_name = $school_query->row()->school_name;
-					// When deliver at school/branch: use school/branch as delivery address if tbl_order_address was empty
-					if ($address == '-') {
-						$address = $school_name;
-					}
+				// Get address (Store Pickup / school placeholders → "-")
+				$addr_fmt = $this->format_order_list_address($item['id']);
+				$address = $addr_fmt['address'];
+				$addr_hint = $addr_fmt['hint'];
+				$school_name = $this->get_order_list_school_name($item['id']);
+				// Only fill Address from school name for actual school delivery
+				if ($address === '-' && $school_name !== '-' && ($addr_hint === 'school' || (!empty($item['is_deliver_at_school']) && (int)$item['is_deliver_at_school'] === 1))) {
+					$address = $school_name;
 				}
 
 				// Get grade name
@@ -1186,12 +1237,9 @@ class Order_model extends CI_Model
 					$checkout_type = 'User Checkout';
 				}
 
-				$invoice_url_path = !empty($item['invoice_url']) ? $item['invoice_url'] : '';
-				$invoice_no = (!empty($invoice_url_path) && file_exists(FCPATH . $invoice_url_path)) 
-					? '<a href="' . base_url($invoice_url_path) . '" target="_blank">' . $item['invoice_no'] . '</a>' 
-					: (!empty($item['invoice_no']) 
-						? '<a href="' . base_url('orders/download_invoice/' . $item['order_unique_id']) . '" target="_blank">' . $item['invoice_no'] . '</a>' 
-						: '-');
+				$invoice_no = !empty($item['invoice_no'])
+					? '<a href="' . base_url('orders/download_invoice/' . $item['order_unique_id']) . '" target="_blank">' . $item['invoice_no'] . '</a>'
+					: '-';
 				$is_payment_at_school = ($item['payment_method'] == 'payment_at_school' || $item['payment_method'] == 'payment_at_scho');
 				$is_deliver_at_school = (isset($item['is_deliver_at_school']) && (int)$item['is_deliver_at_school'] === 1);
 				$delivery_mode = isset($item['delivery_mode']) ? strtolower(trim((string)$item['delivery_mode'])) : '';
@@ -1214,6 +1262,14 @@ class Order_model extends CI_Model
 				}
 				if ($delivery_mode === '' && !empty($item['remark']) && preg_match('/delivery=(school|store|home|stall)/i', (string)$item['remark'], $dm_m)) {
 					$delivery_mode = strtolower($dm_m[1]);
+				}
+				// Correct mis-labeled home when address is store/school pickup placeholder
+				if ((empty($delivery_mode) || $delivery_mode === 'home') && !empty($addr_hint)) {
+					if ($addr_hint === 'pickup') {
+						$delivery_mode = 'store';
+					} elseif ($addr_hint === 'school') {
+						$delivery_mode = 'school';
+					}
 				}
 				if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store', 'stall'), true)) {
 					$delivery_mode = 'home';
@@ -1556,29 +1612,12 @@ class Order_model extends CI_Model
 			}
 			$product_name = (count($product_names) > 0) ? implode(', ', $product_names) : '-';
 
-			$address = '-';
-			$address_query = $this->db->select('address, city, state, pincode')->where('order_id', $item['id'])->limit(1)->get('tbl_order_address');
-			if ($address_query->num_rows() > 0) {
-				$addr = $address_query->row_array();
-				$address_parts = array_filter(array($addr['address'], $addr['city'], $addr['state'], $addr['pincode']));
-				$address = !empty($address_parts) ? implode(', ', $address_parts) : '-';
-			}
-
-			$school_name = '-';
-			$school_query = $this->db->query("
-				SELECT CASE
-					WHEN oi.branch_id IS NOT NULL THEN (SELECT CONCAT(sb.branch_name, ' (', s.school_name, ')') FROM erp_school_branches sb LEFT JOIN erp_schools s ON s.id = sb.school_id WHERE sb.id = oi.branch_id LIMIT 1)
-					WHEN oi.school_id IS NOT NULL THEN (SELECT school_name FROM erp_schools WHERE id = oi.school_id LIMIT 1)
-					ELSE NULL END as school_name
-				FROM tbl_order_items oi
-				WHERE oi.order_id = '" . (int)$item['id'] . "' AND (oi.school_id IS NOT NULL OR oi.branch_id IS NOT NULL)
-				ORDER BY oi.id ASC LIMIT 1
-			");
-			if ($school_query->num_rows() > 0 && !empty($school_query->row()->school_name)) {
-				$school_name = $school_query->row()->school_name;
-				if ($address == '-') {
-					$address = $school_name;
-				}
+			$addr_fmt = $this->format_order_list_address($item['id']);
+			$address = $addr_fmt['address'];
+			$addr_hint = $addr_fmt['hint'];
+			$school_name = $this->get_order_list_school_name($item['id']);
+			if ($address === '-' && $school_name !== '-' && ($addr_hint === 'school' || (!empty($item['is_deliver_at_school']) && (int)$item['is_deliver_at_school'] === 1))) {
+				$address = $school_name;
 			}
 
 			$grade_name = '-';
@@ -1593,12 +1632,9 @@ class Order_model extends CI_Model
 				$grade_name = $grade_query->row()->grade_name;
 			}
 
-			$invoice_url_path = !empty($item['invoice_url']) ? $item['invoice_url'] : '';
-			$invoice_no = (!empty($invoice_url_path) && file_exists(FCPATH . $invoice_url_path)) 
-				? '<a href="' . base_url($invoice_url_path) . '" target="_blank">' . $item['invoice_no'] . '</a>' 
-				: (!empty($item['invoice_no']) 
-					? '<a href="' . base_url('orders/download_invoice/' . $item['order_unique_id']) . '" target="_blank">' . $item['invoice_no'] . '</a>' 
-					: '-');
+			$invoice_no = !empty($item['invoice_no'])
+				? '<a href="' . base_url('orders/download_invoice/' . $item['order_unique_id']) . '" target="_blank">' . $item['invoice_no'] . '</a>'
+				: '-';
 			$is_payment_at_school = ($item['payment_method'] == 'payment_at_school' || $item['payment_method'] == 'payment_at_scho');
 			$is_deliver_at_school = (isset($item['is_deliver_at_school']) && (int)$item['is_deliver_at_school'] === 1);
 
@@ -1833,41 +1869,14 @@ class Order_model extends CI_Model
 				}
 				$product_name = (count($product_names) > 0) ? implode(', ', $product_names) : '-';
 
-				// Get address
-				$address = '-';
-				$address_query = $this->db->select('address, city, state, pincode')->where('order_id', $item['id'])->limit(1)->get('tbl_order_address');
-				if ($address_query->num_rows() > 0) {
-					$addr = $address_query->row_array();
-					$address_parts = array_filter([
-						$addr['address'],
-						$addr['city'],
-						$addr['state'],
-						$addr['pincode']
-					]);
-					$address = !empty($address_parts) ? implode(', ', $address_parts) : '-';
-				}
-
-				// Get school/branch name from order items (for bookset, uniform - deliver at school)
-				$school_name = '-';
-				$school_query = $this->db->query("
-					SELECT 
-						CASE 
-							WHEN oi.branch_id IS NOT NULL THEN (SELECT CONCAT(sb.branch_name, ' (', s.school_name, ')') FROM erp_school_branches sb LEFT JOIN erp_schools s ON s.id = sb.school_id WHERE sb.id = oi.branch_id LIMIT 1)
-							WHEN oi.school_id IS NOT NULL THEN (SELECT school_name FROM erp_schools WHERE id = oi.school_id LIMIT 1)
-							ELSE NULL
-						END as school_name
-					FROM tbl_order_items oi
-					WHERE oi.order_id = '" . (int)$item['id'] . "'
-					AND (oi.school_id IS NOT NULL OR oi.branch_id IS NOT NULL)
-					ORDER BY oi.id ASC
-					LIMIT 1
-				");
-				if ($school_query->num_rows() > 0 && !empty($school_query->row()->school_name)) {
-					$school_name = $school_query->row()->school_name;
-					// When deliver at school/branch: use school/branch as delivery address if tbl_order_address was empty
-					if ($address == '-') {
-						$address = $school_name;
-					}
+				// Get address (Store Pickup / school placeholders → "-")
+				$addr_fmt = $this->format_order_list_address($item['id']);
+				$address = $addr_fmt['address'];
+				$addr_hint = $addr_fmt['hint'];
+				$school_name = $this->get_order_list_school_name($item['id']);
+				// Only fill Address from school name for actual school delivery
+				if ($address === '-' && $school_name !== '-' && ($addr_hint === 'school' || (!empty($item['is_deliver_at_school']) && (int)$item['is_deliver_at_school'] === 1))) {
+					$address = $school_name;
 				}
 
 				// Get grade name
@@ -2128,41 +2137,14 @@ class Order_model extends CI_Model
 				}
 				$product_name = (count($product_names) > 0) ? implode(', ', $product_names) : '-';
 
-				// Get address
-				$address = '-';
-				$address_query = $this->db->select('address, city, state, pincode')->where('order_id', $item['id'])->limit(1)->get('tbl_order_address');
-				if ($address_query->num_rows() > 0) {
-					$addr = $address_query->row_array();
-					$address_parts = array_filter([
-						$addr['address'],
-						$addr['city'],
-						$addr['state'],
-						$addr['pincode']
-					]);
-					$address = !empty($address_parts) ? implode(', ', $address_parts) : '-';
-				}
-
-				// Get school/branch name from order items (for bookset, uniform - deliver at school)
-				$school_name = '-';
-				$school_query = $this->db->query("
-					SELECT 
-						CASE 
-							WHEN oi.branch_id IS NOT NULL THEN (SELECT CONCAT(sb.branch_name, ' (', s.school_name, ')') FROM erp_school_branches sb LEFT JOIN erp_schools s ON s.id = sb.school_id WHERE sb.id = oi.branch_id LIMIT 1)
-							WHEN oi.school_id IS NOT NULL THEN (SELECT school_name FROM erp_schools WHERE id = oi.school_id LIMIT 1)
-							ELSE NULL
-						END as school_name
-					FROM tbl_order_items oi
-					WHERE oi.order_id = '" . (int)$item['id'] . "'
-					AND (oi.school_id IS NOT NULL OR oi.branch_id IS NOT NULL)
-					ORDER BY oi.id ASC
-					LIMIT 1
-				");
-				if ($school_query->num_rows() > 0 && !empty($school_query->row()->school_name)) {
-					$school_name = $school_query->row()->school_name;
-					// When deliver at school/branch: use school/branch as delivery address if tbl_order_address was empty
-					if ($address == '-') {
-						$address = $school_name;
-					}
+				// Get address (Store Pickup / school placeholders → "-")
+				$addr_fmt = $this->format_order_list_address($item['id']);
+				$address = $addr_fmt['address'];
+				$addr_hint = $addr_fmt['hint'];
+				$school_name = $this->get_order_list_school_name($item['id']);
+				// Only fill Address from school name for actual school delivery
+				if ($address === '-' && $school_name !== '-' && ($addr_hint === 'school' || (!empty($item['is_deliver_at_school']) && (int)$item['is_deliver_at_school'] === 1))) {
+					$address = $school_name;
 				}
 
 				// Get grade name

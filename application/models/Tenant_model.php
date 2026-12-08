@@ -437,6 +437,196 @@ class Tenant_model extends CI_Model
 	}
 
 	/**
+	 * Bring live erp_master up to date from database/bootstrap/vendor_schema.sql (ADD-only).
+	 * Loads the dump into a disposable temp DB, then copies missing tables/columns into erp_master.
+	 * Never drops master tables or overwrites row data.
+	 *
+	 * @param	string|null	$template_path
+	 * @return	bool
+	 */
+	public function syncMasterFromVendorSchema($template_path = NULL)
+	{
+		$this->load->config('tenant');
+		if (!$template_path)
+		{
+			$template_path = $this->config->item('database_template_path', 'tenant');
+		}
+		$template_path = $this->resolveDatabaseTemplatePath($template_path);
+		if (!$template_path)
+		{
+			log_message('error', 'syncMasterFromVendorSchema: vendor_schema.sql / erp_master.sql template not found.');
+			return FALSE;
+		}
+
+		$sql = file_get_contents($template_path);
+		if ($sql === FALSE || trim($sql) === '')
+		{
+			log_message('error', 'syncMasterFromVendorSchema: template is empty: ' . $template_path);
+			return FALSE;
+		}
+
+		$hostname = $this->db->hostname;
+		$username = $this->db->username;
+		$password = $this->db->password;
+		$master_db = $this->db->database ?: 'erp_master';
+		$tmp_db = 'erp_tmp_vendor_schema';
+
+		$server = @new mysqli($hostname, $username, $password);
+		if ($server->connect_error)
+		{
+			log_message('error', 'syncMasterFromVendorSchema: server connect failed: ' . $server->connect_error);
+			return FALSE;
+		}
+
+		$server->query('DROP DATABASE IF EXISTS `' . $server->real_escape_string($tmp_db) . '`');
+		if (!$server->query(
+			'CREATE DATABASE `' . $server->real_escape_string($tmp_db) . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
+		))
+		{
+			log_message('error', 'syncMasterFromVendorSchema: failed to create temp DB: ' . $server->error);
+			$server->close();
+			return FALSE;
+		}
+		$server->close();
+
+		$tmp_conn = @new mysqli($hostname, $username, $password, $tmp_db);
+		if ($tmp_conn->connect_error)
+		{
+			log_message('error', 'syncMasterFromVendorSchema: temp DB connect failed: ' . $tmp_conn->connect_error);
+			return FALSE;
+		}
+
+		if (!$this->importStructureSqlDump($tmp_conn, $tmp_db, $sql))
+		{
+			$tmp_conn->close();
+			$this->dropTemporarySchemaDatabase($hostname, $username, $password, $tmp_db);
+			return FALSE;
+		}
+
+		$master_conn = @new mysqli($hostname, $username, $password, $master_db);
+		if ($master_conn->connect_error)
+		{
+			log_message('error', 'syncMasterFromVendorSchema: master connect failed: ' . $master_conn->connect_error);
+			$tmp_conn->close();
+			$this->dropTemporarySchemaDatabase($hostname, $username, $password, $tmp_db);
+			return FALSE;
+		}
+
+		// No exclusions: vendor_schema is the structure source of truth for shared app tables.
+		$ok = $this->ensureRequiredSchemaFromSource($tmp_conn, $master_conn, $master_db, array());
+
+		$master_conn->close();
+		$tmp_conn->close();
+		$this->dropTemporarySchemaDatabase($hostname, $username, $password, $tmp_db);
+
+		if ($ok)
+		{
+			log_message('info', 'syncMasterFromVendorSchema: erp_master updated from ' . $template_path);
+		}
+		return $ok;
+	}
+
+	/**
+	 * Import structure-only SQL into an existing database (CREATE/ALTER kept; INSERT/trigger stripped).
+	 *
+	 * @param	mysqli	$connection
+	 * @param	string	$database_name
+	 * @param	string	$sql
+	 * @return	bool
+	 */
+	private function importStructureSqlDump($connection, $database_name, $sql)
+	{
+		$sql = preg_replace('/CREATE DATABASE\s+IF\s+NOT\s+EXISTS\s+`[^`]+`[^;]*;/i', '', $sql);
+		$sql = preg_replace('/CREATE DATABASE\s+`[^`]+`[^;]*;/i', '', $sql);
+		$sql = preg_replace('/USE\s+`[^`]+`[^;]*;/i', 'USE `' . $database_name . '`;', $sql);
+
+		$lines = explode("\n", $sql);
+		$filtered_lines = array();
+		$in_insert = FALSE;
+		$in_trigger = FALSE;
+
+		foreach ($lines as $line)
+		{
+			$trimmed_line = trim($line);
+
+			if (preg_match('/^DELIMITER\s+/i', $trimmed_line))
+			{
+				continue;
+			}
+
+			if (preg_match('/^\s*CREATE\s+TRIGGER\s+/i', $trimmed_line))
+			{
+				$in_trigger = TRUE;
+				continue;
+			}
+
+			if ($in_trigger)
+			{
+				if (preg_match('/^\s*END\s*;/i', $trimmed_line) || preg_match('/^\s*END\s*\$\$/i', $trimmed_line))
+				{
+					$in_trigger = FALSE;
+				}
+				continue;
+			}
+
+			if (preg_match('/^\s*INSERT\s+INTO\s+`?([^`\s]+)/i', $line, $matches))
+			{
+				// Structure sync never needs seed rows.
+				$in_insert = TRUE;
+				continue;
+			}
+
+			if ($in_insert)
+			{
+				if (preg_match('/;\s*$/', trim($line)))
+				{
+					$in_insert = FALSE;
+				}
+				continue;
+			}
+
+			$filtered_lines[] = $line;
+		}
+
+		$sql = implode("\n", $filtered_lines);
+		$connection->multi_query($sql);
+		while ($connection->next_result())
+		{
+			if ($result = $connection->store_result())
+			{
+				$result->free();
+			}
+		}
+
+		if ($connection->error)
+		{
+			log_message('error', 'importStructureSqlDump failed for ' . $database_name . ': ' . $connection->error);
+			return FALSE;
+		}
+
+		return TRUE;
+	}
+
+	/**
+	 * Drop disposable schema temp database.
+	 *
+	 * @param	string	$hostname
+	 * @param	string	$username
+	 * @param	string	$password
+	 * @param	string	$tmp_db
+	 * @return	void
+	 */
+	private function dropTemporarySchemaDatabase($hostname, $username, $password, $tmp_db)
+	{
+		$server = @new mysqli($hostname, $username, $password);
+		if (!$server->connect_error)
+		{
+			$server->query('DROP DATABASE IF EXISTS `' . $server->real_escape_string($tmp_db) . '`');
+			$server->close();
+		}
+	}
+
+	/**
 	 * Ensure vendor DB has all required base tables (and missing columns) from master schema.
 	 *
 	 * @param mysqli $connection
@@ -458,11 +648,36 @@ class Tenant_model extends CI_Model
 			'erp_client_feature_subcategories'
 		);
 
-		$table_result = $master_connection->query('SHOW TABLES');
+		$ok = $this->ensureRequiredSchemaFromSource(
+			$master_connection,
+			$connection,
+			$database_name,
+			$excluded_tables
+		);
+
+		$master_connection->close();
+		if ($ok)
+		{
+			log_message('info', 'Completed required schema sync for vendor database ' . $database_name . '.');
+		}
+		return $ok;
+	}
+
+	/**
+	 * ADD-only structure sync: missing tables/columns/enums from source DB into target DB.
+	 *
+	 * @param	mysqli	$source_connection
+	 * @param	mysqli	$target_connection
+	 * @param	string	$target_database_name
+	 * @param	array	$excluded_tables
+	 * @return	bool
+	 */
+	private function ensureRequiredSchemaFromSource($source_connection, $target_connection, $target_database_name, $excluded_tables = array())
+	{
+		$table_result = $source_connection->query('SHOW TABLES');
 		if (!$table_result)
 		{
-			log_message('error', 'Failed to read master table list: ' . $master_connection->error);
-			$master_connection->close();
+			log_message('error', 'Failed to read source table list: ' . $source_connection->error);
 			return FALSE;
 		}
 
@@ -479,13 +694,11 @@ class Tenant_model extends CI_Model
 				continue;
 			}
 
-			$this->ensureTableExistsFromMaster($master_connection, $connection, $table, $database_name, $excluded_tables);
-			$this->ensureMissingColumnsFromMaster($master_connection, $connection, $table);
-			$this->ensureEnumColumnsMatchMaster($master_connection, $connection, $table);
+			$this->ensureTableExistsFromMaster($source_connection, $target_connection, $table, $target_database_name, $excluded_tables);
+			$this->ensureMissingColumnsFromMaster($source_connection, $target_connection, $table);
+			$this->ensureEnumColumnsMatchMaster($source_connection, $target_connection, $table);
 		}
 
-		$master_connection->close();
-		log_message('info', 'Completed required schema sync for vendor database ' . $database_name . '.');
 		return TRUE;
 	}
 

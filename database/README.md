@@ -12,23 +12,29 @@ database/
   migrations/          # Optional CLI helpers for existing DBs (php index.php Erp_admin/Schema_migrations/...)
 ```
 
-## New vendors (what we maintain)
+## Source of truth
 
-1. Keep **one** current schema dump:
-   - Preferred: `database/bootstrap/vendor_schema.sql`
-   - Or: `erp_master.sql` in the app root / parent folder (auto-detected)
-2. Create vendor in Super Admin → system copies that dump into the new DB, then adds feature tables/routines and fills any missing tables/columns from the live `erp_master` DB.
-3. When you change schema, refresh the dump from a good vendor DB, e.g.:
+Keep **`database/bootstrap/vendor_schema.sql`** current (structure-only mysqldump).
+
+| Action | Flow |
+|--------|------|
+| **New vendor** | Import `vendor_schema.sql` → feature tables/routines → fill gaps from live `erp_master` |
+| **Sync All / Sync one** | 1) Apply `vendor_schema.sql` → live `erp_master` (ADD tables/columns only) 2) Sync `erp_master` → vendor DB(s) (ADD only) |
+
+Sync never drops tables or overwrites row data. It uses a temp DB (`erp_tmp_vendor_schema`) to load the dump, then copies missing structure into `erp_master`.
+
+## Refresh the dump after schema changes
+
+From a good vendor DB (or after you’ve applied ALTERs somewhere):
 
 ```bash
-mysqldump -u root -p --no-data --routines erp_client_YOUR_GOOD_VENDOR > database/bootstrap/vendor_schema.sql
+mysqldump -u root -p --no-data --routines --triggers erp_client_YOUR_GOOD_VENDOR \
+  > database/bootstrap/vendor_schema.sql
 ```
 
-Use `--no-data` only (structure). Do not put INSERT seed rows in `vendor_schema.sql`. New-vendor create already strips INSERTs (except `erp_user_roles`), and schema sync copies tables/columns only — never row data from this file.
+Then click **Sync All Structures** in Super Admin → Vendors so `erp_master` and all tenants pick up the new columns/tables.
 
-## Existing live vendors
-
-Update with SQL commands manually (or CLI migrations if you add them). Sync-all-vendors UI is not the current approach.
+Use `--no-data` only. Do not put INSERT seed rows in `vendor_schema.sql`.
 
 ## Bootstrap files
 

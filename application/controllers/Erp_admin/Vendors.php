@@ -2055,7 +2055,9 @@ class Vendors extends Erp_base
 	}
 
 	/**
-	 * Sync database STRUCTURE (missing tables/columns) from erp_master into one vendor DB.
+	 * Sync database STRUCTURE into one vendor DB.
+	 * 1) Refresh erp_master from vendor_schema.sql (ADD-only)
+	 * 2) Sync erp_master → that vendor DB (ADD-only)
 	 *
 	 * @param	int	$vendor_id
 	 * @return	void
@@ -2084,8 +2086,10 @@ class Vendors extends Erp_base
 
 		$this->load->model('Tenant_model');
 		$ok = FALSE;
+		$master_ok = FALSE;
 		try
 		{
+			$master_ok = $this->Tenant_model->syncMasterFromVendorSchema();
 			$ok = $this->Tenant_model->syncVendorSchemaFromMaster($vendor['database_name']);
 		}
 		catch (Exception $e)
@@ -2096,7 +2100,8 @@ class Vendors extends Erp_base
 
 		if ($ok)
 		{
-			$this->session->set_flashdata('success', 'Structure sync completed for vendor: ' . $vendor['name'] . ' (' . $vendor['database_name'] . ')');
+			$extra = $master_ok ? ' (erp_master refreshed from vendor_schema.sql first)' : ' (warning: erp_master refresh from vendor_schema.sql failed — synced from current master)';
+			$this->session->set_flashdata('success', 'Structure sync completed for vendor: ' . $vendor['name'] . ' (' . $vendor['database_name'] . ')' . $extra);
 		}
 		else
 		{
@@ -2107,7 +2112,9 @@ class Vendors extends Erp_base
 	}
 
 	/**
-	 * Sync database STRUCTURE from erp_master into every vendor DB that has a database_name.
+	 * Sync database STRUCTURE into every vendor DB.
+	 * 1) Refresh erp_master from vendor_schema.sql (ADD-only)
+	 * 2) Sync erp_master → each vendor DB (ADD-only)
 	 *
 	 * @return	void
 	 */
@@ -2121,6 +2128,18 @@ class Vendors extends Erp_base
 		@set_time_limit(0);
 
 		$this->load->model('Tenant_model');
+
+		$master_ok = FALSE;
+		try
+		{
+			$master_ok = $this->Tenant_model->syncMasterFromVendorSchema();
+		}
+		catch (Exception $e)
+		{
+			log_message('error', 'sync_structure_all: syncMasterFromVendorSchema failed: ' . $e->getMessage());
+			$master_ok = FALSE;
+		}
+
 		$vendors = $this->Erp_client_model->getAllClients(array());
 		$ok_count = 0;
 		$fail = array();
@@ -2152,18 +2171,22 @@ class Vendors extends Erp_base
 			}
 		}
 
+		$master_msg = $master_ok
+			? 'erp_master updated from vendor_schema.sql. '
+			: 'Warning: erp_master refresh from vendor_schema.sql failed (used existing master). ';
+
 		if (empty($fail))
 		{
 			$this->session->set_flashdata(
 				'success',
-				'Structure sync completed for ' . $ok_count . ' vendor database(s)' . ($skipped ? ' (' . $skipped . ' skipped, no DB name).' : '.')
+				$master_msg . 'Structure sync completed for ' . $ok_count . ' vendor database(s)' . ($skipped ? ' (' . $skipped . ' skipped, no DB name).' : '.')
 			);
 		}
 		else
 		{
 			$this->session->set_flashdata(
 				'warning',
-				'Structure sync finished: ok=' . $ok_count . ', failed=' . count($fail) . ' (' . implode(', ', $fail) . ').'
+				$master_msg . 'Structure sync finished: ok=' . $ok_count . ', failed=' . count($fail) . ' (' . implode(', ', $fail) . ').'
 			);
 		}
 

@@ -1925,26 +1925,41 @@ a.btn:hover {
     vertical-align: bottom;
 }
 
-/* Compact product thumbnails in list tables */
+/* Compact product thumbnails in list tables.
+   Override global `img { max-width:100%; height:auto }` so thumbs don't
+   collapse inside crowded tables. */
 .erp-thumb {
-    width: 32px;
-    height: 40px;
+    width: 40px !important;
+    height: 48px !important;
+    min-width: 40px;
+    max-width: 40px !important;
     object-fit: cover;
-    border-radius: 4px;
+    border-radius: 6px;
     display: block;
     background: #F1F5F9;
+    flex-shrink: 0;
 }
 
 .erp-thumb-placeholder {
-    width: 32px;
-    height: 40px;
+    width: 40px;
+    height: 48px;
+    min-width: 40px;
     background: #F1F5F9;
-    border-radius: 4px;
+    border-radius: 6px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     color: #94A3B8;
     font-size: 0.9rem;
+    flex-shrink: 0;
+}
+
+.page-wrapper .content .table tbody td:has(> .erp-thumb),
+.page-wrapper .content .table tbody td:has(> .erp-thumb-placeholder),
+.page-wrapper .content .table thead th.erp-thumb-col {
+    width: 56px;
+    min-width: 56px;
+    max-width: 64px;
 }
 
 /* Secondary meta on same line as primary (avoid <br> stacking) */

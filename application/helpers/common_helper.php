@@ -1504,14 +1504,37 @@ if (!function_exists('get_vendor_domain_url')) {
     {
         $CI =& get_instance();
 
+        // Prefer session domain when vendor is logged in (avoids stale/duplicate erp_clients rows).
+        if (isset($CI->session)) {
+            $session_domain = $CI->session->userdata('domain_url');
+            if (empty($session_domain)) {
+                $session_domain = $CI->session->userdata('vendor_domain');
+            }
+            if (!empty($session_domain)) {
+                $domain = rtrim((string) $session_domain, '/');
+                if (!preg_match('#^https?://#', $domain)) {
+                    $domain = 'https://' . $domain;
+                }
+                return $domain;
+            }
+        }
+
         // Load DB if not loaded
         if (!isset($CI->db)) {
             $CI->load->database();
         }
 
-        // Fetch domain (adjust WHERE if needed)
+        // Prefer current vendor id when available; otherwise newest row.
+        $CI->db->select('domain');
+        $vendor_id = NULL;
+        if (isset($CI->session)) {
+            $vendor_id = $CI->session->userdata('vendor_id');
+        }
+        if (!empty($vendor_id)) {
+            $CI->db->where('id', (int) $vendor_id);
+        }
         $row = $CI->db
-                  ->select('domain')
+                  ->order_by('updated_at', 'DESC')
                   ->limit(1)
                   ->get('erp_clients')
                   ->row_array();

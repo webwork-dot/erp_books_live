@@ -114,6 +114,11 @@ $stationery_reset = base_url('products/stationery');
 										</button>
 										<ul class="dropdown-menu dropdown-menu-end shadow-sm">
 											<li>
+												<button type="button" class="dropdown-item" onclick='openDuplicateProductModal(<?php echo (int)$stationery['id']; ?>, <?php echo json_encode($stationery['product_name']); ?>, <?php echo json_encode(base_url('products/stationery/duplicate')); ?>, "stationery_id")'>
+													<i class="isax isax-copy me-2"></i>Duplicate
+												</button>
+											</li>
+											<li>
 												<a class="dropdown-item" href="<?php echo base_url('products/stationery/edit/' . $stationery['id']); ?>">
 													<i class="isax isax-edit me-2"></i>Edit
 												</a>
@@ -180,3 +185,4 @@ $stationery_reset = base_url('products/stationery');
 		<?php endif; ?>
 	</div>
 </div>
+<?php $this->load->view('vendor/layouts/partials/duplicate_product_modal'); ?>

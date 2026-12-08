@@ -61,10 +61,16 @@ class Vendor_sync_model extends CI_Model
 			return FALSE;
 		}
 		
-		// Prepare vendor data for sync (only sync relevant fields)
+		// Prepare vendor data for sync (include profile fields so tenant row stays complete)
 		$vendor_data = array(
 			'id' => $vendor['id'],
 			'name' => isset($vendor['name']) ? $vendor['name'] : '',
+			'address' => isset($vendor['address']) ? $vendor['address'] : NULL,
+			'shop_2_address' => isset($vendor['shop_2_address']) ? $vendor['shop_2_address'] : NULL,
+			'pincode' => isset($vendor['pincode']) ? $vendor['pincode'] : NULL,
+			'pan' => isset($vendor['pan']) ? $vendor['pan'] : NULL,
+			'gstin' => isset($vendor['gstin']) ? $vendor['gstin'] : NULL,
+			'out_of_stock_msg' => isset($vendor['out_of_stock_msg']) ? $vendor['out_of_stock_msg'] : NULL,
 			'domain' => isset($vendor['domain']) ? $vendor['domain'] : '',
 			'username' => isset($vendor['username']) ? $vendor['username'] : '',
 			'password' => isset($vendor['password']) ? $vendor['password'] : '',
@@ -72,7 +78,6 @@ class Vendor_sync_model extends CI_Model
 			'db_username' => isset($vendor['db_username']) ? $vendor['db_username'] : NULL,
 			'db_password' => isset($vendor['db_password']) ? $vendor['db_password'] : NULL,
 			'status' => isset($vendor['status']) ? $vendor['status'] : 'active',
-			'shop_2_address' => isset($vendor['shop_2_address']) ? $vendor['shop_2_address'] : NULL,
 			'logo' => isset($vendor['logo']) ? $vendor['logo'] : NULL,
 			'favicon' => isset($vendor['favicon']) ? $vendor['favicon'] : NULL,
 			'site_title' => isset($vendor['site_title']) ? $vendor['site_title'] : NULL,
@@ -97,8 +102,10 @@ class Vendor_sync_model extends CI_Model
 			'updated_at' => date('Y-m-d H:i:s')
 		);
 		
-		// Ensure columns exist in erp_clients table
+		// Ensure columns exist, merge duplicate rows without losing filled fields, then PK
 		$this->ensureErpClientsColumns($vendor_db);
+		$this->mergeDeduplicateErpClients($vendor_db, $vendor_data);
+		$this->ensureErpClientsPrimaryKey($vendor_db);
 		
 		// Sync vendor data to vendor database
 		$success = $this->syncVendorToDatabase($vendor_db, $vendor_data);
@@ -360,7 +367,156 @@ class Vendor_sync_model extends CI_Model
 	}
 	
 	/**
-	 * Sync vendor data to vendor database
+	 * Merge duplicate erp_clients rows for one vendor id without losing filled fields.
+	 * Older rows fill gaps; newer non-empty values win; master preferred values overlay last.
+	 *
+	 * @param	mysqli	$vendor_db
+	 * @param	array	$preferred	Master sync payload (non-empty values win)
+	 * @return	void
+	 */
+	private function mergeDeduplicateErpClients($vendor_db, $preferred)
+	{
+		$vendor_id = isset($preferred['id']) ? (int) $preferred['id'] : 0;
+		if ($vendor_id <= 0)
+		{
+			return;
+		}
+
+		$result = $vendor_db->query('SELECT * FROM erp_clients WHERE id = ' . $vendor_id . ' ORDER BY updated_at ASC, domain ASC');
+		if (!$result || $result->num_rows === 0)
+		{
+			return;
+		}
+
+		$merged = NULL;
+		while ($row = $result->fetch_assoc())
+		{
+			if ($merged === NULL)
+			{
+				$merged = $row;
+				continue;
+			}
+			foreach ($row as $col => $val)
+			{
+				if ($col === 'id')
+				{
+					continue;
+				}
+				// Only overwrite with non-empty values so incomplete newer rows don't wipe address/pan/gstin
+				if ($val !== NULL && $val !== '')
+				{
+					$merged[$col] = $val;
+				}
+			}
+		}
+
+		if ($merged === NULL)
+		{
+			return;
+		}
+
+		// Overlay master values when present (domain, credentials, etc.)
+		foreach ($preferred as $col => $val)
+		{
+			if ($col === 'id')
+			{
+				continue;
+			}
+			if ($val !== NULL && $val !== '')
+			{
+				$merged[$col] = $val;
+			}
+		}
+		$merged['id'] = $vendor_id;
+
+		// Only one row should remain
+		if ($result->num_rows > 1)
+		{
+			$vendor_db->query('DELETE FROM erp_clients WHERE id = ' . $vendor_id);
+
+			$cols = array();
+			$vals = array();
+			foreach ($merged as $col => $val)
+			{
+				$cols[] = '`' . $vendor_db->real_escape_string($col) . '`';
+				if ($val === NULL)
+				{
+					$vals[] = 'NULL';
+				}
+				else
+				{
+					$vals[] = "'" . $vendor_db->real_escape_string((string) $val) . "'";
+				}
+			}
+
+			$sql = 'INSERT INTO erp_clients (' . implode(',', $cols) . ') VALUES (' . implode(',', $vals) . ')';
+			if (!$vendor_db->query($sql))
+			{
+				log_message('error', 'mergeDeduplicateErpClients insert failed: ' . $vendor_db->error);
+			}
+			else
+			{
+				log_message('info', 'Merged duplicate erp_clients rows for vendor id ' . $vendor_id . ' without losing filled fields.');
+			}
+		}
+		else
+		{
+			// Single row: backfill empty columns from preferred / already merged
+			$set_parts = array();
+			foreach ($merged as $col => $val)
+			{
+				if ($col === 'id' || $val === NULL || $val === '')
+				{
+					continue;
+				}
+				$set_parts[] = '`' . $vendor_db->real_escape_string($col) . "`='" . $vendor_db->real_escape_string((string) $val) . "'";
+			}
+			if (!empty($set_parts))
+			{
+				$vendor_db->query('UPDATE erp_clients SET ' . implode(',', $set_parts) . ' WHERE id = ' . $vendor_id);
+			}
+		}
+	}
+
+	/**
+	 * Ensure erp_clients.id has a PRIMARY KEY (after duplicates are merged).
+	 *
+	 * @param	mysqli	$vendor_db
+	 * @return	void
+	 */
+	private function ensureErpClientsPrimaryKey($vendor_db)
+	{
+		$pk = $vendor_db->query("SHOW INDEX FROM erp_clients WHERE Key_name = 'PRIMARY'");
+		if ($pk && $pk->num_rows > 0)
+		{
+			return;
+		}
+
+		// Safety: merge any other leftover id duplicates (keep non-empty via same rule in SQL is hard —
+		// delete older empty-leaning rows by updated_at only if still duplicated)
+		$dupes = $vendor_db->query(
+			"SELECT id FROM erp_clients GROUP BY id HAVING COUNT(*) > 1"
+		);
+		if ($dupes)
+		{
+			while ($d = $dupes->fetch_assoc())
+			{
+				$this->mergeDeduplicateErpClients($vendor_db, array('id' => (int) $d['id']));
+			}
+		}
+
+		if (!$vendor_db->query('ALTER TABLE erp_clients ADD PRIMARY KEY (`id`)'))
+		{
+			log_message('warning', 'Failed to add PRIMARY KEY on vendor erp_clients.id: ' . $vendor_db->error);
+		}
+		else
+		{
+			log_message('info', 'Added PRIMARY KEY on vendor erp_clients.id');
+		}
+	}
+
+	/**
+	 * Sync vendor data to vendor database (UPDATE existing row; never blank out filled fields with empty master values).
 	 *
 	 * @param	mysqli	$vendor_db	Vendor database connection
 	 * @param	array	$vendor_data	Vendor data
@@ -368,121 +524,85 @@ class Vendor_sync_model extends CI_Model
 	 */
 	private function syncVendorToDatabase($vendor_db, $vendor_data)
 	{
-		$vendor_id = isset($vendor_data['id']) ? (int)$vendor_data['id'] : 0;
+		$vendor_id = isset($vendor_data['id']) ? (int) $vendor_data['id'] : 0;
 		
 		if (empty($vendor_id))
 		{
 			log_message('error', 'Invalid vendor data for sync. Vendor ID is missing.');
 			return FALSE;
 		}
-		
-		// Build SQL for INSERT ... ON DUPLICATE KEY UPDATE
-		$sql = "INSERT INTO erp_clients (
-			id, name, domain, username, password, database_name, db_username, db_password, status, logo, favicon, site_title, meta_description, meta_keywords, sidebar_color, 
-			payment_gateway, razorpay_key_id, razorpay_key_secret,
-			ccavenue_merchant_id, ccavenue_access_code, ccavenue_working_key,
-			zepto_mail_api_key, zepto_mail_from_email, zepto_mail_from_name,
-			firebase_api_key, firebase_auth_domain, firebase_project_id,
-			firebase_storage_bucket, firebase_messaging_sender_id, firebase_app_id,
-			updated_at
-		) VALUES (
-			?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-			?, ?, ?,
-			?, ?, ?,
-			?, ?, ?,
-			?, ?, ?,
-			?, ?, ?,
-			?
-		) ON DUPLICATE KEY UPDATE 
-			name = VALUES(name),
-			domain = VALUES(domain),
-			username = VALUES(username),
-			password = VALUES(password),
-			database_name = VALUES(database_name),
-			db_username = VALUES(db_username),
-			db_password = VALUES(db_password),
-			status = VALUES(status),
-			logo = VALUES(logo),
-			favicon = VALUES(favicon),
-			site_title = VALUES(site_title),
-			meta_description = VALUES(meta_description),
-			meta_keywords = VALUES(meta_keywords),
-			sidebar_color = VALUES(sidebar_color),
-			payment_gateway = VALUES(payment_gateway),
-			razorpay_key_id = VALUES(razorpay_key_id),
-			razorpay_key_secret = VALUES(razorpay_key_secret),
-			ccavenue_merchant_id = VALUES(ccavenue_merchant_id),
-			ccavenue_access_code = VALUES(ccavenue_access_code),
-			ccavenue_working_key = VALUES(ccavenue_working_key),
-			zepto_mail_api_key = VALUES(zepto_mail_api_key),
-			zepto_mail_from_email = VALUES(zepto_mail_from_email),
-			zepto_mail_from_name = VALUES(zepto_mail_from_name),
-			firebase_api_key = VALUES(firebase_api_key),
-			firebase_auth_domain = VALUES(firebase_auth_domain),
-			firebase_project_id = VALUES(firebase_project_id),
-			firebase_storage_bucket = VALUES(firebase_storage_bucket),
-			firebase_messaging_sender_id = VALUES(firebase_messaging_sender_id),
-			firebase_app_id = VALUES(firebase_app_id),
-			updated_at = VALUES(updated_at)";
-		
-		$stmt = $vendor_db->prepare($sql);
-		if (!$stmt)
-		{
-			log_message('error', 'Failed to prepare statement for vendor sync: ' . $vendor_db->error . '. SQL: ' . $sql);
-			return FALSE;
-		}
-		
-		// Bind parameters
-		// SQL inserts 31 columns: 1 integer (id) + 30 strings
-		// IMPORTANT: name is a string; do not bind as int (prevents "Varitty" -> 0 coercion)
-		// 31 placeholders total: 1 integer + 30 strings
-		$bind_types = 'i' . str_repeat('s', 30);
-		$stmt->bind_param($bind_types,
-			$vendor_data['id'],
-			$vendor_data['name'],
-			$vendor_data['domain'],
-			$vendor_data['username'],
-			$vendor_data['password'],
-			$vendor_data['database_name'],
-			$vendor_data['db_username'],
-			$vendor_data['db_password'],
-			$vendor_data['status'],
-			$vendor_data['logo'],
-			$vendor_data['favicon'],
-			$vendor_data['site_title'],
-			$vendor_data['meta_description'],
-			$vendor_data['meta_keywords'],
-			$vendor_data['sidebar_color'],
-			$vendor_data['payment_gateway'],
-			$vendor_data['razorpay_key_id'],
-			$vendor_data['razorpay_key_secret'],
-			$vendor_data['ccavenue_merchant_id'],
-			$vendor_data['ccavenue_access_code'],
-			$vendor_data['ccavenue_working_key'],
-			$vendor_data['zepto_mail_api_key'],
-			$vendor_data['zepto_mail_from_email'],
-			$vendor_data['zepto_mail_from_name'],
-			$vendor_data['firebase_api_key'],
-			$vendor_data['firebase_auth_domain'],
-			$vendor_data['firebase_project_id'],
-			$vendor_data['firebase_storage_bucket'],
-			$vendor_data['firebase_messaging_sender_id'],
-			$vendor_data['firebase_app_id'],
-			$vendor_data['updated_at']
+
+		$exists = $vendor_db->query('SELECT * FROM erp_clients WHERE id = ' . $vendor_id . ' LIMIT 1');
+		$existing = ($exists && $exists->num_rows > 0) ? $exists->fetch_assoc() : NULL;
+
+		$fields = array(
+			'name', 'address', 'shop_2_address', 'pincode', 'pan', 'gstin', 'out_of_stock_msg',
+			'domain', 'username', 'password', 'database_name', 'db_username', 'db_password', 'status',
+			'logo', 'favicon', 'site_title', 'meta_description', 'meta_keywords', 'sidebar_color',
+			'payment_gateway', 'razorpay_key_id', 'razorpay_key_secret',
+			'ccavenue_merchant_id', 'ccavenue_access_code', 'ccavenue_working_key',
+			'zepto_mail_api_key', 'zepto_mail_from_email', 'zepto_mail_from_name',
+			'firebase_api_key', 'firebase_auth_domain', 'firebase_project_id',
+			'firebase_storage_bucket', 'firebase_messaging_sender_id', 'firebase_app_id',
+			'updated_at'
 		);
-		
-		
-		$result = $stmt->execute();
-	
-		 
-		if (!$result)
+
+		// Always take non-empty master values; keep existing tenant values when master value is empty
+		$final = array('id' => $vendor_id);
+		foreach ($fields as $field)
 		{
-			log_message('error', 'Failed to execute vendor sync statement: ' . $stmt->error . '. Vendor ID: ' . $vendor_id);
-			$stmt->close();
+			$incoming = array_key_exists($field, $vendor_data) ? $vendor_data[$field] : NULL;
+			$current = ($existing && array_key_exists($field, $existing)) ? $existing[$field] : NULL;
+			if ($incoming !== NULL && $incoming !== '')
+			{
+				$final[$field] = $incoming;
+			}
+			elseif ($current !== NULL && $current !== '')
+			{
+				$final[$field] = $current;
+			}
+			else
+			{
+				$final[$field] = ($incoming !== NULL) ? $incoming : $current;
+			}
+		}
+
+		if ($existing)
+		{
+			$set_parts = array();
+			foreach ($fields as $field)
+			{
+				$val = array_key_exists($field, $final) ? $final[$field] : NULL;
+				if ($val === NULL)
+				{
+					$set_parts[] = '`' . $field . '`=NULL';
+				}
+				else
+				{
+					$set_parts[] = '`' . $field . "`='" . $vendor_db->real_escape_string((string) $val) . "'";
+				}
+			}
+			$sql = 'UPDATE erp_clients SET ' . implode(',', $set_parts) . ' WHERE id = ' . $vendor_id;
+		}
+		else
+		{
+			$cols = array('`id`');
+			$vals = array((string) $vendor_id);
+			foreach ($fields as $field)
+			{
+				$cols[] = '`' . $field . '`';
+				$val = array_key_exists($field, $final) ? $final[$field] : NULL;
+				$vals[] = ($val === NULL) ? 'NULL' : ("'" . $vendor_db->real_escape_string((string) $val) . "'");
+			}
+			$sql = 'INSERT INTO erp_clients (' . implode(',', $cols) . ') VALUES (' . implode(',', $vals) . ')';
+		}
+
+		if (!$vendor_db->query($sql))
+		{
+			log_message('error', 'Failed to sync vendor erp_clients row: ' . $vendor_db->error . '. Vendor ID: ' . $vendor_id);
 			return FALSE;
 		}
-		
-		$stmt->close();
+
 		return TRUE;
 	}
 	

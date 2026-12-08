@@ -45,7 +45,7 @@
 	<link rel="stylesheet" href="<?php echo base_url('assets/template/css/style.css'); ?>">
 
 	<!-- Custom Theme CSS (Override template styles) -->
-	<link rel="stylesheet" href="<?php echo base_url('assets/css/theme.css'); ?>">
+	<link rel="stylesheet" href="<?php echo base_url('assets/css/theme.css'); ?>?v=<?php echo @filemtime(FCPATH . 'assets/css/theme.css') ?: time(); ?>">
 
 	<style>
 	.page-back-btn,
@@ -428,7 +428,7 @@
 									</a>
 									<a class="dropdown-item profile-dropdown-item" href="<?php echo base_url('site-settings'); ?>">
 										<span class="profile-dropdown-item-icon"><i class="isax isax-setting-2"></i></span>
-										<span>Site Settings</span>
+										<span>Settings</span>
 									</a>
 									<div class="profile-dropdown-divider"></div>
 									<a class="dropdown-item profile-dropdown-item profile-dropdown-logout" href="<?php echo $logout_url; ?>">

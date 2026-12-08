@@ -3,12 +3,18 @@
 	$items = isset($sale['items']) ? $sale['items'] : array();
 	$bookset_products = isset($sale['bookset_products']) ? $sale['bookset_products'] : array();
 	$order_uid = (string)($order['order_unique_id'] ?? 'Sale');
+	$sv_pay_status = strtolower((string)($order['payment_status'] ?? ''));
+	$sv_pay_method = strtolower((string)($order['payment_method'] ?? ''));
+	$sv_invoice_ok = in_array($sv_pay_status, array('success', 'paid', 'completed', 'cod', 'payment_at_school', 'payment_at_scho'), true)
+		|| in_array($sv_pay_method, array('cod', 'payment_at_school', 'payment_at_scho'), true);
 
 	ob_start();
 ?>
+<?php if ($sv_invoice_ok): ?>
 <a href="<?php echo base_url('orders/download_invoice/' . rawurlencode($order_uid)); ?>" class="btn btn-outline-secondary btn-sm" target="_blank">
 	<i class="isax isax-document-download me-1"></i>Invoice
 </a>
+<?php endif; ?>
 <a href="<?php echo base_url('pos-books'); ?>" class="btn btn-primary btn-sm">
 	<i class="isax isax-shop me-1"></i>New Sale
 </a>

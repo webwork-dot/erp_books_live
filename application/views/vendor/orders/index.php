@@ -707,6 +707,10 @@
                                        $product_name = isset($item['product_name']) ? trim(preg_replace('/\s+/', ' ', (string)$item['product_name'])) : '';
                                        $address_text = isset($item['address']) ? trim(preg_replace('/\s+/', ' ', (string)$item['address'])) : '';
                                        $school_name = isset($item['school_name']) ? trim(preg_replace('/\s+/', ' ', (string)$item['school_name'])) : '';
+                                       $addr_l = strtolower($address_text);
+                                       if ($address_text === '' || $address_text === '-' || in_array($addr_l, array('store pickup', 'counter sale', 'deliver at school', 'pickup', 'collect at store'), true)) {
+                                          $address_text = '';
+                                       }
                                     ?>
                                     <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($product_name !== '' ? $product_name : '-'); ?>"><?php echo $product_name !== '' ? htmlspecialchars($product_name) : '-'; ?></span></td>
                                     <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($address_text !== '' ? $address_text : '-'); ?>"><?php echo $address_text !== '' ? htmlspecialchars($address_text) : '-'; ?></span></td>

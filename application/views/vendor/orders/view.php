@@ -426,6 +426,14 @@
     padding: 0.32rem 0.75rem;
     white-space: nowrap;
   }
+  .order-page .ov-summary-nav .ov-btn-icon {
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
 
   .order-page .ov-summary-order,
   .order-page .ov-summary-block {
@@ -2162,8 +2170,8 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
       <?php
         $orders_back_href = !empty($orders_back_url) ? $orders_back_url : base_url(!empty($orders_base_path) ? $orders_base_path : 'orders');
       ?>
-      <a href="<?php echo htmlspecialchars($orders_back_href); ?>" class="btn btn-secondary btn-sm">
-          <i class="fa fa-arrow-left"></i> Back
+      <a href="<?php echo htmlspecialchars($orders_back_href); ?>" class="btn btn-secondary btn-sm ov-btn-icon" title="Back" aria-label="Back">
+          <i class="fa fa-arrow-left"></i>
       </a>
       <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal"
         data-bs-target="#orderTimelineModal">
@@ -2257,21 +2265,11 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           <h5>Order #<?= $order_data[0]->order_unique_id ?></h5>
           <span class="ov-summary-date"><?= date('D, M d, Y · h:i A', strtotime($order_data[0]->order_date)); ?></span>
           <?php if ($order_data[0]->payment_status == 'success' && $order_data[0]->order_status != 5): ?>
-            <?php if (!empty($order_data[0]->invoice_url) && file_exists(FCPATH . $order_data[0]->invoice_url)): ?>
-              <a href="<?php echo base_url($order_data[0]->invoice_url); ?>" class="btn btn-sm btn-success" target="_blank">
-                <i class="fa fa-download"></i> Invoice
-              </a>
-            <?php else: ?>
               <a href="<?php echo base_url('orders/download_invoice/' . $order_data[0]->order_unique_id); ?>"
                 class="btn btn-sm btn-success" target="_blank">
                 <i class="fa fa-download"></i> Invoice
               </a>
-            <?php endif; ?>
           <?php endif; ?>
-          <a href="<?php echo base_url('orders/print_receipt/' . $order_data[0]->order_unique_id); ?>"
-            class="btn btn-sm btn-outline-secondary" target="_blank">
-            <i class="fa fa-print"></i> Print Receipt
-          </a>
           </div>
         <div class="ov-summary-badges">
           <span class="badge <?= $status_badge ?>"><?= $status_text ?></span>
@@ -2297,11 +2295,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           <?php if ($view_delivery_mode === 'store'): ?>
             <span class="badge badge-pill badge-deliver-store">Collect at Store</span>
             <?php elseif ($view_delivery_mode === 'stall'): ?>
-<<<<<<< Updated upstream
-              <span class="badge badge-pill badge-deliver-stall">At Stall</span>
-=======
-              <span class="badge badge-pill badge-deliver-school">Collect at Stall</span>
->>>>>>> Stashed changes
+              <span class="badge badge-pill badge-deliver-stall">Collect at Stall</span>
             <?php elseif ($view_delivery_mode === 'school' || (isset($is_deliver_at_school) && $is_deliver_at_school)): ?>
               <span class="badge badge-pill badge-deliver-school">Deliver at School</span>
             <?php else: ?>
@@ -2508,6 +2502,53 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
               $ov_bs_packages = array_values($pkg_map);
             }
 
+            // Ordered snapshot JSON (do not depend on live catalog package/product IDs)
+            if (empty($ov_bs_packages)) {
+              foreach ($items_arr as $_bs_it) {
+                if (!isset($_bs_it->order_type) || $_bs_it->order_type != 'bookset' || empty($_bs_it->bookset_packages_json)) {
+                  continue;
+                }
+                $pj = json_decode($_bs_it->bookset_packages_json, true);
+                if (!is_array($pj) || empty($pj['packages']) || !is_array($pj['packages'])) {
+                  continue;
+                }
+                foreach ($pj['packages'] as $_jp) {
+                  if (!is_array($_jp)) {
+                    continue;
+                  }
+                  $jp_price = 0.0;
+                  if (!empty($_jp['package_offer_price'])) $jp_price = (float) $_jp['package_offer_price'];
+                  elseif (!empty($_jp['package_price'])) $jp_price = (float) $_jp['package_price'];
+                  elseif (!empty($_jp['total_with_gst'])) $jp_price = (float) $_jp['total_with_gst'];
+                  $jp_books = array();
+                  if (!empty($_jp['products']) && is_array($_jp['products'])) {
+                    foreach ($_jp['products'] as $_prod) {
+                      if (!is_array($_prod)) continue;
+                      $jp_books[] = array(
+                        'product_type' => isset($_prod['product_type']) ? $_prod['product_type'] : '',
+                        'product_id' => isset($_prod['product_id']) ? $_prod['product_id'] : 0,
+                        'product_name' => !empty($_prod['display_name']) ? $_prod['display_name'] : (!empty($_prod['product_name']) ? $_prod['product_name'] : 'Product'),
+                        'sku' => !empty($_prod['product_sku']) ? $_prod['product_sku'] : (isset($_prod['sku']) ? $_prod['sku'] : ''),
+                        'isbn' => !empty($_prod['product_isbn']) ? $_prod['product_isbn'] : (isset($_prod['isbn']) ? $_prod['isbn'] : ''),
+                        'quantity' => isset($_prod['quantity']) ? (int) $_prod['quantity'] : 1,
+                        'unit_price' => isset($_prod['unit_price']) ? (float) $_prod['unit_price'] : 0,
+                        'total_price' => isset($_prod['total_price']) ? (float) $_prod['total_price'] : 0,
+                        'gst' => isset($_prod['gst']) ? (float) $_prod['gst'] : (isset($_jp['gst']) ? (float) $_jp['gst'] : 0),
+                        'gst_amount' => isset($_prod['gst_amount']) ? (float) $_prod['gst_amount'] : 0,
+                      );
+                    }
+                  }
+                  $ov_bs_packages[] = array(
+                    'package_id' => isset($_jp['package_id']) ? $_jp['package_id'] : 0,
+                    'package_name' => !empty($_jp['package_name']) ? $_jp['package_name'] : 'Package',
+                    'package_price' => $jp_price,
+                    'package_gst' => isset($_jp['gst']) ? (float) $_jp['gst'] : 0,
+                    'books' => $jp_books,
+                  );
+                }
+              }
+            }
+
             $ov_bs_name = '';
             $ov_bs_sku = '';
             if ($ov_bs_item) {
@@ -2534,6 +2575,9 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 $ov_bs_name = trim(substr($ov_bs_name, 0, -strlen($pkg_suffix)));
               }
             }
+            // Drop internal labels accidentally stored in bookset_name / product_title
+            $ov_bs_name = trim(preg_replace('/\s+/u', ' ', preg_replace('/\s*\((with|without)\s+products\)\s*/iu', ' ', $ov_bs_name)));
+            if ($ov_bs_name === '') $ov_bs_name = 'Bookset';
 
             $ov_bs_product_count = 0;
             foreach ($ov_bs_packages as $_p) {
@@ -3368,12 +3412,9 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
         } elseif (!empty($is_deliver_at_school)) {
           $view_delivery_mode = 'school';
         }
-<<<<<<< Updated upstream
         if ($view_delivery_mode === 'at_stall' || $view_delivery_mode === 'at-stall') {
           $view_delivery_mode = 'stall';
         }
-=======
->>>>>>> Stashed changes
         if (!in_array($view_delivery_mode, array('home', 'school', 'store', 'stall'), true)) {
           $view_delivery_mode = 'home';
         }
@@ -3552,11 +3593,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 $addr_card_title = 'Billing & Shipping Address';
                 if (isset($delivery_mode)) {
                   if ($delivery_mode === 'store') $addr_card_title = 'Customer / Collect at Store';
-<<<<<<< Updated upstream
-                  elseif ($delivery_mode === 'stall') $addr_card_title = 'Customer / At Stall';
-=======
                   elseif ($delivery_mode === 'stall') $addr_card_title = 'Customer / Collect at Stall';
->>>>>>> Stashed changes
                   elseif ($delivery_mode === 'school') $addr_card_title = 'Customer / School Delivery';
                   elseif ($delivery_mode === 'home') $addr_card_title = 'Shipping Address';
                 }

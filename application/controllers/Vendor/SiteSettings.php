@@ -39,8 +39,8 @@ class SiteSettings extends Vendor_base
 	 */
 	public function index()
 	{
-		$data['page_title'] = 'Live Site Settings';
-		$data['page_heading'] = 'Customize Your Live Site';
+		$data['page_title'] = 'Settings';
+		$data['page_heading'] = 'Settings';
 		$data['current_vendor'] = $this->current_vendor;
 		$data['vendor_domain'] = $this->getVendorDomainForUrl();
 
@@ -57,7 +57,7 @@ class SiteSettings extends Vendor_base
 
 		$data['settings'] = $settings;
 		$data['receipt_config'] = $this->Vendor_site_settings_model->get_receipt_config($vendor_id);
-		
+
 		// Load banners for this vendor
 		$this->load->model('Banners_model');
 		$banners = $this->Banners_model->get_banners_by_vendor($vendor_id);
@@ -109,6 +109,9 @@ class SiteSettings extends Vendor_base
 		$this->form_validation->set_rules('since_text', 'Since Text', 'trim|max_length[255]');
 		$this->form_validation->set_rules('shipping_charge', 'Shipping Charge', 'trim|numeric|greater_than_equal_to[0]');
 		$this->form_validation->set_rules('order_prefix', 'Order Prefix', 'trim|max_length[10]');
+		$this->form_validation->set_rules('invoice_prefix', 'Invoice Prefix', 'trim|max_length[10]');
+		$this->form_validation->set_rules('pos_order_prefix', 'POS Order Prefix', 'trim|max_length[10]');
+		$this->form_validation->set_rules('pos_invoice_prefix', 'POS Invoice Prefix', 'trim|max_length[10]');
 		$this->form_validation->set_rules('delivery_state_name', 'Delivery State', 'trim|max_length[100]');
 		$this->form_validation->set_rules('delivery_city_name', 'Delivery City', 'trim|max_length[100]');
 		$this->form_validation->set_rules('delivery_pincode', 'Delivery Pincode', 'trim|max_length[100]');
@@ -139,6 +142,12 @@ class SiteSettings extends Vendor_base
 
 		$order_prefix = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$this->input->post('order_prefix', TRUE)));
 		$settings_data['order_prefix'] = substr($order_prefix, 0, 10);
+		$invoice_prefix = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$this->input->post('invoice_prefix', TRUE)));
+		$settings_data['invoice_prefix'] = $invoice_prefix !== '' ? substr($invoice_prefix, 0, 10) : 'INV';
+		$pos_order_prefix = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$this->input->post('pos_order_prefix', TRUE)));
+		$settings_data['pos_order_prefix'] = substr($pos_order_prefix, 0, 10);
+		$pos_invoice_prefix = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$this->input->post('pos_invoice_prefix', TRUE)));
+		$settings_data['pos_invoice_prefix'] = substr($pos_invoice_prefix, 0, 10);
 		$settings_data['delivery_state_name'] = trim((string)$this->input->post('delivery_state_name', TRUE));
 		$settings_data['delivery_city_name'] = trim((string)$this->input->post('delivery_city_name', TRUE));
 		$settings_data['delivery_pincode'] = trim((string)$this->input->post('delivery_pincode', TRUE));
@@ -212,8 +221,12 @@ class SiteSettings extends Vendor_base
 
 		$redirect_hash = '';
 		$active_tab = trim((string)$this->input->post('active_tab', TRUE));
-		if ($active_tab === 'purchase-in') {
-			$redirect_hash = '#purchase-in';
+		$allowed_tabs = array('general', 'branding', 'seo', 'advanced', 'banner', 'purchase-in', 'invoice-template');
+		if ($active_tab === 'print-receipt') {
+			$active_tab = 'invoice-template';
+		}
+		if ($active_tab !== '' && in_array($active_tab, $allowed_tabs, true)) {
+			$redirect_hash = '#' . $active_tab;
 		}
 		redirect('site-settings' . $redirect_hash);
 	}
@@ -1409,7 +1422,215 @@ class SiteSettings extends Vendor_base
 	}
 
 	/**
-	 * HTML preview of a receipt template (sample data).
+	 * Enabled feature slugs for current vendor (lowercase).
+	 */
+	private function _receipt_feature_slugs()
+	{
+		$slugs = array();
+		$features = $this->getEnabledFeatures();
+		if (!is_array($features)) {
+			return $slugs;
+		}
+		foreach ($features as $f) {
+			if (!empty($f['slug'])) {
+				$slugs[] = strtolower(trim((string) $f['slug']));
+			} elseif (!empty($f['feature_slug'])) {
+				$slugs[] = strtolower(trim((string) $f['feature_slug']));
+			}
+		}
+		return array_values(array_unique($slugs));
+	}
+
+	/**
+	 * Whether any of the given slugs are enabled (true if feature list empty = show all).
+	 */
+	private function _receipt_has_feature(array $needles, array $slugs)
+	{
+		if (empty($slugs)) {
+			return true;
+		}
+		foreach ($needles as $n) {
+			if (in_array(strtolower($n), $slugs, true)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Sample receipt payload based on vendor features.
+	 */
+	private function _receipt_sample_payload(array $company)
+	{
+		$slugs = $this->_receipt_feature_slugs();
+		$has_bookset = $this->_receipt_has_feature(array('bookset', 'booksets', 'book-set'), $slugs);
+		$has_uniform = $this->_receipt_has_feature(array('uniforms', 'uniform'), $slugs);
+		$has_shoes = $this->_receipt_has_feature(array('shoes', 'shoe'), $slugs);
+		$has_individual = $this->_receipt_has_feature(array('individual', 'individual-product', 'individual_product', 'individual-products', 'stationery', 'textbook', 'notebooks'), $slugs);
+		$has_school_ctx = $has_bookset || $has_uniform || $has_shoes || $this->_receipt_has_feature(array('schools', 'school'), $slugs);
+
+		$items = array();
+		$total = 0.0;
+		if ($has_bookset) {
+			$bs_json = json_encode(array(
+				'bookset_id' => 1,
+				'bookset_name' => 'Class 5 Bookset',
+				'packages' => array(
+					array(
+						'package_id' => 11,
+						'package_name' => 'Core Textbooks',
+						'package_offer_price' => 1299,
+						'package_price' => 1299,
+						'gst' => 0,
+						'hsn' => '4901',
+						'products' => array(
+							array('display_name' => 'English Reader', 'quantity' => 1, 'unit_price' => 450, 'total_price' => 450, 'gst' => 0, 'hsn' => '4901'),
+							array('display_name' => 'Mathematics', 'quantity' => 1, 'unit_price' => 499, 'total_price' => 499, 'gst' => 0, 'hsn' => '4901'),
+							array('display_name' => 'Science', 'quantity' => 1, 'unit_price' => 350, 'total_price' => 350, 'gst' => 0, 'hsn' => '4901'),
+						),
+					),
+					array(
+						'package_id' => 12,
+						'package_name' => 'Notebooks Pack',
+						'package_offer_price' => 700,
+						'package_price' => 700,
+						'gst' => 12,
+						'hsn' => '4820',
+						'products' => array(
+							array('display_name' => 'Ruled Notebook (200pg)', 'quantity' => 4, 'unit_price' => 100, 'total_price' => 400, 'gst' => 12, 'hsn' => '4820'),
+							array('display_name' => 'Drawing Book', 'quantity' => 2, 'unit_price' => 150, 'total_price' => 300, 'gst' => 12, 'hsn' => '4820'),
+						),
+					),
+				),
+			));
+			$items[] = array(
+				'product_title' => 'Class 5 Bookset',
+				'product_qty' => 1,
+				'product_price' => 1999,
+				'total_price' => 1999,
+				'hsn' => '4901',
+				'product_gst' => 0,
+				'total_gst_amt' => 0,
+				'is_bookset' => 1,
+				'has_products' => 1,
+				'package_id' => '11,12',
+				'bookset_packages_json' => $bs_json,
+			);
+			$total += 1999;
+		}
+		if ($has_uniform) {
+			$items[] = array('product_title' => 'School Uniform Shirt', 'product_qty' => 1, 'product_price' => 650, 'total_price' => 650, 'hsn' => '6205', 'product_gst' => 5, 'total_gst_amt' => 30.95);
+			$total += 650;
+		}
+		if ($has_shoes) {
+			$items[] = array('product_title' => 'School Shoes', 'product_qty' => 1, 'product_price' => 899, 'total_price' => 899, 'hsn' => '6403', 'product_gst' => 12, 'total_gst_amt' => 96.32);
+			$total += 899;
+		}
+		if ($has_individual || empty($items)) {
+			$items[] = array('product_title' => 'Notebook Pack', 'product_qty' => 2, 'product_price' => 220, 'total_price' => 440, 'hsn' => '4820', 'product_gst' => 12, 'total_gst_amt' => 47.14);
+			$total += 440;
+		}
+
+		$discount = 100.00;
+		$delivery = 60.00;
+		$payable = max(0, $total - $discount + $delivery);
+
+		$order = array(
+			'order_unique_id' => 'ORD-1001',
+			'order_date' => date('d M Y · h:i A'),
+			'invoice_no' => 'INV/' . ((int)date('n') >= 4 ? date('y') . '-' . date('y', strtotime('+1 year')) : date('y', strtotime('-1 year')) . '-' . date('y')) . '/001',
+			'user_name' => 'Sample Customer',
+			'user_phone' => '9876543210',
+			'user_email' => 'customer@example.com',
+			'payment_method' => 'Online',
+			'payment_status' => 'success',
+			'school_name' => '',
+			'student_name' => '',
+			'grade_name' => '',
+			'payable_amt' => $payable,
+			'discount_amt' => $discount,
+			'delivery_charge' => $delivery,
+			'currency_code' => '₹',
+		);
+		if ($has_school_ctx) {
+			$order['school_name'] = 'Sample Public School';
+			$order['student_name'] = 'Aarav Sharma';
+			$order['grade_name'] = 'Class 5';
+		}
+
+		return array(
+			'feature_ctx' => array(
+				'school' => $has_school_ctx,
+				'student' => $has_school_ctx,
+			),
+			'company' => array(
+				'name' => !empty($company['name']) ? $company['name'] : (!empty($this->current_vendor['name']) ? $this->current_vendor['name'] : 'Your Company'),
+				'address' => !empty($company['address']) ? $company['address'] : '',
+				'pincode' => !empty($company['pincode']) ? $company['pincode'] : '',
+				'gstin' => !empty($company['gstin']) ? $company['gstin'] : '',
+				'pan' => !empty($company['pan']) ? $company['pan'] : '',
+				'phone' => isset($company['contact_number']) ? $company['contact_number'] : '',
+				'logo_src' => '',
+			),
+			'order' => $order,
+			'items' => $items,
+			'shipping' => array(
+				'name' => 'Sample Customer',
+				'address' => '12 Sample Street',
+				'city' => 'Pune',
+				'state' => 'Maharashtra',
+				'pincode' => '411001',
+				'mobile_no' => '9876543210',
+			),
+			'footer_note' => 'Thank you for your order.',
+		);
+	}
+
+	/**
+	 * Resolve vendor logo for invoice preview (base64 data URI), or empty string.
+	 *
+	 * @param	int	$vendor_id
+	 * @return	string
+	 */
+	private function _preview_invoice_logo_src($vendor_id)
+	{
+		$logo_rel = '';
+		$settings = $this->Vendor_site_settings_model->get_settings($vendor_id);
+		if (!empty($settings['logo_path'])) {
+			$logo_rel = ltrim((string) $settings['logo_path'], '/');
+		}
+		if ($logo_rel === '' && $this->db->table_exists('erp_clients')) {
+			$row = $this->db->select('logo')->from('erp_clients')->limit(1)->get()->row_array();
+			if (!empty($row['logo'])) {
+				$logo_rel = ltrim((string) $row['logo'], '/');
+			}
+		}
+		if ($logo_rel === '') {
+			return '';
+		}
+
+		$candidates = array(
+			FCPATH . $logo_rel,
+			dirname(FCPATH) . '/' . $logo_rel,
+			dirname(FCPATH) . '/frontend/' . $logo_rel,
+		);
+		foreach ($candidates as $path) {
+			if (!is_file($path)) {
+				continue;
+			}
+			$data = @file_get_contents($path);
+			if ($data === false || strlen($data) < 1) {
+				continue;
+			}
+			$info = @getimagesize($path);
+			$mime = ($info && !empty($info['mime'])) ? $info['mime'] : 'image/png';
+			return 'data:' . $mime . ';base64,' . base64_encode($data);
+		}
+		return '';
+	}
+
+	/**
+	 * HTML preview of Tax Invoice template (same UI as Download Invoice / invoice_bill).
 	 */
 	public function receipt_template_preview($template_id = null)
 	{
@@ -1435,52 +1656,191 @@ class SiteSettings extends Vendor_base
 			}
 		}
 
-		$data = array(
-			'template' => $template,
-			'is_preview' => true,
-			'auto_print' => false,
-			'company' => array(
-				'name' => !empty($company['name']) ? $company['name'] : (!empty($this->current_vendor['name']) ? $this->current_vendor['name'] : 'Your Company'),
-				'address' => !empty($company['address']) ? $company['address'] : '',
-				'pincode' => !empty($company['pincode']) ? $company['pincode'] : '',
-				'gstin' => !empty($company['gstin']) ? $company['gstin'] : '22AAAAA0000A1Z5',
-				'pan' => !empty($company['pan']) ? $company['pan'] : 'ABCDE1234F',
-				'phone' => isset($company['contact_number']) ? $company['contact_number'] : '',
-				'logo_src' => '',
+		$this->load->helper('common');
+
+		$sample = $this->_receipt_sample_payload($company);
+		$page_size = !empty($template['page_size']) ? $template['page_size'] : 'a4';
+		$fy = ((int) date('n') >= 4)
+			? (date('y') . '-' . date('y', strtotime('+1 year')))
+			: (date('y', strtotime('-1 year')) . '-' . date('y'));
+		$invoice_no = 'INV/' . $fy . '/001';
+		$order_uid = 'ORD-1001';
+
+		$items = array();
+		$products = array();
+		$order_type_label = 'Individual';
+		$sample_school = isset($sample['order']['school_name']) ? $sample['order']['school_name'] : '';
+		$sample_grade = isset($sample['order']['grade_name']) ? $sample['order']['grade_name'] : '';
+
+		foreach ($sample['items'] as $it) {
+			$is_bookset_sample = !empty($it['is_bookset']);
+			if ($is_bookset_sample) {
+				$order_type_label = 'Bookset';
+			}
+			$row = array(
+				'product_id' => 0,
+				'product_title' => isset($it['product_title']) ? $it['product_title'] : 'Item',
+				'product_qty' => isset($it['product_qty']) ? $it['product_qty'] : 1,
+				'product_price' => isset($it['product_price']) ? $it['product_price'] : 0,
+				'total_price' => isset($it['total_price']) ? $it['total_price'] : 0,
+				'hsn' => isset($it['hsn']) ? $it['hsn'] : '4901',
+				'product_gst' => isset($it['product_gst']) ? $it['product_gst'] : 0,
+				'total_gst_amt' => isset($it['total_gst_amt']) ? $it['total_gst_amt'] : 0,
+				'excl_price_total' => 0,
+				'order_type' => $is_bookset_sample ? 'bookset' : 'individual',
+				'variation_name' => '',
+				'school_name' => $sample_school,
+				'grade_name' => $sample_grade,
+				'class_name' => $sample_grade,
+				'has_products' => !empty($it['has_products']) ? 1 : 0,
+				'package_id' => isset($it['package_id']) ? $it['package_id'] : '',
+				'bookset_packages_json' => isset($it['bookset_packages_json']) ? $it['bookset_packages_json'] : '',
+			);
+			$gst = (float) $row['total_gst_amt'];
+			$tp = (float) $row['total_price'];
+			$row['excl_price_total'] = max(0, $tp - $gst);
+			$products[] = $row;
+			$items[] = (object) $row;
+		}
+
+		$company_address = $sample['company']['address'];
+		if (!empty($sample['company']['pincode'])) {
+			$company_address = trim($company_address . ', ' . $sample['company']['pincode']);
+		}
+
+		$logo_src = $this->_preview_invoice_logo_src($vendor_id);
+		// Classic with Delivery Note uses the same Tax Invoice header/title
+		$order_details = array(
+			'id' => 0,
+			'order_unique_id' => $order_uid,
+			'company_name' => $sample['company']['name'],
+			'company_address' => $company_address,
+			'company_gstin' => !empty($sample['company']['gstin']) ? $sample['company']['gstin'] : '22AAAAA0000A1Z5',
+			'company_pan' => !empty($sample['company']['pan']) ? $sample['company']['pan'] : 'AAAAA0000A',
+			'company_phone' => $sample['company']['phone'],
+			'logo_src' => $logo_src,
+			'logo_placeholder' => ($logo_src === ''),
+			'user_name' => $sample['order']['user_name'],
+			'user_phone' => $sample['order']['user_phone'],
+			'user_email' => $sample['order']['user_email'],
+			'payable_amt' => $sample['order']['payable_amt'],
+			'discount_amt' => $sample['order']['discount_amt'],
+			'delivery_charge' => $sample['order']['delivery_charge'],
+			'currency_code' => '₹',
+			'currency' => 'INR',
+			'payment_method' => 'cash',
+			'order_date' => date('d M Y') . ' | ' . date('h:i A'),
+			'invoice_no' => $invoice_no,
+			'invoice_date' => date('d M Y'),
+			'shipping' => $sample['shipping'],
+			'document_title' => 'Tax Invoice',
+			'document_kind' => 'tax_invoice',
+			'html_preview' => 1,
+			'order_type_label' => $order_type_label,
+			'items_arr' => $items,
+			'products' => $products,
+			'cloth_product_ids' => array(),
+			'bookset_products' => array(),
+			'gst_total' => 0,
+			'total_product_discount' => 0,
+			'freight_charges' => 0,
+			'freight_gst' => 0,
+			'freight_charges_excl' => 0,
+			'freight_gst_per' => 0,
+			'source' => 'pos',
+			'student_details' => array(
+				array(
+					'f_name' => !empty($sample['order']['student_name']) ? $sample['order']['student_name'] : 'Aarav',
+					'l_name' => 'Sharma',
+					'roll_number' => '12',
+				),
 			),
-			'order' => array(
-				'order_unique_id' => 'SAMPLE-1001',
-				'order_date' => date('d M Y | h:i A'),
-				'invoice_no' => 'INV/SAMPLE/001',
-				'user_name' => 'Sample Customer',
-				'user_phone' => '9876543210',
-				'user_email' => 'customer@example.com',
-				'payment_method' => 'Online',
-				'payment_status' => 'success',
-				'school_name' => 'Sample Public School',
-				'student_name' => 'Aarav Sharma',
-				'grade_name' => 'Class 5',
-				'payable_amt' => 2499.00,
-				'discount_amt' => 100.00,
-				'delivery_charge' => 60.00,
-				'currency_code' => '₹',
+			'order_obj' => (object) array(
+				'order_unique_id' => $order_uid,
+				'invoice_no' => $invoice_no,
+				'payment_method' => 'cash',
+				'payment_id' => 'PAY-SAMPLE-001',
+				'txn_id' => '',
+				'source' => 'pos',
+				'school_name' => $sample_school,
+				'grade_name' => $sample_grade,
 			),
-			'items' => array(
-				array('product_title' => 'Class 5 Bookset', 'product_qty' => 1, 'product_price' => 1999, 'total_price' => 1999, 'hsn' => '4901', 'product_gst' => 0, 'total_gst_amt' => 0),
-				array('product_title' => 'Notebook Pack', 'product_qty' => 2, 'product_price' => 220, 'total_price' => 440, 'hsn' => '4820', 'product_gst' => 12, 'total_gst_amt' => 47.14),
-			),
-			'shipping' => array(
-				'name' => 'Sample Customer',
-				'address' => '12 Sample Street',
-				'city' => 'Pune',
-				'state' => 'Maharashtra',
-				'pincode' => '411001',
-				'mobile_no' => '9876543210',
-			),
-			'footer_note' => 'This is a sample preview. Thank you for your order.',
 		);
 
-		$this->load->view('vendor/orders/print_receipt', $data);
+		$page_w = array('a4' => '210mm', 'a5' => '148mm', '80mm' => '80mm', '58mm' => '58mm');
+		$width = isset($page_w[$page_size]) ? $page_w[$page_size] : '210mm';
+		$page_css = ($page_size === 'a4')
+			? 'size: A4; margin: 8mm;'
+			: (($page_size === 'a5') ? 'size: A5; margin: 6mm;' : ('size: ' . $width . ' auto; margin: 2mm;'));
+
+		$extra_css = '
+			html, body.invoice { background: #e8edf3 !important; margin: 0 !important; }
+			body.invoice { padding: 0 !important; }
+			.inv-preview-chrome { min-height: 100vh; padding: 18px 16px 28px; box-sizing: border-box; }
+			.inv-preview-toolbar {
+				position: sticky; top: 0; z-index: 20;
+				display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+				background: rgba(255,255,255,.96); border: 1px solid #dbe3ee; border-radius: 12px;
+				padding: 10px 14px; margin: 0 auto 16px; max-width: calc(' . $width . ' + 48px);
+				box-shadow: 0 6px 18px rgba(15,23,42,.06); backdrop-filter: blur(6px);
+			}
+			.inv-preview-toolbar button {
+				border: 1px solid #cbd5e1; background: #0f172a; color: #fff;
+				border-radius: 999px; padding: 7px 14px; font-weight: 700; cursor: pointer; font-size: 13px;
+			}
+			.inv-preview-toolbar button.secondary { background: #fff; color: #0f172a; }
+			.inv-preview-toolbar .meta { color: #64748b; font-size: 13px; margin-left: auto; }
+			.inv-preview-stage {
+				max-width: calc(' . $width . ' + 48px); margin: 0 auto;
+			}
+			.inv-preview-sheet {
+				width: ' . $width . '; max-width: 100%; margin: 0 auto;
+				background: #fff; border: 1px solid #d1d9e6; border-radius: 10px;
+				box-shadow: 0 18px 40px rgba(15,23,42,.12);
+				overflow: hidden; box-sizing: border-box;
+			}
+			.inv-preview-sheet .panel-body,
+			.inv-preview-sheet #page-wrap {
+				padding: 14px;
+				box-sizing: border-box;
+			}
+			@media print {
+				html, body.invoice { background: #fff !important; }
+				.inv-preview-chrome { padding: 0; min-height: 0; }
+				.inv-preview-toolbar { display: none !important; }
+				.inv-preview-stage, .inv-preview-sheet {
+					max-width: 100%; width: 100%; margin: 0; border: 0; border-radius: 0; box-shadow: none;
+				}
+				.inv-preview-sheet .panel-body,
+				.inv-preview-sheet #page-wrap { padding: 0; }
+			}
+			@page { ' . $page_css . ' }
+		';
+
+		$toolbar = '<div class="inv-preview-chrome">'
+			. '<div class="inv-preview-toolbar">'
+			. '<button type="button" onclick="window.print()">Print</button>'
+			. '<button type="button" class="secondary" onclick="window.close()">Close</button>'
+			. '<span class="meta">Tax Invoice preview · ' . htmlspecialchars(strtoupper($page_size)) . '</span>'
+			. '</div>'
+			. '<div class="inv-preview-stage"><div class="inv-preview-sheet">';
+		$close_wrap = '</div></div></div>';
+
+		$html = $this->load->view('invoice/invoice_bill', array('data' => $order_details), TRUE);
+		if (stripos($html, '</head>') !== false) {
+			$html = preg_replace('/<\/head>/i', '<style>' . $extra_css . '</style></head>', $html, 1);
+		}
+		if (preg_match('/<body([^>]*)>/i', $html)) {
+			$html = preg_replace('/<body([^>]*)>/i', '<body$1>' . $toolbar, $html, 1);
+			if (stripos($html, '</body>') !== false) {
+				$html = preg_replace('/<\/body>/i', $close_wrap . '</body>', $html, 1);
+			} else {
+				$html .= $close_wrap;
+			}
+		} else {
+			$html = $toolbar . $html . $close_wrap;
+		}
+		echo $html;
 	}
 }
 

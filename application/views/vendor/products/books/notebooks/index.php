@@ -109,7 +109,7 @@ $binding_types = array(
 				<thead>
 					<tr>
 						<th>#</th>
-						<th></th>
+						<th class="erp-thumb-col" aria-label="Image"></th>
 						<th>Product Name</th>
 						<th>Brand</th>
 						<th>Type</th>
@@ -175,6 +175,11 @@ $binding_types = array(
 											<span class="erp-kebab-dots" aria-hidden="true"></span>
 										</button>
 										<ul class="dropdown-menu dropdown-menu-end shadow-sm">
+											<li>
+												<button type="button" class="dropdown-item" onclick='openDuplicateProductModal(<?php echo (int)$notebook['id']; ?>, <?php echo json_encode($notebook['product_name']); ?>, <?php echo json_encode(base_url('products/notebooks/duplicate')); ?>, "notebook_id")'>
+													<i class="isax isax-copy me-2"></i>Duplicate
+												</button>
+											</li>
 											<li>
 												<a class="dropdown-item" href="<?php echo base_url('products/notebooks/edit/' . $notebook['id']); ?>">
 													<i class="isax isax-edit me-2"></i>Edit
@@ -242,7 +247,7 @@ $binding_types = array(
 		<?php endif; ?>
 	</div>
 </div>
-
+<?php $this->load->view('vendor/layouts/partials/duplicate_product_modal'); ?>
 <script>
 function toggleNotebookStatus(notebookId, currentStatus) {
 	$.ajax({

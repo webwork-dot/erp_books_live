@@ -1,18 +1,26 @@
 <link rel="stylesheet" href="<?php echo base_url('assets/css/bookset-form.css'); ?>">
 <script src="<?php echo base_url('assets/js/bookset-form-select2.js'); ?>"></script>
 <script src="<?php echo base_url('assets/ckeditor/ckeditor.js'); ?>"></script>
-<?php echo form_open(base_url('products/bookset/edit/' . $bookset['id']), array('id' => 'bookset-with-products-form', 'class' => 'bookset-form')); ?>
+<?php
+$is_duplicate = !empty($is_duplicate);
+$bookset_form_action = $is_duplicate
+	? base_url('products/bookset/duplicate/' . $bookset['id'])
+	: base_url('products/bookset/edit/' . $bookset['id']);
+$bookset_page_title = $is_duplicate ? 'Duplicate Bookset' : 'Edit Bookset';
+$bookset_submit_label = $is_duplicate ? 'Save Duplicate' : 'Update Bookset';
+?>
+<?php echo form_open($bookset_form_action, array('id' => 'bookset-with-products-form', 'class' => 'bookset-form')); ?>
 <?php
 $bookset_actions_html = '
 	<a href="' . base_url('products/bookset?tab=with_product') . '" class="btn btn-outline-secondary btn-sm">
 		<i class="isax isax-close-circle me-1"></i>Cancel
 	</a>
 	<button type="submit" class="btn btn-primary btn-sm">
-		<i class="isax isax-tick-circle me-1"></i>Update Bookset
+		<i class="isax isax-tick-circle me-1"></i>' . htmlspecialchars($bookset_submit_label) . '
 	</button>
 ';
 $this->load->view('vendor/layouts/partials/page_topbar', array(
-	'title' => 'Edit Bookset',
+	'title' => $bookset_page_title,
 	'subtitle' => 'Home · Products · Bookset',
 	'back_url' => base_url('products/bookset?tab=with_product'),
 	'actions_html' => $bookset_actions_html
@@ -24,6 +32,18 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		<h6>Bookset Information</h6>
 	</div>
 	<div class="be-panel-body">
+		<?php if ($is_duplicate): ?>
+			<div class="alert alert-info alert-dismissible fade show" role="alert">
+				Packages and products are copied. Change <strong>School</strong>, <strong>Board</strong> or <strong>Grade</strong> before saving — the same combination cannot be used twice for booksets with products.
+				<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+			</div>
+		<?php endif; ?>
+		<?php if (!empty($error_message)): ?>
+			<div class="alert alert-danger alert-dismissible fade show" role="alert">
+				<?php echo $error_message; ?>
+				<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+			</div>
+		<?php endif; ?>
 		<?php if (validation_errors()): ?>
 			<div class="alert alert-danger alert-dismissible fade show" role="alert">
 				<strong>Please fix the following errors:</strong>
@@ -35,19 +55,6 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		<?php endif; ?>
 
 		<div class="row gx-3">
-			<div class="col-lg-3 col-md-6">
-				<div class="mb-3">
-					<label class="form-label d-flex align-items-center justify-content-between gap-2">
-						<span>Bookset Name <span class="text-danger">*</span></span>
-						<button type="button" class="btn btn-link btn-sm p-0" id="regenerate_bookset_name" title="Rebuild from school, board and grade">Regenerate</button>
-					</label>
-					<input type="text" name="bookset_name" id="bookset_name" class="form-control" required
-						value="<?php echo htmlspecialchars((string) set_value('bookset_name', isset($bookset['bookset_name']) ? $bookset['bookset_name'] : '')); ?>"
-						placeholder="Auto-filled from school, board and grade"
-						autocomplete="off">
-					<?php echo form_error('bookset_name', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-				</div>
-			</div>
 			<div class="col-lg-3 col-md-6">
 				<div class="mb-3">
 					<label class="form-label">School <span class="text-danger">*</span></label>
@@ -102,6 +109,20 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 						<?php endif; ?>
 					</select>
 					<?php echo form_error('grade_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+				</div>
+			</div>
+			<div class="col-lg-3 col-md-6">
+				<div class="mb-3">
+					<label class="form-label d-flex align-items-center justify-content-between gap-2">
+						<span>Bookset Name <span class="text-danger">*</span></span>
+						<button type="button" class="btn btn-link btn-sm p-0" id="regenerate_bookset_name" title="Rebuild from school, board and grade">Regenerate</button>
+					</label>
+					<input type="text" name="bookset_name" id="bookset_name" class="form-control text-capitalize" required
+						value="<?php echo htmlspecialchars((string) set_value('bookset_name', isset($bookset['bookset_name']) ? $bookset['bookset_name'] : '')); ?>"
+						placeholder="Auto-filled from school, board and grade"
+						autocomplete="off"
+						style="text-transform: capitalize;">
+					<?php echo form_error('bookset_name', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
 				</div>
 			</div>
 		</div>
@@ -210,13 +231,21 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			return $.trim($opt.attr('data-label') || $opt.text() || '');
 		}
 
+		function capitalizeBooksetName(text) {
+			return String(text || '')
+				.toLowerCase()
+				.replace(/(^|[\s\-_\/])([a-z])/g, function(_, sep, ch) {
+					return sep + ch.toUpperCase();
+				});
+		}
+
 		function buildBooksetName() {
 			var parts = [
 				selectedLabel($('#school_id')),
 				selectedLabel($('#board_id')),
 				selectedLabel($('#grade_id'))
 			].filter(Boolean).map(slugifyText).filter(Boolean);
-			return parts.join('-');
+			return capitalizeBooksetName(parts.join('-'));
 		}
 
 		function autofillBooksetName(force) {
@@ -234,6 +263,9 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 
 		$('#bookset_name').on('input', function() {
 			booksetNameManual = true;
+		}).on('blur', function() {
+			var v = $.trim($(this).val());
+			if (v) $(this).val(capitalizeBooksetName(v));
 		});
 
 		function initPackageNoteEditor(packageId, initialHtml) {

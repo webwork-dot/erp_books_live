@@ -150,6 +150,9 @@ class Vendor_site_settings_model extends CI_Model
 			'since_text' => 'SINCE 1952',
 			'shipping_charge' => 60.00,
 			'order_prefix' => '',
+			'invoice_prefix' => 'INV',
+			'pos_order_prefix' => '',
+			'pos_invoice_prefix' => '',
 			'delivery_state_name' => 'Maharashtra',
 			'delivery_city_name' => 'Pune',
 			'delivery_pincode' => '',
@@ -200,20 +203,31 @@ class Vendor_site_settings_model extends CI_Model
 			'po_declaration' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_declaration` TEXT DEFAULT NULL",
 			'po_signature_path' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_signature_path` VARCHAR(500) DEFAULT NULL",
 			'order_prefix' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `order_prefix` VARCHAR(20) DEFAULT NULL",
+			'invoice_prefix' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `invoice_prefix` VARCHAR(20) DEFAULT 'INV'",
+			'pos_order_prefix' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `pos_order_prefix` VARCHAR(20) DEFAULT NULL",
+			'pos_invoice_prefix' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `pos_invoice_prefix` VARCHAR(20) DEFAULT NULL",
 			'delivery_state_name' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `delivery_state_name` VARCHAR(100) DEFAULT NULL",
 			'delivery_city_name' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `delivery_city_name` VARCHAR(100) DEFAULT NULL",
 			'delivery_pincode' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `delivery_pincode` VARCHAR(100) DEFAULT NULL",
 			'receipt_print_json' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `receipt_print_json` TEXT DEFAULT NULL"
 		);
+		$series_sql = "CREATE TABLE IF NOT EXISTS `vendor_number_series` (
+			`series_key` varchar(80) NOT NULL,
+			`last_seq` int(10) unsigned NOT NULL DEFAULT 0,
+			`updated_at` datetime DEFAULT NULL,
+			PRIMARY KEY (`series_key`)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci";
 		foreach ($targets as $conn) {
 			try {
-				if (!$conn->table_exists('vendor_site_settings')) {
-					continue;
-				}
-				foreach ($cols as $col => $sql) {
-					if (!$conn->field_exists($col, 'vendor_site_settings')) {
-						$conn->query($sql);
+				if ($conn->table_exists('vendor_site_settings')) {
+					foreach ($cols as $col => $sql) {
+						if (!$conn->field_exists($col, 'vendor_site_settings')) {
+							$conn->query($sql);
+						}
 					}
+				}
+				if (!$conn->table_exists('vendor_number_series')) {
+					$conn->query($series_sql);
 				}
 			} catch (Exception $e) {
 				log_message('error', 'ensure_po_invoice_columns failed: ' . $e->getMessage());
@@ -441,57 +455,56 @@ class Vendor_site_settings_model extends CI_Model
 	}
 
 	/**
-	 * Built-in receipt preset seed.
+	 * Built-in invoice template presets (same invoice_bill layout).
 	 */
 	public function default_receipt_config()
 	{
 		$fields = $this->default_receipt_fields();
-		$presets = array(
-			array(
-				'id' => 'classic',
-				'name' => 'Classic',
-				'preset_key' => 'classic',
-				'page_size' => 'a4',
-				'fields' => $fields,
-				'is_preset' => true,
-				'is_default' => true,
-			),
-			array(
-				'id' => 'compact',
-				'name' => 'Compact',
-				'preset_key' => 'compact',
-				'page_size' => '80mm',
-				'fields' => array_merge($fields, array('item_hsn' => false, 'pan' => false, 'school' => false)),
-				'is_preset' => true,
-				'is_default' => false,
-			),
-			array(
-				'id' => 'modern',
-				'name' => 'Modern',
-				'preset_key' => 'modern',
-				'page_size' => 'a5',
-				'fields' => $fields,
-				'is_preset' => true,
-				'is_default' => false,
-			),
-			array(
-				'id' => 'education',
-				'name' => 'Education / Academic',
-				'preset_key' => 'education',
-				'page_size' => 'a4',
-				'fields' => array_merge($fields, array('school' => true, 'student' => true)),
-				'is_preset' => true,
-				'is_default' => false,
-			),
-		);
 		return array(
-			'default_id' => 'classic',
-			'templates' => $presets,
+			'default_id' => 'tax_invoice',
+			'templates' => array(
+				array(
+					'id' => 'tax_invoice',
+					'name' => 'Tax Invoice',
+					'preset_key' => 'tax_invoice',
+					'page_size' => 'a4',
+					'fields' => $fields,
+					'is_preset' => true,
+					'is_default' => true,
+					'size_customized' => false,
+				),
+				array(
+					'id' => 'classic_delivery_note',
+					'name' => 'Classic with Delivery Note',
+					'preset_key' => 'classic_delivery_note',
+					'page_size' => 'a4',
+					'fields' => $fields,
+					'is_preset' => true,
+					'is_default' => false,
+					'size_customized' => false,
+				),
+			),
 		);
 	}
 
 	/**
-	 * Get receipt print config (always returns valid structure).
+	 * Normalize page size (A4 default; keep customized thermal sizes).
+	 */
+	private function _normalize_invoice_page_size($page_size, $size_customized = false)
+	{
+		$allowed = array('a4', 'a5', '80mm', '58mm');
+		$ps = strtolower(trim((string) $page_size));
+		if (!in_array($ps, $allowed, true)) {
+			return 'a4';
+		}
+		if (!$size_customized && ($ps === '80mm' || $ps === '58mm')) {
+			return 'a4';
+		}
+		return $ps;
+	}
+
+	/**
+	 * Get invoice template config (Tax Invoice + Classic with Delivery Note).
 	 */
 	public function get_receipt_config($vendor_id)
 	{
@@ -499,30 +512,100 @@ class Vendor_site_settings_model extends CI_Model
 		$settings = $this->get_settings($vendor_id);
 		$raw = (!empty($settings['receipt_print_json'])) ? $settings['receipt_print_json'] : '';
 		$decoded = is_string($raw) ? json_decode($raw, true) : null;
-		if (!is_array($decoded) || empty($decoded['templates']) || !is_array($decoded['templates'])) {
-			$config = $this->default_receipt_config();
-			$this->save_receipt_config($vendor_id, $config);
-			return $config;
+
+		$defaults = $this->default_receipt_config();
+		$by_id = array();
+		foreach ($defaults['templates'] as $tpl) {
+			$by_id[$tpl['id']] = $tpl;
 		}
-		if (empty($decoded['default_id'])) {
-			$decoded['default_id'] = $decoded['templates'][0]['id'];
+
+		$customs = array();
+		$default_id = 'tax_invoice';
+
+		if (is_array($decoded) && !empty($decoded['templates']) && is_array($decoded['templates'])) {
+			foreach ($decoded['templates'] as $tpl) {
+				if (!is_array($tpl) || empty($tpl['id'])) {
+					continue;
+				}
+				$id = (string) $tpl['id'];
+				$size_customized = !empty($tpl['size_customized']);
+				$page_size = $this->_normalize_invoice_page_size(
+					isset($tpl['page_size']) ? $tpl['page_size'] : 'a4',
+					$size_customized
+				);
+
+				if (isset($by_id[$id])) {
+					$merged = $by_id[$id];
+					$merged['page_size'] = $page_size;
+					$merged['size_customized'] = $size_customized;
+					if (!empty($tpl['name']) && trim((string) $tpl['name']) !== '') {
+						$merged['name'] = trim((string) $tpl['name']);
+					}
+					if (!empty($tpl['fields']) && is_array($tpl['fields'])) {
+						$merged['fields'] = array_merge($merged['fields'], $tpl['fields']);
+					}
+					if (!empty($tpl['preset_key'])) {
+						$merged['preset_key'] = $tpl['preset_key'];
+					}
+					$by_id[$id] = $merged;
+					continue;
+				}
+
+				// Keep user-duplicated custom templates
+				$custom = $tpl;
+				$custom['page_size'] = $page_size;
+				$custom['size_customized'] = $size_customized;
+				$custom['is_preset'] = false;
+				$custom['is_default'] = false;
+				if (empty($custom['fields']) || !is_array($custom['fields'])) {
+					$custom['fields'] = $this->default_receipt_fields();
+				}
+				$customs[] = $custom;
+			}
+
+			if (!empty($decoded['default_id'])) {
+				$cand = (string) $decoded['default_id'];
+				$known = array_merge(array_keys($by_id), array_map(function ($t) {
+					return $t['id'];
+				}, $customs));
+				if (in_array($cand, $known, true)) {
+					$default_id = $cand;
+				}
+			}
 		}
-		foreach ($decoded['templates'] as &$tpl) {
-			$tpl['is_default'] = (!empty($decoded['default_id']) && $tpl['id'] === $decoded['default_id']);
-			if (empty($tpl['fields']) || !is_array($tpl['fields'])) {
-				$tpl['fields'] = $this->default_receipt_fields();
-			} else {
-				$tpl['fields'] = array_merge($this->default_receipt_fields(), $tpl['fields']);
-			}
-			if (empty($tpl['page_size'])) {
-				$tpl['page_size'] = 'a4';
-			}
-			if (empty($tpl['preset_key'])) {
-				$tpl['preset_key'] = 'classic';
-			}
+
+		$templates = array_values($by_id);
+		foreach ($customs as $c) {
+			$templates[] = $c;
+		}
+		foreach ($templates as &$tpl) {
+			$tpl['is_default'] = (isset($tpl['id']) && $tpl['id'] === $default_id);
 		}
 		unset($tpl);
-		return $decoded;
+
+		$config = array(
+			'default_id' => $default_id,
+			'templates' => $templates,
+		);
+
+		// Persist when built-in presets are missing from stored JSON
+		$has_classic = false;
+		$has_tax = false;
+		if (is_array($decoded) && !empty($decoded['templates'])) {
+			foreach ($decoded['templates'] as $t) {
+				if (!empty($t['id']) && $t['id'] === 'tax_invoice') {
+					$has_tax = true;
+				}
+				if (!empty($t['id']) && $t['id'] === 'classic_delivery_note') {
+					$has_classic = true;
+				}
+			}
+		}
+		if (!is_array($decoded) || !$has_tax || !$has_classic || empty($decoded['default_id'])) {
+			$this->save_receipt_config($vendor_id, $config);
+		}
+
+		return $config;
 	}
 
 	/**
@@ -593,6 +676,7 @@ class Vendor_site_settings_model extends CI_Model
 				$ps = strtolower(trim((string) $patch['page_size']));
 				if (in_array($ps, $allowed, true)) {
 					$tpl['page_size'] = $ps;
+					$tpl['size_customized'] = true;
 				}
 			}
 			if (isset($patch['fields']) && is_array($patch['fields'])) {
@@ -606,7 +690,7 @@ class Vendor_site_settings_model extends CI_Model
 				$tpl['fields'] = $merged;
 			}
 			if (isset($patch['preset_key'])) {
-				$allowed_presets = array('classic', 'compact', 'modern', 'education');
+				$allowed_presets = array('tax_invoice', 'classic_delivery_note', 'classic', 'compact', 'modern', 'education');
 				$pk = strtolower(trim((string) $patch['preset_key']));
 				if (in_array($pk, $allowed_presets, true)) {
 					$tpl['preset_key'] = $pk;
@@ -648,5 +732,321 @@ class Vendor_site_settings_model extends CI_Model
 			return false;
 		}
 		return $clone;
+	}
+
+	/**
+	 * Indian financial year code (Apr–Mar), e.g. 26-27.
+	 *
+	 * @param	string|null	$date
+	 * @return	string
+	 */
+	public function financial_year_code($date = null)
+	{
+		$ts = !empty($date) ? strtotime($date) : time();
+		if ($ts === false) {
+			$ts = time();
+		}
+		$year = (int) date('Y', $ts);
+		$month = (int) date('n', $ts);
+		if ($month >= 4) {
+			$start = $year % 100;
+			$end = ($year + 1) % 100;
+		} else {
+			$start = ($year - 1) % 100;
+			$end = $year % 100;
+		}
+		return str_pad((string) $start, 2, '0', STR_PAD_LEFT) . '-' . str_pad((string) $end, 2, '0', STR_PAD_LEFT);
+	}
+
+	/**
+	 * Sanitize a short alphanumeric prefix.
+	 *
+	 * @param	mixed	$value
+	 * @param	string	$fallback
+	 * @param	int	$max
+	 * @return	string
+	 */
+	public function sanitize_prefix($value, $fallback = '', $max = 10)
+	{
+		$clean = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $value));
+		$clean = substr((string) $clean, 0, max(1, (int) $max));
+		if ($clean === '' || $clean === false) {
+			$clean = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $fallback));
+			$clean = substr((string) $clean, 0, max(1, (int) $max));
+		}
+		return $clean !== '' && $clean !== false ? $clean : 'INV';
+	}
+
+	/**
+	 * Resolve website + POS order/invoice prefixes from site settings.
+	 *
+	 * @param	int	$vendor_id
+	 * @param	array|null	$vendor	optional vendor row for fallback initials
+	 * @return	array
+	 */
+	public function get_numbering_prefixes($vendor_id = 0, $vendor = null)
+	{
+		$vendor_id = (int) $vendor_id;
+		$settings = $this->get_settings($vendor_id);
+		if (!is_array($settings)) {
+			$settings = array();
+		}
+
+		$vendor_initials = 'ORD';
+		$name = '';
+		if (is_array($vendor) && !empty($vendor['name'])) {
+			$name = (string) $vendor['name'];
+		}
+		$letters = preg_replace('/[^A-Za-z]/', '', $name);
+		if ($letters !== '') {
+			$vendor_initials = strtoupper(substr($letters, 0, 3));
+		}
+
+		$order_prefix = $this->sanitize_prefix(isset($settings['order_prefix']) ? $settings['order_prefix'] : '', $vendor_initials, 10);
+		$invoice_prefix = $this->sanitize_prefix(isset($settings['invoice_prefix']) ? $settings['invoice_prefix'] : '', 'INV', 10);
+		$pos_order_raw = isset($settings['pos_order_prefix']) ? trim((string) $settings['pos_order_prefix']) : '';
+		$pos_invoice_raw = isset($settings['pos_invoice_prefix']) ? trim((string) $settings['pos_invoice_prefix']) : '';
+		$pos_order_prefix = $pos_order_raw !== ''
+			? $this->sanitize_prefix($pos_order_raw, $order_prefix, 10)
+			: $order_prefix;
+		$pos_invoice_prefix = $pos_invoice_raw !== ''
+			? $this->sanitize_prefix($pos_invoice_raw, $invoice_prefix, 10)
+			: $invoice_prefix;
+
+		return array(
+			'order_prefix' => $order_prefix,
+			'invoice_prefix' => $invoice_prefix,
+			'pos_order_prefix' => $pos_order_prefix,
+			'pos_invoice_prefix' => $pos_invoice_prefix,
+		);
+	}
+
+	/**
+	 * Ensure locked counter table exists on a connection.
+	 *
+	 * @param	object	$conn
+	 * @return	void
+	 */
+	public function ensure_number_series_table($conn = null)
+	{
+		$conn = ($conn && is_object($conn)) ? $conn : (isset($this->db) ? $this->db : null);
+		if (!$conn || !method_exists($conn, 'table_exists')) {
+			return;
+		}
+		if ($conn->table_exists('vendor_number_series')) {
+			return;
+		}
+		$conn->query("CREATE TABLE IF NOT EXISTS `vendor_number_series` (
+			`series_key` varchar(80) NOT NULL,
+			`last_seq` int(10) unsigned NOT NULL DEFAULT 0,
+			`updated_at` datetime DEFAULT NULL,
+			PRIMARY KEY (`series_key`)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+	}
+
+	/**
+	 * Allocate next integer in a named series (GET_LOCK + row update).
+	 * Same prefix key => shared series; different key => own series.
+	 * Safe for concurrent POS staff.
+	 *
+	 * @param	object|null	$db
+	 * @param	string	$series_key
+	 * @param	callable|null	$seed_callback	returns current max known seq
+	 * @return	int
+	 */
+	public function allocate_series_number($db = null, $series_key = '', $seed_callback = null)
+	{
+		$conn = ($db && is_object($db)) ? $db : (isset($this->db) ? $this->db : null);
+		$series_key = substr(trim((string) $series_key), 0, 80);
+		if (!$conn || $series_key === '') {
+			return 1;
+		}
+
+		$this->ensure_number_series_table($conn);
+		$lock_name = 'vns_' . substr(md5($series_key), 0, 24);
+		$got_lock = false;
+		try {
+			$lock_row = $conn->query('SELECT GET_LOCK(' . $conn->escape($lock_name) . ', 15) AS got_lock')->row_array();
+			$got_lock = !empty($lock_row['got_lock']);
+
+			$row = $conn->query(
+				'SELECT last_seq FROM vendor_number_series WHERE series_key = ' . $conn->escape($series_key) . ' LIMIT 1'
+			)->row_array();
+
+			if (empty($row)) {
+				$seed = 0;
+				if (is_callable($seed_callback)) {
+					try {
+						$seed = max(0, (int) call_user_func($seed_callback));
+					} catch (Exception $e) {
+						$seed = 0;
+					}
+				}
+				$next = $seed + 1;
+				$conn->query(
+					'INSERT INTO vendor_number_series (series_key, last_seq, updated_at) VALUES ('
+					. $conn->escape($series_key) . ', ' . (int) $next . ', NOW())'
+				);
+				return max(1, $next);
+			}
+
+			$next = ((int) $row['last_seq']) + 1;
+			$conn->query(
+				'UPDATE vendor_number_series SET last_seq = ' . (int) $next . ', updated_at = NOW() WHERE series_key = '
+				. $conn->escape($series_key)
+			);
+			return max(1, $next);
+		} catch (Exception $e) {
+			log_message('error', 'allocate_series_number failed: ' . $e->getMessage());
+			if (is_callable($seed_callback)) {
+				try {
+					return max(1, (int) call_user_func($seed_callback) + 1);
+				} catch (Exception $e2) {
+					return 1;
+				}
+			}
+			return 1;
+		} finally {
+			if ($got_lock) {
+				try {
+					$conn->query('SELECT RELEASE_LOCK(' . $conn->escape($lock_name) . ')');
+				} catch (Exception $e) {
+					// ignore
+				}
+			}
+		}
+	}
+
+	/**
+	 * Max existing invoice sequence for PREFIX/FY/
+	 *
+	 * @param	object	$conn
+	 * @param	string	$prefix
+	 * @return	int
+	 */
+	public function max_invoice_seq($conn, $prefix)
+	{
+		$max_seq = 0;
+		if (!$conn || !method_exists($conn, 'table_exists') || !$conn->table_exists('tbl_order_details')) {
+			return 0;
+		}
+		$conn->select('invoice_no');
+		$conn->from('tbl_order_details');
+		$conn->like('invoice_no', $prefix, 'after');
+		$rows = $conn->get()->result();
+		$prefix_len = strlen($prefix);
+		foreach ($rows as $row) {
+			if (empty($row->invoice_no)) {
+				continue;
+			}
+			$suffix = substr($row->invoice_no, $prefix_len);
+			$num = (int) preg_replace('/[^0-9]/', '', $suffix);
+			if ($num > $max_seq) {
+				$max_seq = $num;
+			}
+		}
+		return $max_seq;
+	}
+
+	/**
+	 * Max existing order sequence for a prefix (PREFIX-NNN and legacy PREFIXNNN).
+	 *
+	 * @param	object	$conn
+	 * @param	string	$code
+	 * @return	int
+	 */
+	public function max_order_seq($conn, $code)
+	{
+		$max_seq = 0;
+		if (!$conn || !method_exists($conn, 'table_exists') || !$conn->table_exists('tbl_order_details')) {
+			return 0;
+		}
+		$code = $this->sanitize_prefix($code, 'ORD', 10);
+		$conn->select('order_unique_id');
+		$conn->from('tbl_order_details');
+		$conn->group_start();
+		$conn->like('order_unique_id', $code . '-', 'after');
+		$conn->or_like('order_unique_id', $code, 'after');
+		$conn->group_end();
+		$rows = $conn->get()->result();
+		foreach ($rows as $row) {
+			if (empty($row->order_unique_id)) {
+				continue;
+			}
+			$uid = (string) $row->order_unique_id;
+			if (stripos($uid, $code . '-') === 0) {
+				$num = (int) preg_replace('/[^0-9]/', '', substr($uid, strlen($code) + 1));
+			} elseif (stripos($uid, $code) === 0) {
+				$num = (int) preg_replace('/[^0-9]/', '', substr($uid, strlen($code)));
+			} else {
+				continue;
+			}
+			if ($num > $max_seq) {
+				$max_seq = $num;
+			}
+		}
+		return $max_seq;
+	}
+
+	/**
+	 * Next invoice number: PREFIX/FY/NNN (resets each financial year).
+	 * Locked series; blank POS prefix shares this series.
+	 *
+	 * @param	object|null	$db
+	 * @param	string	$invoice_prefix
+	 * @param	string|null	$order_date
+	 * @return	string
+	 */
+	public function next_invoice_number($db = null, $invoice_prefix = 'INV', $order_date = null)
+	{
+		$conn = ($db && is_object($db)) ? $db : (isset($this->db) ? $this->db : null);
+		$code = $this->sanitize_prefix($invoice_prefix, 'INV', 10);
+		$fy = $this->financial_year_code($order_date);
+		$prefix = $code . '/' . $fy . '/';
+		$series_key = 'inv:' . $code . ':' . $fy;
+		$self = $this;
+		$next_seq = $this->allocate_series_number($conn, $series_key, function () use ($self, $conn, $prefix) {
+			return $self->max_invoice_seq($conn, $prefix);
+		});
+		$digits = $next_seq >= 1000 ? strlen((string) $next_seq) : 3;
+		return $prefix . str_pad((string) $next_seq, $digits, '0', STR_PAD_LEFT);
+	}
+
+	/**
+	 * Next order unique id like KIR-0001 from a locked per-prefix series.
+	 * Same prefix (website + blank POS) shares one series; different POS prefix is separate.
+	 *
+	 * @param	object|null	$db
+	 * @param	string	$prefix
+	 * @param	int	$pad
+	 * @return	string
+	 */
+	public function next_order_unique_id($db = null, $prefix = 'ORD', $pad = 4)
+	{
+		$conn = ($db && is_object($db)) ? $db : (isset($this->db) ? $this->db : null);
+		$code = $this->sanitize_prefix($prefix, 'ORD', 10);
+		$pad = max(3, (int) $pad);
+		$series_key = 'ord:' . $code;
+		$self = $this;
+		$next_seq = $this->allocate_series_number($conn, $series_key, function () use ($self, $conn, $code) {
+			return $self->max_order_seq($conn, $code);
+		});
+		$digits = $next_seq >= pow(10, $pad) ? strlen((string) $next_seq) : $pad;
+		return $code . '-' . str_pad((string) $next_seq, $digits, '0', STR_PAD_LEFT);
+	}
+
+	/**
+	 * Build order unique id like KIR-0001 (legacy helper; prefer next_order_unique_id).
+	 *
+	 * @param	string	$prefix
+	 * @param	int	$order_id
+	 * @param	int	$pad
+	 * @return	string
+	 */
+	public function format_order_unique_id($prefix, $order_id, $pad = 4)
+	{
+		$code = $this->sanitize_prefix($prefix, 'ORD', 10);
+		$pad = max(3, (int) $pad);
+		return $code . '-' . str_pad((string) ((int) $order_id), $pad, '0', STR_PAD_LEFT);
 	}
 }

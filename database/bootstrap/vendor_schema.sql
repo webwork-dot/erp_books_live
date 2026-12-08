@@ -4317,12 +4317,32 @@ CREATE TABLE `vendor_site_settings` (
   `po_declaration` text DEFAULT NULL,
   `po_signature_path` varchar(500) DEFAULT NULL,
   `order_prefix` varchar(20) DEFAULT NULL,
+  `invoice_prefix` varchar(20) DEFAULT 'INV',
+  `pos_order_prefix` varchar(20) DEFAULT NULL,
+  `pos_invoice_prefix` varchar(20) DEFAULT NULL,
   `delivery_state_name` varchar(100) DEFAULT NULL,
   `delivery_city_name` varchar(100) DEFAULT NULL,
   `delivery_pincode` varchar(100) DEFAULT NULL,
+  `receipt_print_json` text DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `unique_vendor` (`vendor_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `vendor_number_series`
+-- Locked counters for order/invoice numbers (shared or POS-specific prefixes).
+--
+
+DROP TABLE IF EXISTS `vendor_number_series`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `vendor_number_series` (
+  `series_key` varchar(80) NOT NULL,
+  `last_seq` int(10) unsigned NOT NULL DEFAULT 0,
+  `updated_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`series_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --

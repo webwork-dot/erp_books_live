@@ -2,7 +2,7 @@
     <h1 style="margin: 0;">Manage Vendors</h1>
     <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
         <a href="<?php echo base_url('erp-admin/vendors/sync_structure_all'); ?>"
-           onclick="return confirm('Sync missing tables/columns from erp_master into ALL vendor databases? This does not delete data.');"
+           onclick="return confirm('1) Update erp_master from vendor_schema.sql\n2) Sync missing tables/columns into ALL vendor databases\n\nADD-only — does not delete data.');"
            class="btn btn-outline-warning">
             Sync All Structures
         </a>
@@ -64,7 +64,7 @@
                                     <i class="isax isax-edit"></i>
                                 </a>
                                 <a href="<?php echo base_url('erp-admin/vendors/sync_structure/' . $vendor['id']); ?>"
-                                   onclick="return confirm('Sync missing tables/columns from erp_master into this vendor database? This does not delete data.');"
+                                   onclick="return confirm('Refresh erp_master from vendor_schema.sql, then sync missing tables/columns into this vendor? ADD-only — does not delete data.');"
                                    class="btn btn-sm btn-outline-warning"
                                    data-bs-toggle="tooltip"
                                    title="Sync Structure">

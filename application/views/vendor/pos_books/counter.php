@@ -3280,6 +3280,22 @@
 	padding: 0.45rem 0.6rem;
 }
 .posb-msg a { font-weight: 700; }
+.posb-msg .posb-invoice-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	margin-left: 0.35rem;
+	vertical-align: middle;
+	border-radius: 999px;
+	font-weight: 700;
+	padding: 0.28rem 0.7rem;
+	font-size: 0.74rem;
+	line-height: 1.2;
+	text-decoration: none;
+}
+.posb-msg .posb-invoice-btn i {
+	font-size: 0.72rem;
+}
 .posb-item.flash { animation: posbFlash .45s ease; }
 @keyframes posbFlash {
 	0% { background: #dbeafe; }
@@ -3305,6 +3321,7 @@
 		updateOrder: <?php echo json_encode(base_url('pos-books/update-order')); ?>,
 		salesView: <?php echo json_encode(base_url('orders/view/')); ?>,
 		ordersView: <?php echo json_encode(base_url('orders/view/')); ?>,
+		downloadInvoice: <?php echo json_encode(base_url('orders/download_invoice/')); ?>,
 		placeholder: <?php echo json_encode(isset($default_product_image) ? $default_product_image : base_url('assets/template/img/pos-product-default.png')); ?>
 	};
 	var posStates = <?php echo json_encode(isset($pos_states) && is_array($pos_states) ? $pos_states : array()); ?>;
@@ -3481,6 +3498,12 @@
 		var el = document.getElementById('posMsg');
 		el.className = 'posb-msg ' + (html ? (ok ? 'ok' : 'err') : '');
 		el.innerHTML = html || '';
+	}
+
+	/** Same green pill style as order-page Invoice download button. */
+	function invoiceDownloadBtn(url) {
+		return '<a href="' + url + '" class="btn btn-sm btn-success posb-invoice-btn" target="_blank" rel="noopener">' +
+			'<i class="fa fa-download"></i> Invoice</a>';
 	}
 
 	function cartKey(item) {
@@ -6347,6 +6370,7 @@
 				}
 				var ouid = res.body.order_unique_id || editOrder.order.order_unique_id;
 				var viewUrl = urls.ordersView + encodeURIComponent(ouid);
+				var invoiceUrl = (res.body.invoice_url) ? res.body.invoice_url : (urls.downloadInvoice + encodeURIComponent(ouid));
 				var extra = '';
 				if (res.body.refund_amt > 0) {
 					extra = res.body.is_refund
@@ -6355,8 +6379,10 @@
 				} else if (res.body.delta > 0) {
 					extra = ' · Collected remaining';
 				}
+				var payOk = String(res.body.payment_status || '') === 'success' || !!res.body.invoice_url;
 				setMsg('Order <strong>' + escapeHtml(ouid) + '</strong> updated' + extra +
-					' · <a href="' + viewUrl + '">View order</a>', true);
+					' · <a href="' + viewUrl + '">View order</a>' +
+					(payOk ? (' ' + invoiceDownloadBtn(invoiceUrl)) : ''), true);
 				editOrder = null;
 				setCustomerFieldsLocked(false);
 				try {
@@ -6463,10 +6489,12 @@
 				var ouid = res.body.order_unique_id || collectOrder.order.order_unique_id;
 				var oid = res.body.order_id || collectOrder.order.id;
 				var viewUrl = urls.ordersView + encodeURIComponent(ouid);
+				var invoiceUrl = (res.body.invoice_url) ? res.body.invoice_url : (urls.downloadInvoice + encodeURIComponent(ouid));
 				setMsg('Payment marked for <strong>' + escapeHtml(ouid) + '</strong>' +
 					(res.body.marked_by ? (' by ' + escapeHtml(res.body.marked_by)) : '') +
 					(res.body.marked_at ? (' at ' + escapeHtml(res.body.marked_at)) : '') +
-					' · <a href="' + viewUrl + '">View order</a>', true);
+					' · <a href="' + viewUrl + '">View order</a>' +
+					' ' + invoiceDownloadBtn(invoiceUrl), true);
 				collectOrder = null;
 				try {
 					var u = new URL(window.location.href);
@@ -6683,16 +6711,18 @@
 				var inv = res.body.invoice_url || '';
 				var doneLabel = mode === 'order_only' ? 'Order placed (payment pending)' : (mode === 'order_pay' ? 'Order paid' : 'Sale completed');
 				var viewUrl = urls.ordersView + encodeURIComponent(ouid);
+				var invoiceUrl = inv || (urls.downloadInvoice + encodeURIComponent(ouid));
 				var custNote = '';
 				if (res.body.customer_user_id) {
 					custNote = res.body.customer_created
 						? ' · New customer created'
 						: ' · Linked to existing customer';
 				}
+				// Invoice download only when payment was recorded (not order_only).
 				setMsg(doneLabel + ': <strong>' + escapeHtml(ouid) + '</strong>' +
 					' · <a href="' + viewUrl + '">View</a>' +
 					custNote +
-					(inv && mode !== 'order_only' ? ' · <a href="' + inv + '" target="_blank">Invoice</a>' : ''), true);
+					(mode !== 'order_only' ? (' ' + invoiceDownloadBtn(invoiceUrl)) : ''), true);
 				cart = [];
 				saleRef = 'POSB' + Date.now() + Math.floor(Math.random() * 900 + 100);
 				document.getElementById('posDiscount').value = '';

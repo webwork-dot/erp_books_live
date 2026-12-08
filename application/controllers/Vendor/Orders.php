@@ -1311,7 +1311,67 @@ class Orders extends Vendor_base
 					}
 				}
 
-				// Fallback: Get from package products table if order products not found
+				// Prefer ordered snapshot JSON (what customer bought) over live catalog IDs
+				if (empty($item->packages) && !empty($item->bookset_packages_json)) {
+					$json_data = json_decode($item->bookset_packages_json, true);
+					if (is_array($json_data) && !empty($json_data['packages']) && is_array($json_data['packages'])) {
+						foreach ($json_data['packages'] as $jp) {
+							if (!is_array($jp)) {
+								continue;
+							}
+							$pkg_price = 0.0;
+							if (isset($jp['package_offer_price']) && (float) $jp['package_offer_price'] > 0) {
+								$pkg_price = (float) $jp['package_offer_price'];
+							} elseif (isset($jp['package_price']) && (float) $jp['package_price'] > 0) {
+								$pkg_price = (float) $jp['package_price'];
+							} elseif (isset($jp['total_with_gst']) && (float) $jp['total_with_gst'] > 0) {
+								$pkg_price = (float) $jp['total_with_gst'];
+							}
+							$books = array();
+							if (!empty($jp['products']) && is_array($jp['products'])) {
+								foreach ($jp['products'] as $prod) {
+									if (!is_array($prod)) {
+										continue;
+									}
+									$pq = isset($prod['quantity']) ? max(1, (int) $prod['quantity']) : 1;
+									$pu = isset($prod['unit_price']) ? (float) $prod['unit_price'] : 0;
+									$pt = isset($prod['total_price']) ? (float) $prod['total_price'] : ($pu * $pq);
+									$pname = !empty($prod['display_name']) ? $prod['display_name'] : (!empty($prod['product_name']) ? $prod['product_name'] : 'Product');
+									$books[] = array(
+										'product_type' => isset($prod['product_type']) ? $prod['product_type'] : '',
+										'product_id' => isset($prod['product_id']) ? $prod['product_id'] : 0,
+										'product_name' => $pname,
+										'display_name' => $pname,
+										'sku' => !empty($prod['product_sku']) ? $prod['product_sku'] : (!empty($prod['sku']) ? $prod['sku'] : ''),
+										'product_sku' => !empty($prod['product_sku']) ? $prod['product_sku'] : (!empty($prod['sku']) ? $prod['sku'] : ''),
+										'isbn' => !empty($prod['product_isbn']) ? $prod['product_isbn'] : (!empty($prod['isbn']) ? $prod['isbn'] : ''),
+										'quantity' => $pq,
+										'unit_price' => $pu,
+										'total_price' => $pt,
+										'weight' => isset($prod['weight']) ? $prod['weight'] : 0,
+										'gst' => isset($prod['gst']) ? (float) $prod['gst'] : (isset($jp['gst']) ? (float) $jp['gst'] : 0),
+										'gst_amount' => isset($prod['gst_amount']) ? (float) $prod['gst_amount'] : 0,
+									);
+								}
+							}
+							$item->packages[] = array(
+								'package_id' => isset($jp['package_id']) ? $jp['package_id'] : 0,
+								'package_name' => !empty($jp['package_name']) ? $jp['package_name'] : 'Package',
+								'package_price' => $pkg_price,
+								'package_gst' => isset($jp['gst']) ? (float) $jp['gst'] : 0,
+								'category' => isset($jp['category']) ? $jp['category'] : '',
+								'is_it' => isset($jp['is_it']) ? $jp['is_it'] : '',
+								'note' => isset($jp['note']) ? $jp['note'] : '',
+								'books' => $books,
+							);
+							foreach ($books as $book) {
+								$item->books[] = $book;
+							}
+						}
+					}
+				}
+
+				// Last resort: live catalog by package_id (may be deleted — prefer JSON above)
 				if (empty($item->packages) && isset($item->package_id) && !empty($item->package_id)) {
 					$package_ids = explode(',', $item->package_id);
 					$package_ids = array_filter(array_map('trim', $package_ids));
@@ -2594,7 +2654,7 @@ class Orders extends Vendor_base
 		foreach ($order_ids as $order_id) {
 			// Verify order belongs to vendor (check through order items)
 			$order_check = $this->db->query(
-				"SELECT od.id, od.invoice_no FROM tbl_order_details od 
+				"SELECT od.id, od.invoice_no, od.source, od.order_date FROM tbl_order_details od 
 				INNER JOIN tbl_order_items oi ON oi.order_id = od.id 
 				WHERE od.id = ? AND od.order_status = '1'",
 				array($order_id)
@@ -2616,7 +2676,9 @@ class Orders extends Vendor_base
 				);
 				// Auto-assign invoice number if empty (for all payment types, like COD)
 				if (empty($order_check->invoice_no) || trim($order_check->invoice_no) === '') {
-					$update_data['invoice_no'] = $this->_generate_invoice_number();
+					$src = isset($order_check->source) ? $order_check->source : 'web';
+					$odate = isset($order_check->order_date) ? $order_check->order_date : null;
+					$update_data['invoice_no'] = $this->_generate_invoice_number($odate, $src);
 				}
 				$this->db->where('id', $order_id);
 				$this->db->where('order_status', '1'); // Only update pending orders
@@ -2974,7 +3036,9 @@ class Orders extends Vendor_base
 		);
 		// Auto-assign invoice number if empty (for all payment types, like COD)
 		if (empty($order_data->invoice_no) || trim($order_data->invoice_no) === '') {
-			$update_data['invoice_no'] = $this->_generate_invoice_number();
+			$src = isset($order_data->source) ? $order_data->source : 'web';
+			$odate = isset($order_data->order_date) ? $order_data->order_date : null;
+			$update_data['invoice_no'] = $this->_generate_invoice_number($odate, $src);
 		}
 		$this->db->where('id', $order_id);
 		$this->db->where('order_status', '1');
@@ -5433,36 +5497,23 @@ class Orders extends Vendor_base
 	}
 
 	/**
-	 * Generate next invoice number in format INV/YY-MM/NNN
-	 * Sequence resets each month. Uses at least 3 digits, grows as needed.
+	 * Generate next invoice number in format PREFIX/FY/NNN
+	 * Sequence resets each Indian financial year (Apr–Mar).
 	 *
-	 * @return	string	Invoice number e.g. INV/26-03/001
+	 * @param	string|null	$order_date
+	 * @param	bool|string	$for_pos	true for POS series, or pass source string
+	 * @return	string	Invoice number e.g. INV/26-27/001
 	 */
-	private function _generate_invoice_number($order_date = null)
+	private function _generate_invoice_number($order_date = null, $for_pos = false)
 	{
-		$yy = !empty($order_date) ? date('y', strtotime($order_date)) : date('y');
-		$mm = !empty($order_date) ? date('m', strtotime($order_date)) : date('m');
-		$prefix = 'INV/' . $yy . '-' . $mm . '/';
-
-		$this->db->select('invoice_no');
-		$this->db->from('tbl_order_details');
-		$this->db->like('invoice_no', $prefix, 'after');
-		$rows = $this->db->get()->result();
-
-		$max_seq = 0;
-		$prefix_len = strlen($prefix);
-		foreach ($rows as $row) {
-			if (empty($row->invoice_no))
-				continue;
-			$suffix = substr($row->invoice_no, $prefix_len);
-			$num = (int) preg_replace('/[^0-9]/', '', $suffix);
-			if ($num > $max_seq)
-				$max_seq = $num;
-		}
-		$next_seq = $max_seq + 1;
-
-		$digits = $next_seq >= 1000 ? strlen((string) $next_seq) : 3;
-		return $prefix . str_pad((string) $next_seq, $digits, '0', STR_PAD_LEFT);
+		$this->load->model('Vendor_site_settings_model');
+		$vendor_id = !empty($this->current_vendor['id']) ? (int) $this->current_vendor['id'] : 0;
+		$prefixes = $this->Vendor_site_settings_model->get_numbering_prefixes($vendor_id, $this->current_vendor);
+		$is_pos = is_string($for_pos)
+			? (strtolower($for_pos) === 'pos')
+			: !empty($for_pos);
+		$code = $is_pos ? $prefixes['pos_invoice_prefix'] : $prefixes['invoice_prefix'];
+		return $this->Vendor_site_settings_model->next_invoice_number($this->db, $code, $order_date);
 	}
 
 	/**
@@ -5651,29 +5702,173 @@ class Orders extends Vendor_base
 					}
 				}
 			}
+
+			// Bookset: resolve grade / class / board labels for invoice hierarchy
+			$is_bookset_item = isset($item->order_type) && in_array(strtolower((string) $item->order_type), array('bookset', 'package'), true);
+			if ($is_bookset_item) {
+				$bookset_id = !empty($item->bookset_id) ? (int) $item->bookset_id : (!empty($item->product_id) ? (int) $item->product_id : 0);
+				$bs_row = null;
+				if ($bookset_id > 0 && $this->db->table_exists('erp_booksets')) {
+					$bs_row = $this->db->select('grade_id, board_id, school_id')->from('erp_booksets')->where('id', $bookset_id)->limit(1)->get()->row_array();
+				}
+
+				if (empty($item->grade_name) && !empty($item->grade) && !is_numeric($item->grade)) {
+					$item->grade_name = trim((string) $item->grade);
+				}
+				if (empty($item->grade_name)) {
+					$grade_id = !empty($item->grade_id) ? (int) $item->grade_id : 0;
+					if ($grade_id <= 0 && !empty($bs_row['grade_id'])) {
+						$grade_id = (int) $bs_row['grade_id'];
+					}
+					if ($grade_id > 0 && $this->db->table_exists('erp_textbook_grades')) {
+						$g = $this->db->select('name')->from('erp_textbook_grades')->where('id', $grade_id)->limit(1)->get()->row_array();
+						if (!empty($g['name'])) {
+							$item->grade_name = (string) $g['name'];
+						}
+					}
+				}
+				if (empty($item->class_name)) {
+					if (!empty($item->grade) && !is_numeric($item->grade)) {
+						$item->class_name = trim((string) $item->grade);
+					} elseif (!empty($item->grade_name)) {
+						$item->class_name = (string) $item->grade_name;
+					}
+				}
+				if (empty($item->board_name)) {
+					$board_id = !empty($item->board_id) ? (int) $item->board_id : 0;
+					if ($board_id <= 0 && !empty($bs_row['board_id'])) {
+						$board_id = (int) $bs_row['board_id'];
+					}
+					if ($board_id > 0 && $this->db->table_exists('erp_school_boards')) {
+						$b = $this->db->select('board_name')->from('erp_school_boards')->where('id', $board_id)->limit(1)->get()->row_array();
+						if (!empty($b['board_name'])) {
+							$item->board_name = (string) $b['board_name'];
+						}
+					}
+				}
+			}
 		}
 		return $items;
 	}
 
 	/**
-	 * Get bookset products for invoice
+	 * Normalize a bookset snapshot/catalog row for invoice nesting.
+	 */
+	private function _normalize_invoice_bookset_product_row($row)
+	{
+		$r = is_object($row) ? $row : (object) $row;
+		$pkg_id = isset($r->package_id) ? $r->package_id : 0;
+		$name = '';
+		if (!empty($r->product_name)) {
+			$name = $r->product_name;
+		} elseif (!empty($r->display_name)) {
+			$name = $r->display_name;
+		} elseif (!empty($r->package_name)) {
+			$name = $r->package_name;
+		}
+		$qty = isset($r->quantity) ? (int) $r->quantity : 1;
+		if ($qty <= 0) {
+			$qty = 1;
+		}
+		$unit = isset($r->unit_price) ? (float) $r->unit_price : 0;
+		$total = isset($r->total_price) ? (float) $r->total_price : 0;
+		if ($total <= 0 && isset($r->discounted_mrp)) {
+			$total = (float) $r->discounted_mrp * $qty;
+		}
+		if ($total <= 0 && $unit > 0) {
+			$total = $unit * $qty;
+		}
+		return (object) array(
+			'package_id' => $pkg_id,
+			'package_name' => isset($r->package_name) ? $r->package_name : '',
+			'product_name' => $name !== '' ? $name : 'Product',
+			'quantity' => $qty,
+			'unit_price' => $unit,
+			'total_price' => $total,
+			'hsn' => !empty($r->hsn) ? $r->hsn : '4901',
+			'gst' => isset($r->gst) ? (float) $r->gst : (isset($r->product_gst) ? (float) $r->product_gst : 0),
+		);
+	}
+
+	/**
+	 * Grade/class labels from invoice items (for order_obj fallback).
+	 */
+	private function _get_invoice_bookset_meta_from_items($items_arr)
+	{
+		$meta = array('grade_name' => '', 'class_name' => '', 'school_name' => '');
+		if (empty($items_arr)) {
+			return $meta;
+		}
+		foreach ($items_arr as $item) {
+			$ot = isset($item->order_type) ? strtolower((string) $item->order_type) : '';
+			if (!in_array($ot, array('bookset', 'package', 'bookset_package'), true) && empty($item->bookset_id)) {
+				continue;
+			}
+			if ($meta['school_name'] === '' && !empty($item->school_name)) {
+				$meta['school_name'] = trim((string) $item->school_name);
+			}
+			if ($meta['grade_name'] === '' && !empty($item->grade_name)) {
+				$meta['grade_name'] = trim((string) $item->grade_name);
+			}
+			if ($meta['class_name'] === '' && !empty($item->class_name)) {
+				$meta['class_name'] = trim((string) $item->class_name);
+			}
+			if ($meta['grade_name'] !== '' || $meta['class_name'] !== '') {
+				break;
+			}
+		}
+		if ($meta['class_name'] === '' && $meta['grade_name'] !== '') {
+			$meta['class_name'] = $meta['grade_name'];
+		}
+		return $meta;
+	}
+
+	/**
+	 * Get bookset products for invoice.
+	 * Prefer order snapshots, then catalog fallback (same order as order view).
 	 */
 	private function _get_invoice_bookset_products($order_id, $order_type_label)
 	{
-		if ($order_type_label != 'Bookset')
+		if ($order_type_label != 'Bookset') {
 			return array();
+		}
 
+		$order_id = (int) $order_id;
 		$final_products = array();
-		$items = $this->_get_invoice_items_arr($order_id);
 
+		// 1) Ordered snapshot — actual products sold
+		$snapshot = array();
+		if ($this->db->table_exists('tbl_order_bookset_products')) {
+			$snapshot = $this->db->from('tbl_order_bookset_products')
+				->where('order_id', $order_id)
+				->order_by('package_id', 'ASC')
+				->order_by('id', 'ASC')
+				->get()
+				->result();
+		}
+		if (empty($snapshot) && $this->db->table_exists('erp_bookset_order_products')) {
+			$snapshot = $this->db->from('erp_bookset_order_products')
+				->where('order_id', $order_id)
+				->order_by('id', 'ASC')
+				->get()
+				->result();
+		}
+		if (!empty($snapshot)) {
+			foreach ($snapshot as $row) {
+				$final_products[] = $this->_normalize_invoice_bookset_product_row($row);
+			}
+			return $final_products;
+		}
+
+		// 2) Catalog fallback from selected package IDs
+		$items = $this->_get_invoice_items_arr($order_id);
 		foreach ($items as $item) {
 			$is_bookset = (isset($item->order_type) && ($item->order_type == 'bookset' || $item->order_type == 'package'));
 			$package_ids_str = isset($item->package_id) ? $item->package_id : '';
-			
+
 			if ($is_bookset && !empty($package_ids_str)) {
 				$package_ids = array_filter(array_map('trim', explode(',', $package_ids_str)));
 				foreach ($package_ids as $pkg_id) {
-					// Get package details
 					$package = $this->db->get_where('erp_bookset_packages', array('id' => $pkg_id))->row();
 					if ($package) {
 						$pkg_name = $package->package_name;
@@ -5681,45 +5876,43 @@ class Orders extends Vendor_base
 						$pkg_gst = $package->gst;
 						$pkg_hsn = $package->hsn;
 
-						// Get products for this package
 						$products = $this->db->get_where('erp_bookset_package_products', array('package_id' => $pkg_id, 'status' => 'active'))->result();
 						if (!empty($products)) {
 							foreach ($products as $p) {
-								$final_products[] = (object) [
+								$final_products[] = $this->_normalize_invoice_bookset_product_row((object) array(
 									'package_id' => $pkg_id,
 									'package_name' => $pkg_name,
 									'product_name' => $p->display_name,
 									'quantity' => $p->quantity,
-									'total_price' => $p->discounted_mrp,
+									'unit_price' => $p->discounted_mrp,
+									'total_price' => (float) $p->discounted_mrp * max(1, (int) $p->quantity),
 									'hsn' => $pkg_hsn,
-									'gst' => $pkg_gst
-								];
+									'gst' => $pkg_gst,
+								));
 							}
 						} else {
-							// Add the package itself if no products are listed
-							$final_products[] = (object) [
+							$final_products[] = $this->_normalize_invoice_bookset_product_row((object) array(
 								'package_id' => $pkg_id,
 								'package_name' => $pkg_name,
 								'product_name' => $pkg_name,
 								'quantity' => 1,
 								'total_price' => $pkg_price,
 								'hsn' => $pkg_hsn,
-								'gst' => $pkg_gst
-							];
+								'gst' => $pkg_gst,
+							));
 						}
 					}
 				}
 			} else {
-				// Regular item
-				$final_products[] = (object) [
+				$final_products[] = $this->_normalize_invoice_bookset_product_row((object) array(
 					'package_id' => 0,
 					'package_name' => '',
-					'product_name' => $item->product_title,
-					'quantity' => $item->product_qty,
-					'total_price' => $item->total_price,
-					'hsn' => $item->hsn,
-					'gst' => isset($item->product_gst) ? $item->product_gst : 0
-				];
+					'product_name' => isset($item->product_title) ? $item->product_title : '',
+					'quantity' => isset($item->product_qty) ? $item->product_qty : 1,
+					'total_price' => isset($item->total_price) ? $item->total_price : 0,
+					'hsn' => isset($item->hsn) ? $item->hsn : '4901',
+					'gst' => isset($item->product_gst) ? $item->product_gst : 0,
+				));
 			}
 		}
 
@@ -5965,8 +6158,8 @@ class Orders extends Vendor_base
 	 * @return	void
 	 */
 	/**
-	 * Browser print receipt (separate from tax invoice PDF).
-	 * Uses Site Settings receipt template (preset + page size + field toggles).
+	 * Browser invoice print page (Site Settings invoice template).
+	 * Uses vendor default/selected template (preset + page size + field toggles).
 	 */
 	public function print_receipt($order_no)
 	{
@@ -5982,9 +6175,10 @@ class Orders extends Vendor_base
 		$this->db->select('*');
 		$this->db->from('tbl_order_details');
 		$this->db->where('id', $order_id);
+		$this->db->where('(payment_status="success" OR payment_status="cod" OR payment_status="payment_at_school" OR payment_status="payment_at_scho" OR payment_method="cod" OR payment_method="payment_at_school" OR payment_method="payment_at_scho")');
 		$query = $this->db->get();
 		if ($query->num_rows() == 0) {
-			show_error('Order details not found', 404);
+			show_error('Invoice is available only for paid orders', 403);
 			return;
 		}
 		$order_row = $query->row_array();
@@ -5999,6 +6193,16 @@ class Orders extends Vendor_base
 			$shipping = $address_query->row_array();
 		}
 
+		// Ensure vendor schema has bookset product snapshot table (for POS bookset receipts)
+		try {
+			$this->load->model('Pos_books_model');
+			if (method_exists($this->Pos_books_model, 'ensureSchema')) {
+				$this->Pos_books_model->ensureSchema();
+			}
+		} catch (Exception $e) {
+			log_message('error', 'print_receipt ensureSchema: ' . $e->getMessage());
+		}
+
 		$items_arr = $this->_get_invoice_items_arr($order_id);
 		if (empty($items_arr)) {
 			$this->db->select('id,product_id,product_title,product_sku,product_qty,product_mrp,product_price,product_gst,total_gst_amt,total_price,discount_amt,hsn');
@@ -6007,6 +6211,8 @@ class Orders extends Vendor_base
 			$items_arr = $this->db->get()->result_array();
 		}
 
+		$receipt_items = $this->_build_receipt_items($order_id, $items_arr);
+
 		$cloth_map = $this->_get_cloth_product_id_map($items_arr);
 		$school_name = $this->_get_order_school_name($order_id, $order_row, $cloth_map);
 
@@ -6014,7 +6220,7 @@ class Orders extends Vendor_base
 		$grade_name = '';
 		if ($this->db->table_exists('tbl_order_items')) {
 			$cols = array();
-			foreach (array('student_first_name', 'student_last_name', 'student_name', 'grade_name', 'class_name') as $c) {
+			foreach (array('student_first_name', 'student_last_name', 'student_name', 'f_name', 's_name', 'grade_name', 'class_name', 'grade') as $c) {
 				if ($this->db->field_exists($c, 'tbl_order_items')) {
 					$cols[] = $c;
 				}
@@ -6030,12 +6236,18 @@ class Orders extends Vendor_base
 					if (!empty($si['student_name'])) {
 						$student_name = trim((string) $si['student_name']);
 					} else {
-						$student_name = trim(trim(isset($si['student_first_name']) ? $si['student_first_name'] : '') . ' ' . trim(isset($si['student_last_name']) ? $si['student_last_name'] : ''));
+						$student_name = trim(
+							trim(isset($si['student_first_name']) ? $si['student_first_name'] : (isset($si['f_name']) ? $si['f_name'] : ''))
+							. ' '
+							. trim(isset($si['student_last_name']) ? $si['student_last_name'] : (isset($si['s_name']) ? $si['s_name'] : ''))
+						);
 					}
 					if (!empty($si['grade_name'])) {
 						$grade_name = $si['grade_name'];
 					} elseif (!empty($si['class_name'])) {
 						$grade_name = $si['class_name'];
+					} elseif (!empty($si['grade'])) {
+						$grade_name = $si['grade'];
 					}
 				}
 			}
@@ -6057,14 +6269,40 @@ class Orders extends Vendor_base
 		$template_id = $this->input->get('template_id');
 		$template = $this->Vendor_site_settings_model->get_receipt_template($vendor_id, $template_id);
 
+		$feature_slugs = array();
+		$enabled = $this->getEnabledFeatures();
+		if (is_array($enabled)) {
+			foreach ($enabled as $ef) {
+				if (!empty($ef['slug'])) {
+					$feature_slugs[] = strtolower(trim((string) $ef['slug']));
+				} elseif (!empty($ef['feature_slug'])) {
+					$feature_slugs[] = strtolower(trim((string) $ef['feature_slug']));
+				}
+			}
+		}
+		$school_slugs = array('bookset', 'booksets', 'book-set', 'uniforms', 'uniform', 'shoes', 'shoe', 'schools', 'school');
+		$has_school_ctx = empty($feature_slugs);
+		if (!$has_school_ctx) {
+			foreach ($school_slugs as $ss) {
+				if (in_array($ss, $feature_slugs, true)) {
+					$has_school_ctx = true;
+					break;
+				}
+			}
+		}
+
 		$data = array(
 			'template' => $template ? $template : array('page_size' => 'a4', 'preset_key' => 'classic', 'fields' => $this->Vendor_site_settings_model->default_receipt_fields()),
 			'is_preview' => false,
 			'auto_print' => ($this->input->get('autoprint') === '1'),
+			'feature_ctx' => array(
+				'school' => $has_school_ctx,
+				'student' => $has_school_ctx,
+			),
 			'company' => $company,
 			'order' => array(
 				'order_unique_id' => $order->order_unique_id,
-				'order_date' => date('d M Y | h:i A', strtotime($order_row['order_date'])),
+				'order_date' => date('d M Y · h:i A', strtotime($order_row['order_date'])),
 				'invoice_no' => !empty($order_row['invoice_no']) ? $order_row['invoice_no'] : '',
 				'user_name' => isset($order_row['user_name']) ? $order_row['user_name'] : '',
 				'user_phone' => isset($order_row['user_phone']) ? $order_row['user_phone'] : '',
@@ -6079,12 +6317,219 @@ class Orders extends Vendor_base
 				'delivery_charge' => isset($order_row['delivery_charge']) ? $order_row['delivery_charge'] : 0,
 				'currency_code' => !empty($order_row['currency_code']) ? $order_row['currency_code'] : '₹',
 			),
-			'items' => $items_arr,
+			'items' => $receipt_items,
 			'shipping' => $shipping,
 			'footer_note' => 'Thank you for your order.',
 		);
 
 		$this->load->view('vendor/orders/print_receipt', $data);
+	}
+
+	/**
+	 * Build receipt line items. Bookset packages expand into individual products
+	 * (same source as order view) with package header rows.
+	 *
+	 * @param	int	$order_id
+	 * @param	array	$items_arr
+	 * @return	array
+	 */
+	private function _build_receipt_items($order_id, $items_arr)
+	{
+		$order_id = (int) $order_id;
+		$lines = array();
+		$sanitize = function ($name) {
+			$name = trim((string) $name);
+			$name = preg_replace('/\s*\((with|without)\s+products\)\s*/iu', ' ', $name);
+			$name = preg_replace('/\s+/u', ' ', $name);
+			return trim($name);
+		};
+
+		// Snapshot products for this order (preferred)
+		$by_item = array();
+		$by_package = array();
+		$product_rows = array();
+		if ($this->db->table_exists('tbl_order_bookset_products')) {
+			$product_rows = $this->db->from('tbl_order_bookset_products')
+				->where('order_id', $order_id)
+				->order_by('package_id', 'ASC')
+				->order_by('id', 'ASC')
+				->get()
+				->result_array();
+		}
+		if (empty($product_rows) && $this->db->table_exists('erp_bookset_order_products')) {
+			$product_rows = $this->db->from('erp_bookset_order_products')
+				->where('order_id', $order_id)
+				->order_by('id', 'ASC')
+				->get()
+				->result_array();
+		}
+		foreach ($product_rows as $pr) {
+			$oid = isset($pr['order_item_id']) ? (int) $pr['order_item_id'] : 0;
+			$pid = isset($pr['package_id']) ? (int) $pr['package_id'] : 0;
+			$key = $oid > 0 ? ('item:' . $oid) : ('pkg:' . $pid);
+			if (!isset($by_item[$key])) {
+				$by_item[$key] = array();
+			}
+			$by_item[$key][] = $pr;
+			if ($pid > 0) {
+				if (!isset($by_package[$pid])) {
+					$by_package[$pid] = array();
+				}
+				$by_package[$pid][] = $pr;
+			}
+		}
+
+		$used_keys = array();
+		foreach ($items_arr as $it) {
+			if (is_object($it)) {
+				$it = (array) $it;
+			}
+			if (!is_array($it)) {
+				continue;
+			}
+			$order_type = isset($it['order_type']) ? strtolower(trim((string) $it['order_type'])) : '';
+			$item_id = isset($it['id']) ? (int) $it['id'] : 0;
+			$package_id = 0;
+			if (!empty($it['package_id'])) {
+				$pkg_raw = (string) $it['package_id'];
+				if (strpos($pkg_raw, ',') !== false) {
+					$parts = array_filter(array_map('intval', explode(',', $pkg_raw)));
+					$package_id = !empty($parts) ? (int) reset($parts) : 0;
+				} else {
+					$package_id = (int) $pkg_raw;
+				}
+			}
+			$is_bookset = in_array($order_type, array('bookset', 'package', 'bookset_package'), true)
+				|| (!empty($it['bookset_id']) && $order_type !== 'product');
+
+			$comps = array();
+			$key = $item_id > 0 ? ('item:' . $item_id) : '';
+			if ($key !== '' && !empty($by_item[$key])) {
+				$comps = $by_item[$key];
+				$used_keys[$key] = true;
+			} elseif ($package_id > 0 && !empty($by_package[$package_id])) {
+				$comps = $by_package[$package_id];
+				$used_keys['pkg:' . $package_id] = true;
+			}
+
+			// Fallback: bookset_packages_json on the order item
+			if (empty($comps) && !empty($it['bookset_packages_json'])) {
+				$json = json_decode($it['bookset_packages_json'], true);
+				if (is_array($json) && !empty($json['packages']) && is_array($json['packages'])) {
+					foreach ($json['packages'] as $pkg) {
+						$pname = isset($pkg['package_name']) ? $pkg['package_name'] : '';
+						$ppid = isset($pkg['package_id']) ? (int) $pkg['package_id'] : 0;
+						$products = !empty($pkg['products']) && is_array($pkg['products']) ? $pkg['products'] : array();
+						foreach ($products as $p) {
+							$comps[] = array(
+								'package_id' => $ppid,
+								'package_name' => $pname,
+								'product_name' => isset($p['product_name']) ? $p['product_name'] : (isset($p['display_name']) ? $p['display_name'] : 'Product'),
+								'quantity' => isset($p['quantity']) ? $p['quantity'] : 1,
+								'unit_price' => isset($p['unit_price']) ? $p['unit_price'] : (isset($p['total_price']) ? $p['total_price'] : 0),
+								'total_price' => isset($p['total_price']) ? $p['total_price'] : 0,
+								'gst' => isset($pkg['gst']) ? $pkg['gst'] : 0,
+								'hsn' => isset($pkg['hsn']) ? $pkg['hsn'] : '',
+							);
+						}
+					}
+				}
+			}
+
+			if ($is_bookset && !empty($comps)) {
+				$pkg_name = '';
+				foreach ($comps as $c) {
+					if (!empty($c['package_name'])) {
+						$pkg_name = $c['package_name'];
+						break;
+					}
+				}
+				if ($pkg_name === '' && !empty($it['product_title'])) {
+					$title = $sanitize($it['product_title']);
+					if (strpos($title, '—') !== false) {
+						$bits = explode('—', $title, 2);
+						$pkg_name = trim($bits[1]);
+					} else {
+						$pkg_name = $title;
+					}
+				}
+				$pkg_total = isset($it['total_price']) ? (float) $it['total_price'] : 0;
+				$pkg_qty = isset($it['product_qty']) ? $it['product_qty'] : 1;
+				$pkg_gst = isset($it['total_gst_amt']) ? (float) $it['total_gst_amt'] : 0;
+				$pkg_price = isset($it['product_price']) ? (float) $it['product_price'] : 0;
+				$lines[] = array(
+					'row_type' => 'package',
+					'product_title' => $sanitize($pkg_name !== '' ? $pkg_name : 'Package'),
+					'product_qty' => $pkg_qty,
+					'product_price' => $pkg_price,
+					'total_price' => $pkg_total,
+					'total_gst_amt' => $pkg_gst,
+					'hsn' => isset($it['hsn']) ? $it['hsn'] : '',
+				);
+				foreach ($comps as $c) {
+					$cname = isset($c['product_name']) ? $c['product_name'] : (isset($c['display_name']) ? $c['display_name'] : 'Product');
+					$cqty = isset($c['quantity']) ? $c['quantity'] : 1;
+					$cunit = isset($c['unit_price']) ? (float) $c['unit_price'] : 0;
+					$ctotal = isset($c['total_price']) ? (float) $c['total_price'] : ($cunit * (float) $cqty);
+					$lines[] = array(
+						'row_type' => 'product',
+						'product_title' => $sanitize($cname),
+						'product_qty' => $cqty,
+						'product_price' => $cunit,
+						'total_price' => $ctotal,
+						'total_gst_amt' => isset($c['total_gst_amt']) ? $c['total_gst_amt'] : (isset($c['gst_amount']) ? $c['gst_amount'] : 0),
+						'hsn' => isset($c['hsn']) ? $c['hsn'] : '',
+					);
+				}
+				continue;
+			}
+
+			// Regular / non-expanded line
+			$lines[] = array(
+				'row_type' => 'line',
+				'product_title' => $sanitize(isset($it['product_title']) ? $it['product_title'] : (isset($it['title']) ? $it['title'] : 'Item')),
+				'product_qty' => isset($it['product_qty']) ? $it['product_qty'] : (isset($it['qty']) ? $it['qty'] : 1),
+				'product_price' => isset($it['product_price']) ? $it['product_price'] : (isset($it['price']) ? $it['price'] : 0),
+				'total_price' => isset($it['total_price']) ? $it['total_price'] : 0,
+				'total_gst_amt' => isset($it['total_gst_amt']) ? $it['total_gst_amt'] : 0,
+				'hsn' => isset($it['hsn']) ? $it['hsn'] : '',
+				'order_type' => $order_type,
+			);
+		}
+
+		// Orphan snapshot products not tied to remaining items
+		foreach ($by_item as $key => $comps) {
+			if (!empty($used_keys[$key]) || empty($comps)) {
+				continue;
+			}
+			$pkg_name = !empty($comps[0]['package_name']) ? $comps[0]['package_name'] : 'Package';
+			$lines[] = array(
+				'row_type' => 'package',
+				'product_title' => $sanitize($pkg_name),
+				'product_qty' => 1,
+				'product_price' => isset($comps[0]['package_price']) ? $comps[0]['package_price'] : 0,
+				'total_price' => isset($comps[0]['package_price']) ? $comps[0]['package_price'] : 0,
+				'total_gst_amt' => 0,
+				'hsn' => '',
+			);
+			foreach ($comps as $c) {
+				$cname = isset($c['product_name']) ? $c['product_name'] : 'Product';
+				$cqty = isset($c['quantity']) ? $c['quantity'] : 1;
+				$cunit = isset($c['unit_price']) ? (float) $c['unit_price'] : 0;
+				$ctotal = isset($c['total_price']) ? (float) $c['total_price'] : ($cunit * (float) $cqty);
+				$lines[] = array(
+					'row_type' => 'product',
+					'product_title' => $sanitize($cname),
+					'product_qty' => $cqty,
+					'product_price' => $cunit,
+					'total_price' => $ctotal,
+					'total_gst_amt' => 0,
+					'hsn' => '',
+				);
+			}
+		}
+
+		return !empty($lines) ? $lines : $items_arr;
 	}
 
 	public function download_invoice($order_no)
@@ -6206,9 +6651,10 @@ class Orders extends Vendor_base
 			'freight_gst_per' => isset($order_row['freight_gst_per']) ? $order_row['freight_gst_per'] : 0,
 		);
 
-		// Generate invoice number if not exists (format: INV/26-03/001)
+		// Generate invoice number if not exists (format: INV/26-27/001, FY reset)
 		if (empty($order_details['invoice_no'])) {
-			$invoice_no = $this->_generate_invoice_number($order_row['order_date']);
+			$src = isset($order_row['source']) ? $order_row['source'] : 'web';
+			$invoice_no = $this->_generate_invoice_number($order_row['order_date'], $src);
 			$invoice_date = !empty($order_row['invoice_date']) ? $order_row['invoice_date'] : $order_row['order_date'];
 			$this->db->where('id', $order_id);
 			$this->db->update('tbl_order_details', array('invoice_no' => $invoice_no, 'invoice_date' => $invoice_date));
@@ -6246,11 +6692,29 @@ class Orders extends Vendor_base
 		$order_details['items_arr'] = $this->_get_invoice_items_arr($order_id);
 		$order_details['cloth_product_ids'] = $this->_get_cloth_product_id_map($order_details['items_arr']);
 		$order_details['bookset_products'] = $this->_get_invoice_bookset_products($order_id, $order_details['order_type_label']);
-		$order_details['order_obj'] = (object) array_merge($order_row, array('order_unique_id' => $order->order_unique_id, 'invoice_no' => $order_details['invoice_no'], 'school_name' => $this->_get_order_school_name($order_id, $order_row, $order_details['cloth_product_ids'])));
+		$bs_meta = $this->_get_invoice_bookset_meta_from_items($order_details['items_arr']);
+		$order_school = $this->_get_order_school_name($order_id, $order_row, $order_details['cloth_product_ids']);
+		if ($order_school === '' && !empty($bs_meta['school_name'])) {
+			$order_school = $bs_meta['school_name'];
+		}
+		$order_details['order_obj'] = (object) array_merge($order_row, array(
+			'order_unique_id' => $order->order_unique_id,
+			'invoice_no' => $order_details['invoice_no'],
+			'school_name' => $order_school,
+			'grade_name' => $bs_meta['grade_name'],
+			'class_name' => $bs_meta['class_name'],
+		));
 		$order_details['source'] = isset($order_row['source']) ? $order_row['source'] : (isset($order->source) ? $order->source : '');
+		$order_details['student_details'] = $this->_get_order_student_details($order_id);
 
 		// Prepare data for invoice view
 		$page_data['data'] = $order_details;
+
+		// Temporary: show HTML in browser for layout tuning. Append ?pdf=1 to download PDF.
+		$force_pdf = ((string) $this->input->get('pdf') === '1');
+		if (!$force_pdf) {
+			$page_data['data']['html_preview'] = 1;
+		}
 
 		// Prefer application invoice (- / kirtibook design)
 		$invoice_view_path = APPPATH . 'views/invoice/invoice_bill.php';
@@ -6270,7 +6734,12 @@ class Orders extends Vendor_base
 			}
 		}
 
-
+		if (!$force_pdf) {
+			$this->output
+				->set_content_type('text/html', 'utf-8')
+				->set_output($html_content);
+			return;
+		}
 
 		// Setup target directory and filename for saving generated invoice
 		$invoice_dir = FCPATH . 'uploads/app_invoices/';
@@ -6281,8 +6750,11 @@ class Orders extends Vendor_base
 		$file_path = $invoice_dir . $pdfname;
 		$relative_path = 'uploads/app_invoices/' . $pdfname;
 
+		// Paper size from Site Settings → Invoice Template (Tax Invoice)
+		$invoice_paper = $this->_invoice_template_paper_size();
+
 		// Generate PDF
-		$this->pdf->set_paper("A4", "portrait");
+		$this->_apply_invoice_pdf_paper($this->pdf, $invoice_paper);
 
 		// Suppress deprecation warnings during PDF generation
 		$old_error_reporting = error_reporting();
@@ -6307,7 +6779,7 @@ class Orders extends Vendor_base
 			// If HTML5 parser fails, try without it
 			error_reporting($old_error_reporting);
 			$this->pdf = new Pdf(); // Reinitialize PDF object
-			$this->pdf->set_paper("A4", "portrait");
+			$this->_apply_invoice_pdf_paper($this->pdf, $invoice_paper);
 			$this->pdf->set_option('isHtml5ParserEnabled', FALSE);
 			$this->pdf->load_html($html_content);
 			$this->pdf->render();
@@ -6325,6 +6797,54 @@ class Orders extends Vendor_base
 
 		// Restore original error reporting
 		error_reporting($old_error_reporting);
+	}
+
+	/**
+	 * Page size from Site Settings Invoice Template (Tax Invoice).
+	 *
+	 * @return	string	a4|a5|80mm|58mm
+	 */
+	private function _invoice_template_paper_size()
+	{
+		$allowed = array('a4', 'a5', '80mm', '58mm');
+		try {
+			$this->load->model('Vendor_site_settings_model');
+			$vendor_id = !empty($this->current_vendor['id']) ? (int) $this->current_vendor['id'] : 0;
+			if ($vendor_id > 0) {
+				$tpl = $this->Vendor_site_settings_model->get_receipt_template($vendor_id, null);
+				if (!empty($tpl['page_size']) && in_array($tpl['page_size'], $allowed, true)) {
+					return $tpl['page_size'];
+				}
+			}
+		} catch (Exception $e) {
+			log_message('error', '_invoice_template_paper_size: ' . $e->getMessage());
+		}
+		return 'a4';
+	}
+
+	/**
+	 * Apply Dompdf paper size for Tax Invoice downloads.
+	 *
+	 * @param	object	$pdf
+	 * @param	string	$page_size
+	 * @return	void
+	 */
+	private function _apply_invoice_pdf_paper($pdf, $page_size)
+	{
+		$page_size = strtolower(trim((string) $page_size));
+		if ($page_size === 'a5') {
+			$pdf->set_paper('A5', 'portrait');
+			return;
+		}
+		if ($page_size === '80mm' || $page_size === '58mm') {
+			// Dompdf uses points (1 inch = 72pt); thermal rolls use a tall page.
+			$mm = ($page_size === '58mm') ? 58.0 : 80.0;
+			$width_pt = $mm * 72.0 / 25.4;
+			$height_pt = 297.0 * 72.0 / 25.4; // A4 height as a safe roll length
+			$pdf->set_paper(array(0, 0, $width_pt, $height_pt), 'portrait');
+			return;
+		}
+		$pdf->set_paper('A4', 'portrait');
 	}
 
 	/**
@@ -6427,7 +6947,9 @@ class Orders extends Vendor_base
 		);
 
 		if (empty($order_details['invoice_no'])) {
-			$invoice_no = $this->_generate_invoice_number();
+			$src = isset($order_row['source']) ? $order_row['source'] : 'web';
+			$odate = isset($order_row['order_date']) ? $order_row['order_date'] : null;
+			$invoice_no = $this->_generate_invoice_number($odate, $src);
 			$this->db->where('id', $order_id);
 			$this->db->update('tbl_order_details', array('invoice_no' => $invoice_no));
 			$order_details['invoice_no'] = $invoice_no;
@@ -6452,7 +6974,19 @@ class Orders extends Vendor_base
 		$order_details['items_arr'] = $this->_get_invoice_items_arr($order_id);
 		$order_details['cloth_product_ids'] = $this->_get_cloth_product_id_map($order_details['items_arr']);
 		$order_details['bookset_products'] = $this->_get_invoice_bookset_products($order_id, $order_details['order_type_label']);
-		$order_details['order_obj'] = (object) array_merge($order_row, array('order_unique_id' => $order->order_unique_id, 'invoice_no' => $order_details['invoice_no'], 'school_name' => $this->_get_order_school_name($order_id, $order_row, $order_details['cloth_product_ids'])));
+		$bs_meta = $this->_get_invoice_bookset_meta_from_items($order_details['items_arr']);
+		$order_school = $this->_get_order_school_name($order_id, $order_row, $order_details['cloth_product_ids']);
+		if ($order_school === '' && !empty($bs_meta['school_name'])) {
+			$order_school = $bs_meta['school_name'];
+		}
+		$order_details['order_obj'] = (object) array_merge($order_row, array(
+			'order_unique_id' => $order->order_unique_id,
+			'invoice_no' => $order_details['invoice_no'],
+			'school_name' => $order_school,
+			'grade_name' => $bs_meta['grade_name'],
+			'class_name' => $bs_meta['class_name'],
+		));
+		$order_details['student_details'] = $this->_get_order_student_details($order_id);
 
 		$page_data['data'] = $order_details;
 		$invoice_view_path = APPPATH . 'views/invoice/invoice_bill.php';

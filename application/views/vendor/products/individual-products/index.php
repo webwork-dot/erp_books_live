@@ -89,7 +89,7 @@ $individual_reset = base_url('products/individual-products');
 				<thead>
 					<tr>
 						<th>#</th>
-						<th></th>
+						<th class="erp-thumb-col" aria-label="Image"></th>
 						<th>Product Name</th>
 						<th>Type</th>
 						<th>Category</th>
@@ -140,30 +140,44 @@ $individual_reset = base_url('products/individual-products');
 
 								$edit_url = '';
 								$delete_url = '';
+								$duplicate_url = '';
+								$duplicate_field = '';
 								switch ($product['product_type']) {
 									case 'textbook':
 										$edit_url = base_url('products/textbook/edit/' . $product['id']);
 										$delete_url = base_url('products/textbook/delete/' . $product['id']);
+										$duplicate_url = base_url('products/textbook/duplicate');
+										$duplicate_field = 'textbook_id';
 										break;
 									case 'notebook':
-										$edit_url = base_url('products/notebook/edit/' . $product['id']);
-										$delete_url = base_url('products/notebook/delete/' . $product['id']);
+										$edit_url = base_url('products/notebooks/edit/' . $product['id']);
+										$delete_url = base_url('products/notebooks/delete/' . $product['id']);
+										$duplicate_url = base_url('products/notebooks/duplicate');
+										$duplicate_field = 'notebook_id';
 										break;
 									case 'stationery':
 										$edit_url = base_url('products/stationery/edit/' . $product['id']);
 										$delete_url = base_url('products/stationery/delete/' . $product['id']);
+										$duplicate_url = base_url('products/stationery/duplicate');
+										$duplicate_field = 'stationery_id';
 										break;
 									case 'uniform':
 										$edit_url = base_url('products/uniforms/edit/' . $product['id']);
 										$delete_url = base_url('products/uniforms/delete/' . $product['id']);
+										$duplicate_url = base_url('products/uniforms/duplicate_uniform');
+										$duplicate_field = 'uniform_id';
 										break;
 									case 'cloths':
 										$edit_url = base_url('products/cloths/edit/' . $product['id']);
 										$delete_url = base_url('products/cloths/delete/' . $product['id']);
+										$duplicate_url = base_url('products/cloths/duplicate_cloth');
+										$duplicate_field = 'cloth_id';
 										break;
 									case 'individual':
 										$edit_url = base_url('products/individual-products/edit/' . $product['id']);
 										$delete_url = base_url('products/individual-products/delete/' . $product['id']);
+										$duplicate_url = base_url('products/individual-products/duplicate');
+										$duplicate_field = 'product_id';
 										break;
 								}
 							?>
@@ -200,6 +214,13 @@ $individual_reset = base_url('products/individual-products');
 												<span class="erp-kebab-dots" aria-hidden="true"></span>
 											</button>
 											<ul class="dropdown-menu dropdown-menu-end shadow-sm">
+												<?php if ($duplicate_url): ?>
+													<li>
+														<button type="button" class="dropdown-item" onclick='openDuplicateProductModal(<?php echo (int)$product['id']; ?>, <?php echo json_encode($product['product_name']); ?>, <?php echo json_encode($duplicate_url); ?>, <?php echo json_encode($duplicate_field); ?>)'>
+															<i class="isax isax-copy me-2"></i>Duplicate
+														</button>
+													</li>
+												<?php endif; ?>
 												<?php if ($edit_url): ?>
 													<li>
 														<a class="dropdown-item" href="<?php echo $edit_url; ?>">
@@ -274,7 +295,7 @@ $individual_reset = base_url('products/individual-products');
 		<?php endif; ?>
 	</div>
 </div>
-
+<?php $this->load->view('vendor/layouts/partials/duplicate_product_modal'); ?>
 <script>
 function confirmAction(message, title, confirmText, cancelText) {
 	if (typeof Swal !== 'undefined') {

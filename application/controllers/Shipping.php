@@ -234,19 +234,15 @@ class Shipping extends CI_Controller {
 
 	private function _shipping_gen_invoice_no($order_id)
 	{
-		$prefix = 'INV/' . date('y') . '-' . date('m') . '/';
-		$this->db->like('invoice_no', $prefix, 'after');
-		$rows = $this->db->select('invoice_no')->from('tbl_order_details')->get()->result();
-		$max_seq = 0;
-		$pl = strlen($prefix);
-		foreach ($rows as $r) {
-			if (empty($r->invoice_no)) continue;
-			$n = (int) preg_replace('/[^0-9]/', '', substr($r->invoice_no, $pl));
-			if ($n > $max_seq) $max_seq = $n;
-		}
-		$next = $max_seq + 1;
-		$digits = $next >= 1000 ? strlen((string)$next) : 3;
-		return $prefix . str_pad((string)$next, $digits, '0', STR_PAD_LEFT);
+		$this->load->model('Vendor_site_settings_model');
+		$order = $this->db->select('source, order_date')->from('tbl_order_details')->where('id', (int) $order_id)->get()->row_array();
+		$is_pos = !empty($order['source']) && strtolower((string) $order['source']) === 'pos';
+		$vendor = isset($this->current_vendor) ? $this->current_vendor : null;
+		$vendor_id = is_array($vendor) && !empty($vendor['id']) ? (int) $vendor['id'] : 0;
+		$prefixes = $this->Vendor_site_settings_model->get_numbering_prefixes($vendor_id, $vendor);
+		$code = $is_pos ? $prefixes['pos_invoice_prefix'] : $prefixes['invoice_prefix'];
+		$odate = !empty($order['order_date']) ? $order['order_date'] : null;
+		return $this->Vendor_site_settings_model->next_invoice_number($this->db, $code, $odate);
 	}
 
 	private function _shipping_get_company()

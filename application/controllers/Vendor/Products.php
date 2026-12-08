@@ -5469,6 +5469,207 @@ class Products extends Vendor_base
 	 * @param	int	$id	Product ID
 	 * @return	void
 	 */
+	/**
+	 * Duplicate individual product (erp_individual_products). Unique slug only.
+	 */
+	public function individual_products_duplicate()
+	{
+		$this->load->helper('common');
+		$this->load->model('Individual_product_model');
+		$this->load->model('Variation_model');
+
+		$source_id = (int) $this->input->post('product_id');
+		if ($source_id <= 0)
+		{
+			$this->session->set_flashdata('error', 'Invalid product selected for duplication.');
+			redirect(base_url('products/individual-products'));
+			return;
+		}
+
+		$source = $this->Individual_product_model->getProductById($source_id);
+		if (!$source || (int) $source['vendor_id'] !== (int) $this->current_vendor['id'])
+		{
+			$this->session->set_flashdata('error', 'Product not found.');
+			redirect(base_url('products/individual-products'));
+			return;
+		}
+
+		$this->config->load('upload');
+		$uploadCfg = $this->config->item('individual_product_upload');
+		$vendor_folder = get_vendor_domain_folder();
+
+		$this->db->trans_begin();
+		$new_data = $source;
+		unset($new_data['id'], $new_data['categories'], $new_data['colors'], $new_data['images'], $new_data['category_names']);
+		$new_data['product_name'] = trim((string) $source['product_name']) . ' copy';
+		if (!empty($new_data['display_name']))
+		{
+			$new_data['display_name'] = trim((string) $new_data['display_name']) . ' copy';
+		}
+		$new_data['created_at'] = date('Y-m-d H:i:s');
+		$new_data['updated_at'] = date('Y-m-d H:i:s');
+		if ($this->db->field_exists('slug', 'erp_individual_products'))
+		{
+			$new_data['slug'] = slugify($new_data['product_name']) . '-tmp-' . time();
+		}
+
+		$this->Product_model->ensure_cost_price_columns();
+		$new_id = $this->Individual_product_model->createProduct($new_data);
+		if (!$new_id)
+		{
+			$this->db->trans_rollback();
+			$this->session->set_flashdata('error', 'Failed to duplicate product.');
+			redirect(base_url('products/individual-products'));
+			return;
+		}
+
+		if ($this->db->field_exists('slug', 'erp_individual_products'))
+		{
+			$this->db->where('id', $new_id)->update('erp_individual_products', array('slug' => slugify($new_data['product_name']) . '-' . $new_id));
+		}
+
+		$this->Product_model->create_product(array(
+			'vendor_id' => $this->current_vendor['id'],
+			'category_id' => NULL,
+			'type' => 'individual',
+			'product_name' => $new_data['product_name'],
+			'description' => isset($new_data['product_description']) ? $new_data['product_description'] : NULL,
+			'status' => $this->Product_model->normalize_product_status(isset($new_data['status']) ? $new_data['status'] : 'active'),
+			'selling_price' => isset($new_data['selling_price']) ? $new_data['selling_price'] : 0,
+			'product_mrp' => isset($new_data['mrp']) ? $new_data['mrp'] : 0,
+			'cost_price' => isset($new_data['cost_price']) ? $new_data['cost_price'] : 0,
+			'gst' => isset($new_data['gst_percentage']) ? $new_data['gst_percentage'] : NULL,
+			'isbn' => isset($new_data['isbn']) ? $new_data['isbn'] : NULL,
+			'hsn' => isset($new_data['hsn']) ? $new_data['hsn'] : NULL,
+			'sku' => isset($new_data['sku']) ? $new_data['sku'] : NULL,
+			'quantity' => 0,
+			'length' => isset($new_data['packaging_length']) ? $new_data['packaging_length'] : NULL,
+			'width' => isset($new_data['packaging_width']) ? $new_data['packaging_width'] : NULL,
+			'height' => isset($new_data['packaging_height']) ? $new_data['packaging_height'] : NULL,
+			'weight' => isset($new_data['packaging_weight']) ? $new_data['packaging_weight'] : NULL,
+			'meta_title' => isset($new_data['meta_title']) ? $new_data['meta_title'] : NULL,
+			'meta_keyword' => isset($new_data['meta_keywords']) ? $new_data['meta_keywords'] : NULL,
+			'meta_description' => isset($new_data['meta_description']) ? $new_data['meta_description'] : NULL,
+			'min_quantity' => isset($new_data['min_quantity']) ? $new_data['min_quantity'] : 1,
+			'legacy_table' => 'erp_individual_products',
+			'legacy_id' => $new_id,
+		));
+
+		$categories = $this->Individual_product_model->getProductCategories($source_id);
+		if (!empty($categories))
+		{
+			$category_ids = array();
+			foreach ($categories as $cat)
+			{
+				$category_ids[] = (int) $cat['id'];
+			}
+			$this->Individual_product_model->addProductCategories($new_id, $category_ids);
+		}
+
+		$colors = $this->Individual_product_model->getProductColors($source_id);
+		if (!empty($colors))
+		{
+			$this->Individual_product_model->addProductColors($new_id, $colors);
+		}
+
+		$variation_types = $this->Variation_model->getProductVariationTypes($source_id);
+		if (!empty($variation_types))
+		{
+			$type_ids = array();
+			foreach ($variation_types as $type)
+			{
+				$type_ids[] = (int) $type['id'];
+			}
+			$this->Variation_model->addProductVariationTypes($new_id, $type_ids);
+
+			$combos = $this->Variation_model->getProductCombinations($source_id);
+			$formatted = array();
+			foreach ($combos as $combo)
+			{
+				$values = array();
+				if (!empty($combo['values']) && is_array($combo['values']))
+				{
+					foreach ($combo['values'] as $val)
+					{
+						$values[] = array(
+							'type_id' => isset($val['variation_type_id']) ? (int) $val['variation_type_id'] : 0,
+							'value_id' => isset($val['variation_value_id']) ? (int) $val['variation_value_id'] : 0,
+						);
+					}
+				}
+				$data = array();
+				if (!empty($combo['combination_data']))
+				{
+					$decoded = json_decode($combo['combination_data'], TRUE);
+					if (is_array($decoded))
+					{
+						$data = $decoded;
+					}
+				}
+				$formatted[] = array(
+					'key' => isset($combo['combination_key']) ? $combo['combination_key'] : '',
+					'values' => $values,
+					'data' => $data,
+					'mrp' => isset($combo['mrp']) ? (float) $combo['mrp'] : 0,
+					'selling_price' => isset($combo['selling_price']) ? (float) $combo['selling_price'] : 0,
+					'stock_quantity' => isset($combo['stock_quantity']) ? $combo['stock_quantity'] : NULL,
+					'sku' => isset($combo['sku']) ? $combo['sku'] : NULL,
+				);
+			}
+			if (!empty($formatted))
+			{
+				$this->Variation_model->saveProductCombinations($new_id, $formatted);
+				$this->Variation_model->syncUnifiedProductPrices($new_id);
+			}
+		}
+
+		$images = $this->Individual_product_model->getProductImages($source_id);
+		foreach ($images as $img)
+		{
+			$cloned = $this->clone_catalog_image_path($img['image_path'], 'individual_' . $new_id, $uploadCfg, $vendor_folder);
+			if ($cloned === FALSE)
+			{
+				$this->db->trans_rollback();
+				$this->session->set_flashdata('error', 'Failed to duplicate product image(s).');
+				redirect(base_url('products/individual-products'));
+				return;
+			}
+			$this->db->insert('erp_individual_product_images', array(
+				'product_id' => $new_id,
+				'image_path' => $cloned,
+				'image_order' => isset($img['image_order']) ? (int) $img['image_order'] : 0,
+				'is_main' => !empty($img['is_main']) ? 1 : 0,
+				'created_at' => date('Y-m-d H:i:s'),
+			));
+			$legacy_image_id = (int) $this->db->insert_id();
+			if ($legacy_image_id > 0)
+			{
+				$this->Product_model->sync_legacy_image(
+					$this->current_vendor['id'],
+					'erp_individual_products',
+					$new_id,
+					'erp_individual_product_images',
+					$legacy_image_id,
+					$cloned,
+					!empty($img['is_main']) ? 1 : 0,
+					isset($img['image_order']) ? (int) $img['image_order'] : 0
+				);
+			}
+		}
+
+		if ($this->db->trans_status() === FALSE)
+		{
+			$this->db->trans_rollback();
+			$this->session->set_flashdata('error', 'Failed to duplicate product.');
+			redirect(base_url('products/individual-products'));
+			return;
+		}
+
+		$this->db->trans_commit();
+		$this->session->set_flashdata('success', 'Product duplicated successfully.');
+		redirect(base_url('products/individual-products/edit/' . $new_id));
+	}
+
 	public function individual_products_delete($id = NULL)
 	{
 		if (empty($id))
@@ -6305,6 +6506,108 @@ class Products extends Vendor_base
 	 * @param	int	$id	Stationery ID
 	 * @return	void
 	 */
+	/**
+	 * Duplicate stationery product (unique slug only).
+	 */
+	public function stationery_duplicate()
+	{
+		$this->load->helper('common');
+		$source_id = (int) $this->input->post('stationery_id');
+		if ($source_id <= 0)
+		{
+			$this->session->set_flashdata('error', 'Invalid stationery selected for duplication.');
+			redirect(base_url('products/stationery'));
+			return;
+		}
+
+		$source = $this->db->where('id', $source_id)->where('vendor_id', $this->current_vendor['id'])->get('erp_stationery')->row_array();
+		if (!$source)
+		{
+			$this->session->set_flashdata('error', 'Stationery not found.');
+			redirect(base_url('products/stationery'));
+			return;
+		}
+
+		$this->config->load('upload');
+		$uploadCfg = $this->config->item('stationery_upload');
+		$vendor_folder = get_vendor_domain_folder();
+
+		$this->db->trans_begin();
+		$new_data = $source;
+		unset($new_data['id'], $new_data['category_name'], $new_data['brand_name'], $new_data['colour_name']);
+		$new_data['product_name'] = trim((string) $source['product_name']) . ' copy';
+		$new_data['created_at'] = date('Y-m-d H:i:s');
+		$new_data['updated_at'] = date('Y-m-d H:i:s');
+		if ($this->db->field_exists('slug', 'erp_stationery'))
+		{
+			$new_data['slug'] = slugify($new_data['product_name']) . '-tmp-' . time();
+		}
+
+		$this->Product_model->ensure_cost_price_columns();
+		$this->db->insert('erp_stationery', $new_data);
+		$new_id = (int) $this->db->insert_id();
+		if ($new_id <= 0)
+		{
+			$this->db->trans_rollback();
+			$this->session->set_flashdata('error', 'Failed to duplicate stationery.');
+			redirect(base_url('products/stationery'));
+			return;
+		}
+
+		if ($this->db->field_exists('slug', 'erp_stationery'))
+		{
+			$this->db->where('id', $new_id)->update('erp_stationery', array('slug' => slugify($new_data['product_name']) . '-' . $new_id));
+		}
+
+		$this->Product_model->create_product($this->stationeryUnifiedProductPayload($new_data, $new_id));
+
+		$images = $this->db->where('stationery_id', $source_id)->order_by('image_order', 'ASC')->get('erp_stationery_images')->result_array();
+		foreach ($images as $img)
+		{
+			$cloned = $this->clone_catalog_image_path($img['image_path'], 'stationery_' . $new_id, $uploadCfg, $vendor_folder);
+			if ($cloned === FALSE)
+			{
+				$this->db->trans_rollback();
+				$this->session->set_flashdata('error', 'Failed to duplicate stationery image(s).');
+				redirect(base_url('products/stationery'));
+				return;
+			}
+			$this->db->insert('erp_stationery_images', array(
+				'stationery_id' => $new_id,
+				'image_path' => $cloned,
+				'image_order' => isset($img['image_order']) ? (int) $img['image_order'] : 0,
+				'is_main' => !empty($img['is_main']) ? 1 : 0,
+				'created_at' => date('Y-m-d H:i:s'),
+			));
+			$legacy_image_id = (int) $this->db->insert_id();
+			if ($legacy_image_id > 0)
+			{
+				$this->Product_model->sync_legacy_image(
+					$this->current_vendor['id'],
+					'erp_stationery',
+					$new_id,
+					'erp_stationery_images',
+					$legacy_image_id,
+					$cloned,
+					!empty($img['is_main']) ? 1 : 0,
+					isset($img['image_order']) ? (int) $img['image_order'] : 0
+				);
+			}
+		}
+
+		if ($this->db->trans_status() === FALSE)
+		{
+			$this->db->trans_rollback();
+			$this->session->set_flashdata('error', 'Failed to duplicate stationery.');
+			redirect(base_url('products/stationery'));
+			return;
+		}
+
+		$this->db->trans_commit();
+		$this->session->set_flashdata('success', 'Stationery duplicated successfully.');
+		redirect(base_url('products/stationery/edit/' . $new_id));
+	}
+
 	public function stationery_delete($id = NULL)
 	{
 		if (empty($id))
@@ -7557,6 +7860,175 @@ class Products extends Vendor_base
 	 * @param	int	$id	Textbook ID
 	 * @return	void
 	 */
+	/**
+	 * Duplicate textbook product (unique slug only).
+	 */
+	public function textbook_duplicate()
+	{
+		$this->load->helper('common');
+		$source_id = (int) $this->input->post('textbook_id');
+		if ($source_id <= 0)
+		{
+			$this->session->set_flashdata('error', 'Invalid textbook selected for duplication.');
+			redirect(base_url('products/textbook'));
+			return;
+		}
+
+		$source = $this->db->where('id', $source_id)->where('vendor_id', $this->current_vendor['id'])->get('erp_textbooks')->row_array();
+		if (!$source)
+		{
+			$this->session->set_flashdata('error', 'Textbook not found.');
+			redirect(base_url('products/textbook'));
+			return;
+		}
+
+		$this->config->load('upload');
+		$uploadCfg = $this->config->item('textbook_upload');
+		$vendor_folder = get_vendor_domain_folder();
+
+		$this->db->trans_begin();
+		$new_data = $source;
+		unset($new_data['id']);
+		$new_data['product_name'] = trim((string) $source['product_name']) . ' copy';
+		$new_data['created_at'] = date('Y-m-d H:i:s');
+		$new_data['updated_at'] = date('Y-m-d H:i:s');
+		if ($this->db->field_exists('slug', 'erp_textbooks'))
+		{
+			$new_data['slug'] = slugify($new_data['product_name']) . '-tmp-' . time();
+		}
+
+		$this->Product_model->ensure_cost_price_columns();
+		$this->db->insert('erp_textbooks', $new_data);
+		$new_id = (int) $this->db->insert_id();
+		if ($new_id <= 0)
+		{
+			$this->db->trans_rollback();
+			$this->session->set_flashdata('error', 'Failed to duplicate textbook.');
+			redirect(base_url('products/textbook'));
+			return;
+		}
+
+		if ($this->db->field_exists('slug', 'erp_textbooks'))
+		{
+			$this->db->where('id', $new_id)->update('erp_textbooks', array('slug' => slugify($new_data['product_name']) . '-' . $new_id));
+		}
+
+		$product_payload = array(
+			'vendor_id' => $this->current_vendor['id'],
+			'category_id' => NULL,
+			'type' => 'textbook',
+			'slug' => NULL,
+			'product_name' => $new_data['product_name'],
+			'description' => isset($new_data['product_description']) ? $new_data['product_description'] : NULL,
+			'status' => $this->Product_model->normalize_product_status(isset($new_data['status']) ? $new_data['status'] : 'active'),
+			'brand_id' => isset($new_data['publisher_id']) ? $new_data['publisher_id'] : NULL,
+			'board_id' => isset($new_data['board_id']) ? $new_data['board_id'] : NULL,
+			'grade_id' => NULL,
+			'subject_id' => NULL,
+			'discount' => 0,
+			'discount_amount' => 0,
+			'selling_price' => isset($new_data['selling_price']) ? $new_data['selling_price'] : 0,
+			'product_mrp' => isset($new_data['mrp']) ? $new_data['mrp'] : 0,
+			'cost_price' => isset($new_data['cost_price']) ? $new_data['cost_price'] : 0,
+			'gst' => isset($new_data['gst_percentage']) ? $new_data['gst_percentage'] : 0,
+			'isbn' => isset($new_data['isbn']) ? $new_data['isbn'] : NULL,
+			'hsn' => isset($new_data['hsn']) ? $new_data['hsn'] : NULL,
+			'sku' => isset($new_data['sku']) ? $new_data['sku'] : NULL,
+			'product_code' => isset($new_data['product_code']) ? $new_data['product_code'] : NULL,
+			'pointers' => isset($new_data['pointers']) ? $new_data['pointers'] : NULL,
+			'quantity' => 0,
+			'length' => isset($new_data['packaging_length']) ? $new_data['packaging_length'] : NULL,
+			'width' => isset($new_data['packaging_width']) ? $new_data['packaging_width'] : NULL,
+			'height' => isset($new_data['packaging_height']) ? $new_data['packaging_height'] : NULL,
+			'weight' => isset($new_data['packaging_weight']) ? $new_data['packaging_weight'] : NULL,
+			'meta_title' => isset($new_data['meta_title']) ? $new_data['meta_title'] : NULL,
+			'meta_keyword' => isset($new_data['meta_keywords']) ? $new_data['meta_keywords'] : NULL,
+			'meta_description' => isset($new_data['meta_description']) ? $new_data['meta_description'] : NULL,
+			'min_quantity' => isset($new_data['min_quantity']) ? $new_data['min_quantity'] : 1,
+			'no_of_pages' => NULL,
+			'binding_type' => NULL,
+			'material_id' => NULL,
+			'legacy_table' => 'erp_textbooks',
+			'legacy_id' => $new_id,
+		);
+		$this->Product_model->create_product($product_payload);
+
+		$map_tables = array(
+			'erp_textbook_type_mapping' => 'type_id',
+			'erp_textbook_grade_mapping' => 'grade_id',
+			'erp_textbook_age_mapping' => 'age_id',
+			'erp_textbook_subject_mapping' => 'subject_id',
+		);
+		foreach ($map_tables as $table => $fk)
+		{
+			if (!$this->db->table_exists($table))
+			{
+				continue;
+			}
+			$rows = $this->db->where('textbook_id', $source_id)->get($table)->result_array();
+			foreach ($rows as $row)
+			{
+				unset($row['id']);
+				$row['textbook_id'] = $new_id;
+				if (!isset($row['created_at']))
+				{
+					$row['created_at'] = date('Y-m-d H:i:s');
+				}
+				$this->db->insert($table, $row);
+			}
+		}
+
+		$images = $this->db->where('textbook_id', $source_id)->order_by('image_order', 'ASC')->get('erp_textbook_images')->result_array();
+		foreach ($images as $img)
+		{
+			$cloned = $this->clone_catalog_image_path($img['image_path'], 'textbook_' . $new_id, $uploadCfg, $vendor_folder);
+			if ($cloned === FALSE)
+			{
+				$this->db->trans_rollback();
+				$this->session->set_flashdata('error', 'Failed to duplicate textbook image(s).');
+				redirect(base_url('products/textbook'));
+				return;
+			}
+			$image_data = array(
+				'textbook_id' => $new_id,
+				'image_path' => $cloned,
+				'image_order' => isset($img['image_order']) ? (int) $img['image_order'] : 0,
+				'created_at' => date('Y-m-d H:i:s'),
+			);
+			if ($this->db->field_exists('is_main', 'erp_textbook_images'))
+			{
+				$image_data['is_main'] = !empty($img['is_main']) ? 1 : 0;
+			}
+			$this->db->insert('erp_textbook_images', $image_data);
+			$legacy_image_id = (int) $this->db->insert_id();
+			if ($legacy_image_id > 0)
+			{
+				$this->Product_model->sync_legacy_image(
+					$this->current_vendor['id'],
+					'erp_textbooks',
+					$new_id,
+					'erp_textbook_images',
+					$legacy_image_id,
+					$cloned,
+					!empty($img['is_main']) ? 1 : 0,
+					isset($img['image_order']) ? (int) $img['image_order'] : 0
+				);
+			}
+		}
+
+		if ($this->db->trans_status() === FALSE)
+		{
+			$this->db->trans_rollback();
+			$this->session->set_flashdata('error', 'Failed to duplicate textbook.');
+			redirect(base_url('products/textbook'));
+			return;
+		}
+
+		$this->db->trans_commit();
+		$this->session->set_flashdata('success', 'Textbook duplicated successfully.');
+		redirect(base_url('products/textbook/edit/' . $new_id));
+	}
+
 	public function textbook_delete($id = NULL)
 	{
 		if (empty($id))
@@ -9086,6 +9558,16 @@ class Products extends Vendor_base
 					{
 						$this->session->set_flashdata('error', implode('<br>', $validation_errors));
 					}
+					elseif ($this->bookset_combination_exists(
+						$this->input->post('school_id'),
+						$this->input->post('board_id'),
+						$this->input->post('grade_id'),
+						1
+					))
+					{
+						$data['error_message'] = $this->bookset_combination_error_message(1);
+						$this->session->set_flashdata('error', $data['error_message']);
+					}
 					else
 					{
 						// Start transaction
@@ -9120,7 +9602,7 @@ class Products extends Vendor_base
 							'school_id' => $this->input->post('school_id'),
 							'board_id' => $this->input->post('board_id'),
 							'grade_id' => $this->input->post('grade_id'),
-							'bookset_name' => trim((string) $this->input->post('bookset_name', TRUE)) ?: NULL,
+							'bookset_name' => $this->sanitize_bookset_display_name($this->input->post('bookset_name', TRUE)) ?: NULL,
 							'note' => $bookset_note !== '' ? $bookset_note : NULL,
 							'has_products' => 1,
 							'mandatory_packages' => $this->input->post('mandatory_packages'),
@@ -9349,6 +9831,7 @@ class Products extends Vendor_base
 			$this->form_validation->set_rules('school_id', 'School', 'required');
 			$this->form_validation->set_rules('board_id', 'Board', 'required');
 			$this->form_validation->set_rules('grade_id', 'Grade', 'required');
+			$this->form_validation->set_rules('bookset_name', 'Bookset Name', 'required|trim|max_length[255]');
 
 			// Only require mandatory_packages if there are mandatory+optional packages
 			if ($has_mandatory_optional)
@@ -9375,6 +9858,16 @@ class Products extends Vendor_base
 				{
 					$this->session->set_flashdata('error', 'Please add at least one package.');
 				}
+				elseif ($this->bookset_combination_exists(
+					$this->input->post('school_id'),
+					$this->input->post('board_id'),
+					$this->input->post('grade_id'),
+					0
+				))
+				{
+					$data['error_message'] = $this->bookset_combination_error_message(0);
+					$this->session->set_flashdata('error', $data['error_message']);
+				}
 				else
 				{
 					$this->db->trans_start();
@@ -9399,12 +9892,15 @@ class Products extends Vendor_base
 						}
 					}
 					
+				$this->ensure_bookset_note_column();
+				$bookset_note = trim((string) $this->input->post('note', FALSE));
 				$bookset_data = array(
 					'vendor_id' => $this->current_vendor['id'],
 					'school_id' => $this->input->post('school_id'),
 					'board_id' => $this->input->post('board_id'),
 					'grade_id' => $this->input->post('grade_id'),
-					'bookset_name' => $this->input->post('bookset_name') ? $this->input->post('bookset_name') : NULL,
+					'bookset_name' => $this->sanitize_bookset_display_name($this->input->post('bookset_name', TRUE)) ?: NULL,
+					'note' => $bookset_note !== '' ? $bookset_note : NULL,
 					'has_products' => 0,
 					'mandatory_packages' => $this->input->post('mandatory_packages'),
 					'total_packages' => count($packages_data),
@@ -9676,6 +10172,7 @@ class Products extends Vendor_base
 		// Check if this is a bookset with or without products
 		$has_products = isset($bookset['has_products']) && $bookset['has_products'] == 1;
 		$redirect_tab = $has_products ? 'with_product' : 'without_product';
+		$error_message = '';
 		
 		// Handle form submission
 		if ($this->input->method() == 'post')
@@ -9755,6 +10252,17 @@ class Products extends Vendor_base
 					{
 						$this->session->set_flashdata('error', implode('<br>', $validation_errors));
 					}
+					elseif ($this->bookset_combination_exists(
+						$this->input->post('school_id'),
+						$this->input->post('board_id'),
+						$this->input->post('grade_id'),
+						$has_products ? 1 : 0,
+						$bookset_id
+					))
+					{
+						$error_message = $this->bookset_combination_error_message($has_products ? 1 : 0);
+						$this->session->set_flashdata('error', $error_message);
+					}
 					else
 					{
 						// Start transaction
@@ -9767,7 +10275,7 @@ class Products extends Vendor_base
 						'school_id' => $this->input->post('school_id'),
 						'board_id' => $this->input->post('board_id'),
 						'grade_id' => $this->input->post('grade_id'),
-						'bookset_name' => trim((string) $this->input->post('bookset_name', TRUE)) ?: NULL,
+						'bookset_name' => $this->sanitize_bookset_display_name($this->input->post('bookset_name', TRUE)) ?: NULL,
 						'note' => $bookset_note !== '' ? $bookset_note : NULL,
 						'mandatory_packages' => $this->input->post('mandatory_packages'),
 						'total_packages' => count($packages_data),
@@ -9903,139 +10411,7 @@ class Products extends Vendor_base
 		}
 		
 		// Get existing packages and products for this bookset
-		$this->db->select('bp.*');
-		$this->db->from('erp_bookset_packages bp');
-		$this->db->where('bp.bookset_id', $bookset_id);
-		$this->db->order_by('bp.created_at', 'ASC');
-		$existing_packages = $this->db->get()->result_array();
-		
-		// Debug: Check what packages were found
-		log_message('debug', 'Bookset Edit - Found ' . count($existing_packages) . ' packages for bookset ID: ' . $bookset_id);
-		log_message('debug', 'Bookset Edit - Has products: ' . ($has_products ? 'YES' : 'NO'));
-		log_message('debug', 'Bookset Edit - Packages data: ' . json_encode($existing_packages));
-		
-		if ($has_products)
-		{
-			// Format packages with products
-			$packages_with_products = array();
-			foreach ($existing_packages as $package)
-			{
-				// Get products for this package
-				$this->db->select('bpp.*');
-				$this->db->from('erp_bookset_package_products bpp');
-				$this->db->where('bpp.package_id', $package['id']);
-				$this->db->where('bpp.status', 'active');
-				$products = $this->db->get()->result_array();
-				
-				// Format products for JavaScript
-				$formatted_products = array();
-				foreach ($products as $product)
-				{
-					// Get product name + GST% from actual product table
-					$product_name = $product['display_name'];
-					$product_gst = 0.0;
-					if ($product['product_type'] == 'textbook')
-					{
-						$gst_col = $this->db->field_exists('gst_percentage', 'erp_textbooks') ? 'gst_percentage' : 'gst';
-						$this->db->select('product_name, ' . $gst_col . ' as gst_pct');
-						$this->db->from('erp_textbooks');
-						$this->db->where('id', $product['product_id']);
-						$textbook = $this->db->get()->row_array();
-						if ($textbook)
-						{
-							$product_name = $textbook['product_name'];
-							$product_gst = isset($textbook['gst_pct']) ? (float)$textbook['gst_pct'] : 0;
-						}
-					}
-					elseif ($product['product_type'] == 'notebook')
-					{
-						$gst_col = $this->db->field_exists('gst_percentage', 'erp_notebooks') ? 'gst_percentage' : 'gst';
-						$this->db->select('product_name, ' . $gst_col . ' as gst_pct');
-						$this->db->from('erp_notebooks');
-						$this->db->where('id', $product['product_id']);
-						$notebook = $this->db->get()->row_array();
-						if ($notebook)
-						{
-							$product_name = $notebook['product_name'];
-							$product_gst = isset($notebook['gst_pct']) ? (float)$notebook['gst_pct'] : 0;
-						}
-					}
-					elseif ($product['product_type'] == 'stationery')
-					{
-						$gst_col = $this->db->field_exists('gst_percentage', 'erp_stationery') ? 'gst_percentage' : 'gst';
-						$this->db->select('product_name, ' . $gst_col . ' as gst_pct');
-						$this->db->from('erp_stationery');
-						$this->db->where('id', $product['product_id']);
-						$stationery = $this->db->get()->row_array();
-						if ($stationery)
-						{
-							$product_name = $stationery['product_name'];
-							$product_gst = isset($stationery['gst_pct']) ? (float)$stationery['gst_pct'] : 0;
-						}
-					}
-
-					$incl = (float)$product['discounted_mrp'] * max(1, (int)$product['quantity']);
-					$gst_amt = 0.0;
-					if ($product_gst > 0 && $incl > 0) {
-						$gst_amt = $incl - ($incl * (100 / (100 + $product_gst)));
-					}
-					
-					$formatted_products[] = array(
-						'id' => $product['product_type'] . '_' . $product['product_id'], 
-						'product_id' => $product['product_id'],
-						'product_type' => $product['product_type'],
-						'product_name' => $product_name,
-						'display_name' => $product['display_name'],
-						'quantity' => $product['quantity'],
-						'discounted_mrp' => $product['discounted_mrp'],
-						'packaging_weight' => $product['weight'],
-						'gst' => $product_gst,
-						'gst_amount' => round($gst_amt, 2)
-					);
-				}
-				
-				// Prefer saved package category, then first product type
-				$category = !empty($package['category']) ? strtolower(trim($package['category'])) : '';
-				if ($category === '' && !empty($formatted_products[0]['product_type']))
-				{
-					$category = strtolower(trim($formatted_products[0]['product_type']));
-				}
-				if (!in_array($category, array('textbook', 'notebook', 'stationery'), true))
-				{
-					$category = 'textbook';
-				}
-				
-				$packages_with_products[] = array(
-					'category' => $category,
-					'package_name' => $package['package_name'],
-					'is_it' => $package['is_it'],
-					'weight' => $package['package_weight'],
-					'note' => $package['note'],
-					'products' => $formatted_products
-				);
-			}
-		}
-		else
-		{
-			// Format packages without products
-			$packages_with_products = array();
-			foreach ($existing_packages as $package)
-			{
-				$packages_with_products[] = array(
-					'package_name' => $package['package_name'],
-					'package_price' => isset($package['package_price']) ? $package['package_price'] : 0,
-					'package_offer_price' => isset($package['package_offer_price']) ? $package['package_offer_price'] : 0,
-					'gst' => isset($package['gst']) ? $package['gst'] : 0,
-					'hsn' => isset($package['hsn']) ? $package['hsn'] : '',
-					'is_it' => $package['is_it'],
-					'weight' => $package['package_weight'],
-					'note' => $package['note']
-				);
-			}
-			
-			// Debug: Log formatted packages
-			log_message('debug', 'Bookset Edit - Formatted packages (without products): ' . json_encode($packages_with_products));
-		}
+		$packages_with_products = $this->format_bookset_packages_for_form($bookset_id, $has_products);
 		
 		// Get schools with state and city for dropdown
 		$this->db->select('erp_schools.id, erp_schools.school_name, erp_schools.state_id, erp_schools.city_id, states.name as state_name, cities.name as city_name, "school" as type');
@@ -10141,6 +10517,7 @@ class Products extends Vendor_base
 		$data['bookset'] = $bookset;
 		$data['existing_packages'] = $packages_with_products;
 		$data['has_products'] = $has_products;
+		$data['error_message'] = $error_message;
 		$data['title'] = 'Edit Bookset';
 		$data['current_vendor'] = $this->current_vendor;
 		$data['vendor_domain'] = $this->getVendorDomainForUrl();
@@ -10172,6 +10549,345 @@ class Products extends Vendor_base
 		$this->load->view('vendor/layouts/index_template', $data);
 	}
 	
+	/**
+	 * Duplicate an existing bookset (with or without products).
+	 * School + Board + Grade must be unique within the same has_products type.
+	 */
+	public function bookset_duplicate($bookset_id = NULL)
+	{
+		if (!$bookset_id)
+		{
+			$this->session->set_flashdata('error', 'Invalid bookset ID.');
+			redirect(base_url('products/bookset?tab=with_product'));
+			return;
+		}
+
+		$this->load->library('form_validation');
+		$this->load->model('School_board_model');
+
+		$this->db->where('id', $bookset_id);
+		$this->db->where('vendor_id', $this->current_vendor['id']);
+		$source_bookset = $this->db->get('erp_booksets')->row_array();
+
+		if (!$source_bookset)
+		{
+			$this->session->set_flashdata('error', 'Bookset not found.');
+			redirect(base_url('products/bookset?tab=with_product'));
+			return;
+		}
+
+		$has_products = isset($source_bookset['has_products']) && (int)$source_bookset['has_products'] === 1;
+		$redirect_tab = $has_products ? 'with_product' : 'without_product';
+		$has_products_flag = $has_products ? 1 : 0;
+		$error_message = '';
+
+		if ($this->input->method() == 'post')
+		{
+			$packages_data_json = $this->input->post('packages_data');
+			$packages_data = json_decode($packages_data_json, TRUE);
+
+			$has_mandatory_optional = FALSE;
+			if (!empty($packages_data) && is_array($packages_data))
+			{
+				foreach ($packages_data as $pkg)
+				{
+					if (isset($pkg['is_it']) && $pkg['is_it'] == 'mandatory+optional')
+					{
+						$has_mandatory_optional = TRUE;
+						break;
+					}
+				}
+			}
+
+			$this->form_validation->set_rules('school_id', 'School', 'required');
+			$this->form_validation->set_rules('board_id', 'Board', 'required');
+			$this->form_validation->set_rules('grade_id', 'Grade', 'required');
+			$this->form_validation->set_rules('bookset_name', 'Bookset Name', 'required|trim|max_length[255]');
+
+			if ($has_mandatory_optional)
+			{
+				$this->form_validation->set_rules('mandatory_packages', 'Mandatory Packages', 'required|numeric|greater_than[0]');
+			}
+			else
+			{
+				$_POST['mandatory_packages'] = 0;
+				$this->form_validation->set_rules('mandatory_packages', 'Mandatory Packages', 'numeric');
+			}
+
+			$this->form_validation->set_rules('status', 'Status', 'required|in_list[active,inactive]');
+			$this->form_validation->set_rules('packages_data', 'Packages', 'required');
+
+			if ($this->form_validation->run() == FALSE)
+			{
+				$error_message = validation_errors();
+				$this->session->set_flashdata('error', $error_message);
+			}
+			elseif (empty($packages_data) || !is_array($packages_data))
+			{
+				$error_message = 'Please add at least one package.';
+				$this->session->set_flashdata('error', $error_message);
+			}
+			elseif ($this->bookset_combination_exists(
+				$this->input->post('school_id'),
+				$this->input->post('board_id'),
+				$this->input->post('grade_id'),
+				$has_products_flag
+			))
+			{
+				$error_message = $this->bookset_combination_error_message($has_products_flag);
+				$this->session->set_flashdata('error', $error_message);
+			}
+			else
+			{
+				$validation_errors = array();
+				if ($has_products)
+				{
+					foreach ($packages_data as $pkg_index => $pkg)
+					{
+						if (isset($pkg['products']) && is_array($pkg['products']) && count($pkg['products']) > 0)
+						{
+							foreach ($pkg['products'] as $product_index => $product)
+							{
+								if (!isset($product['discounted_mrp']) ||
+									$product['discounted_mrp'] === '' ||
+									$product['discounted_mrp'] === null ||
+									!is_numeric($product['discounted_mrp']) ||
+									floatval($product['discounted_mrp']) <= 0)
+								{
+									$validation_errors[] = 'Package ' . ($pkg_index + 1) . ', Product ' . ($product_index + 1) . ': Discounted MRP is required and must be greater than 0';
+								}
+							}
+						}
+					}
+				}
+
+				if (!empty($validation_errors))
+				{
+					$error_message = implode('<br>', $validation_errors);
+					$this->session->set_flashdata('error', $error_message);
+				}
+				else
+				{
+					$this->db->trans_start();
+					$this->ensure_bookset_note_column();
+
+					$bookset_note = trim((string) $this->input->post('note', FALSE));
+					$bookset_data = array(
+						'vendor_id' => $this->current_vendor['id'],
+						'school_id' => $this->input->post('school_id'),
+						'board_id' => $this->input->post('board_id'),
+						'grade_id' => $this->input->post('grade_id'),
+						'bookset_name' => $this->sanitize_bookset_display_name($this->input->post('bookset_name', TRUE)) ?: NULL,
+						'note' => $bookset_note !== '' ? $bookset_note : NULL,
+						'has_products' => $has_products_flag,
+						'mandatory_packages' => $this->input->post('mandatory_packages'),
+						'total_packages' => count($packages_data),
+						'status' => $this->input->post('status'),
+						'created_at' => date('Y-m-d H:i:s'),
+						'updated_at' => date('Y-m-d H:i:s')
+					);
+					$bookset_data['slug'] = $this->generate_bookset_slug($bookset_data);
+
+					$this->db->insert('erp_booksets', $bookset_data);
+					$new_bookset_id = $this->db->insert_id();
+
+					if ($new_bookset_id)
+					{
+						foreach ($packages_data as $pkg)
+						{
+							$pkg_mandatory = 0;
+							$pkg_optional = 0;
+							$pkg_mandatory_optional = 0;
+
+							if ($pkg['is_it'] == 'mandatory')
+							{
+								$pkg_mandatory = 1;
+							}
+							elseif ($pkg['is_it'] == 'optional')
+							{
+								$pkg_optional = 1;
+							}
+							elseif ($pkg['is_it'] == 'mandatory+optional')
+							{
+								$pkg_mandatory_optional = 1;
+							}
+
+							$package_data = array(
+								'vendor_id' => $this->current_vendor['id'],
+								'bookset_id' => $new_bookset_id,
+								'school_id' => $this->input->post('school_id'),
+								'board_id' => $this->input->post('board_id'),
+								'grade_id' => $this->input->post('grade_id'),
+								'package_name' => $pkg['package_name'],
+								'package_weight' => isset($pkg['weight']) ? $pkg['weight'] : 0,
+								'note' => isset($pkg['note']) && !empty($pkg['note']) ? $pkg['note'] : NULL,
+								'is_it' => $pkg['is_it'],
+								'mandatory_count' => $pkg_mandatory,
+								'optional_count' => $pkg_optional,
+								'mandatory_optional_count' => $pkg_mandatory_optional,
+								'status' => $this->input->post('status'),
+								'with_product' => $has_products_flag,
+								'category_id' => NULL,
+								'created_at' => date('Y-m-d H:i:s'),
+								'updated_at' => date('Y-m-d H:i:s')
+							);
+
+							if ($has_products)
+							{
+								$package_data['category'] = isset($pkg['category']) && !empty($pkg['category']) ? $pkg['category'] : NULL;
+							}
+							else
+							{
+								$package_data['package_price'] = isset($pkg['package_price']) ? $pkg['package_price'] : 0;
+								$package_data['package_offer_price'] = isset($pkg['package_offer_price']) ? $pkg['package_offer_price'] : 0;
+								$package_data['gst'] = isset($pkg['gst']) ? $pkg['gst'] : 0;
+								$package_data['hsn'] = isset($pkg['hsn']) && $pkg['hsn'] !== '' ? $pkg['hsn'] : NULL;
+								$package_data['category'] = NULL;
+							}
+
+							$this->db->insert('erp_bookset_packages', $package_data);
+							$package_id = $this->db->insert_id();
+
+							if ($has_products && $package_id && isset($pkg['products']) && is_array($pkg['products']) && count($pkg['products']) > 0)
+							{
+								foreach ($pkg['products'] as $product)
+								{
+									$ptype = isset($product['product_type']) ? $product['product_type'] : (isset($pkg['category']) ? $pkg['category'] : 'textbook');
+									if (!in_array($ptype, array('textbook', 'notebook', 'stationery'), TRUE))
+									{
+										$ptype = 'textbook';
+									}
+									$product_data = array(
+										'package_id' => $package_id,
+										'product_type' => $ptype,
+										'product_id' => isset($product['product_id']) ? $product['product_id'] : 0,
+										'display_name' => isset($product['display_name']) && !empty($product['display_name']) ? $product['display_name'] : (isset($product['product_name']) ? $product['product_name'] : $pkg['package_name']),
+										'quantity' => isset($product['quantity']) && $product['quantity'] > 0 ? $product['quantity'] : 1,
+										'discounted_mrp' => isset($product['discounted_mrp']) ? $product['discounted_mrp'] : 0,
+										'is_it' => isset($pkg['is_it']) ? $pkg['is_it'] : 'mandatory',
+										'weight' => isset($product['packaging_weight']) ? $product['packaging_weight'] : 0,
+										'note' => isset($pkg['note']) && !empty($pkg['note']) ? $pkg['note'] : NULL,
+										'status' => 'active',
+										'created_at' => date('Y-m-d H:i:s'),
+										'updated_at' => date('Y-m-d H:i:s')
+									);
+									$this->db->insert('erp_bookset_package_products', $product_data);
+								}
+							}
+						}
+
+						$this->db->trans_complete();
+
+						if ($this->db->trans_status() === FALSE)
+						{
+							$this->session->set_flashdata('error', 'Failed to duplicate bookset. Please try again.');
+						}
+						else
+						{
+							$this->session->set_flashdata('success', 'Bookset duplicated successfully.');
+							redirect(base_url('products/bookset?tab=' . $redirect_tab));
+							return;
+						}
+					}
+					else
+					{
+						$this->db->trans_complete();
+						$this->session->set_flashdata('error', 'Failed to duplicate bookset. Please try again.');
+					}
+				}
+			}
+
+			// Keep submitted values on validation/uniqueness failure
+			$source_bookset['school_id'] = $this->input->post('school_id');
+			$source_bookset['board_id'] = $this->input->post('board_id');
+			$source_bookset['grade_id'] = $this->input->post('grade_id');
+			$source_bookset['bookset_name'] = $this->input->post('bookset_name', TRUE);
+			$source_bookset['mandatory_packages'] = $this->input->post('mandatory_packages');
+			$source_bookset['status'] = $this->input->post('status');
+			$source_bookset['note'] = $this->input->post('note', FALSE);
+		}
+
+		$packages_with_products = $this->format_bookset_packages_for_form($bookset_id, $has_products);
+		if ($this->input->method() == 'post' && !empty($this->input->post('packages_data')))
+		{
+			$posted_packages = json_decode($this->input->post('packages_data'), TRUE);
+			if (is_array($posted_packages) && !empty($posted_packages))
+			{
+				$packages_with_products = $posted_packages;
+			}
+		}
+
+		// Schools / branches dropdown
+		$this->db->select('erp_schools.id, erp_schools.school_name, erp_schools.state_id, erp_schools.city_id, states.name as state_name, cities.name as city_name, "school" as type');
+		$this->db->from('erp_schools');
+		$this->db->join('states', 'states.id = erp_schools.state_id', 'left');
+		$this->db->join('cities', 'cities.id = erp_schools.city_id', 'left');
+		$this->db->where('erp_schools.vendor_id', $this->current_vendor['id']);
+		$this->db->where('erp_schools.status', 'active');
+		$schools = $this->db->get()->result_array();
+
+		$this->load->model('Branch_model');
+		$this->db->select('erp_school_branches.id, erp_school_branches.branch_name as school_name, erp_school_branches.state_id, erp_school_branches.city_id, states.name as state_name, cities.name as city_name, "branch" as type, erp_schools.school_name as parent_school_name');
+		$this->db->from('erp_school_branches');
+		$this->db->join('erp_schools', 'erp_schools.id = erp_school_branches.school_id', 'left');
+		$this->db->join('states', 'states.id = erp_school_branches.state_id', 'left');
+		$this->db->join('cities', 'cities.id = erp_school_branches.city_id', 'left');
+		$this->db->where('erp_school_branches.vendor_id', $this->current_vendor['id']);
+		$this->db->where('erp_school_branches.status', 'active');
+		$branches = $this->db->get()->result_array();
+
+		$all_schools = array_merge($schools, $branches);
+		usort($all_schools, function($a, $b) {
+			$a_name = (!empty($a['type']) && $a['type'] == 'branch' && !empty($a['parent_school_name']))
+				? $a['parent_school_name']
+				: $a['school_name'];
+			$b_name = (!empty($b['type']) && $b['type'] == 'branch' && !empty($b['parent_school_name']))
+				? $b['parent_school_name']
+				: $b['school_name'];
+			return strcasecmp($a_name, $b_name);
+		});
+
+		$data['schools'] = $all_schools;
+		$data['boards'] = $this->School_board_model->getBoardsByVendor($this->current_vendor['id']);
+
+		$this->db->where('vendor_id', $this->current_vendor['id']);
+		$this->db->where('status', 'active');
+		$this->db->order_by('name', 'ASC');
+		$data['grades'] = $this->db->get('erp_textbook_grades')->result_array();
+
+		$data['bookset'] = $source_bookset;
+		$data['existing_packages'] = $packages_with_products;
+		$data['has_products'] = $has_products;
+		$data['is_duplicate'] = true;
+		$data['error_message'] = $error_message;
+		$data['title'] = 'Duplicate Bookset';
+		$data['current_vendor'] = $this->current_vendor;
+		$data['vendor_domain'] = $this->getVendorDomainForUrl();
+		$data['breadcrumb'] = array(
+			array('label' => 'Dashboard', 'url' => base_url('dashboard')),
+			array('label' => 'Products', 'url' => 'products/bookset?tab=' . $redirect_tab),
+			array('label' => 'Books', 'url' => 'products/bookset?tab=' . $redirect_tab),
+			array('label' => 'Booksets', 'url' => base_url('products/bookset?tab=' . $redirect_tab)),
+			array('label' => 'Duplicate Bookset', 'active' => true)
+		);
+
+		if ($has_products)
+		{
+			$data['types'] = array(
+				array('id' => 'textbook', 'name' => 'Textbook', 'category' => 'textbook'),
+				array('id' => 'notebook', 'name' => 'Notebook', 'category' => 'notebook'),
+				array('id' => 'stationery', 'name' => 'Stationery', 'category' => 'stationery')
+			);
+			$data['content'] = $this->load->view('vendor/products/books/bookset/edit', $data, TRUE);
+		}
+		else
+		{
+			$data['content'] = $this->load->view('vendor/products/books/bookset/edit_without_products', $data, TRUE);
+		}
+
+		$this->load->view('vendor/layouts/index_template', $data);
+	}
+
 	/**
 	 * Bookset Delete
 	 */
@@ -10562,6 +11278,164 @@ class Products extends Vendor_base
 	/**
 	 * Notebook Delete
 	 */
+	/**
+	 * Duplicate notebook product (unique slug only).
+	 */
+	public function notebook_duplicate()
+	{
+		$this->load->helper('common');
+		$source_id = (int) $this->input->post('notebook_id');
+		if ($source_id <= 0)
+		{
+			$this->session->set_flashdata('error', 'Invalid notebook selected for duplication.');
+			redirect(base_url('products/notebooks'));
+			return;
+		}
+
+		$source = $this->db->where('id', $source_id)->where('vendor_id', $this->current_vendor['id'])->get('erp_notebooks')->row_array();
+		if (!$source)
+		{
+			$this->session->set_flashdata('error', 'Notebook not found.');
+			redirect(base_url('products/notebooks'));
+			return;
+		}
+
+		$this->config->load('upload');
+		$uploadCfg = $this->config->item('notebook_upload');
+		$vendor_folder = get_vendor_domain_folder();
+
+		$this->db->trans_begin();
+		$new_data = $source;
+		unset($new_data['id']);
+		$new_data['product_name'] = trim((string) $source['product_name']) . ' copy';
+		$new_data['created_at'] = date('Y-m-d H:i:s');
+		$new_data['updated_at'] = date('Y-m-d H:i:s');
+		if ($this->db->field_exists('slug', 'erp_notebooks'))
+		{
+			$new_data['slug'] = slugify($new_data['product_name']) . '-tmp-' . time();
+		}
+
+		$this->Product_model->ensure_cost_price_columns();
+		$this->db->insert('erp_notebooks', $new_data);
+		$new_id = (int) $this->db->insert_id();
+		if ($new_id <= 0)
+		{
+			$this->db->trans_rollback();
+			$this->session->set_flashdata('error', 'Failed to duplicate notebook.');
+			redirect(base_url('products/notebooks'));
+			return;
+		}
+
+		if ($this->db->field_exists('slug', 'erp_notebooks'))
+		{
+			$this->db->where('id', $new_id)->update('erp_notebooks', array('slug' => slugify($new_data['product_name']) . '-' . $new_id));
+		}
+
+		$product_payload = array(
+			'vendor_id' => $this->current_vendor['id'],
+			'category_id' => NULL,
+			'type' => 'notebook',
+			'slug' => NULL,
+			'product_name' => $new_data['product_name'],
+			'description' => isset($new_data['product_description']) ? $new_data['product_description'] : NULL,
+			'status' => $this->Product_model->normalize_product_status(isset($new_data['status']) ? $new_data['status'] : 'active'),
+			'brand_id' => isset($new_data['brand_id']) ? $new_data['brand_id'] : NULL,
+			'board_id' => NULL,
+			'grade_id' => NULL,
+			'subject_id' => NULL,
+			'discount' => 0,
+			'discount_amount' => 0,
+			'selling_price' => isset($new_data['selling_price']) ? $new_data['selling_price'] : 0,
+			'product_mrp' => isset($new_data['mrp']) ? $new_data['mrp'] : 0,
+			'cost_price' => isset($new_data['cost_price']) ? $new_data['cost_price'] : 0,
+			'gst' => isset($new_data['gst_percentage']) ? $new_data['gst_percentage'] : 0,
+			'isbn' => isset($new_data['isbn']) ? $new_data['isbn'] : NULL,
+			'hsn' => isset($new_data['hsn']) ? $new_data['hsn'] : NULL,
+			'sku' => isset($new_data['sku']) ? $new_data['sku'] : NULL,
+			'product_code' => isset($new_data['product_code']) ? $new_data['product_code'] : NULL,
+			'pointers' => isset($new_data['pointers']) ? $new_data['pointers'] : NULL,
+			'quantity' => 0,
+			'length' => isset($new_data['packaging_length']) ? $new_data['packaging_length'] : NULL,
+			'width' => isset($new_data['packaging_width']) ? $new_data['packaging_width'] : NULL,
+			'height' => isset($new_data['packaging_height']) ? $new_data['packaging_height'] : NULL,
+			'weight' => isset($new_data['packaging_weight']) ? $new_data['packaging_weight'] : NULL,
+			'meta_title' => isset($new_data['meta_title']) ? $new_data['meta_title'] : NULL,
+			'meta_keyword' => isset($new_data['meta_keywords']) ? $new_data['meta_keywords'] : NULL,
+			'meta_description' => isset($new_data['meta_description']) ? $new_data['meta_description'] : NULL,
+			'product_origin' => NULL,
+			'gender' => NULL,
+			'size_chart_id' => NULL,
+			'no_of_pages' => isset($new_data['no_of_pages']) ? $new_data['no_of_pages'] : NULL,
+			'binding_type' => isset($new_data['binding_type']) ? $new_data['binding_type'] : NULL,
+			'material_id' => NULL,
+			'min_quantity' => isset($new_data['min_quantity']) ? $new_data['min_quantity'] : 1,
+			'legacy_table' => 'erp_notebooks',
+			'legacy_id' => $new_id,
+		);
+		$this->Product_model->create_product($product_payload);
+
+		if ($this->db->table_exists('erp_notebook_type_mapping'))
+		{
+			$type_rows = $this->db->where('notebook_id', $source_id)->get('erp_notebook_type_mapping')->result_array();
+			foreach ($type_rows as $row)
+			{
+				unset($row['id']);
+				$row['notebook_id'] = $new_id;
+				$this->db->insert('erp_notebook_type_mapping', $row);
+			}
+		}
+
+		$images = $this->db->where('notebook_id', $source_id)->order_by('image_order', 'ASC')->get('erp_notebook_images')->result_array();
+		foreach ($images as $img)
+		{
+			$cloned = $this->clone_catalog_image_path($img['image_path'], 'notebook_' . $new_id, $uploadCfg, $vendor_folder);
+			if ($cloned === FALSE)
+			{
+				$this->db->trans_rollback();
+				$this->session->set_flashdata('error', 'Failed to duplicate notebook image(s).');
+				redirect(base_url('products/notebooks'));
+				return;
+			}
+			$image_data = array(
+				'notebook_id' => $new_id,
+				'image_path' => $cloned,
+				'image_order' => isset($img['image_order']) ? (int) $img['image_order'] : 0,
+				'created_at' => date('Y-m-d H:i:s'),
+			);
+			if ($this->db->field_exists('is_main', 'erp_notebook_images'))
+			{
+				$image_data['is_main'] = !empty($img['is_main']) ? 1 : 0;
+			}
+			$this->db->insert('erp_notebook_images', $image_data);
+			$legacy_image_id = (int) $this->db->insert_id();
+			if ($legacy_image_id > 0)
+			{
+				$this->Product_model->sync_legacy_image(
+					$this->current_vendor['id'],
+					'erp_notebooks',
+					$new_id,
+					'erp_notebook_images',
+					$legacy_image_id,
+					$cloned,
+					!empty($img['is_main']) ? 1 : 0,
+					isset($img['image_order']) ? (int) $img['image_order'] : 0
+				);
+			}
+		}
+
+		if ($this->db->trans_status() === FALSE)
+		{
+			$this->db->trans_rollback();
+			$this->session->set_flashdata('error', 'Failed to duplicate notebook.');
+			redirect(base_url('products/notebooks'));
+			return;
+		}
+
+		$this->db->trans_commit();
+		$this->session->set_flashdata('success', 'Notebook duplicated successfully.');
+		redirect(base_url('products/notebooks/edit/' . $new_id));
+	}
+
 	public function notebook_delete($id = NULL)
 	{
 		if (empty($id))
@@ -11656,11 +12530,276 @@ class Products extends Vendor_base
 	}
 
 	/**
-	 * Generate unique slug for bookset
-	 * 
-	 * @param array $bookset_data Bookset data array
-	 * @return string Unique slug
+	 * Check if a bookset already exists for school + board + grade within the same type
+	 * (with products / without products), scoped to the current vendor.
+	 *
+	 * @param int      $school_id
+	 * @param int      $board_id
+	 * @param int      $grade_id
+	 * @param int      $has_products 1 = with products, 0 = without products
+	 * @param int|null $exclude_id   Bookset ID to ignore (edit flow)
+	 * @return bool
 	 */
+	private function bookset_combination_exists($school_id, $board_id, $grade_id, $has_products, $exclude_id = NULL)
+	{
+		if (!$this->db->table_exists('erp_booksets'))
+		{
+			return FALSE;
+		}
+
+		$school_id = (int)$school_id;
+		$board_id = (int)$board_id;
+		$grade_id = (int)$grade_id;
+		if ($school_id <= 0 || $board_id <= 0 || $grade_id <= 0)
+		{
+			return FALSE;
+		}
+
+		$this->db->from('erp_booksets');
+		$this->db->where('vendor_id', $this->current_vendor['id']);
+		$this->db->where('school_id', $school_id);
+		$this->db->where('board_id', $board_id);
+		$this->db->where('grade_id', $grade_id);
+		$this->db->where('has_products', ((int)$has_products) ? 1 : 0);
+		if (!empty($exclude_id))
+		{
+			$this->db->where('id !=', (int)$exclude_id);
+		}
+
+		return $this->db->count_all_results() > 0;
+	}
+
+	/**
+	 * User-facing uniqueness error for school/board/grade bookset combinations.
+	 *
+	 * @param int $has_products
+	 * @return string
+	 */
+	private function bookset_combination_error_message($has_products)
+	{
+		$type_label = ((int)$has_products) ? 'with products' : 'without products';
+		return 'A bookset ' . $type_label . ' already exists for this School, Board and Grade. Please choose a different combination.';
+	}
+
+	/**
+	 * Format bookset packages (and products when applicable) for add/edit/duplicate forms.
+	 *
+	 * @param int  $bookset_id
+	 * @param bool $has_products
+	 * @return array
+	 */
+	private function format_bookset_packages_for_form($bookset_id, $has_products)
+	{
+		$bookset_id = (int)$bookset_id;
+		$packages_with_products = array();
+
+		if ($bookset_id <= 0 || !$this->db->table_exists('erp_bookset_packages'))
+		{
+			return $packages_with_products;
+		}
+
+		$this->db->select('bp.*');
+		$this->db->from('erp_bookset_packages bp');
+		$this->db->where('bp.bookset_id', $bookset_id);
+		$this->db->order_by('bp.created_at', 'ASC');
+		$existing_packages = $this->db->get()->result_array();
+
+		if ($has_products)
+		{
+			foreach ($existing_packages as $package)
+			{
+				$this->db->select('bpp.*');
+				$this->db->from('erp_bookset_package_products bpp');
+				$this->db->where('bpp.package_id', $package['id']);
+				$this->db->where('bpp.status', 'active');
+				$products = $this->db->get()->result_array();
+
+				$formatted_products = array();
+				foreach ($products as $product)
+				{
+					$product_name = $product['display_name'];
+					$product_gst = 0.0;
+					if ($product['product_type'] == 'textbook')
+					{
+						$gst_col = $this->db->field_exists('gst_percentage', 'erp_textbooks') ? 'gst_percentage' : 'gst';
+						$this->db->select('product_name, ' . $gst_col . ' as gst_pct');
+						$this->db->from('erp_textbooks');
+						$this->db->where('id', $product['product_id']);
+						$textbook = $this->db->get()->row_array();
+						if ($textbook)
+						{
+							$product_name = $textbook['product_name'];
+							$product_gst = isset($textbook['gst_pct']) ? (float)$textbook['gst_pct'] : 0;
+						}
+					}
+					elseif ($product['product_type'] == 'notebook')
+					{
+						$gst_col = $this->db->field_exists('gst_percentage', 'erp_notebooks') ? 'gst_percentage' : 'gst';
+						$this->db->select('product_name, ' . $gst_col . ' as gst_pct');
+						$this->db->from('erp_notebooks');
+						$this->db->where('id', $product['product_id']);
+						$notebook = $this->db->get()->row_array();
+						if ($notebook)
+						{
+							$product_name = $notebook['product_name'];
+							$product_gst = isset($notebook['gst_pct']) ? (float)$notebook['gst_pct'] : 0;
+						}
+					}
+					elseif ($product['product_type'] == 'stationery')
+					{
+						$gst_col = $this->db->field_exists('gst_percentage', 'erp_stationery') ? 'gst_percentage' : 'gst';
+						$this->db->select('product_name, ' . $gst_col . ' as gst_pct');
+						$this->db->from('erp_stationery');
+						$this->db->where('id', $product['product_id']);
+						$stationery = $this->db->get()->row_array();
+						if ($stationery)
+						{
+							$product_name = $stationery['product_name'];
+							$product_gst = isset($stationery['gst_pct']) ? (float)$stationery['gst_pct'] : 0;
+						}
+					}
+
+					$incl = (float)$product['discounted_mrp'] * max(1, (int)$product['quantity']);
+					$gst_amt = 0.0;
+					if ($product_gst > 0 && $incl > 0)
+					{
+						$gst_amt = $incl - ($incl * (100 / (100 + $product_gst)));
+					}
+
+					$formatted_products[] = array(
+						'id' => $product['product_type'] . '_' . $product['product_id'],
+						'product_id' => $product['product_id'],
+						'product_type' => $product['product_type'],
+						'product_name' => $product_name,
+						'display_name' => $product['display_name'],
+						'quantity' => $product['quantity'],
+						'discounted_mrp' => $product['discounted_mrp'],
+						'packaging_weight' => $product['weight'],
+						'gst' => $product_gst,
+						'gst_amount' => round($gst_amt, 2)
+					);
+				}
+
+				$category = !empty($package['category']) ? strtolower(trim($package['category'])) : '';
+				if ($category === '' && !empty($formatted_products[0]['product_type']))
+				{
+					$category = strtolower(trim($formatted_products[0]['product_type']));
+				}
+				if (!in_array($category, array('textbook', 'notebook', 'stationery'), true))
+				{
+					$category = 'textbook';
+				}
+
+				$packages_with_products[] = array(
+					'category' => $category,
+					'package_name' => $package['package_name'],
+					'is_it' => $package['is_it'],
+					'weight' => $package['package_weight'],
+					'note' => $package['note'],
+					'products' => $formatted_products
+				);
+			}
+		}
+		else
+		{
+			foreach ($existing_packages as $package)
+			{
+				$packages_with_products[] = array(
+					'package_name' => $package['package_name'],
+					'package_price' => isset($package['package_price']) ? $package['package_price'] : 0,
+					'package_offer_price' => isset($package['package_offer_price']) ? $package['package_offer_price'] : 0,
+					'gst' => isset($package['gst']) ? $package['gst'] : 0,
+					'hsn' => isset($package['hsn']) ? $package['hsn'] : '',
+					'is_it' => $package['is_it'],
+					'weight' => $package['package_weight'],
+					'note' => $package['note']
+				);
+			}
+		}
+
+		return $packages_with_products;
+	}
+
+	/**
+	 * Clone a catalog image file for product duplication.
+	 *
+	 * @param string     $stored_path
+	 * @param string     $file_prefix
+	 * @param array|null $uploadCfg
+	 * @param string     $vendor_folder
+	 * @return string|false Relative path, original path fallback, or FALSE on hard failure
+	 */
+	private function clone_catalog_image_path($stored_path, $file_prefix, $uploadCfg, $vendor_folder)
+	{
+		$stored_path = trim((string) $stored_path);
+		if ($stored_path === '')
+		{
+			return $stored_path;
+		}
+		if (strpos($stored_path, 'http://') === 0 || strpos($stored_path, 'https://') === 0)
+		{
+			return $stored_path;
+		}
+		if (!is_array($uploadCfg) || empty($uploadCfg['base_root']) || empty($vendor_folder))
+		{
+			return $stored_path;
+		}
+
+		$relative_path = ltrim($stored_path, '/');
+		$base_root = rtrim($uploadCfg['base_root'], '/');
+		$source_abs = $base_root . '/' . $vendor_folder . '/' . $relative_path;
+		if (!is_file($source_abs))
+		{
+			$alt = rtrim(FCPATH, '/') . '/' . $vendor_folder . '/' . $relative_path;
+			if (is_file($alt))
+			{
+				$source_abs = $alt;
+			}
+			else
+			{
+				$alt2 = rtrim(FCPATH, '/') . '/' . $relative_path;
+				if (is_file($alt2))
+				{
+					$source_abs = $alt2;
+				}
+				else
+				{
+					return $stored_path;
+				}
+			}
+		}
+
+		$ext = strtolower(pathinfo($relative_path, PATHINFO_EXTENSION));
+		$dir = dirname($relative_path);
+		if ($dir === '.' || $dir === '')
+		{
+			$rel_dir = !empty($uploadCfg['relative_dir']) ? trim($uploadCfg['relative_dir'], '/') : 'uploads/products/images';
+			$dir = $rel_dir . '/' . date('Y_m_d');
+		}
+
+		$new_file_name = $file_prefix . '_clone_' . uniqid();
+		if ($ext !== '')
+		{
+			$new_file_name .= '.' . $ext;
+		}
+		$new_relative_path = trim($dir, '/') . '/' . $new_file_name;
+		$target_abs = $base_root . '/' . $vendor_folder . '/' . $new_relative_path;
+		$target_dir = dirname($target_abs);
+		if (!is_dir($target_dir))
+		{
+			if (!@mkdir($target_dir, 0775, TRUE) && !is_dir($target_dir))
+			{
+				return FALSE;
+			}
+		}
+		if (!@copy($source_abs, $target_abs))
+		{
+			return FALSE;
+		}
+
+		return $new_relative_path;
+	}
+
 	/**
 	 * Ensure erp_booksets.note exists on older tenant DBs.
 	 *
@@ -11675,6 +12814,32 @@ class Products extends Vendor_base
 			return;
 		}
 		$this->db->query("ALTER TABLE `erp_booksets` ADD COLUMN `note` TEXT NULL DEFAULT NULL COMMENT 'Optional bookset note (HTML)' AFTER `bookset_name`");
+	}
+
+	/**
+	 * Remove internal type labels accidentally saved into bookset titles.
+	 *
+	 * @param	string	$name
+	 * @return	string
+	 */
+	private function sanitize_bookset_display_name($name)
+	{
+		$name = trim((string) $name);
+		if ($name === '') {
+			return '';
+		}
+		$name = preg_replace('/\s*\((with|without)\s+products\)\s*/iu', ' ', $name);
+		$name = preg_replace('/\s+/u', ' ', $name);
+		$name = trim($name);
+		if ($name === '') {
+			return '';
+		}
+		// Title-case words and segments split by hyphen/underscore/slash.
+		$name = mb_strtolower($name, 'UTF-8');
+		$name = preg_replace_callback('/(^|[\s\-_\/])(\p{L})/u', function ($m) {
+			return $m[1] . mb_strtoupper($m[2], 'UTF-8');
+		}, $name);
+		return $name;
 	}
 
 	private function generate_bookset_slug($bookset_data)

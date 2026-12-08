@@ -378,6 +378,9 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 								<a href="<?php echo base_url('products/bookset/edit/' . $bookset_id); ?>" class="btn btn-sm btn-outline-primary bookset-action-btn" data-bs-toggle="tooltip" title="Edit" onclick="event.stopPropagation();">
 									<i class="isax isax-edit"></i>
 								</a>
+								<a href="<?php echo base_url('products/bookset/duplicate/' . $bookset_id); ?>" class="btn btn-sm btn-outline-secondary bookset-action-btn" data-bs-toggle="tooltip" title="Duplicate" onclick="event.stopPropagation();">
+									<i class="isax isax-copy"></i>
+								</a>
 								<a href="<?php echo base_url('products/bookset/delete/' . $bookset_id); ?>" onclick="event.stopPropagation(); return confirm('Are you sure you want to delete this bookset? This will also delete all associated packages and products.');" class="btn btn-sm btn-outline-danger bookset-action-btn" data-bs-toggle="tooltip" title="Delete">
 									<i class="isax isax-trash"></i>
 								</a>

@@ -231,11 +231,14 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 												</a>
 											</li>
 											<?php endif; ?>
+											<?php if (in_array($pay_status, array('success', 'paid', 'completed', 'cod', 'payment_at_school', 'payment_at_scho'), true)
+												|| in_array(strtolower($pay_method), array('cod', 'payment_at_school', 'payment_at_scho'), true)): ?>
 											<li>
 												<a class="dropdown-item" href="<?php echo base_url('orders/download_invoice/' . rawurlencode((string)$row['order_unique_id'])); ?>" target="_blank">
 													<i class="isax isax-document-download me-2"></i>Invoice
 												</a>
 											</li>
+											<?php endif; ?>
 										</ul>
 									</div>
 								</td>

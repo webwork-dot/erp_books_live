@@ -6,6 +6,32 @@
  */
 class Pos_books_model extends CI_Model
 {
+	/**
+	 * Strip internal labels like "(with products)" from bookset titles.
+	 *
+	 * @param	string	$name
+	 * @return	string
+	 */
+	public function sanitize_bookset_display_name($name)
+	{
+		$name = trim((string) $name);
+		if ($name === '') {
+			return '';
+		}
+		$name = preg_replace('/\s*\((with|without)\s+products\)\s*/iu', ' ', $name);
+		$name = preg_replace('/\s+/u', ' ', $name);
+		$name = trim($name);
+		if ($name === '') {
+			return '';
+		}
+		// Title-case words and segments split by hyphen/underscore/slash.
+		$name = mb_strtolower($name, 'UTF-8');
+		$name = preg_replace_callback('/(^|[\s\-_\/])(\p{L})/u', function ($m) {
+			return $m[1] . mb_strtoupper($m[2], 'UTF-8');
+		}, $name);
+		return $name;
+	}
+
 	public function ensureSchema()
 	{
 		$this->load->model('Tenant_model');
@@ -71,6 +97,33 @@ class Pos_books_model extends CI_Model
 				KEY `idx_sale_mode` (`sale_mode`),
 				KEY `idx_created_at` (`created_at`)
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+		}
+
+		// Ordered bookset component products (used by order view + print receipt)
+		if (!$this->db->table_exists('tbl_order_bookset_products')) {
+			$this->db->query("CREATE TABLE IF NOT EXISTS `tbl_order_bookset_products` (
+				`id` INT(11) NOT NULL AUTO_INCREMENT,
+				`order_id` INT(11) NOT NULL COMMENT 'Order ID from tbl_order_details',
+				`order_item_id` INT(11) NOT NULL COMMENT 'Order item ID from tbl_order_items',
+				`package_id` INT(11) NOT NULL COMMENT 'Package ID from erp_bookset_packages',
+				`package_name` VARCHAR(255) NOT NULL COMMENT 'Package name at time of order',
+				`package_price` DECIMAL(10,2) DEFAULT 0.00 COMMENT 'Package price at time of order',
+				`product_type` VARCHAR(50) NOT NULL COMMENT 'Type: textbook, notebook, stationery',
+				`product_id` INT(11) NOT NULL COMMENT 'Product ID (textbook_id, notebook_id, or stationery_id)',
+				`product_name` VARCHAR(500) NOT NULL COMMENT 'Product name at time of order',
+				`product_sku` VARCHAR(255) DEFAULT NULL COMMENT 'Product SKU',
+				`product_isbn` VARCHAR(255) DEFAULT NULL COMMENT 'Product ISBN',
+				`quantity` INT(11) DEFAULT 1 COMMENT 'Quantity of this product',
+				`unit_price` DECIMAL(10,2) DEFAULT 0.00 COMMENT 'Unit price at time of order',
+				`total_price` DECIMAL(10,2) DEFAULT 0.00 COMMENT 'Total price (unit_price * quantity)',
+				`weight` DECIMAL(10,2) DEFAULT 0.00 COMMENT 'Product weight',
+				`created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+				PRIMARY KEY (`id`),
+				KEY `idx_order_id` (`order_id`),
+				KEY `idx_order_item_id` (`order_item_id`),
+				KEY `idx_package_id` (`package_id`),
+				KEY `idx_product_type_id` (`product_type`, `product_id`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Individual products from bookset packages in orders'");
 		}
 	}
 
@@ -884,7 +937,7 @@ class Pos_books_model extends CI_Model
 		$makeable_map = $this->get_booksets_makeable_map($bookset_ids, $location_id);
 
 		foreach ($rows as $r) {
-			$label = trim((string)$r['bookset_name']);
+			$label = $this->sanitize_bookset_display_name(isset($r['bookset_name']) ? $r['bookset_name'] : '');
 			if ($label === '') {
 				$parts = array_filter(array(
 					isset($r['school_name']) ? $r['school_name'] : '',
@@ -1133,7 +1186,7 @@ class Pos_books_model extends CI_Model
 			}
 		}
 
-		$label = trim((string)$bs['bookset_name']);
+		$label = $this->sanitize_bookset_display_name(isset($bs['bookset_name']) ? $bs['bookset_name'] : '');
 		if ($label === '') {
 			$label = $school_name !== '' ? $school_name . ' Bookset' : ('Bookset #' . $bookset_id);
 		}
@@ -1375,10 +1428,23 @@ class Pos_books_model extends CI_Model
 	}
 
 	/**
-	 * Order unique id prefix from vendor name (e.g. Kirti Book -> KIR).
+	 * Order unique id prefix for POS (site settings pos_order_prefix / order_prefix, else vendor initials).
 	 */
 	public function get_order_unique_prefix($vendor = null)
 	{
+		$vendor_id = 0;
+		if (is_array($vendor) && !empty($vendor['id'])) {
+			$vendor_id = (int) $vendor['id'];
+		}
+		try {
+			$this->load->model('Vendor_site_settings_model');
+			$prefixes = $this->Vendor_site_settings_model->get_numbering_prefixes($vendor_id, is_array($vendor) ? $vendor : null);
+			if (!empty($prefixes['pos_order_prefix'])) {
+				return $prefixes['pos_order_prefix'];
+			}
+		} catch (Exception $e) {
+			// fall through
+		}
 		$name = '';
 		if (is_array($vendor) && !empty($vendor['name'])) {
 			$name = (string)$vendor['name'];
@@ -1624,7 +1690,10 @@ class Pos_books_model extends CI_Model
 		$customer_name = isset($payload['customer_name']) ? trim((string)$payload['customer_name']) : 'Walk-in Customer';
 		$customer_phone = isset($payload['customer_phone']) ? trim((string)$payload['customer_phone']) : '';
 		$actor_name = isset($payload['actor_name']) ? trim((string)$payload['actor_name']) : '';
-		$order_prefix = isset($payload['order_prefix']) ? strtoupper(preg_replace('/[^A-Za-z]/', '', (string)$payload['order_prefix'])) : '';
+		$order_prefix = isset($payload['order_prefix']) ? strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$payload['order_prefix'])) : '';
+		if ($order_prefix === '') {
+			$order_prefix = $this->get_order_unique_prefix(array('id' => $owner_vendor_id));
+		}
 		if ($order_prefix === '') {
 			$order_prefix = 'POS';
 		}
@@ -1846,7 +1915,9 @@ class Pos_books_model extends CI_Model
 					$unit_price = (float)$pkg['selling_price'];
 				}
 				if ($name === '') {
-					$name = $detail['bookset_name'] . ' — ' . $pkg['package_name'];
+					$name = $this->sanitize_bookset_display_name($detail['bookset_name']) . ' — ' . $pkg['package_name'];
+				} else {
+					$name = $this->sanitize_bookset_display_name($name);
 				}
 				$line_total = max(0, ($unit_price * $qty) - $line_discount);
 				$subtotal += $line_total;
@@ -2108,6 +2179,9 @@ class Pos_books_model extends CI_Model
 				$order_row['delivery_type'] = 'school';
 			}
 		}
+		if ($this->db->field_exists('delivery_mode', 'tbl_order_details') && $needs_student_delivery && $delivery_mode !== '') {
+			$order_row['delivery_mode'] = $delivery_mode;
+		}
 		if ($this->db->field_exists('pos_sale_ref', 'tbl_order_details')) {
 			$order_row['pos_sale_ref'] = $sale_ref;
 		}
@@ -2135,7 +2209,29 @@ class Pos_books_model extends CI_Model
 		}
 
 		// Storefront-compatible unique id: KIR1639 style
-		$order_unique_id = $order_prefix . str_pad((string)$order_id, 4, '0', STR_PAD_LEFT);
+		try {
+			$this->load->model('Vendor_site_settings_model');
+			$order_unique_id = $this->Vendor_site_settings_model->next_order_unique_id($this->db, $order_prefix, 4);
+		} catch (Exception $e) {
+			$order_unique_id = $order_prefix . '-' . str_pad((string)$order_id, 4, '0', STR_PAD_LEFT);
+		}
+		// Ensure uniqueness if a rare collision occurs
+		$tries = 0;
+		while ($tries < 5) {
+			$exists = $this->db->select('id')->from('tbl_order_details')
+				->where('order_unique_id', $order_unique_id)
+				->where('id !=', $order_id)
+				->limit(1)->get()->row_array();
+			if (empty($exists)) {
+				break;
+			}
+			$tries++;
+			try {
+				$order_unique_id = $this->Vendor_site_settings_model->next_order_unique_id($this->db, $order_prefix, 4);
+			} catch (Exception $e) {
+				$order_unique_id = $order_prefix . '-' . str_pad((string)($order_id + $tries), 4, '0', STR_PAD_LEFT);
+			}
+		}
 		$this->db->where('id', $order_id)->update('tbl_order_details', array('order_unique_id' => $order_unique_id));
 
 		$address_id = 0;
@@ -2162,10 +2258,11 @@ class Pos_books_model extends CI_Model
 					$addr_alt = isset($shipping['alter_mobile_no']) ? trim((string)$shipping['alter_mobile_no']) : '';
 					$addr_type = 'shipping';
 				} elseif ($delivery_mode === 'school') {
-					$addr_line = 'Deliver at School';
+					$addr_line = '';
 					$addr_type = 'school';
 				} elseif ($delivery_mode === 'store') {
-					$addr_line = 'Store Pickup';
+					// Keep address empty for store pickup — list UI shows "-" (not "Store Pickup").
+					$addr_line = '';
 					$addr_type = 'pickup';
 				}
 			}
@@ -2997,7 +3094,8 @@ class Pos_books_model extends CI_Model
 			'delivery_mode' => $delivery_mode,
 			'payable_amt' => $new_payable,
 			'marked_by' => $actor_name,
-			'marked_at' => $mark_when
+			'marked_at' => $mark_when,
+			'invoice_url' => site_url('orders/download_invoice/' . $order_unique_id),
 		);
 	}
 
@@ -3386,10 +3484,10 @@ class Pos_books_model extends CI_Model
 				$addr_landmark = isset($shipping['landmark']) ? trim((string)$shipping['landmark']) : '';
 				$addr_type = 'shipping';
 			} elseif ($delivery_mode === 'school') {
-				$addr_line = 'Deliver at School';
+				$addr_line = '';
 				$addr_type = 'school';
 			} elseif ($delivery_mode === 'store') {
-				$addr_line = 'Store Pickup';
+				$addr_line = '';
 				$addr_type = 'pickup';
 			}
 			$addr = array(
@@ -3595,7 +3693,8 @@ class Pos_books_model extends CI_Model
 			'payment_status' => $payment_status,
 			'refund_amt' => $refund_amt,
 			'is_refund' => $is_refund,
-			'delta' => $delta
+			'delta' => $delta,
+			'invoice_url' => ($payment_status === 'success') ? site_url('orders/download_invoice/' . $order_unique_id) : '',
 		);
 	}
 
@@ -3683,7 +3782,9 @@ class Pos_books_model extends CI_Model
 					$unit_price = (float)$pkg['selling_price'];
 				}
 				if ($name === '') {
-					$name = $detail['bookset_name'] . ' — ' . $pkg['package_name'];
+					$name = $this->sanitize_bookset_display_name($detail['bookset_name']) . ' — ' . $pkg['package_name'];
+				} else {
+					$name = $this->sanitize_bookset_display_name($name);
 				}
 				$line_total = max(0, ($unit_price * $qty) - $line_discount);
 				$subtotal += $line_total;

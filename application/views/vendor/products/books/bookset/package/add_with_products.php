@@ -24,6 +24,12 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		<h6>Bookset Information</h6>
 	</div>
 	<div class="be-panel-body">
+		<?php if (!empty($error_message)): ?>
+			<div class="alert alert-danger alert-dismissible fade show" role="alert">
+				<?php echo $error_message; ?>
+				<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+			</div>
+		<?php endif; ?>
 		<?php if (validation_errors()): ?>
 			<div class="alert alert-danger alert-dismissible fade show" role="alert">
 				<strong>Please fix the following errors:</strong>
@@ -35,19 +41,6 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		<?php endif; ?>
 
 		<div class="row gx-3">
-			<div class="col-lg-3 col-md-6">
-				<div class="mb-3">
-					<label class="form-label d-flex align-items-center justify-content-between gap-2">
-						<span>Bookset Name <span class="text-danger">*</span></span>
-						<button type="button" class="btn btn-link btn-sm p-0" id="regenerate_bookset_name" title="Rebuild from school, board and grade">Regenerate</button>
-					</label>
-					<input type="text" name="bookset_name" id="bookset_name" class="form-control" required
-						value="<?php echo htmlspecialchars((string) set_value('bookset_name')); ?>"
-						placeholder="Auto-filled from school, board and grade"
-						autocomplete="off">
-					<?php echo form_error('bookset_name', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-				</div>
-			</div>
 			<div class="col-lg-3 col-md-6">
 				<div class="mb-3">
 					<label class="form-label">School <span class="text-danger">*</span></label>
@@ -101,6 +94,20 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 						</button>
 					</div>
 					<?php echo form_error('grade_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+				</div>
+			</div>
+			<div class="col-lg-3 col-md-6">
+				<div class="mb-3">
+					<label class="form-label d-flex align-items-center justify-content-between gap-2">
+						<span>Bookset Name <span class="text-danger">*</span></span>
+						<button type="button" class="btn btn-link btn-sm p-0" id="regenerate_bookset_name" title="Rebuild from school, board and grade">Regenerate</button>
+					</label>
+					<input type="text" name="bookset_name" id="bookset_name" class="form-control text-capitalize" required
+						value="<?php echo htmlspecialchars((string) set_value('bookset_name')); ?>"
+						placeholder="Auto-filled from school, board and grade"
+						autocomplete="off"
+						style="text-transform: capitalize;">
+					<?php echo form_error('bookset_name', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
 				</div>
 			</div>
 		</div>
@@ -234,13 +241,21 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			return $.trim($opt.attr('data-label') || $opt.text() || '');
 		}
 
+		function capitalizeBooksetName(text) {
+			return String(text || '')
+				.toLowerCase()
+				.replace(/(^|[\s\-_\/])([a-z])/g, function(_, sep, ch) {
+					return sep + ch.toUpperCase();
+				});
+		}
+
 		function buildBooksetName() {
 			var parts = [
 				selectedLabel($('#school_id')),
 				selectedLabel($('#board_id')),
 				selectedLabel($('#grade_id'))
 			].filter(Boolean).map(slugifyText).filter(Boolean);
-			return parts.join('-');
+			return capitalizeBooksetName(parts.join('-'));
 		}
 
 		function autofillBooksetName(force) {
@@ -258,6 +273,9 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 
 		$('#bookset_name').on('input', function() {
 			booksetNameManual = true;
+		}).on('blur', function() {
+			var v = $.trim($(this).val());
+			if (v) $(this).val(capitalizeBooksetName(v));
 		});
 
 		function initPackageNoteEditor(packageId) {

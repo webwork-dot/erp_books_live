@@ -130,7 +130,7 @@ $textbook_reset = base_url('products/textbook');
 				<thead>
 					<tr>
 						<th>#</th>
-						<th></th>
+						<th class="erp-thumb-col" aria-label="Image"></th>
 						<th>Product Name</th>
 						<th>Publisher</th>
 						<th>Board</th>
@@ -205,6 +205,11 @@ $textbook_reset = base_url('products/textbook');
 										</button>
 										<ul class="dropdown-menu dropdown-menu-end shadow-sm">
 											<li>
+												<button type="button" class="dropdown-item" onclick='openDuplicateProductModal(<?php echo (int)$textbook['id']; ?>, <?php echo json_encode($textbook['product_name']); ?>, <?php echo json_encode(base_url('products/textbook/duplicate')); ?>, "textbook_id")'>
+													<i class="isax isax-copy me-2"></i>Duplicate
+												</button>
+											</li>
+											<li>
 												<a class="dropdown-item" href="<?php echo base_url('products/textbook/edit/' . $textbook['id']); ?>">
 													<i class="isax isax-edit me-2"></i>Edit
 												</a>
@@ -271,6 +276,7 @@ $textbook_reset = base_url('products/textbook');
 		<?php endif; ?>
 	</div>
 </div>
+<?php $this->load->view('vendor/layouts/partials/duplicate_product_modal'); ?>
 <script>
 function toggleTextbookStatus(textbookId, currentStatus) {
 	var newStatus = (currentStatus === 'active') ? 'inactive' : 'active';

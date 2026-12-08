@@ -2930,7 +2930,7 @@ class Crud_model extends CI_Model{
     }
 
 	 public function get_order_details_by_id($id){
-		$query= $this->db->query("SELECT id,user_name,payment_method,user_email,user_phone,order_unique_id,invoice_no,payable_amt,order_date FROM tbl_order_details WHERE id='$id' LIMIT 1");
+		$query= $this->db->query("SELECT id,user_name,payment_method,user_email,user_phone,order_unique_id,invoice_no,payable_amt,order_date,source FROM tbl_order_details WHERE id='$id' LIMIT 1");
         return $query->row();
     }
 
@@ -4004,32 +4004,20 @@ class Crud_model extends CI_Model{
         if(empty($order_details->invoice_no)){
             $this->db->trans_start();
             
-            // Format: INV/YY-MM/NNN
-            $yy = date('y');
-            $mm = date('m');
-            $prefix = 'INV/' . $yy . '-' . $mm . '/';
-
-            // Find max serial for current prefix in tbl_order_details
-            $query = $this->db->query("
-                SELECT invoice_no 
-                FROM tbl_order_details 
-                WHERE invoice_no LIKE " . $this->db->escape($prefix . '%') . "
-            ");
-            $rows = $query->result();
-
-            $max_seq = 0;
-            $prefix_len = strlen($prefix);
-            foreach ($rows as $row) {
-                if (empty($row->invoice_no))
-                    continue;
-                $suffix = substr($row->invoice_no, $prefix_len);
-                $num = (int) preg_replace('/[^0-9]/', '', $suffix);
-                if ($num > $max_seq)
-                    $max_seq = $num;
+            // Format: PREFIX/FY/NNN (financial year Apr–Mar)
+            $CI =& get_instance();
+            $CI->load->model('Vendor_site_settings_model');
+            $vendor_id = 0;
+            if (!empty($CI->current_vendor['id'])) {
+                $vendor_id = (int) $CI->current_vendor['id'];
             }
-            $next_seq = $max_seq + 1;
-            $digits = $next_seq >= 1000 ? strlen((string) $next_seq) : 3;
-            $invoiceNumber = $prefix . str_pad((string) $next_seq, $digits, '0', STR_PAD_LEFT);
+            $prefixes = $CI->Vendor_site_settings_model->get_numbering_prefixes($vendor_id, isset($CI->current_vendor) ? $CI->current_vendor : null);
+            $is_pos = !empty($order_details->source) && strtolower((string) $order_details->source) === 'pos';
+            $inv_code = $is_pos ? $prefixes['pos_invoice_prefix'] : $prefixes['invoice_prefix'];
+            $odate = !empty($order_details->order_date) ? $order_details->order_date : null;
+            $invoiceNumber = $CI->Vendor_site_settings_model->next_invoice_number($this->db, $inv_code, $odate);
+            $fy_bits = explode('/', $invoiceNumber);
+            $next_seq = isset($fy_bits[2]) ? (int) $fy_bits[2] : 1;
 
             // Also insert to order_user_invoice for compatibility
             $currentYear = date('Y');

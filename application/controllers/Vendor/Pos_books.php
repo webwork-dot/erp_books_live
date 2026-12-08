@@ -313,7 +313,11 @@ class Pos_books extends Vendor_base
 			$payload['actor_name'] = $this->actorName();
 		}
 		if (!isset($payload['order_prefix']) || trim((string)$payload['order_prefix']) === '') {
-			$payload['order_prefix'] = $this->Pos_books_model->get_order_unique_prefix($this->current_vendor);
+			$this->load->model('Vendor_site_settings_model');
+			$prefixes = $this->Vendor_site_settings_model->get_numbering_prefixes($this->ownerId(), $this->current_vendor);
+			$payload['order_prefix'] = !empty($prefixes['pos_order_prefix'])
+				? $prefixes['pos_order_prefix']
+				: $this->Pos_books_model->get_order_unique_prefix($this->current_vendor);
 		}
 		$result = $this->Pos_books_model->checkout($this->ownerId(), $this->actorId(), $payload);
 		$code = (isset($result['status']) && $result['status'] === 'success') ? 200 : 400;
