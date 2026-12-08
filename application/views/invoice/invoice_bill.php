@@ -14,6 +14,8 @@ $cloth_product_ids = isset($d['cloth_product_ids']) && is_array($d['cloth_produc
 $bookset_products = isset($d['bookset_products']) ? $d['bookset_products'] : array();
 $order = isset($d['order_obj']) ? $d['order_obj'] : (object) array();
 $products = isset($d['products']) ? $d['products'] : array();
+$page_size = !empty($d['page_size']) ? strtolower(trim((string) $d['page_size'])) : 'a4';
+$is_thermal = in_array($page_size, array('80mm', '58mm'), true);
 
 // Customer details: name only (no school/place suffix like "Name (School …)")
 $bill_name = isset($d['user_name']) ? trim((string) $d['user_name']) : '';
@@ -190,25 +192,39 @@ if (!empty($order->razorpay_order_id)) {
   <meta charset="UTF-8">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
   <?php $is_html_preview = !empty($d['html_preview']); ?>
   <style>
     @page {
+      <?php if ($is_thermal): ?>
+      size: <?= $page_size === '58mm' ? '58mm' : '80mm' ?> auto;
+      margin: 2mm;
+      <?php else: ?>
       margin: 12mm 10mm 12mm 10mm;
+      <?php endif; ?>
     }
     html, body {
       margin: 0;
       padding: 0;
     }
     body.invoice {
-      font-family: 'IBM Plex Sans', 'DejaVu Sans', 'Segoe UI', sans-serif;
-      font-size: 10px;
+      font-family: 'Source Sans 3', 'DejaVu Sans', 'Segoe UI', sans-serif;
+      font-size: <?= $is_thermal ? '9px' : '10px' ?>;
       color: #1f2937;
       margin: 0;
       padding: 0;
       line-height: 1.35;
       background: #fff;
       box-sizing: border-box;
+      font-variant-numeric: lining-nums tabular-nums;
+      font-feature-settings: "lnum" 1, "tnum" 1;
+    }
+    .items-table .text-right,
+    .total-row td,
+    .meta-panel .meta-val,
+    .order-strip .chip-val {
+      font-variant-numeric: lining-nums tabular-nums;
+      font-feature-settings: "lnum" 1, "tnum" 1;
     }
     <?php if ($is_html_preview): ?>
     body.invoice {
@@ -419,17 +435,437 @@ if (!empty($order->razorpay_order_id)) {
     }
     .words-row td { background: #fff; font-size: 9.5px; }
     .footer-note { font-size: 8.5px; color: #475569; line-height: 1.45; }
+    .dn-cut {
+      margin-top: 16px;
+      padding-top: 10px;
+      border-top: 1.5px dashed #94a3b8;
+    }
+    .dn-cut-hint {
+      text-align: center;
+      font-size: 8px;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin: 0 0 8px;
+    }
+    .dn-slip {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid #94a3b8;
+      table-layout: fixed;
+    }
+    .dn-slip th {
+      background: #f1f5f9;
+      border: 1px solid #94a3b8;
+      padding: 5px 8px;
+      font-size: 9px;
+      text-align: left;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #0f172a;
+    }
+    .dn-slip td {
+      border: 1px solid #cbd5e1;
+      padding: 5px 8px;
+      font-size: 9.5px;
+      vertical-align: top;
+      color: #0f172a;
+    }
+    .dn-slip .dn-lbl {
+      width: 28%;
+      color: #64748b;
+      font-size: 8px;
+      font-weight: bold;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .dn-slip .dn-val {
+      font-weight: bold;
+    }
+    <?php if ($is_thermal): ?>
+    body.invoice.invoice-thermal {
+      font-size: 9px;
+      line-height: 1.32;
+      color: #0f172a;
+    }
+    <?php if ($is_html_preview): ?>
+    body.invoice.invoice-thermal {
+      padding: 12px 8px;
+    }
+    body.invoice.invoice-thermal #page-wrap {
+      max-width: <?= $page_size === '58mm' ? '58mm' : '80mm' ?>;
+      width: <?= $page_size === '58mm' ? '58mm' : '80mm' ?>;
+      padding: 8px 7px 10px;
+      margin: 0 auto;
+    }
+    <?php endif; ?>
+    .invoice-thermal .a4-only { display: none !important; }
+    .invoice-thermal .th-brand {
+      text-align: center;
+      margin: 0 0 6px;
+      padding: 0 0 6px;
+      border-bottom: 1px dashed #94a3b8;
+    }
+    .invoice-thermal .th-brand .logo {
+      display: block;
+      margin: 0 auto 4px;
+      max-height: 40px;
+      max-width: 70%;
+    }
+    .invoice-thermal .th-brand .logo-placeholder {
+      display: block;
+      margin: 0 auto 4px;
+      width: 70%;
+      height: 28px;
+      line-height: 28px;
+      font-size: 8px;
+    }
+    .invoice-thermal .th-brand .shop-name {
+      margin: 0;
+      font-size: 11px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.25;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .invoice-thermal .th-brand .inv-title {
+      margin: 3px 0 0;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      font-weight: 700;
+    }
+    .invoice-thermal .th-brand .inv-sub {
+      display: block;
+      margin-top: 2px;
+      font-size: 7.5px;
+      color: #64748b;
+      letter-spacing: 0.02em;
+    }
+    .invoice-thermal .th-inv-meta {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0 0 7px;
+      table-layout: fixed;
+    }
+    .invoice-thermal .th-inv-meta td {
+      width: 50%;
+      vertical-align: top;
+      padding: 0 2px;
+      border: none;
+    }
+    .invoice-thermal .th-inv-meta td:last-child { text-align: right; }
+    .invoice-thermal .th-inv-meta .lbl {
+      display: block;
+      font-size: 7px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #64748b;
+      margin-bottom: 1px;
+    }
+    .invoice-thermal .th-inv-meta .val {
+      display: block;
+      font-size: 9px;
+      font-weight: 700;
+      color: #0f172a;
+      word-break: break-word;
+    }
+    .invoice-thermal .meta-box {
+      margin-bottom: 7px !important;
+      border: 1px solid #94a3b8;
+    }
+    .invoice-thermal .meta-box thead { display: none; }
+    .invoice-thermal .meta-box > tbody > tr > td {
+      display: block !important;
+      width: 100% !important;
+      box-sizing: border-box;
+      border: none !important;
+      padding: 0 !important;
+    }
+    .invoice-thermal .meta-box > tbody > tr > td + td {
+      border-top: 1px dashed #cbd5e1 !important;
+    }
+    .invoice-thermal .meta-box .meta-section-label {
+      display: block;
+      background: #f1f5f9;
+      font-size: 7.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 4px 6px;
+      color: #334155;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .invoice-thermal .meta-panel {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .invoice-thermal .meta-panel td {
+      padding: 2px 6px;
+      font-size: 8.5px;
+      border: none !important;
+      vertical-align: top;
+      line-height: 1.35;
+    }
+    .invoice-thermal .meta-panel tr:first-child td { padding-top: 5px; }
+    .invoice-thermal .meta-panel tr:last-child td { padding-bottom: 5px; }
+    .invoice-thermal .meta-panel .meta-lbl {
+      width: 52px;
+      color: #64748b;
+      font-size: 7.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      padding-right: 4px;
+    }
+    .invoice-thermal .meta-panel .meta-val {
+      font-weight: 700;
+      color: #0f172a;
+      word-break: break-word;
+    }
+    .invoice-thermal .meta-panel .meta-val-soft { font-weight: 500; color: #334155; }
+    .invoice-thermal .meta-section {
+      margin: 0;
+      padding: 4px 6px 2px;
+      border-top: 1px solid #e2e8f0;
+      color: #64748b;
+      font-size: 7.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: #f8fafc;
+    }
+    .invoice-thermal .th-kv {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0 0 8px;
+      border: 1px solid #94a3b8;
+      table-layout: fixed;
+    }
+    .invoice-thermal .th-kv td {
+      padding: 4px 6px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: top;
+      font-size: 8.5px;
+      line-height: 1.3;
+    }
+    .invoice-thermal .th-kv tr:last-child td { border-bottom: none; }
+    .invoice-thermal .th-kv .k {
+      width: 38%;
+      color: #64748b;
+      font-size: 7.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+    .invoice-thermal .th-kv .v {
+      width: 62%;
+      text-align: right;
+      font-weight: 700;
+      color: #0f172a;
+      word-break: break-all;
+      overflow-wrap: anywhere;
+    }
+    .invoice-thermal .items-table {
+      margin-top: 0 !important;
+      border: 1px solid #94a3b8;
+    }
+    .invoice-thermal .items-table th {
+      background: #f1f5f9 !important;
+      font-size: 7.5px !important;
+      padding: 4px 3px !important;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      border-color: #94a3b8 !important;
+    }
+    .invoice-thermal .items-table td {
+      padding: 4px 3px !important;
+      font-size: 8.5px !important;
+      border-color: #cbd5e1 !important;
+      vertical-align: top;
+    }
+    .invoice-thermal .items-table th:first-child,
+    .invoice-thermal .items-table td:first-child {
+      width: 7%;
+      text-align: center;
+    }
+    .invoice-thermal .items-table th:nth-child(3),
+    .invoice-thermal .items-table td:nth-child(3) {
+      width: 12%;
+      text-align: center;
+    }
+    .invoice-thermal .items-table th:last-child,
+    .invoice-thermal .items-table td:last-child {
+      width: 28%;
+      white-space: nowrap;
+    }
+    .invoice-thermal .group-row td {
+      background: #e2e8f0 !important;
+      font-size: 7.5px !important;
+      padding: 4px 3px !important;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .invoice-thermal .group-row .group-meta {
+      display: inline;
+      margin-left: 4px;
+      font-size: 7.5px;
+      color: #475569;
+      font-weight: 500;
+    }
+    .invoice-thermal .pkg-row td {
+      background: #f8fafc !important;
+      font-size: 8px !important;
+      font-weight: 700;
+    }
+    .invoice-thermal .prod-row td { font-size: 8px !important; color: #1e293b; }
+    .invoice-thermal .prod-row .prod-indent { padding-left: 4px; }
+    .invoice-thermal .total-row td {
+      background: #f1f5f9 !important;
+      color: #0f172a !important;
+      font-size: 9px !important;
+      border-color: #94a3b8 !important;
+      padding: 5px 3px !important;
+    }
+    .invoice-thermal .words-row td {
+      font-size: 7.5px !important;
+      padding: 5px 4px !important;
+      background: #f8fafc !important;
+      line-height: 1.4;
+    }
+    .invoice-thermal .line-meta {
+      display: block;
+      font-size: 7px;
+      color: #64748b;
+      font-weight: 500;
+      margin-top: 1px;
+      letter-spacing: 0.01em;
+    }
+    .invoice-thermal .gst-summary {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 7px;
+      border: 1px solid #94a3b8;
+      font-size: 8.5px;
+    }
+    .invoice-thermal .gst-summary td {
+      border-bottom: 1px solid #e2e8f0;
+      border-left: none;
+      border-right: none;
+      border-top: none;
+      padding: 4px 6px;
+    }
+    .invoice-thermal .gst-summary tr:last-child td {
+      border-bottom: none;
+      background: #f1f5f9;
+      font-size: 9px;
+    }
+    .invoice-thermal .gst-summary td:last-child { text-align: right; font-weight: 700; }
+    .invoice-thermal #invoice {
+      margin-top: 8px !important;
+      border-top: 1px dashed #94a3b8;
+      padding-top: 6px;
+    }
+    .invoice-thermal #invoice td {
+      display: block !important;
+      width: 100% !important;
+      text-align: center !important;
+      padding: 2px 0 !important;
+    }
+    .invoice-thermal .footer-note {
+      font-size: 7px;
+      color: #64748b;
+      text-align: center !important;
+      line-height: 1.4;
+    }
+    .invoice-thermal .footer-note p { margin: 0 0 2px; }
+    .invoice-thermal .sign-block {
+      margin-top: 10px;
+      text-align: center;
+      font-size: 8px;
+    }
+    .invoice-thermal .dn-cut {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1.5px dashed #94a3b8;
+    }
+    .invoice-thermal .dn-cut-hint {
+      font-size: 7.5px;
+      margin: 0 0 6px;
+      letter-spacing: 0.06em;
+    }
+    .invoice-thermal .dn-slip th {
+      font-size: 8px;
+      padding: 4px 5px;
+      text-align: center;
+    }
+    .invoice-thermal .dn-slip td {
+      font-size: 8px;
+      padding: 4px 5px;
+    }
+    .invoice-thermal .dn-slip .dn-lbl {
+      width: 32%;
+      font-size: 7px;
+      white-space: normal;
+    }
+    .invoice-thermal .dn-slip .dn-val {
+      font-size: 8px;
+      word-break: break-word;
+    }
+    <?php endif; ?>
   </style>
 </head>
 
-<body class="invoice">
+<body class="invoice<?= $is_thermal ? ' invoice-thermal' : '' ?>">
   <div class="panel-body" id="page-wrap">
     <?php
     $order_date_raw = isset($d['order_date']) ? $d['order_date'] : '';
     $date_parts = explode('|', $order_date_raw);
     $date_str = trim($date_parts[0]);
     $time_str = isset($date_parts[1]) ? trim($date_parts[1]) : '';
+    $doc_title = !empty($d['document_title']) ? trim((string) $d['document_title']) : 'Tax Invoice';
+    if ($doc_title === '') {
+      $doc_title = 'Tax Invoice';
+    }
+    $doc_sub = 'Original for Recipient' . ($is_pos_order ? ' · POS Counter' : '');
+    $txn_show = '-';
+    if (!empty($order->payment_id)) {
+      $txn_show = $order->payment_id;
+    } elseif (!empty($order->txn_id)) {
+      $txn_show = $order->txn_id;
+    }
+    $order_no_show = isset($d['order_unique_id']) ? $d['order_unique_id'] : (isset($order->order_unique_id) ? $order->order_unique_id : '-');
     ?>
+    <?php if ($is_thermal): ?>
+    <div class="th-brand">
+      <?php if (!empty($logo_src)): ?>
+        <img src="<?= htmlspecialchars($logo_src) ?>" alt="Logo" class="logo">
+      <?php elseif (!empty($d['logo_placeholder'])): ?>
+        <div class="logo-placeholder">Company logo</div>
+      <?php endif; ?>
+      <p class="shop-name"><?= htmlspecialchars($company_name) ?></p>
+      <h1 class="inv-title"><?= htmlspecialchars($doc_title) ?></h1>
+      <span class="inv-sub"><?= htmlspecialchars($doc_sub) ?></span>
+    </div>
+    <table class="th-inv-meta">
+      <tr>
+        <td>
+          <span class="lbl">Invoice No</span>
+          <span class="val"><?= htmlspecialchars(isset($d['invoice_no']) ? $d['invoice_no'] : '-') ?></span>
+        </td>
+        <td>
+          <span class="lbl">Invoice Date</span>
+          <span class="val"><?= htmlspecialchars(isset($d['invoice_date']) ? $d['invoice_date'] : '-') ?></span>
+        </td>
+      </tr>
+    </table>
+    <?php else: ?>
     <table class="invoice-header" style="width: 100%; border-collapse: collapse; margin: 0 0 8px 0;">
       <tr>
         <td style="width: 34%; text-align: left; vertical-align: middle; padding: 0;">
@@ -442,22 +878,16 @@ if (!empty($order->razorpay_order_id)) {
           <?php endif; ?>
         </td>
         <td style="width: 32%; text-align: center; vertical-align: middle; padding: 0 6px;">
-          <?php
-          $doc_title = !empty($d['document_title']) ? trim((string) $d['document_title']) : 'Tax Invoice';
-          if ($doc_title === '') {
-            $doc_title = 'Tax Invoice';
-          }
-          $doc_sub = 'Original for Recipient' . ($is_pos_order ? ' · POS Counter' : '');
-          ?>
           <h1 class="inv-title"><?= htmlspecialchars($doc_title) ?></h1>
           <span class="inv-sub"><?= htmlspecialchars($doc_sub) ?></span>
         </td>
-        <td style="width: 34%; text-align: right; vertical-align: middle; padding: 0; font-size: 10px; line-height: 1.55;">
+        <td class="th-meta" style="width: 34%; text-align: right; vertical-align: middle; padding: 0; font-size: 10px; line-height: 1.55;">
           <div><span style="color:#64748b;">Invoice No</span><br><b><?= htmlspecialchars(isset($d['invoice_no']) ? $d['invoice_no'] : '-') ?></b></div>
           <div style="margin-top: 6px;"><span style="color:#64748b;">Invoice Date</span><br><b><?= htmlspecialchars(isset($d['invoice_date']) ? $d['invoice_date'] : '-') ?></b></div>
         </td>
       </tr>
     </table>
+    <?php endif; ?>
 
     <table class="table meta-box" style="margin-bottom: 8px;">
       <thead>
@@ -469,6 +899,7 @@ if (!empty($order->razorpay_order_id)) {
       <tbody>
         <tr>
           <td class="text-left">
+            <?php if ($is_thermal): ?><span class="meta-section-label">Sold By</span><?php endif; ?>
             <table class="meta-panel">
               <tr>
                 <td class="meta-lbl">Name</td>
@@ -497,6 +928,7 @@ if (!empty($order->razorpay_order_id)) {
             </table>
           </td>
           <td class="text-left">
+            <?php if ($is_thermal): ?><span class="meta-section-label">Customer details</span><?php endif; ?>
             <table class="meta-panel">
               <tr>
                 <td class="meta-lbl">Name</td>
@@ -539,7 +971,27 @@ if (!empty($order->razorpay_order_id)) {
                     continue;
                   }
                   $stu_shown++;
+                  // Avoid duplicating last name when first already includes it
+                  $stu_full = $stu_first;
+                  if ($stu_last !== '') {
+                    if ($stu_first === '' || !preg_match('/\b' . preg_quote($stu_last, '/') . '\b/iu', $stu_first)) {
+                      $stu_full = trim($stu_first . ' ' . $stu_last);
+                    }
+                  }
+                  if ($stu_full === '') {
+                    $stu_full = '-';
+                  }
                 ?>
+                <?php if ($is_thermal): ?>
+                <tr>
+                  <td class="meta-lbl">Name</td>
+                  <td class="meta-val"><?= htmlspecialchars($stu_full) ?></td>
+                </tr>
+                <tr>
+                  <td class="meta-lbl">Roll</td>
+                  <td class="meta-val"><?= htmlspecialchars($stu_roll !== '' ? $stu_roll : '-') ?></td>
+                </tr>
+                <?php else: ?>
                 <tr>
                   <td class="meta-lbl">Name</td>
                   <td class="meta-val"><?= htmlspecialchars($stu_first !== '' ? $stu_first : '-') ?></td>
@@ -552,6 +1004,7 @@ if (!empty($order->razorpay_order_id)) {
                   <td class="meta-lbl">Roll number</td>
                   <td class="meta-val"><?= htmlspecialchars($stu_roll !== '' ? $stu_roll : '-') ?></td>
                 </tr>
+                <?php endif; ?>
                 <?php if ($stu_shown < $stu_total): ?>
                 <tr><td colspan="2" style="height:6px; padding:0; border:none;"></td></tr>
                 <?php endif; ?>
@@ -563,11 +1016,35 @@ if (!empty($order->razorpay_order_id)) {
       </tbody>
     </table>
 
+    <?php if ($is_thermal): ?>
+    <table class="th-kv">
+      <tr>
+        <td class="k">Order No</td>
+        <td class="v"><?= htmlspecialchars($order_no_show) ?></td>
+      </tr>
+      <tr>
+        <td class="k">Order Date</td>
+        <td class="v"><?= htmlspecialchars($date_str) ?><?= $time_str !== '' ? ', ' . htmlspecialchars($time_str) : '' ?></td>
+      </tr>
+      <tr>
+        <td class="k">Payment</td>
+        <td class="v"><?= htmlspecialchars($payment_method_display) ?></td>
+      </tr>
+      <tr>
+        <td class="k">Place of Supply</td>
+        <td class="v"><?= htmlspecialchars($place_of_supply) ?></td>
+      </tr>
+      <tr>
+        <td class="k">Txn / Payment ID</td>
+        <td class="v"><?= htmlspecialchars($txn_show) ?></td>
+      </tr>
+    </table>
+    <?php else: ?>
     <table class="order-strip" style="width:100%; border-collapse:collapse; margin-bottom: 10px;">
       <tr>
         <td style="width:20%;">
           <span class="chip-lbl">Order No</span>
-          <span class="chip-val"><?= htmlspecialchars(isset($d['order_unique_id']) ? $d['order_unique_id'] : (isset($order->order_unique_id) ? $order->order_unique_id : '-')) ?></span>
+          <span class="chip-val"><?= htmlspecialchars($order_no_show) ?></span>
         </td>
         <td style="width:22%;">
           <span class="chip-lbl">Order Date</span>
@@ -583,20 +1060,22 @@ if (!empty($order->razorpay_order_id)) {
         </td>
         <td style="width:18%;">
           <span class="chip-lbl">Txn / Payment ID</span>
-          <span class="chip-val" style="font-size:9px; word-break:break-all;">
-            <?php
-            $txn_show = '-';
-            if (!empty($order->payment_id)) $txn_show = $order->payment_id;
-            elseif (!empty($order->txn_id)) $txn_show = $order->txn_id;
-            echo htmlspecialchars($txn_show);
-            ?>
-          </span>
+          <span class="chip-val" style="font-size:9px; word-break:break-all;"><?= htmlspecialchars($txn_show) ?></span>
         </td>
       </tr>
     </table>
+    <?php endif; ?>
 
     <table id="invoice_1" class="table items-table" style="margin-top: 2px;">
       <thead>
+        <?php if ($is_thermal): ?>
+        <tr>
+          <th style="width:8%;">#</th>
+          <th class="text-left" style="width:52%;">Description</th>
+          <th style="width:12%;">Qty</th>
+          <th class="text-right" style="width:28%;">Amount</th>
+        </tr>
+        <?php else: ?>
         <tr>
           <th rowspan="2" style="width:4%;">#</th>
           <th rowspan="2" class="text-left" style="width:<?= $is_igst ? '34%' : '28%' ?>;">Description</th>
@@ -623,6 +1102,7 @@ if (!empty($order->razorpay_order_id)) {
             <th class="text-right" style="width:8%;">Amt</th>
           <?php endif; ?>
         </tr>
+        <?php endif; ?>
       </thead>
       <tbody>
         <?php
@@ -631,8 +1111,8 @@ if (!empty($order->razorpay_order_id)) {
         $total_taxable = 0;
         $total_gst = 0;
         $total_incl = 0;
-        // Must match real column count (IGST=9, CGST/SGST=11) or Dompdf clips the right border
-        $colspan_all = $is_igst ? 9 : 11;
+        // Must match real column count (thermal=4; IGST=9, CGST/SGST=11) or Dompdf clips the right border
+        $colspan_all = $is_thermal ? 4 : ($is_igst ? 9 : 11);
 
         $inv_clean_title = function ($name) {
           $name = trim((string) $name);
@@ -954,7 +1434,7 @@ if (!empty($order->razorpay_order_id)) {
             ?>
             <tr class="group-row">
               <td colspan="<?= $colspan_all ?>" class="text-left">
-                <?= htmlspecialchars($header) ?><?php if (!empty($meta_bits)): ?><span class="group-meta">· <?= htmlspecialchars(implode(' · ', $meta_bits)) ?></span><?php endif; ?>
+                <?= htmlspecialchars($header) ?><?php if (!empty($meta_bits)): ?><span class="group-meta"> · <?= htmlspecialchars(implode(' · ', $meta_bits)) ?></span><?php endif; ?>
               </td>
             </tr>
             <?php
@@ -996,7 +1476,14 @@ if (!empty($order->razorpay_order_id)) {
                     <td style="border: 1px solid #333; padding: 6px;"><?= $sr++ ?></td>
                     <td class="text-left" style="border: 1px solid #333; padding: 6px;">
                       <span class="prod-indent"><?= htmlspecialchars($prod['name']) ?></span>
+                      <?php if ($is_thermal): ?>
+                        <span class="line-meta">HSN <?= htmlspecialchars($hsn) ?> · GST <?= rtrim(rtrim(number_format($gst_pct, 2, '.', ''), '0'), '.') ?>% · Rate <?= price_format_decimal($unit_rate) ?></span>
+                      <?php endif; ?>
                     </td>
+                    <?php if ($is_thermal): ?>
+                      <td style="border: 1px solid #333; padding: 6px;"><?= $qty ?></td>
+                      <td class="text-right" style="border: 1px solid #333; padding: 6px;"><?= $currency ?> <?= price_format_decimal($tp) ?></td>
+                    <?php else: ?>
                     <td style="border: 1px solid #333; padding: 6px;"><?= htmlspecialchars($hsn) ?></td>
                     <td class="text-right" style="border: 1px solid #333; padding: 6px;"><?= price_format_decimal($unit_rate) ?></td>
                     <td style="border: 1px solid #333; padding: 6px;"><?= $qty ?></td>
@@ -1011,6 +1498,7 @@ if (!empty($order->razorpay_order_id)) {
                       <td class="text-right" style="border: 1px solid #333; padding: 6px;"><?= price_format_decimal($gst_amt / 2) ?></td>
                     <?php endif; ?>
                     <td class="text-right" style="border: 1px solid #333; padding: 6px;"><?= $currency ?> <?= price_format_decimal($tp) ?></td>
+                    <?php endif; ?>
                   </tr>
                   <?php
                 }
@@ -1034,7 +1522,16 @@ if (!empty($order->razorpay_order_id)) {
                 ?>
                 <tr class="pkg-row">
                   <td style="border: 1px solid #333; padding: 6px;"><?= $sr++ ?></td>
-                  <td class="text-left" style="border: 1px solid #333; padding: 6px;"><?= htmlspecialchars($pkg['name']) ?></td>
+                  <td class="text-left" style="border: 1px solid #333; padding: 6px;">
+                    <?= htmlspecialchars($pkg['name']) ?>
+                    <?php if ($is_thermal): ?>
+                      <span class="line-meta">HSN <?= htmlspecialchars($hsn) ?> · GST <?= rtrim(rtrim(number_format($gst_pct, 2, '.', ''), '0'), '.') ?>% · Rate <?= price_format_decimal($unit_rate) ?></span>
+                    <?php endif; ?>
+                  </td>
+                  <?php if ($is_thermal): ?>
+                    <td style="border: 1px solid #333; padding: 6px;"><?= $qty ?></td>
+                    <td class="text-right" style="border: 1px solid #333; padding: 6px;"><?= $currency ?> <?= price_format_decimal($tp) ?></td>
+                  <?php else: ?>
                   <td style="border: 1px solid #333; padding: 6px;"><?= htmlspecialchars($hsn) ?></td>
                   <td class="text-right" style="border: 1px solid #333; padding: 6px;"><?= price_format_decimal($unit_rate) ?></td>
                   <td style="border: 1px solid #333; padding: 6px;"><?= $qty ?></td>
@@ -1049,6 +1546,7 @@ if (!empty($order->razorpay_order_id)) {
                     <td class="text-right" style="border: 1px solid #333; padding: 6px;"><?= price_format_decimal($gst_amt / 2) ?></td>
                   <?php endif; ?>
                   <td class="text-right" style="border: 1px solid #333; padding: 6px;"><?= $currency ?> <?= price_format_decimal($tp) ?></td>
+                  <?php endif; ?>
                 </tr>
                 <?php
                 if ($with_products) {
@@ -1059,6 +1557,10 @@ if (!empty($order->razorpay_order_id)) {
                       <td class="text-left" style="border: 1px solid #333; padding: 6px;">
                         <span class="prod-indent"><?= htmlspecialchars($prod['name']) ?></span>
                       </td>
+                      <?php if ($is_thermal): ?>
+                        <td style="border: 1px solid #333; padding: 6px;"><?= (int) $prod['qty'] ?></td>
+                        <td class="text-right" style="border: 1px solid #333; padding: 6px;">-</td>
+                      <?php else: ?>
                       <td style="border: 1px solid #333; padding: 6px;"><?= htmlspecialchars($prod['hsn']) ?></td>
                       <td class="text-right" style="border: 1px solid #333; padding: 6px;">-</td>
                       <td style="border: 1px solid #333; padding: 6px;"><?= (int) $prod['qty'] ?></td>
@@ -1069,6 +1571,7 @@ if (!empty($order->razorpay_order_id)) {
                         <td colspan="4" style="border: 1px solid #333; padding: 6px;">-</td>
                       <?php endif; ?>
                       <td class="text-right" style="border: 1px solid #333; padding: 6px;">-</td>
+                      <?php endif; ?>
                     </tr>
                     <?php
                   }
@@ -1151,7 +1654,16 @@ if (!empty($order->razorpay_order_id)) {
               ?>
               <tr>
                 <td style="border: 1px solid #333; padding: 6px;"><?= $sr++ ?></td>
-                <td class="text-left" style="border: 1px solid #333; padding: 6px;"><?= $desc ?></td>
+                <td class="text-left" style="border: 1px solid #333; padding: 6px;">
+                  <?= $desc ?>
+                  <?php if ($is_thermal): ?>
+                    <span class="line-meta">HSN <?= htmlspecialchars($hsn) ?> · GST <?= rtrim(rtrim(number_format($gst_pct, 2, '.', ''), '0'), '.') ?>% · Rate <?= price_format_decimal($unit_rate) ?></span>
+                  <?php endif; ?>
+                </td>
+                <?php if ($is_thermal): ?>
+                  <td style="border: 1px solid #333; padding: 6px;"><?= $qty ?></td>
+                  <td class="text-right" style="border: 1px solid #333; padding: 6px;"><?= $currency ?> <?= price_format_decimal($total_price) ?></td>
+                <?php else: ?>
                 <td style="border: 1px solid #333; padding: 6px;"><?= htmlspecialchars($hsn) ?></td>
                 <td class="text-right" style="border: 1px solid #333; padding: 6px;"><?= price_format_decimal($unit_rate) ?></td>
                 <td style="border: 1px solid #333; padding: 6px;"><?= $qty ?></td>
@@ -1166,6 +1678,7 @@ if (!empty($order->razorpay_order_id)) {
                   <td class="text-right" style="border: 1px solid #333; padding: 6px;"><?= price_format_decimal($gst_amt / 2) ?></td>
                 <?php endif; ?>
                 <td class="text-right" style="border: 1px solid #333; padding: 6px;"><?= $currency ?> <?= price_format_decimal($total_price) ?></td>
+                <?php endif; ?>
               </tr>
               <?php
             }
@@ -1181,6 +1694,11 @@ if (!empty($order->razorpay_order_id)) {
           <tr>
             <td style="border: 1px solid #333; padding: 6px;"><?= $sr++ ?></td>
             <td class="text-left" style="border: 1px solid #333; padding: 6px;">Delivery / Freight Charges</td>
+            <?php if ($is_thermal): ?>
+              <td style="border: 1px solid #333; padding: 6px;">-</td>
+              <td class="text-right" style="border: 1px solid #333; padding: 6px;"><?= $currency ?>
+                <?= price_format_decimal($delivery_charge) ?></td>
+            <?php else: ?>
             <td style="border: 1px solid #333; padding: 6px;">-</td>
             <td style="border: 1px solid #333; padding: 6px;">-</td>
             <td style="border: 1px solid #333; padding: 6px;">-</td>
@@ -1193,6 +1711,7 @@ if (!empty($order->razorpay_order_id)) {
             <?php endif; ?>
             <td class="text-right" style="border: 1px solid #333; padding: 6px;"><?= $currency ?>
               <?= price_format_decimal($delivery_charge) ?></td>
+            <?php endif; ?>
           </tr>
         <?php endif; ?>
 
@@ -1202,6 +1721,19 @@ if (!empty($order->razorpay_order_id)) {
           $display_total = (float) $d['payable_amt'];
         }
         ?>
+        <?php if ($is_thermal): ?>
+        <tr class="total-row">
+          <td colspan="2" class="text-left">Total</td>
+          <td class="text-center"><?= $total_qty ?></td>
+          <td class="text-right"><?= $currency ?> <?= price_format_decimal($display_total) ?></td>
+        </tr>
+        <tr class="words-row">
+          <td colspan="4" class="text-left">
+            <b>Amount in words:</b>
+            <?= function_exists('rupees_word') ? rupees_word($display_total) : (function_exists('price_format_decimal') ? price_format_decimal($display_total) : number_format($display_total, 2)) . ' Only' ?>
+          </td>
+        </tr>
+        <?php else: ?>
         <tr class="total-row">
           <td colspan="4" class="text-left">Total</td>
           <td class="text-center"><?= $total_qty ?></td>
@@ -1220,24 +1752,137 @@ if (!empty($order->razorpay_order_id)) {
             <?= function_exists('rupees_word') ? rupees_word($display_total) : (function_exists('price_format_decimal') ? price_format_decimal($display_total) : number_format($display_total, 2)) . ' Only' ?>
           </td>
         </tr>
+        <?php endif; ?>
       </tbody>
     </table>
 
+    <?php if ($is_thermal): ?>
+    <table class="gst-summary">
+      <tr>
+        <td>Taxable</td>
+        <td class="text-right"><?= $currency ?> <?= price_format_decimal($total_taxable) ?></td>
+      </tr>
+      <?php if ($is_igst): ?>
+      <tr>
+        <td>IGST</td>
+        <td class="text-right"><?= $currency ?> <?= price_format_decimal($total_gst) ?></td>
+      </tr>
+      <?php else: ?>
+      <tr>
+        <td>CGST</td>
+        <td class="text-right"><?= $currency ?> <?= price_format_decimal($total_gst / 2) ?></td>
+      </tr>
+      <tr>
+        <td>SGST</td>
+        <td class="text-right"><?= $currency ?> <?= price_format_decimal($total_gst / 2) ?></td>
+      </tr>
+      <?php endif; ?>
+      <tr>
+        <td><b>Grand Total</b></td>
+        <td class="text-right"><b><?= $currency ?> <?= price_format_decimal($display_total) ?></b></td>
+      </tr>
+    </table>
+    <?php endif; ?>
+
     <table id="invoice" style="width:100%; margin-top: 14px; border-collapse: collapse;">
       <tr>
-        <td class="text-left footer-note" style="padding: 6px 4px; width: 65%; vertical-align: top;">
+        <td class="text-left footer-note" style="padding: 6px 4px; width: <?= $is_thermal ? '100%' : '65%' ?>; vertical-align: top;"<?= $is_thermal ? ' colspan="2"' : '' ?>>
           <p><b style="color:#0f172a;">Declaration:</b> The goods sold are intended for end user consumption and not for resale. This invoice is not a demand for payment.</p>
           <p style="margin-top:4px;">E.&O.E. | Reverse charge: No</p>
           <?php if (!empty($shop_2_address)): ?>
             <p style="margin-top: 6px;"><b style="color:#0f172a;">Shop No 2:</b> <?= nl2br(htmlspecialchars($shop_2_address)) ?></p>
           <?php endif; ?>
         </td>
+        <?php if (!$is_thermal): ?>
         <td class="text-right" style="padding: 6px 4px; width: 35%; vertical-align: top;">
           <p style="margin-bottom: 28px;"><b>For <?= htmlspecialchars($company_name) ?></b></p>
           <p><b>Authorized Signatory</b></p>
         </td>
+        <?php endif; ?>
       </tr>
+      <?php if ($is_thermal): ?>
+      <tr>
+        <td colspan="2" class="sign-block">
+          <p style="margin: 0 0 16px;"><b>For <?= htmlspecialchars($company_name) ?></b></p>
+          <p style="margin: 0;"><b>Authorized Signatory</b></p>
+        </td>
+      </tr>
+      <?php endif; ?>
     </table>
+
+    <?php if (!empty($d['show_delivery_slip'])):
+      $dn_order = isset($d['order_unique_id']) ? $d['order_unique_id'] : (isset($order->order_unique_id) ? $order->order_unique_id : '-');
+      $dn_invoice = isset($d['invoice_no']) ? $d['invoice_no'] : (isset($order->invoice_no) ? $order->invoice_no : '-');
+      $dn_customer = $bill_name !== '' ? $bill_name : '-';
+      $dn_students = array();
+      if (!empty($student_details) && is_array($student_details)) {
+        foreach ($student_details as $_dn_s) {
+          if (!is_array($_dn_s)) {
+            continue;
+          }
+          $_dn_f = isset($_dn_s['f_name']) ? trim((string) $_dn_s['f_name']) : '';
+          $_dn_l = isset($_dn_s['l_name']) ? trim((string) $_dn_s['l_name']) : '';
+          $_dn_r = isset($_dn_s['roll_number']) ? trim((string) $_dn_s['roll_number']) : '';
+          if ($_dn_f === '' && $_dn_l === '' && $_dn_r === '') {
+            continue;
+          }
+          // Avoid "Aarav Sharma Sharma" when first name already includes last
+          $_dn_full = $_dn_f;
+          if ($_dn_l !== '') {
+            $already = ($_dn_f !== '' && preg_match('/(?:^|\s)' . preg_quote($_dn_l, '/') . '$/iu', $_dn_f));
+            if ($_dn_f === '' || !$already) {
+              $_dn_full = trim($_dn_f . ' ' . $_dn_l);
+            }
+          }
+          $dn_students[] = array(
+            'name' => $_dn_full,
+            'roll' => $_dn_r,
+          );
+        }
+      }
+    ?>
+    <div class="dn-cut">
+      <p class="dn-cut-hint">✂ Cut here — Delivery Note</p>
+      <table class="dn-slip">
+        <thead>
+          <tr>
+            <th colspan="4">Delivery Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="dn-lbl">Order No</td>
+            <td class="dn-val"><?= htmlspecialchars((string) $dn_order) ?></td>
+            <td class="dn-lbl">Invoice No</td>
+            <td class="dn-val"><?= htmlspecialchars((string) $dn_invoice) ?></td>
+          </tr>
+          <tr>
+            <td class="dn-lbl">Customer</td>
+            <td class="dn-val" colspan="3"><?= htmlspecialchars((string) $dn_customer) ?></td>
+          </tr>
+          <?php if (!empty($dn_students)): ?>
+            <?php foreach ($dn_students as $i => $dn_stu): ?>
+              <tr>
+                <td class="dn-lbl"><?= count($dn_students) > 1 ? ('Student ' . ($i + 1)) : 'Student' ?></td>
+                <td class="dn-val"><?= htmlspecialchars($dn_stu['name'] !== '' ? $dn_stu['name'] : '-') ?></td>
+                <td class="dn-lbl">Roll</td>
+                <td class="dn-val"><?= htmlspecialchars($dn_stu['roll'] !== '' ? $dn_stu['roll'] : '-') ?></td>
+              </tr>
+            <?php endforeach; ?>
+          <?php else: ?>
+            <tr>
+              <td class="dn-lbl">Student</td>
+              <td class="dn-val" colspan="3">-</td>
+            </tr>
+          <?php endif; ?>
+          <tr>
+            <td class="dn-lbl">Received by</td>
+            <td colspan="3" style="height: 28px;"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <?php endif; ?>
   </div>
 </body>
 

@@ -1709,7 +1709,14 @@ class SiteSettings extends Vendor_base
 		}
 
 		$logo_src = $this->_preview_invoice_logo_src($vendor_id);
-		// Classic with Delivery Note uses the same Tax Invoice header/title
+		$tpl_preset = !empty($template['preset_key']) ? strtolower((string) $template['preset_key']) : (!empty($template['id']) ? strtolower((string) $template['id']) : 'tax_invoice');
+		$show_delivery_slip = (
+			$tpl_preset === 'classic_delivery_note'
+			|| $tpl_preset === 'classic_delivery_note_80mm'
+			|| $tpl_preset === 'delivery_note'
+			|| (!empty($template['id']) && in_array($template['id'], array('classic_delivery_note', 'classic_delivery_note_80mm'), true))
+		);
+		// Same Tax Invoice header; delivery slip is a cuttable strip at the bottom
 		$order_details = array(
 			'id' => 0,
 			'order_unique_id' => $order_uid,
@@ -1735,6 +1742,8 @@ class SiteSettings extends Vendor_base
 			'shipping' => $sample['shipping'],
 			'document_title' => 'Tax Invoice',
 			'document_kind' => 'tax_invoice',
+			'page_size' => $page_size,
+			'show_delivery_slip' => $show_delivery_slip ? 1 : 0,
 			'html_preview' => 1,
 			'order_type_label' => $order_type_label,
 			'items_arr' => $items,
@@ -1750,7 +1759,7 @@ class SiteSettings extends Vendor_base
 			'source' => 'pos',
 			'student_details' => array(
 				array(
-					'f_name' => !empty($sample['order']['student_name']) ? $sample['order']['student_name'] : 'Aarav',
+					'f_name' => 'Aarav',
 					'l_name' => 'Sharma',
 					'roll_number' => '12',
 				),
@@ -1769,9 +1778,22 @@ class SiteSettings extends Vendor_base
 
 		$page_w = array('a4' => '210mm', 'a5' => '148mm', '80mm' => '80mm', '58mm' => '58mm');
 		$width = isset($page_w[$page_size]) ? $page_w[$page_size] : '210mm';
+		$is_thermal_preview = in_array($page_size, array('80mm', '58mm'), true);
 		$page_css = ($page_size === 'a4')
 			? 'size: A4; margin: 8mm;'
 			: (($page_size === 'a5') ? 'size: A5; margin: 6mm;' : ('size: ' . $width . ' auto; margin: 2mm;'));
+		$sheet_pad = $is_thermal_preview ? '6px' : '14px';
+		$toolbar_max = $is_thermal_preview ? 'max-width: 420px;' : ('max-width: calc(' . $width . ' + 48px);');
+		$stage_max = $is_thermal_preview ? 'max-width: 420px;' : ('max-width: calc(' . $width . ' + 48px);');
+		$preview_label = 'Tax Invoice';
+		if ($show_delivery_slip) {
+			$preview_label = 'Classic + Delivery Note';
+		}
+		if ($is_thermal_preview) {
+			$preview_label .= ' · ' . strtoupper($page_size) . ' thermal';
+		} else {
+			$preview_label .= ' preview · ' . strtoupper($page_size);
+		}
 
 		$extra_css = '
 			html, body.invoice { background: #e8edf3 !important; margin: 0 !important; }
@@ -1781,7 +1803,7 @@ class SiteSettings extends Vendor_base
 				position: sticky; top: 0; z-index: 20;
 				display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
 				background: rgba(255,255,255,.96); border: 1px solid #dbe3ee; border-radius: 12px;
-				padding: 10px 14px; margin: 0 auto 16px; max-width: calc(' . $width . ' + 48px);
+				padding: 10px 14px; margin: 0 auto 16px; ' . $toolbar_max . '
 				box-shadow: 0 6px 18px rgba(15,23,42,.06); backdrop-filter: blur(6px);
 			}
 			.inv-preview-toolbar button {
@@ -1791,19 +1813,26 @@ class SiteSettings extends Vendor_base
 			.inv-preview-toolbar button.secondary { background: #fff; color: #0f172a; }
 			.inv-preview-toolbar .meta { color: #64748b; font-size: 13px; margin-left: auto; }
 			.inv-preview-stage {
-				max-width: calc(' . $width . ' + 48px); margin: 0 auto;
+				' . $stage_max . ' margin: 0 auto;
 			}
 			.inv-preview-sheet {
 				width: ' . $width . '; max-width: 100%; margin: 0 auto;
-				background: #fff; border: 1px solid #d1d9e6; border-radius: 10px;
+				background: #fff; border: 1px solid #d1d9e6; border-radius: ' . ($is_thermal_preview ? '4px' : '10px') . ';
 				box-shadow: 0 18px 40px rgba(15,23,42,.12);
 				overflow: hidden; box-sizing: border-box;
 			}
 			.inv-preview-sheet .panel-body,
 			.inv-preview-sheet #page-wrap {
-				padding: 14px;
+				padding: ' . $sheet_pad . ' !important;
+				max-width: none !important;
+				width: 100% !important;
+				margin: 0 !important;
+				border: none !important;
+				box-shadow: none !important;
 				box-sizing: border-box;
+				background: #fff !important;
 			}
+			body.invoice.invoice-thermal { padding: 0 !important; background: #e8edf3 !important; }
 			@media print {
 				html, body.invoice { background: #fff !important; }
 				.inv-preview-chrome { padding: 0; min-height: 0; }
@@ -1812,7 +1841,7 @@ class SiteSettings extends Vendor_base
 					max-width: 100%; width: 100%; margin: 0; border: 0; border-radius: 0; box-shadow: none;
 				}
 				.inv-preview-sheet .panel-body,
-				.inv-preview-sheet #page-wrap { padding: 0; }
+				.inv-preview-sheet #page-wrap { padding: 0 !important; }
 			}
 			@page { ' . $page_css . ' }
 		';
@@ -1821,7 +1850,7 @@ class SiteSettings extends Vendor_base
 			. '<div class="inv-preview-toolbar">'
 			. '<button type="button" onclick="window.print()">Print</button>'
 			. '<button type="button" class="secondary" onclick="window.close()">Close</button>'
-			. '<span class="meta">Tax Invoice preview · ' . htmlspecialchars(strtoupper($page_size)) . '</span>'
+			. '<span class="meta">' . htmlspecialchars($preview_label) . '</span>'
 			. '</div>'
 			. '<div class="inv-preview-stage"><div class="inv-preview-sheet">';
 		$close_wrap = '</div></div></div>';

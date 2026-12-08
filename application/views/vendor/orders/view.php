@@ -2266,7 +2266,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           <span class="ov-summary-date"><?= date('D, M d, Y · h:i A', strtotime($order_data[0]->order_date)); ?></span>
           <?php if ($order_data[0]->payment_status == 'success' && $order_data[0]->order_status != 5): ?>
               <a href="<?php echo base_url('orders/download_invoice/' . $order_data[0]->order_unique_id); ?>"
-                class="btn btn-sm btn-success" target="_blank">
+                class="btn btn-sm btn-success" download>
                 <i class="fa fa-download"></i> Invoice
               </a>
           <?php endif; ?>

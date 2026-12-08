@@ -9,6 +9,8 @@ if (empty($receipt_templates)) {
 	$receipt_templates = array(
 		array('id' => 'tax_invoice', 'name' => 'Tax Invoice', 'page_size' => 'a4', 'preset_key' => 'tax_invoice', 'is_default' => true),
 		array('id' => 'classic_delivery_note', 'name' => 'Classic with Delivery Note', 'page_size' => 'a4', 'preset_key' => 'classic_delivery_note', 'is_default' => false),
+		array('id' => 'tax_invoice_80mm', 'name' => 'Tax Invoice 80mm Thermal', 'page_size' => '80mm', 'preset_key' => 'tax_invoice_80mm', 'is_default' => false),
+		array('id' => 'classic_delivery_note_80mm', 'name' => 'Classic Delivery Note 80mm', 'page_size' => '80mm', 'preset_key' => 'classic_delivery_note_80mm', 'is_default' => false),
 	);
 }
 ?>
@@ -589,7 +591,7 @@ if (empty($receipt_templates)) {
 					<div class="tab-pane fade" id="invoice-template" role="tabpanel" aria-labelledby="invoice-template-tab">
 						<div class="erp-settings-panel-head">
 							<h4>Invoice Template</h4>
-							<p>Same confirmed Tax Invoice layout used by the Invoice button. Classic with Delivery Note is a duplicate with delivery-note labeling.</p>
+							<p>Same confirmed Tax Invoice layout. Delivery Note adds a cuttable slip; 80mm is the thermal roll size.</p>
 						</div>
 						<div id="receipt-tpl-grid" class="receipt-tpl-grid">
 							<?php foreach ($receipt_templates as $tpl_card):
@@ -599,9 +601,25 @@ if (empty($receipt_templates)) {
 								$tps_label = isset($page_size_labels[$tps]) ? $page_size_labels[$tps] : strtoupper($tps);
 								$tpreset = isset($tpl_card['preset_key']) ? $tpl_card['preset_key'] : $tid;
 								$tis_default = !empty($tpl_card['is_default']) || (isset($receipt_config['default_id']) && $receipt_config['default_id'] === $tid);
-								$is_delivery = ($tid === 'classic_delivery_note' || $tpreset === 'classic_delivery_note');
-								$mini_class = 'preset-tax-invoice' . ($is_delivery ? ' preset-delivery-note' : '');
-								$badge = $is_delivery ? 'Delivery Note' : 'Invoice';
+								$is_delivery = (
+									$tid === 'classic_delivery_note'
+									|| $tid === 'classic_delivery_note_80mm'
+									|| $tpreset === 'classic_delivery_note'
+									|| $tpreset === 'classic_delivery_note_80mm'
+								);
+								$is_80mm = (
+									$tid === 'tax_invoice_80mm'
+									|| $tid === 'classic_delivery_note_80mm'
+									|| $tpreset === 'tax_invoice_80mm'
+									|| $tpreset === 'classic_delivery_note_80mm'
+									|| $tps === '80mm'
+								);
+								$mini_class = 'preset-tax-invoice'
+									. ($is_delivery ? ' preset-delivery-note' : '')
+									. ($is_80mm ? ' preset-thermal-80 is-narrow' : '');
+								$badge = $is_80mm
+									? ($is_delivery ? '80mm + Slip' : '80mm Thermal')
+									: ($is_delivery ? 'Delivery Note' : 'Invoice');
 							?>
 							<div class="receipt-tpl-card<?php echo $tis_default ? ' is-default' : ''; ?>" data-template-id="<?php echo htmlspecialchars($tid); ?>">
 								<div class="receipt-tpl-card-head">

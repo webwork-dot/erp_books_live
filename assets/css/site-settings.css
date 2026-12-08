@@ -546,6 +546,24 @@
 	text-transform: uppercase;
 	margin: -0.05rem 0 0.1rem;
 }
+.receipt-tpl-mini.preset-thermal-80 {
+	width: 42%;
+	margin: 0 auto;
+	padding: 0.35rem 0.4rem;
+}
+.receipt-tpl-mini.preset-thermal-80 .inv-mini-title {
+	font-size: 0.48rem;
+}
+.receipt-tpl-mini.preset-thermal-80 .inv-mini-meta {
+	grid-template-columns: 1fr;
+}
+.receipt-tpl-mini.preset-thermal-80 .table-row {
+	grid-template-columns: 1.6fr 0.7fr 0.7fr;
+}
+.receipt-tpl-mini.preset-thermal-80 .tot {
+	width: 70%;
+	align-self: center;
+}
 
 .receipt-tpl-mini.preset-education .edu-head {
 	display: flex;

@@ -483,6 +483,26 @@ class Vendor_site_settings_model extends CI_Model
 					'is_default' => false,
 					'size_customized' => false,
 				),
+				array(
+					'id' => 'tax_invoice_80mm',
+					'name' => 'Tax Invoice 80mm Thermal',
+					'preset_key' => 'tax_invoice_80mm',
+					'page_size' => '80mm',
+					'fields' => $fields,
+					'is_preset' => true,
+					'is_default' => false,
+					'size_customized' => true,
+				),
+				array(
+					'id' => 'classic_delivery_note_80mm',
+					'name' => 'Classic Delivery Note 80mm',
+					'preset_key' => 'classic_delivery_note_80mm',
+					'page_size' => '80mm',
+					'fields' => $fields,
+					'is_preset' => true,
+					'is_default' => false,
+					'size_customized' => true,
+				),
 			),
 		);
 	}
@@ -504,7 +524,7 @@ class Vendor_site_settings_model extends CI_Model
 	}
 
 	/**
-	 * Get invoice template config (Tax Invoice + Classic with Delivery Note).
+	 * Get invoice template config (Tax Invoice, Delivery Note, 80mm Thermal).
 	 */
 	public function get_receipt_config($vendor_id)
 	{
@@ -536,6 +556,11 @@ class Vendor_site_settings_model extends CI_Model
 
 				if (isset($by_id[$id])) {
 					$merged = $by_id[$id];
+					// Built-in thermal presets stay 80mm unless explicitly customized away
+					if (in_array($id, array('tax_invoice_80mm', 'classic_delivery_note_80mm'), true) && !$size_customized) {
+						$page_size = '80mm';
+						$size_customized = true;
+					}
 					$merged['page_size'] = $page_size;
 					$merged['size_customized'] = $size_customized;
 					if (!empty($tpl['name']) && trim((string) $tpl['name']) !== '') {
@@ -591,6 +616,8 @@ class Vendor_site_settings_model extends CI_Model
 		// Persist when built-in presets are missing from stored JSON
 		$has_classic = false;
 		$has_tax = false;
+		$has_80mm = false;
+		$has_dn_80mm = false;
 		if (is_array($decoded) && !empty($decoded['templates'])) {
 			foreach ($decoded['templates'] as $t) {
 				if (!empty($t['id']) && $t['id'] === 'tax_invoice') {
@@ -599,9 +626,15 @@ class Vendor_site_settings_model extends CI_Model
 				if (!empty($t['id']) && $t['id'] === 'classic_delivery_note') {
 					$has_classic = true;
 				}
+				if (!empty($t['id']) && $t['id'] === 'tax_invoice_80mm') {
+					$has_80mm = true;
+				}
+				if (!empty($t['id']) && $t['id'] === 'classic_delivery_note_80mm') {
+					$has_dn_80mm = true;
+				}
 			}
 		}
-		if (!is_array($decoded) || !$has_tax || !$has_classic || empty($decoded['default_id'])) {
+		if (!is_array($decoded) || !$has_tax || !$has_classic || !$has_80mm || !$has_dn_80mm || empty($decoded['default_id'])) {
 			$this->save_receipt_config($vendor_id, $config);
 		}
 
@@ -690,7 +723,7 @@ class Vendor_site_settings_model extends CI_Model
 				$tpl['fields'] = $merged;
 			}
 			if (isset($patch['preset_key'])) {
-				$allowed_presets = array('tax_invoice', 'classic_delivery_note', 'classic', 'compact', 'modern', 'education');
+				$allowed_presets = array('tax_invoice', 'classic_delivery_note', 'tax_invoice_80mm', 'classic_delivery_note_80mm', 'classic', 'compact', 'modern', 'education');
 				$pk = strtolower(trim((string) $patch['preset_key']));
 				if (in_array($pk, $allowed_presets, true)) {
 					$tpl['preset_key'] = $pk;

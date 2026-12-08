@@ -6707,12 +6707,36 @@ class Orders extends Vendor_base
 		$order_details['source'] = isset($order_row['source']) ? $order_row['source'] : (isset($order->source) ? $order->source : '');
 		$order_details['student_details'] = $this->_get_order_student_details($order_id);
 
+		// Template flags: delivery slip + paper size (Tax Invoice / Delivery Note / 80mm Thermal)
+		$order_details['show_delivery_slip'] = 0;
+		$order_details['page_size'] = 'a4';
+		try {
+			$this->load->model('Vendor_site_settings_model');
+			$vendor_id = !empty($this->current_vendor['id']) ? (int) $this->current_vendor['id'] : 0;
+			$tpl_id = trim((string) $this->input->get('template'));
+			$tpl = $this->Vendor_site_settings_model->get_receipt_template($vendor_id, $tpl_id !== '' ? $tpl_id : null);
+			$pk = !empty($tpl['preset_key']) ? strtolower((string) $tpl['preset_key']) : (!empty($tpl['id']) ? strtolower((string) $tpl['id']) : '');
+			if (
+				$pk === 'classic_delivery_note'
+				|| $pk === 'classic_delivery_note_80mm'
+				|| $pk === 'delivery_note'
+				|| (!empty($tpl['id']) && in_array($tpl['id'], array('classic_delivery_note', 'classic_delivery_note_80mm'), true))
+			) {
+				$order_details['show_delivery_slip'] = 1;
+			}
+			if (!empty($tpl['page_size'])) {
+				$order_details['page_size'] = strtolower(trim((string) $tpl['page_size']));
+			}
+		} catch (Exception $e) {
+			// keep defaults
+		}
+
 		// Prepare data for invoice view
 		$page_data['data'] = $order_details;
 
-		// Temporary: show HTML in browser for layout tuning. Append ?pdf=1 to download PDF.
-		$force_pdf = ((string) $this->input->get('pdf') === '1');
-		if (!$force_pdf) {
+		// Default: PDF download. Append ?html=1 to preview HTML in browser.
+		$force_html = ((string) $this->input->get('html') === '1');
+		if ($force_html) {
 			$page_data['data']['html_preview'] = 1;
 		}
 
@@ -6734,7 +6758,7 @@ class Orders extends Vendor_base
 			}
 		}
 
-		if (!$force_pdf) {
+		if ($force_html) {
 			$this->output
 				->set_content_type('text/html', 'utf-8')
 				->set_output($html_content);
@@ -6811,7 +6835,8 @@ class Orders extends Vendor_base
 			$this->load->model('Vendor_site_settings_model');
 			$vendor_id = !empty($this->current_vendor['id']) ? (int) $this->current_vendor['id'] : 0;
 			if ($vendor_id > 0) {
-				$tpl = $this->Vendor_site_settings_model->get_receipt_template($vendor_id, null);
+				$tpl_id = trim((string) $this->input->get('template'));
+				$tpl = $this->Vendor_site_settings_model->get_receipt_template($vendor_id, $tpl_id !== '' ? $tpl_id : null);
 				if (!empty($tpl['page_size']) && in_array($tpl['page_size'], $allowed, true)) {
 					return $tpl['page_size'];
 				}
