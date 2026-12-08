@@ -6862,10 +6862,10 @@ class Orders extends Vendor_base
 			return;
 		}
 		if ($page_size === '80mm' || $page_size === '58mm') {
-			// Dompdf uses points (1 inch = 72pt); thermal rolls use a tall page.
+			// Dompdf uses points (1 inch = 72pt); gutters come from .th-pdf-frame in the HTML.
 			$mm = ($page_size === '58mm') ? 58.0 : 80.0;
 			$width_pt = $mm * 72.0 / 25.4;
-			$height_pt = 297.0 * 72.0 / 25.4; // A4 height as a safe roll length
+			$height_pt = 420.0 * 72.0 / 25.4;
 			$pdf->set_paper(array(0, 0, $width_pt, $height_pt), 'portrait');
 			return;
 		}

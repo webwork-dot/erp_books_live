@@ -62,7 +62,14 @@ $is_pos_order = (isset($order->source) && strtolower((string) $order->source) ==
 $place_of_supply = $bill_state ?: 'Maharashtra';
 $is_igst = (stripos($place_of_supply, 'Maharashtra') === false) ? 1 : 0;
 
-$currency = isset($d['currency_code']) ? $d['currency_code'] : '₹';
+$currency = isset($d['currency_code']) ? trim((string) $d['currency_code']) : '₹';
+if ($currency === '' || strcasecmp($currency, 'INR') === 0 || strcasecmp($currency, 'RS') === 0 || strcasecmp($currency, 'RS.') === 0) {
+  $currency = '₹';
+}
+// Thermal PDF: keep amounts compact so columns don't overflow the roll width
+if (!empty($is_thermal) && (stripos($currency, 'INR') !== false || strlen($currency) > 2)) {
+  $currency = '₹';
+}
 $logo_src = isset($d['logo_src']) ? $d['logo_src'] : '';
 if (!empty($logo_src) && strpos($logo_src, 'data:') !== 0 && strpos($logo_src, 'http') !== 0) {
   $logo_path = $logo_src;
@@ -198,7 +205,8 @@ if (!empty($order->razorpay_order_id)) {
     @page {
       <?php if ($is_thermal): ?>
       size: <?= $page_size === '58mm' ? '58mm' : '80mm' ?> auto;
-      margin: 2mm;
+      /* Margins applied via .th-pdf-frame cell — Dompdf ignores @page on custom paper */
+      margin: 0;
       <?php else: ?>
       margin: 12mm 10mm 12mm 10mm;
       <?php endif; ?>
@@ -206,6 +214,8 @@ if (!empty($order->razorpay_order_id)) {
     html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
+      max-width: 100%;
     }
     body.invoice {
       font-family: 'Source Sans 3', 'DejaVu Sans', 'Segoe UI', sans-serif;
@@ -216,6 +226,8 @@ if (!empty($order->razorpay_order_id)) {
       line-height: 1.35;
       background: #fff;
       box-sizing: border-box;
+      width: 100%;
+      max-width: 100%;
       font-variant-numeric: lining-nums tabular-nums;
       font-feature-settings: "lnum" 1, "tnum" 1;
     }
@@ -242,10 +254,13 @@ if (!empty($order->razorpay_order_id)) {
     <?php else: ?>
     #page-wrap {
       width: 100%;
+      max-width: 100%;
       margin: 0;
       padding: 0;
       border: none;
       background: #fff;
+      box-sizing: border-box;
+      overflow: hidden;
     }
     <?php endif; ?>
     body.invoice p { margin: 0; padding: 0; }
@@ -489,6 +504,38 @@ if (!empty($order->razorpay_order_id)) {
       line-height: 1.32;
       color: #0f172a;
     }
+    /* Dompdf gutter: outer frame cellpadding (reliable on custom 80mm paper) */
+    body.invoice.invoice-thermal .th-pdf-frame {
+      width: 100%;
+      border-collapse: collapse;
+      border-spacing: 0;
+      margin: 0;
+      padding: 0;
+    }
+    body.invoice.invoice-thermal .th-pdf-frame > tr > td,
+    body.invoice.invoice-thermal .th-pdf-frame > tbody > tr > td {
+      padding: 10pt 9pt !important;
+      margin: 0;
+      border: none !important;
+      vertical-align: top;
+    }
+    body.invoice.invoice-thermal #page-wrap {
+      width: 100%;
+      max-width: 100%;
+      padding: 0;
+      margin: 0;
+      box-sizing: border-box;
+    }
+    body.invoice.invoice-thermal #page-wrap table {
+      width: 100% !important;
+      max-width: 100% !important;
+      table-layout: fixed !important;
+      box-sizing: border-box;
+    }
+    body.invoice.invoice-thermal img {
+      max-width: 100% !important;
+      height: auto;
+    }
     <?php if ($is_html_preview): ?>
     body.invoice.invoice-thermal {
       padding: 12px 8px;
@@ -498,6 +545,7 @@ if (!empty($order->razorpay_order_id)) {
       width: <?= $page_size === '58mm' ? '58mm' : '80mm' ?>;
       padding: 8px 7px 10px;
       margin: 0 auto;
+      overflow: visible;
     }
     <?php endif; ?>
     .invoice-thermal .a4-only { display: none !important; }
@@ -700,17 +748,24 @@ if (!empty($order->razorpay_order_id)) {
     }
     .invoice-thermal .items-table th:last-child,
     .invoice-thermal .items-table td:last-child {
-      width: 28%;
-      white-space: nowrap;
+      width: 26%;
+      white-space: normal;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      font-size: 7.5px !important;
+    }
+    .invoice-thermal .items-table td.text-right {
+      padding-right: 2px !important;
     }
     .invoice-thermal .group-row td {
       background: #e2e8f0 !important;
       font-size: 7.5px !important;
       padding: 4px 3px !important;
-      line-height: 1.25;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      line-height: 1.3;
+      white-space: normal;
+      overflow: visible;
+      word-wrap: break-word;
+      overflow-wrap: anywhere;
     }
     .invoice-thermal .group-row .group-meta {
       display: inline;
@@ -823,6 +878,12 @@ if (!empty($order->razorpay_order_id)) {
 </head>
 
 <body class="invoice<?= $is_thermal ? ' invoice-thermal' : '' ?>">
+  <?php $thermal_pdf_frame = ($is_thermal && empty($d['html_preview'])); ?>
+  <?php if ($thermal_pdf_frame): ?>
+  <table class="th-pdf-frame" width="100%" cellpadding="10" cellspacing="0" border="0">
+    <tr>
+      <td style="padding:10pt 9pt;">
+  <?php endif; ?>
   <div class="panel-body" id="page-wrap">
     <?php
     $order_date_raw = isset($d['order_date']) ? $d['order_date'] : '';
@@ -1884,6 +1945,11 @@ if (!empty($order->razorpay_order_id)) {
     </div>
     <?php endif; ?>
   </div>
+  <?php if (!empty($thermal_pdf_frame)): ?>
+      </td>
+    </tr>
+  </table>
+  <?php endif; ?>
 </body>
 
 </html>
