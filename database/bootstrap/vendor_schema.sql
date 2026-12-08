@@ -588,6 +588,8 @@ CREATE TABLE `erp_clients` (
   `password` varchar(255) DEFAULT NULL COMMENT 'Vendor login password (SHA1 hash)',
   `database_name` varchar(100) NOT NULL COMMENT 'Client database name',
   `db_username` varchar(100) DEFAULT NULL,
+  `db_password` varchar(100) DEFAULT NULL,
+  `out_of_stock_msg` varchar(500) DEFAULT NULL,
   `status` enum('active','suspended','inactive') NOT NULL DEFAULT 'active' COMMENT 'Client status',
   `sidebar_color` varchar(50) DEFAULT 'sidebarbg1' COMMENT 'Sidebar color theme (sidebarbg1-sidebarbg6)',
   `logo` varchar(255) DEFAULT NULL COMMENT 'Vendor logo file path',
@@ -1256,6 +1258,27 @@ CREATE TABLE `erp_product_images` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `erp_product_size_prices`
+--
+
+DROP TABLE IF EXISTS `erp_product_size_prices`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `erp_product_size_prices` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `product_id` int(11) NOT NULL COMMENT 'FK erp_products.id',
+  `size_id` int(11) unsigned NOT NULL COMMENT 'FK erp_sizes.id',
+  `mrp` decimal(10,2) DEFAULT NULL,
+  `selling_price` decimal(10,2) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_product_size` (`product_id`,`size_id`),
+  KEY `idx_product_id` (`product_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Per-size pricing for erp_products (cloths)';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `erp_product_variation_types`
 --
 
@@ -1328,6 +1351,14 @@ CREATE TABLE `erp_products` (
   `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
   `product_code` varchar(100) DEFAULT NULL COMMENT 'Product Code (For control of school set)',
   `pointers` text DEFAULT NULL COMMENT 'Pointers / Highlights (CKEditor)',
+  `cloth_type_id` int(11) unsigned DEFAULT NULL,
+  `cloth_tag` varchar(100) DEFAULT NULL,
+  `color` varchar(100) DEFAULT NULL,
+  `master_size_chart_id` int(11) unsigned DEFAULT NULL,
+  `days_to_exchange` int(11) DEFAULT NULL,
+  `manufacturer_details` text DEFAULT NULL,
+  `packer_details` text DEFAULT NULL,
+  `customer_details` text DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `vendor_type_status` (`vendor_id`,`type`,`status`),
   KEY `slug_idx` (`slug`),
@@ -1424,8 +1455,8 @@ CREATE TABLE `erp_purchase_order_items` (
   `gst_amount` decimal(14,2) NOT NULL DEFAULT 0.00,
   `line_total` decimal(14,2) NOT NULL DEFAULT 0.00,
   `created_at` timestamp NULL DEFAULT current_timestamp(),
-  `item_type` varchar(40) NOT NULL,
-  `item_ref_id` int(10) unsigned NOT NULL,
+  `item_type` varchar(40) NOT NULL DEFAULT '',
+  `item_ref_id` int(10) unsigned NOT NULL DEFAULT 0,
   `item_name` varchar(255) DEFAULT NULL,
   `unit_price` decimal(12,2) NOT NULL DEFAULT 0.00,
   `gst_pct` decimal(8,2) DEFAULT 0.00,
@@ -1474,7 +1505,7 @@ CREATE TABLE `erp_purchase_orders` (
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `invoice_pdf_path` varchar(500) DEFAULT NULL,
-  `po_number` varchar(80) NOT NULL,
+  `po_number` varchar(80) NOT NULL DEFAULT '',
   `remarks` text DEFAULT NULL,
   `created_by` int(10) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -1505,8 +1536,8 @@ CREATE TABLE `erp_purchase_receipt_items` (
   `receive_qty` decimal(14,3) NOT NULL DEFAULT 0.000,
   `rate` decimal(14,2) NOT NULL DEFAULT 0.00,
   `created_at` timestamp NULL DEFAULT current_timestamp(),
-  `item_type` varchar(40) NOT NULL,
-  `item_ref_id` int(10) unsigned NOT NULL,
+  `item_type` varchar(40) NOT NULL DEFAULT '',
+  `item_ref_id` int(10) unsigned NOT NULL DEFAULT 0,
   `item_name` varchar(255) DEFAULT NULL,
   `qty_received` decimal(12,2) NOT NULL DEFAULT 0.00,
   `unit_price` decimal(12,2) NOT NULL DEFAULT 0.00,
@@ -1546,7 +1577,7 @@ CREATE TABLE `erp_purchase_receipts` (
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `invoice_pdf_path` varchar(500) DEFAULT NULL,
-  `receipt_number` varchar(80) NOT NULL,
+  `receipt_number` varchar(80) NOT NULL DEFAULT '',
   `invoice_date` date DEFAULT NULL,
   `receipt_date` date DEFAULT NULL,
   `remarks` text DEFAULT NULL,
@@ -2494,6 +2525,7 @@ CREATE TABLE `erp_uniforms` (
   `customer_details` text DEFAULT NULL COMMENT 'Customer Details (CKEditor)',
   `price` decimal(10,2) DEFAULT NULL,
   `size_chart_id` int(11) unsigned DEFAULT NULL COMMENT 'Size Chart (for future use - leave empty for now)',
+  `master_size_chart_id` int(11) unsigned DEFAULT NULL,
   `size_id` int(11) unsigned DEFAULT NULL COMMENT 'Size (for future use - leave empty for now)',
   `packaging_length` decimal(10,2) DEFAULT NULL COMMENT 'Length (in cm)',
   `packaging_width` decimal(10,2) DEFAULT NULL COMMENT 'Width (in cm)',
@@ -2869,8 +2901,8 @@ CREATE TABLE `inventory_stock_movements` (
   `order_id` int(10) unsigned DEFAULT NULL,
   `order_item_id` int(10) unsigned DEFAULT NULL,
   `location_id` int(10) unsigned NOT NULL,
-  `item_type` varchar(40) NOT NULL,
-  `item_ref_id` int(10) unsigned NOT NULL,
+  `item_type` varchar(40) NOT NULL DEFAULT '',
+  `item_ref_id` int(10) unsigned NOT NULL DEFAULT 0,
   `variation_key` varchar(80) DEFAULT NULL,
   `school_id` int(10) unsigned DEFAULT NULL,
   `branch_id` int(10) unsigned DEFAULT NULL,
@@ -2898,8 +2930,8 @@ DROP TABLE IF EXISTS `inventory_stock_snapshot`;
 CREATE TABLE `inventory_stock_snapshot` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `location_id` int(10) unsigned NOT NULL,
-  `item_type` varchar(40) NOT NULL,
-  `item_ref_id` int(10) unsigned NOT NULL,
+  `item_type` varchar(40) NOT NULL DEFAULT '',
+  `item_ref_id` int(10) unsigned NOT NULL DEFAULT 0,
   `variation_key` varchar(80) DEFAULT NULL,
   `school_id` int(10) unsigned DEFAULT NULL,
   `branch_id` int(10) unsigned DEFAULT NULL,
@@ -3594,6 +3626,13 @@ CREATE TABLE `tbl_order_details` (
   `courier_name` varchar(160) DEFAULT NULL,
   `delivered_by_name` varchar(150) DEFAULT NULL COMMENT 'Staff name who marked delivered',
   `delivery_type` varchar(40) DEFAULT NULL,
+  `agent_id` int(11) NOT NULL DEFAULT 0,
+  `school_id` int(11) NOT NULL DEFAULT 0,
+  `class_id` int(11) DEFAULT NULL,
+  `size_id` int(11) DEFAULT NULL,
+  `children_count` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `children_data` longtext DEFAULT NULL,
+  `calculation_snapshot` text DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_pos_sale_ref` (`pos_sale_ref`),
   KEY `idx_ready_to_ship` (`ready_to_ship`)
@@ -3759,6 +3798,31 @@ CREATE TABLE `tbl_package_gst_summary` (
   KEY `idx_package_id` (`package_id`),
   KEY `idx_school_id` (`school_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=132 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Per-package GST summary for orders containing GST-bearing packages';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `tbl_payment_security_logs`
+--
+
+DROP TABLE IF EXISTS `tbl_payment_security_logs`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `tbl_payment_security_logs` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `order_id` int(11) DEFAULT NULL,
+  `order_unique_id` varchar(255) DEFAULT NULL,
+  `gateway` varchar(100) DEFAULT NULL,
+  `gateway_order_id` varchar(255) DEFAULT NULL,
+  `payment_id` varchar(255) DEFAULT NULL,
+  `reason` varchar(255) DEFAULT NULL,
+  `expected_amount` decimal(10,2) DEFAULT NULL,
+  `received_amount` decimal(10,2) DEFAULT NULL,
+  `currency` varchar(10) DEFAULT NULL,
+  `payload_json` text DEFAULT NULL,
+  `ip_address` varchar(45) DEFAULT NULL,
+  `created_at` datetime DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -4252,6 +4316,10 @@ CREATE TABLE `vendor_site_settings` (
   `po_terms` text DEFAULT NULL,
   `po_declaration` text DEFAULT NULL,
   `po_signature_path` varchar(500) DEFAULT NULL,
+  `order_prefix` varchar(20) DEFAULT NULL,
+  `delivery_state_name` varchar(100) DEFAULT NULL,
+  `delivery_city_name` varchar(100) DEFAULT NULL,
+  `delivery_pincode` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `unique_vendor` (`vendor_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

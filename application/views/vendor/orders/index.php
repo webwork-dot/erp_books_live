@@ -719,6 +719,8 @@
                                         }
                                         if ($dm === 'store') {
                                             echo '<span class="badge badge-pill badge-deliver-store">Collect at Store</span>';
+                                        } elseif ($dm === 'stall') {
+                                            echo '<span class="badge badge-pill badge-deliver-school">Collect at Stall</span>';
                                         } elseif ($dm === 'school' || $is_deliver_at_school) {
                                             echo '<span class="badge badge-pill badge-deliver-school">Deliver at School</span>';
                                         } elseif ($dm === 'stall') {

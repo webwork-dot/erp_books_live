@@ -360,6 +360,20 @@ if (!isset($type_label) || $type_label === '') { $type_label = $entity_singular 
 								<select name="size_chart_id" id="size_chart_id" class="select" form="uniform-form"
 									style="width: 100%;">
 									<option value="">Select Size Chart</option>
+									<?php
+									$current_chart_id = (isset($uniform) && !empty($uniform['size_chart_id'])) ? (int) $uniform['size_chart_id'] : 0;
+									$has_current_chart = false;
+									if ($current_chart_id > 0 && !empty($size_charts)) {
+										foreach ($size_charts as $_sc) {
+											if ((int) $_sc['id'] === $current_chart_id) {
+												$has_current_chart = true;
+												break;
+											}
+										}
+									}
+									if ($current_chart_id > 0 && !$has_current_chart): ?>
+										<option value="<?php echo $current_chart_id; ?>" selected>Size Chart #<?php echo $current_chart_id; ?></option>
+									<?php endif; ?>
 									<?php if (!empty($size_charts)): ?>
 										<?php foreach ($size_charts as $chart): ?>
 											<option value="<?php echo $chart['id']; ?>" <?php echo (isset($uniform) && isset($uniform['size_chart_id']) && $uniform['size_chart_id'] == $chart['id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($chart['name']); ?></option>

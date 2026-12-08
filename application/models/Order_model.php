@@ -1195,14 +1195,18 @@ class Order_model extends CI_Model
 				$is_payment_at_school = ($item['payment_method'] == 'payment_at_school' || $item['payment_method'] == 'payment_at_scho');
 				$is_deliver_at_school = (isset($item['is_deliver_at_school']) && (int)$item['is_deliver_at_school'] === 1);
 				$delivery_mode = isset($item['delivery_mode']) ? strtolower(trim((string)$item['delivery_mode'])) : '';
+<<<<<<< Updated upstream
 				if ($delivery_mode === 'at_stall' || $delivery_mode === 'at-stall') {
 					$delivery_mode = 'stall';
 				}
+=======
+>>>>>>> Stashed changes
 				if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store', 'stall'), true)) {
 					$delivery_mode = '';
 					if (!empty($item['delivery_type'])) {
 						$dt = strtolower(trim((string)$item['delivery_type']));
 						if ($dt === 'pickup' || $dt === 'store') $delivery_mode = 'store';
+						elseif ($dt === 'stall') $delivery_mode = 'stall';
 						elseif ($dt === 'school') $delivery_mode = 'school';
 						elseif ($dt === 'stall' || $dt === 'at_stall' || $dt === 'at-stall') $delivery_mode = 'stall';
 						elseif ($dt === 'delivery' || $dt === 'home') $delivery_mode = 'home';
@@ -1211,13 +1215,17 @@ class Order_model extends CI_Model
 				if ($delivery_mode === '' && $is_deliver_at_school) {
 					$delivery_mode = 'school';
 				}
+<<<<<<< Updated upstream
 				if ($delivery_mode === '' && !empty($item['remark']) && preg_match('/delivery=(school|store|home|stall)/i', (string)$item['remark'], $dm_m)) {
+=======
+				if ($delivery_mode === '' && !empty($item['remark']) && preg_match('/delivery=(school|store|stall|home)/i', (string)$item['remark'], $dm_m)) {
+>>>>>>> Stashed changes
 					$delivery_mode = strtolower($dm_m[1]);
 				}
 				if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store', 'stall'), true)) {
 					$delivery_mode = 'home';
 				}
-				if ($delivery_mode === 'school') {
+				if ($delivery_mode === 'school' || $delivery_mode === 'stall') {
 					$is_deliver_at_school = true;
 				}
 

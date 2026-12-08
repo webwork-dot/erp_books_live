@@ -521,6 +521,26 @@ class Uniforms extends Vendor_base
 				$house_ids_str_edit = implode(',', array_filter(array_map('intval', $raw_house_ids_edit)));
 			}
 
+			// Decode posted size prices before building $uniform_data so missing size_chart dropdown options cannot wipe existing sizes
+			$size_prices_json = $this->input->post('size_prices_json');
+			if (!empty($size_prices_json)) {
+				$size_prices = json_decode($size_prices_json, TRUE);
+			} else {
+				$size_prices = $this->input->post('size_prices');
+			}
+			if (!is_array($size_prices)) {
+				$size_prices = array();
+			}
+
+			$posted_size_chart_id = $this->input->post('size_chart_id') ? (int) $this->input->post('size_chart_id') : NULL;
+			if ($posted_size_chart_id === NULL && !empty($size_prices) && !empty($uniform['size_chart_id'])) {
+				$posted_size_chart_id = (int) $uniform['size_chart_id'];
+			}
+
+			$preserved_slug = !empty($uniform['slug'])
+				? $uniform['slug']
+				: (slugify($this->input->post('product_name')) . '-' . $uniform_id);
+
 			$uniform_data = array(
 				'uniform_type_id' => $this->input->post('uniform_type_id'),
 				'school_id' => $this->input->post('school_id'),
@@ -530,7 +550,7 @@ class Uniforms extends Vendor_base
 				'color' => $this->input->post('color'),
 				'house_ids' => $house_ids_str_edit,
 				'product_name' => $this->input->post('product_name'),
-				'slug' => slugify($this->input->post('product_name')) . '-' . $uniform_id,
+				'slug' => $preserved_slug,
 				'isbn' => $this->input->post('isbn'),
 				'min_quantity' => $this->input->post('min_quantity'),
 				'days_to_exchange' => $this->input->post('days_to_exchange') ? (int) $this->input->post('days_to_exchange') : NULL,
@@ -542,7 +562,7 @@ class Uniforms extends Vendor_base
 				'packer_details' => $this->input->post('packer_details'),
 				'customer_details' => $this->input->post('customer_details'),
 				'price' => $this->input->post('price') ? (float) $this->input->post('price') : NULL,
-				'size_chart_id' => $this->input->post('size_chart_id') ? (int) $this->input->post('size_chart_id') : NULL,
+				'size_chart_id' => $posted_size_chart_id,
 				'size_id' => $this->input->post('size_id') ? (int) $this->input->post('size_id') : NULL,
 				'packaging_length' => $this->input->post('packaging_length') ? (float) $this->input->post('packaging_length') : NULL,
 				'packaging_width' => $this->input->post('packaging_width') ? (float) $this->input->post('packaging_width') : NULL,
@@ -592,17 +612,6 @@ class Uniforms extends Vendor_base
 			// Process image updates (even if uniform data update returned FALSE - could be no data changes)
 			$this->handleUniformImageUpdates($uniform_id);
 			$this->handleImageUploads($uniform_id);
-
-			// Save size prices if provided
-			$size_prices_json = $this->input->post('size_prices_json');
-			if (!empty($size_prices_json)) {
-				$size_prices = json_decode($size_prices_json, TRUE);
-			} else {
-				$size_prices = $this->input->post('size_prices');
-			}
-			if (!is_array($size_prices)) {
-				$size_prices = array();
-			}
 
 			// Filter posted size_prices to only sizes belonging to selected size chart
 			$selected_chart_id = $uniform_data['size_chart_id'];
