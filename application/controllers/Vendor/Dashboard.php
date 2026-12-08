@@ -72,31 +72,35 @@ class Dashboard extends Vendor_base
 		$order_kpis = $this->Order_model->get_order_status_kpis($vendor_id);
 		$data['order_kpis'] = $order_kpis;
 
-		// Orders type breakdown (Bookset / Uniform / Individual / Shoe) — match sidebar visibility
+		// Orders type breakdown (Bookset / Uniform / Shoe / Individual last) — match sidebar visibility
 		$typed_order_defs = array(
 			array(
 				'scope' => 'bookset',
 				'label' => 'Bookset Orders',
 				'icon' => 'isax-book',
 				'slugs' => array('bookset', 'booksets'),
+				'show_delivery' => TRUE,
 			),
 			array(
 				'scope' => 'uniform',
 				'label' => 'Uniform Orders',
 				'icon' => 'isax-shopping-bag',
 				'slugs' => array('uniforms', 'uniform'),
-			),
-			array(
-				'scope' => 'individual',
-				'label' => 'Individual Orders',
-				'icon' => 'isax-box-1',
-				'slugs' => array('individual', 'individual-product', 'individual_product', 'individual-products'),
+				'show_delivery' => TRUE,
 			),
 			array(
 				'scope' => 'shoe',
 				'label' => 'Shoe Orders',
 				'icon' => 'isax-shopping-bag',
 				'slugs' => array('shoes', 'shoe'),
+				'show_delivery' => TRUE,
+			),
+			array(
+				'scope' => 'individual',
+				'label' => 'Individual Orders',
+				'icon' => 'isax-box-1',
+				'slugs' => array('individual', 'individual-product', 'individual_product', 'individual-products'),
+				'show_delivery' => FALSE,
 			),
 		);
 
@@ -136,14 +140,29 @@ class Dashboard extends Vendor_base
 		}
 		$order_kpis_by_type = $this->Order_model->get_order_status_kpis_by_type($vendor_id, $scopes);
 
+		$delivery_scopes = array();
+		foreach ($visible_order_types as $vot) {
+			if (!empty($vot['show_delivery'])) {
+				$delivery_scopes[] = $vot['scope'];
+			}
+		}
+		$delivery_by_type = !empty($delivery_scopes)
+			? $this->Order_model->get_undelivered_delivery_counts_by_type($vendor_id, $delivery_scopes)
+			: array();
+
 		$data['order_type_sections'] = array();
 		foreach ($visible_order_types as $vot) {
 			$scope = $vot['scope'];
+			$show_delivery = !empty($vot['show_delivery']);
 			$data['order_type_sections'][] = array(
 				'scope' => $scope,
 				'label' => $vot['label'],
 				'icon' => $vot['icon'],
 				'kpis' => isset($order_kpis_by_type[$scope]) ? $order_kpis_by_type[$scope] : array(),
+				'show_delivery' => $show_delivery,
+				'delivery_pending' => ($show_delivery && isset($delivery_by_type[$scope]))
+					? $delivery_by_type[$scope]
+					: array(),
 			);
 		}
 		
@@ -160,8 +179,9 @@ class Dashboard extends Vendor_base
 		$filter_return = array('order_status' => 'return');
 		$data['individual_orders']['return'] = $this->Order_model->get_paginated_orders_count($vendor_id, $filter_return);
 
-		// Undelivered delivery destination counts (website + POS)
+		// Legacy combined delivery counts (kept for backward compat; UI uses per-type)
 		$data['delivery_pending'] = $this->Order_model->get_undelivered_delivery_counts($vendor_id);
+		$data['delivery_pending_by_type'] = $delivery_by_type;
 		
 		// Feature-based statistics (dynamic based on enabled features)
 		$data['feature_stats'] = array();

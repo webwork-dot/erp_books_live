@@ -402,16 +402,16 @@
 									'slugs' => array('uniforms', 'uniform')
 								),
 								array(
-									'scope' => 'individual',
-									'label' => 'Individual Orders',
-									'icon' => 'isax-box-1',
-									'slugs' => array('individual', 'individual-product', 'individual_product', 'individual-products')
-								),
-								array(
 									'scope' => 'shoe',
 									'label' => 'Shoe Orders',
 									'icon' => 'isax-shopping-bag',
 									'slugs' => array('shoes', 'shoe')
+								),
+								array(
+									'scope' => 'individual',
+									'label' => 'Individual Orders',
+									'icon' => 'isax-box-1',
+									'slugs' => array('individual', 'individual-product', 'individual_product', 'individual-products')
 								),
 							);
 

@@ -247,9 +247,10 @@ class Order_model extends CI_Model
 	 * Excludes delivered (4), cancelled (5), return (7).
 	 *
 	 * @param	int	$vendor_id	Vendor ID (tenant DB already switched)
+	 * @param	string	$order_type_scope	Optional bookset|uniform|individual|shoe
 	 * @return	array{store:array,school:array,home:array,stall:array}
 	 */
-	public function get_undelivered_delivery_counts($vendor_id = 0)
+	public function get_undelivered_delivery_counts($vendor_id = 0, $order_type_scope = '')
 	{
 		$empty = array(
 			'total' => 0, 'pending' => 0, 'paid' => 0,
@@ -259,6 +260,7 @@ class Order_model extends CI_Model
 		$pay_ok = "(d.payment_status='success' OR d.payment_status='cod' OR d.payment_status='payment_at_school' OR d.payment_status='payment_at_scho' OR d.payment_method='cod' OR d.payment_method='payment_at_school' OR d.payment_method='payment_at_scho' OR (d.source='pos' AND (d.payment_status='pending' OR d.payment_method='pending')))";
 		$undelivered = "d.order_status IN ('1','2','3','6')";
 		$is_pending = "(d.payment_status='pending' OR d.payment_method='pending')";
+		$type_scope_filter = $this->build_order_type_scope_sql($order_type_scope, 'd');
 
 		$amt_expr = 'COALESCE(NULLIF(d.payable_amt, 0), NULLIF(d.total_amt, 0), 0)';
 		if (!$this->db->field_exists('payable_amt', 'tbl_order_details')) {
@@ -291,6 +293,7 @@ class Order_model extends CI_Model
 						AND {$undelivered}
 						AND EXISTS (SELECT 1 FROM tbl_order_items oi WHERE oi.order_id = d.id)
 						{$delivery_sql}
+						{$type_scope_filter}
 					GROUP BY d.id
 				) x";
 			$row = $this->db->query($sql)->row();
@@ -305,6 +308,29 @@ class Order_model extends CI_Model
 		}
 
 		return $counts;
+	}
+
+	/**
+	 * Undelivered delivery destination counts keyed by order type scope.
+	 *
+	 * @param	int	$vendor_id
+	 * @param	array	$scopes	bookset|uniform|individual|shoe
+	 * @return	array
+	 */
+	public function get_undelivered_delivery_counts_by_type($vendor_id = 0, $scopes = array())
+	{
+		$out = array();
+		if (!is_array($scopes) || empty($scopes)) {
+			$scopes = array('bookset', 'uniform', 'shoe', 'individual');
+		}
+		foreach ($scopes as $scope) {
+			$scope = strtolower(trim((string) $scope));
+			if ($scope === '') {
+				continue;
+			}
+			$out[$scope] = $this->get_undelivered_delivery_counts($vendor_id, $scope);
+		}
+		return $out;
 	}
 	
 	/**
