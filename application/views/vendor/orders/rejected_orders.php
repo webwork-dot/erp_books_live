@@ -143,6 +143,7 @@
                   <thead>
                      <tr>
                         <th>Order ID</th>
+                        <th class="cat_action_list">Action</th>
                         <th>Order Type</th>
                         <th>User ID</th>
                         <th>Product Name</th>
@@ -155,7 +156,6 @@
                         <th>Refund Amount</th>
                         <th>Payment Status</th>
                         <th>Cancellation Reason</th>
-                        <th class="cat_action_list">Action</th>
                      </tr>
                   </thead>
                   <tbody>
@@ -164,6 +164,9 @@
                         foreach ($order_list as $key => $item): ?>
                            <tr class="item_holder">
                               <td><a href="<?php echo base_url(rtrim($orders_base, '/') . '/view/' . $item['order_unique_id']); ?>"><?php echo $item['order_unique_id']; ?></a></td>
+                              <td nowrap="">
+                                 <a href="<?php echo base_url(rtrim($orders_base, '/') . '/view/' . $item['order_unique_id']); ?>" class="btn btn-sm btn-primary btn_edit" data-toggle="tooltip" title="View Details"><i class="fa fa-eye"></i></a>
+                              </td>
                               <td><?php echo isset($item['order_type']) ? $item['order_type'] : '-'; ?></td>
                               <td><?php echo isset($item['user_id']) ? $item['user_id'] : '-'; ?></td>
                               <td><?php echo isset($item['product_name']) ? $item['product_name'] : '-'; ?></td>
@@ -195,9 +198,6 @@
                                  }
                                  echo $cancel_reason;
                                  ?>
-                              </td>
-                              <td nowrap="">
-                                 <a href="<?php echo base_url(rtrim($orders_base, '/') . '/view/' . $item['order_unique_id']); ?>" class="btn btn-sm btn-primary btn_edit" data-toggle="tooltip" title="View Details"><i class="fa fa-eye"></i></a>
                               </td>
                            </tr>
                         <?php endforeach; 

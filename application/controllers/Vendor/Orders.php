@@ -717,6 +717,13 @@ class Orders extends Vendor_base
 		// Get order counts for each status (for tabs)
 		$page_data['order_counts'] = $this->Order_model->get_order_status_counts($vendor_id, $order_type_scope);
 
+		$active_dt_norm = strtolower(trim((string)$filter_data['delivery_type']));
+		$is_pickup_flow = in_array($active_dt_norm, array('store', 'stall', 'school'), true);
+		$page_data['is_pickup_flow'] = $is_pickup_flow;
+		$page_data['pickup_counts'] = $is_pickup_flow
+			? $this->Order_model->get_pickup_flow_status_counts($vendor_id, $order_type_scope, $active_dt_norm)
+			: array();
+
 		// Pagination setup
 		$page = $this->input->get('page') ? (int) $this->input->get('page') : 1;
 		if ($page < 1)
@@ -2071,6 +2078,20 @@ class Orders extends Vendor_base
 			$order_type,
 			isset($order_data[0]->order_status) ? $order_data[0]->order_status : ''
 		);
+		$back_delivery_type = trim((string) $this->input->get('delivery_type'));
+		if ($back_delivery_type === '' && !empty($_SERVER['HTTP_REFERER'])) {
+			$ref_query = parse_url($_SERVER['HTTP_REFERER'], PHP_URL_QUERY);
+			if (!empty($ref_query)) {
+				parse_str($ref_query, $ref_params);
+				if (!empty($ref_params['delivery_type'])) {
+					$back_delivery_type = trim((string) $ref_params['delivery_type']);
+				}
+			}
+		}
+		if ($back_delivery_type !== '') {
+			$sep = (strpos($data['orders_back_url'], '?') !== false) ? '&' : '?';
+			$data['orders_back_url'] .= $sep . 'delivery_type=' . urlencode($back_delivery_type);
+		}
 		$data['bookset_products'] = $bookset_products;
 		$data['bookset_info'] = $bookset_info;
 		$data['uniform_info'] = $uniform_info;
@@ -2281,9 +2302,43 @@ class Orders extends Vendor_base
 			$placed_bits[] = 'Source: ' . ucfirst($source);
 		}
 		$pay_status = isset($od->payment_status) ? strtolower(trim((string)$od->payment_status)) : '';
-		$pay_method = isset($od->payment_method) ? trim((string)$od->payment_method) : '';
-		if ($pay_status !== '') {
-			$placed_bits[] = 'Payment: ' . ucfirst($pay_status) . ($pay_method !== '' && $pay_method !== 'pending' ? (' (' . strtoupper($pay_method) . ')') : '');
+		$pay_method_raw = isset($od->payment_method) ? strtolower(trim((string)$od->payment_method)) : '';
+		$is_pay_later = in_array($pay_method_raw, array('payment_at_school', 'payment_at_scho', 'pay_later'), true)
+			|| in_array($pay_status, array('payment_at_school', 'payment_at_scho', 'pay_later'), true);
+		$pay_method_label = '';
+		if ($is_pay_later) {
+			$pay_method_label = 'Pay Later';
+		} elseif ($pay_method_raw === 'cod') {
+			$pay_method_label = 'Cash on Delivery';
+		} elseif ($pay_method_raw !== '' && $pay_method_raw !== 'pending') {
+			$pay_method_label = ucwords(str_replace('_', ' ', $pay_method_raw));
+		}
+		$is_paid_status = in_array($pay_status, array('paid', 'captured'), true)
+			|| ($pay_status === 'success' && !$is_pay_later && $pay_method_raw !== 'cod');
+		if ($is_pay_later && $pay_status === 'success') {
+			// Only treat Pay Later as Paid if a Payment Marked event exists in status/POS logs
+			$has_payment_marked_log = false;
+			if (!empty($additional_status)) {
+				foreach ($additional_status as $_st) {
+					if (isset($_st->status_title) && stripos((string)$_st->status_title, 'Payment') !== false) {
+						$has_payment_marked_log = true;
+						break;
+					}
+				}
+			}
+			if (!$has_payment_marked_log && !empty($pos_activity)) {
+				foreach ($pos_activity as $_pa) {
+					if (isset($_pa->action) && $_pa->action === 'mark_payment') {
+						$has_payment_marked_log = true;
+						break;
+					}
+				}
+			}
+			$is_paid_status = $has_payment_marked_log;
+		}
+		if ($pay_method_label !== '' || $pay_status !== '') {
+			$pay_state_label = $is_paid_status ? 'Paid' : ($pay_status === 'failed' ? 'Failed' : 'Pending');
+			$placed_bits[] = 'Payment: ' . ($pay_method_label !== '' ? $pay_method_label : ucfirst($pay_status)) . ' (' . $pay_state_label . ')';
 		}
 		$delivery_mode = '';
 		if (isset($od->delivery_type)) {
@@ -2315,7 +2370,7 @@ class Orders extends Vendor_base
 			'completed' => true,
 			'notes' => implode(' · ', $placed_bits),
 			'who' => '',
-			'from' => $source === 'pos' ? 'POS Counter' : ($source !== '' ? ucfirst($source) : ''),
+			'from' => $source === 'pos' ? 'POS Counter' : ($source === 'web' ? 'Website' : ($source !== '' ? ucfirst($source) : '')),
 			'meta' => array()
 		);
 
@@ -2929,22 +2984,43 @@ class Orders extends Vendor_base
 		foreach ($order_ids as $order_id) {
 			// Verify order belongs to vendor (check through order items)
 			$order_check = $this->db->query(
-				"SELECT od.id FROM tbl_order_details od 
+				"SELECT od.* FROM tbl_order_details od 
 				INNER JOIN tbl_order_items oi ON oi.order_id = od.id 
-				WHERE od.id = ? AND od.order_status = '3'",
+				WHERE od.id = ? LIMIT 1",
 				array($order_id)
 			)->row();
 
 			if ($order_check) {
-				$this->db->where('id', $order_id);
-				$this->db->where('order_status', '3'); // Only update out_for_delivery orders
-				$this->db->update('tbl_order_details', array(
-					'order_status' => '4',
-					'delivery_date' => $delivery_date
-				));
+				$dm = isset($order_check->delivery_mode) ? strtolower(trim((string)$order_check->delivery_mode)) : '';
+				$dt = isset($order_check->delivery_type) ? strtolower(trim((string)$order_check->delivery_type)) : '';
+				$is_pickup_order = in_array($dm, array('store', 'stall', 'at_stall', 'at-stall', 'school'), true)
+					|| in_array($dt, array('pickup', 'store', 'stall', 'at_stall', 'at-stall', 'school'), true)
+					|| (isset($order_check->is_deliver_at_school) && (int)$order_check->is_deliver_at_school === 1);
+				$pay_st = strtolower(trim((string)($order_check->payment_status ?? '')));
+				$can_deliver = $is_pickup_order
+					? (in_array($pay_st, array('success', 'paid', 'captured'), true) && !in_array((string)$order_check->order_status, array('4', '5', '7'), true))
+					: ((string)$order_check->order_status === '3');
 
-				if ($this->db->affected_rows() > 0) {
-					$updated_count++;
+				if ($can_deliver) {
+					$this->db->where('id', $order_id);
+					$this->db->update('tbl_order_details', array(
+						'order_status' => '4',
+						'delivery_date' => $delivery_date
+					));
+
+					if ($this->db->affected_rows() > 0) {
+						$this->db->where('order_id', $order_id);
+						$this->db->update('tbl_order_items', array('pro_order_status' => '4'));
+						$this->db->insert('tbl_order_status', array(
+							'order_id' => $order_id,
+							'user_id' => isset($order_check->user_id) ? $order_check->user_id : 0,
+							'product_id' => 0,
+							'status_title' => '4',
+							'status_desc' => 'Order delivered',
+							'created_at' => $delivery_date
+						));
+						$updated_count++;
+					}
 				}
 			}
 		}
@@ -4564,19 +4640,55 @@ class Orders extends Vendor_base
 		$order_data = $order[0];
 		$order_id = $order_data->id;
 
-		// Verify order is in out for delivery status
-		if ($order_data->order_status != '3' && $order_data->order_status != 3) {
-			echo json_encode([
-				'status' => '400',
-				'message' => 'Order must be in out for delivery status to mark as delivered.',
-			]);
-			return;
+		// Check if this is a pickup/direct-delivery order (store, stall, or school)
+		$dm = isset($order_data->delivery_mode) ? strtolower(trim((string)$order_data->delivery_mode)) : '';
+		$dt = isset($order_data->delivery_type) ? strtolower(trim((string)$order_data->delivery_type)) : '';
+		$is_deliver_school_flag = isset($order_data->is_deliver_at_school) && (int)$order_data->is_deliver_at_school === 1;
+		$is_pickup_order = in_array($dm, array('store', 'stall', 'at_stall', 'at-stall', 'school'), true)
+			|| in_array($dt, array('pickup', 'store', 'stall', 'at_stall', 'at-stall', 'school'), true)
+			|| $is_deliver_school_flag
+			|| (!empty($order_data->remark) && preg_match('/delivery=(school|store|stall)/i', (string)$order_data->remark));
+
+		if ($is_pickup_order) {
+			$pay_st = strtolower(trim((string)($order_data->payment_status ?? '')));
+			if (!in_array($pay_st, array('success', 'paid', 'captured'), true)) {
+				echo json_encode([
+					'status' => '400',
+					'message' => 'Payment must be completed before marking this order as delivered.',
+				]);
+				return;
+			}
+			if ((string)$order_data->order_status === '4') {
+				echo json_encode([
+					'status' => '400',
+					'message' => 'Order is already marked as delivered.',
+				]);
+				return;
+			}
+			if ((string)$order_data->order_status === '5') {
+				echo json_encode([
+					'status' => '400',
+					'message' => 'Cancelled order cannot be marked as delivered.',
+				]);
+				return;
+			}
+		} else {
+			// Verify order is in out for delivery status (home delivery flow)
+			if ($order_data->order_status != '3' && $order_data->order_status != 3) {
+				echo json_encode([
+					'status' => '400',
+					'message' => 'Order must be in out for delivery status to mark as delivered.',
+				]);
+				return;
+			}
 		}
 
 		// Update order status
 		$delivery_date = date("Y-m-d H:i:s");
 		$this->db->where('id', $order_id);
-		$this->db->where('order_status', '3');
+		if (!$is_pickup_order) {
+			$this->db->where('order_status', '3');
+		}
 		$this->db->update('tbl_order_details', array(
 			'order_status' => '4',
 			'delivery_date' => $delivery_date
@@ -4711,6 +4823,92 @@ class Orders extends Vendor_base
 	public function cancel_order_single()
 	{
 		return $this->bulk_cancel_orders();
+	}
+
+	/**
+	 * Mark a paid cancelled order as refunded (or update its live refund note shown on storefront).
+	 *
+	 * @return	void
+	 */
+	public function mark_order_refunded()
+	{
+		header('Content-Type: application/json');
+		$order_unique_id = trim((string)$this->input->post('order_unique_id', TRUE));
+		$refund_amt = (float)$this->input->post('refund_amt');
+		$refund_type = trim((string)$this->input->post('refund_type', TRUE));
+		$refund_txnid = substr(trim((string)$this->input->post('refund_txnid', TRUE)), 0, 50);
+		$refund_note = trim((string)$this->input->post('refund_note', TRUE));
+
+		if ($order_unique_id === '') {
+			echo json_encode(array('status' => '400', 'message' => 'Order ID is required.'));
+			return;
+		}
+		if (!in_array($refund_type, array('bank_account', 'wallet', ''), true)) {
+			$refund_type = 'bank_account';
+		}
+
+		// Ensure live refund columns exist on older tenant DBs
+		$existing_cols = array();
+		foreach ($this->db->query("SHOW COLUMNS FROM `tbl_order_details`")->result_array() as $c) {
+			if (!empty($c['Field'])) $existing_cols[strtolower($c['Field'])] = true;
+		}
+		$alter_map = array(
+			'refund_note' => "ALTER TABLE `tbl_order_details` ADD COLUMN `refund_note` TEXT DEFAULT NULL",
+			'refunded_at' => "ALTER TABLE `tbl_order_details` ADD COLUMN `refunded_at` DATETIME DEFAULT NULL",
+			'refunded_by' => "ALTER TABLE `tbl_order_details` ADD COLUMN `refunded_by` INT(10) UNSIGNED DEFAULT NULL",
+		);
+		foreach ($alter_map as $col => $sql) {
+			if (!isset($existing_cols[$col])) {
+				try { $this->db->query($sql); } catch (Exception $e) { /* ignore */ }
+			}
+		}
+
+		$order = $this->db->where('order_unique_id', $order_unique_id)->limit(1)->get('tbl_order_details')->row_array();
+		if (empty($order)) {
+			echo json_encode(array('status' => '404', 'message' => 'Order not found.'));
+			return;
+		}
+		if ((string)$order['order_status'] !== '5') {
+			echo json_encode(array('status' => '400', 'message' => 'Only cancelled orders can be marked as refunded.'));
+			return;
+		}
+		$is_paid = in_array(strtolower(trim((string)($order['payment_status'] ?? ''))), array('success', 'paid', 'captured'), true);
+		if (!$is_paid) {
+			echo json_encode(array('status' => '400', 'message' => 'Only paid orders can be marked as refunded.'));
+			return;
+		}
+
+		if ($refund_amt <= 0) {
+			$refund_amt = !empty($order['payable_amt']) ? (float)$order['payable_amt'] : (float)($order['total_amt'] ?? 0);
+		}
+		$now = date('Y-m-d H:i:s');
+		$actor_id = !empty($this->current_vendor['id']) ? (int)$this->current_vendor['id'] : 0;
+
+		$update = array(
+			'is_refund' => 1,
+			'refund_amt' => round($refund_amt, 2),
+			'refund_type' => $refund_type !== '' ? $refund_type : 'bank_account',
+			'refund_txnid' => $refund_txnid !== '' ? $refund_txnid : NULL,
+			'refund_note' => $refund_note !== '' ? $refund_note : NULL,
+			'refunded_at' => !empty($order['refunded_at']) ? $order['refunded_at'] : $now,
+			'refunded_by' => $actor_id > 0 ? $actor_id : NULL,
+		);
+
+		$this->db->where('id', (int)$order['id'])->update('tbl_order_details', $update);
+
+		if ($this->db->table_exists('tbl_order_status')) {
+			$desc = 'Marked as Refunded — ₹' . number_format($refund_amt, 2);
+			if ($refund_txnid !== '') $desc .= ' · Ref: ' . $refund_txnid;
+			if ($refund_note !== '') $desc .= ' · Note: ' . $refund_note;
+			$this->db->insert('tbl_order_status', array(
+				'order_id' => (int)$order['id'],
+				'status_title' => '5',
+				'status_desc' => $desc,
+				'created_at' => $now,
+			));
+		}
+
+		echo json_encode(array('status' => '200', 'message' => 'Order marked as refunded and refund note is now live on storefront.'));
 	}
 
 	/**
@@ -6309,6 +6507,8 @@ class Orders extends Vendor_base
 				'user_phone' => isset($order_row['user_phone']) ? $order_row['user_phone'] : '',
 				'user_email' => isset($order_row['user_email']) ? $order_row['user_email'] : '',
 				'payment_method' => isset($order_row['payment_method']) ? $order_row['payment_method'] : '',
+				'payment_status' => isset($order_row['payment_status']) ? $order_row['payment_status'] : '',
+				'is_refund' => !empty($order_row['is_refund']) ? 1 : 0,
 				'payment_status' => isset($order_row['payment_status']) ? $order_row['payment_status'] : '',
 				'school_name' => $school_name,
 				'student_name' => $student_name,

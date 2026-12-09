@@ -250,6 +250,72 @@ if (empty($receipt_templates)) {
 									</div>
 								</div>
 							</div>
+
+							<hr class="my-3" style="border-color: var(--erp-border, #E6E8EC); opacity: 1;">
+							<?php
+							$allow_order_cancel = !empty($settings['allow_order_cancel']) ? 1 : 0;
+							$allow_paid_order_cancel = !empty($settings['allow_paid_order_cancel']) ? 1 : 0;
+							$allow_paid_order_refund = !empty($settings['allow_paid_order_refund']) ? 1 : 0;
+							$cancel_policy_note = isset($settings['cancel_policy_note']) ? (string)$settings['cancel_policy_note'] : '';
+							?>
+							<div class="mb-2 d-flex align-items-center gap-2">
+								<div class="fw-semibold mb-0" style="font-size: 0.86rem;">Storefront Cancellation &amp; Refund Policy</div>
+								<span class="erp-settings-tip" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top" title="Controls whether customers can cancel Pending (New) orders on the storefront, and whether paid orders are eligible for cancellation and refund.">
+									<i class="fas fa-info-circle" aria-hidden="true"></i>
+								</span>
+							</div>
+							<div class="row g-3">
+								<div class="col-md-4">
+									<div class="form-check form-switch">
+										<input class="form-check-input" type="checkbox" id="allow_order_cancel" name="allow_order_cancel" value="1" <?php echo $allow_order_cancel ? 'checked' : ''; ?>>
+										<label class="form-check-label fw-medium" for="allow_order_cancel">Allow Order Cancellation</label>
+										<div class="text-muted small">Show Cancel button on storefront for Pending (New) orders.</div>
+									</div>
+								</div>
+								<div class="col-md-4" id="paidCancelToggleWrap" style="<?php echo $allow_order_cancel ? '' : 'opacity:0.5;'; ?>">
+									<div class="form-check form-switch">
+										<input class="form-check-input" type="checkbox" id="allow_paid_order_cancel" name="allow_paid_order_cancel" value="1" <?php echo $allow_paid_order_cancel ? 'checked' : ''; ?> <?php echo $allow_order_cancel ? '' : 'disabled'; ?>>
+										<label class="form-check-label fw-medium" for="allow_paid_order_cancel">Allow Cancel for Paid Orders</label>
+										<div class="text-muted small">Off = only Pay Later / unpaid orders can be cancelled.</div>
+									</div>
+								</div>
+								<div class="col-md-4" id="paidRefundToggleWrap" style="<?php echo ($allow_order_cancel && $allow_paid_order_cancel) ? '' : 'opacity:0.5;'; ?>">
+									<div class="form-check form-switch">
+										<input class="form-check-input" type="checkbox" id="allow_paid_order_refund" name="allow_paid_order_refund" value="1" <?php echo $allow_paid_order_refund ? 'checked' : ''; ?> <?php echo ($allow_order_cancel && $allow_paid_order_cancel) ? '' : 'disabled'; ?>>
+										<label class="form-check-label fw-medium" for="allow_paid_order_refund">Refund Paid Amount</label>
+										<div class="text-muted small">Notify customers that paid cancelled orders will be refunded.</div>
+									</div>
+								</div>
+								<div class="col-12" id="cancelPolicyNoteWrap" style="<?php echo $allow_order_cancel ? '' : 'display:none;'; ?>">
+									<div class="form-group mb-0">
+										<label for="cancel_policy_note" class="form-label">Cancellation / Refund Policy Note <small class="text-muted">(Optional — shown in storefront cancel modal)</small></label>
+										<input type="text" class="form-control" id="cancel_policy_note" name="cancel_policy_note" maxlength="500"
+											value="<?php echo htmlspecialchars($cancel_policy_note); ?>"
+											placeholder="e.g. Paid orders cancelled before processing are refunded within 5–7 working days.">
+									</div>
+								</div>
+							</div>
+							<script>
+							(function() {
+								var master = document.getElementById('allow_order_cancel');
+								var paid = document.getElementById('allow_paid_order_cancel');
+								var refund = document.getElementById('allow_paid_order_refund');
+								var paidWrap = document.getElementById('paidCancelToggleWrap');
+								var refundWrap = document.getElementById('paidRefundToggleWrap');
+								var noteWrap = document.getElementById('cancelPolicyNoteWrap');
+								function syncPolicyToggles() {
+									var mOn = !!(master && master.checked);
+									if (paid) { paid.disabled = !mOn; if (!mOn) paid.checked = false; }
+									if (paidWrap) paidWrap.style.opacity = mOn ? '1' : '0.5';
+									var pOn = mOn && !!(paid && paid.checked);
+									if (refund) { refund.disabled = !pOn; if (!pOn) refund.checked = false; }
+									if (refundWrap) refundWrap.style.opacity = pOn ? '1' : '0.5';
+									if (noteWrap) noteWrap.style.display = mOn ? '' : 'none';
+								}
+								if (master) master.addEventListener('change', syncPolicyToggles);
+								if (paid) paid.addEventListener('change', syncPolicyToggles);
+							})();
+							</script>
 						</div>
 					</section>
 

@@ -1389,6 +1389,17 @@ class Schools extends Vendor_base
 					$sync_flags = isset($result['data']) && is_array($result['data']) ? $result['data'] : $flags;
 					$this->load->model('Branch_model');
 					$this->Branch_model->updateDeliveryOptionsForSchoolBranches($school_id, $sync_flags, $this->current_vendor['id']);
+
+					// Save editable Store Pickup Address into vendor_site_settings (never touches Profile / erp_clients)
+					if (!empty($sync_flags['deliver_at_store']) && $this->input->post('store_pickup_address') !== null) {
+						$this->load->model('Vendor_site_settings_model');
+						$store_addr = trim((string) $this->input->post('store_pickup_address', TRUE));
+						$store_pin = substr(trim((string) $this->input->post('store_pickup_pincode', TRUE)), 0, 20);
+						$this->Vendor_site_settings_model->save_settings((int)$this->current_vendor['id'], array(
+							'store_pickup_address' => $store_addr !== '' ? $store_addr : NULL,
+							'store_pickup_pincode' => $store_pin !== '' ? $store_pin : NULL,
+						));
+					}
 				}
 				$response = $result;
 			} catch (Exception $e) {
@@ -1410,21 +1421,36 @@ class Schools extends Vendor_base
 	 */
 	public function get_store_address_preview()
 	{
-		$address = '';
-		$pincode = '';
+		$profile_address = '';
+		$profile_pincode = '';
 		if ($this->db->table_exists('erp_clients')) {
 			$row = $this->db->select('address, pincode')->from('erp_clients')->limit(1)->get()->row_array();
 			if (!empty($row)) {
-				$address = isset($row['address']) ? trim((string) $row['address']) : '';
-				$pincode = isset($row['pincode']) ? trim((string) $row['pincode']) : '';
+				$profile_address = isset($row['address']) ? trim((string) $row['address']) : '';
+				$profile_pincode = isset($row['pincode']) ? trim((string) $row['pincode']) : '';
 			}
+		}
+
+		$address = $profile_address;
+		$pincode = $profile_pincode;
+		$is_custom = false;
+
+		$this->load->model('Vendor_site_settings_model');
+		$vss = $this->Vendor_site_settings_model->get_settings((int)$this->current_vendor['id']);
+		if (is_array($vss) && trim((string)($vss['store_pickup_address'] ?? '')) !== '') {
+			$address = trim((string)$vss['store_pickup_address']);
+			$pincode = trim((string)($vss['store_pickup_pincode'] ?? ''));
+			$is_custom = ($address !== $profile_address || $pincode !== $profile_pincode);
 		}
 
 		header('Content-Type: application/json');
 		echo json_encode(array(
 			'status' => 'success',
 			'address' => $address,
-			'pincode' => $pincode
+			'pincode' => $pincode,
+			'profile_address' => $profile_address,
+			'profile_pincode' => $profile_pincode,
+			'is_custom' => $is_custom
 		));
 	}
 

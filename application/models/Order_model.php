@@ -144,7 +144,17 @@ class Order_model extends CI_Model
 				$parts[] = "LOWER(TRIM(COALESCE({$a}.delivery_mode, ''))) = 'school'";
 			}
 			if ($has_school_flag) {
-				$parts[] = "COALESCE({$a}.is_deliver_at_school, 0) = 1";
+				$school_flag_conds = array("COALESCE({$a}.is_deliver_at_school, 0) = 1");
+				if ($has_delivery_type) {
+					$school_flag_conds[] = "LOWER(TRIM(COALESCE({$a}.delivery_type, ''))) NOT IN ('pickup','store','stall','at_stall','at-stall','delivery','home')";
+				}
+				if ($has_delivery_mode) {
+					$school_flag_conds[] = "LOWER(TRIM(COALESCE({$a}.delivery_mode, ''))) NOT IN ('store','stall','at_stall','at-stall','home')";
+				}
+				if ($has_remark) {
+					$school_flag_conds[] = "({$a}.remark IS NULL OR ({$a}.remark NOT LIKE '%delivery=store%' AND {$a}.remark NOT LIKE '%delivery=stall%' AND {$a}.remark NOT LIKE '%delivery=home%'))";
+				}
+				$parts[] = '(' . implode(' AND ', $school_flag_conds) . ')';
 			}
 			if ($has_remark) {
 				$parts[] = "{$a}.remark LIKE '%delivery=school%'";
@@ -849,8 +859,29 @@ class Order_model extends CI_Model
 		$grade_filter = "";
 		$payment_method_filter = "";
 		$order_status = isset($filter_data['order_status']) ? $filter_data['order_status'] : 'pending';
+		$raw_delivery_type = isset($filter_data['delivery_type']) ? strtolower(trim((string)$filter_data['delivery_type'])) : '';
+		$is_pickup_flow = in_array($raw_delivery_type, array('store', 'stall', 'school'), true);
+		$has_is_refund = $this->db->field_exists('is_refund', 'tbl_order_details');
+		$is_paid_sql = "LOWER(TRIM(COALESCE(d.payment_status, ''))) IN ('success', 'paid', 'captured')";
+		$is_unpaid_sql = "LOWER(TRIM(COALESCE(d.payment_status, ''))) NOT IN ('success', 'paid', 'captured')";
+		$is_cancelled_refunded_sql = $has_is_refund ? "(d.order_status='5' OR d.is_refund=1)" : "d.order_status='5'";
+		$use_pickup_where = $is_pickup_flow || in_array($order_status, array('payment_pending', 'paid_pending_delivery', 'cancelled_refunded'), true);
 
-		if ($order_status == 'all') {
+		if ($use_pickup_where) {
+			if ($order_status == 'all' || $order_status == '') {
+				$order_status_filter = "";
+			} elseif ($order_status == 'payment_pending') {
+				$order_status_filter = " AND d.order_status<>'5' AND {$is_unpaid_sql}";
+			} elseif ($order_status == 'paid_pending_delivery') {
+				$order_status_filter = " AND d.order_status NOT IN ('4','5','7') AND {$is_paid_sql}";
+			} elseif ($order_status == 'delivered') {
+				$order_status_filter = " AND d.order_status='4'";
+			} elseif ($order_status == 'cancelled_refunded') {
+				$order_status_filter = " AND {$is_cancelled_refunded_sql}";
+			} else {
+				$order_status_filter = "";
+			}
+		} elseif ($order_status == 'all') {
 				$order_status_filter = ""; // No status filter for "all"
 		} elseif ($order_status == 'pending') {
 				$order_status_filter = " AND d.order_status='1'";
@@ -965,12 +996,15 @@ class Order_model extends CI_Model
 				$order_date_filter = " AND (DATE(d.order_date) BETWEEN '{$from}' AND '{$to}')";
 		endif;
 
+		$base_count_where = $use_pickup_where
+			? "(d.id <> '')"
+			: "(d.id <> '') AND (d.payment_status='success' OR d.payment_status='cod' OR d.payment_status='payment_at_school' OR d.payment_status='payment_at_scho' OR d.payment_method='cod' OR d.payment_method='payment_at_school' OR d.payment_method='payment_at_scho' OR (d.source='pos' AND (d.payment_status='pending' OR d.payment_method='pending')))";
+
 		$query = $this->db->query("
 				SELECT d.id
 				FROM tbl_order_details d
 				INNER JOIN tbl_order_items oi ON oi.order_id = d.id
-				WHERE (d.id <> '')
-					AND (d.payment_status='success' OR d.payment_status='cod' OR d.payment_status='payment_at_school' OR d.payment_status='payment_at_scho' OR d.payment_method='cod' OR d.payment_method='payment_at_school' OR d.payment_method='payment_at_scho' OR (d.source='pos' AND (d.payment_status='pending' OR d.payment_method='pending')))
+				WHERE {$base_count_where}
 					$keyword_filter
 					$order_status_filter
 					$order_date_filter
@@ -1010,8 +1044,29 @@ class Order_model extends CI_Model
 		$grade_filter = "";
 		$payment_method_filter = "";
 		$order_status = isset($filter_data['order_status']) ? $filter_data['order_status'] : 'pending';
+		$raw_delivery_type = isset($filter_data['delivery_type']) ? strtolower(trim((string)$filter_data['delivery_type'])) : '';
+		$is_pickup_flow = in_array($raw_delivery_type, array('store', 'stall', 'school'), true);
+		$has_is_refund = $this->db->field_exists('is_refund', 'tbl_order_details');
+		$is_paid_sql = "LOWER(TRIM(COALESCE(d.payment_status, ''))) IN ('success', 'paid', 'captured')";
+		$is_unpaid_sql = "LOWER(TRIM(COALESCE(d.payment_status, ''))) NOT IN ('success', 'paid', 'captured')";
+		$is_cancelled_refunded_sql = $has_is_refund ? "(d.order_status='5' OR d.is_refund=1)" : "d.order_status='5'";
+		$use_pickup_where = $is_pickup_flow || in_array($order_status, array('payment_pending', 'paid_pending_delivery', 'cancelled_refunded'), true);
 
-		if ($order_status == 'all') {
+		if ($use_pickup_where) {
+			if ($order_status == 'all' || $order_status == '') {
+				$order_status_filter = "";
+			} elseif ($order_status == 'payment_pending') {
+				$order_status_filter = " AND d.order_status<>'5' AND {$is_unpaid_sql}";
+			} elseif ($order_status == 'paid_pending_delivery') {
+				$order_status_filter = " AND d.order_status NOT IN ('4','5','7') AND {$is_paid_sql}";
+			} elseif ($order_status == 'delivered') {
+				$order_status_filter = " AND d.order_status='4'";
+			} elseif ($order_status == 'cancelled_refunded') {
+				$order_status_filter = " AND {$is_cancelled_refunded_sql}";
+			} else {
+				$order_status_filter = "";
+			}
+		} elseif ($order_status == 'all') {
 				$order_status_filter = ""; // No status filter for "all"
 		} elseif ($order_status == 'pending') {
 				$order_status_filter = " AND d.order_status='1'";
@@ -1149,13 +1204,19 @@ class Order_model extends CI_Model
 		if ($this->db->field_exists('third_party_provider', 'tbl_order_details')) {
 			$cols .= ', d.third_party_provider';
 		}
+		if ($has_is_refund) {
+			$cols .= ', d.is_refund';
+		}
+
+		$base_list_where = $use_pickup_where
+			? "(d.id <> '')"
+			: "(d.payment_status='success' OR d.payment_status='cod' OR d.payment_status='payment_at_school' OR d.payment_status='payment_at_scho' OR d.payment_method='cod' OR d.payment_method='payment_at_school' OR d.payment_method='payment_at_scho' OR (d.source='pos' AND (d.payment_status='pending' OR d.payment_method='pending'))) AND d.order_status!='5'";
 
 		$query = $this->db->query("
 				SELECT {$cols}
 				FROM tbl_order_details d
 				INNER JOIN tbl_order_items oi ON oi.order_id = d.id
-				WHERE (d.payment_status='success' OR d.payment_status='cod' OR d.payment_status='payment_at_school' OR d.payment_status='payment_at_scho' OR d.payment_method='cod' OR d.payment_method='payment_at_school' OR d.payment_method='payment_at_scho' OR (d.source='pos' AND (d.payment_status='pending' OR d.payment_method='pending')))
-					AND d.order_status!='5' $keyword_filter $order_status_filter $order_date_filter $vendor_filter $pincode_filter $school_filter $grade_filter $payment_method_filter $delivery_type_filter $type_scope_filter
+				WHERE {$base_list_where} $keyword_filter $order_status_filter $order_date_filter $vendor_filter $pincode_filter $school_filter $grade_filter $payment_method_filter $delivery_type_filter $type_scope_filter
 				GROUP BY d.id
 				" . (($order_status == 'processing' || $order_status == 'ready_for_shipment') ? "ORDER BY (CASE WHEN (d.shipping_label IS NOT NULL AND TRIM(d.shipping_label) != '') OR (d.awb_no IS NOT NULL AND TRIM(d.awb_no) != '') THEN 0 ELSE 1 END) ASC, d.id DESC" : "ORDER BY d.id DESC") . "
 				LIMIT $offset, $per_page
@@ -1319,6 +1380,7 @@ class Order_model extends CI_Model
 					"user_phone"      => $item['user_phone'],
 					"status"          => $item['order_status'],
 					"payment_status"  => $item['payment_status'],
+					"is_refund"       => !empty($item['is_refund']) ? 1 : 0,
 					"tracking_id"     => $item['tracking_id'],
 					"shipping_label"  => $item['shipping_label'],
 					"track_url"       => $item['track_url'],
@@ -1402,6 +1464,50 @@ class Order_model extends CI_Model
 		$query = $this->db->query("SELECT COUNT(DISTINCT d.id) as count FROM tbl_order_details d WHERE (d.payment_status='pending' or d.payment_status='failed') AND d.payment_method<>'cod' AND d.payment_method<>'payment_at_school' AND d.payment_method<>'payment_at_scho' AND NOT (IFNULL(d.source,'')='pos' AND (d.payment_status='pending' OR d.payment_method='pending')) {$type_scope_filter}");
 		$result = $query->row();
 		$counts['failed_payment'] = isset($result->count) ? (int)$result->count : 0;
+
+		return $counts;
+	}
+
+	/**
+	 * Get pickup/collection flow counts (for store, stall, school delivery types).
+	 *
+	 * @param	int	$vendor_id
+	 * @param	string	$order_type_scope
+	 * @param	string	$delivery_type	store|stall|school
+	 * @return	array
+	 */
+	public function get_pickup_flow_status_counts($vendor_id, $order_type_scope = '', $delivery_type = '')
+	{
+		$counts = array(
+			'total' => 0,
+			'payment_pending' => 0,
+			'paid_pending_delivery' => 0,
+			'delivered' => 0,
+			'cancelled_refunded' => 0
+		);
+
+		$type_scope_filter = $this->build_order_type_scope_sql($order_type_scope, 'd');
+		$delivery_type_filter = $this->build_delivery_type_sql($delivery_type, 'd');
+		$has_is_refund = $this->db->field_exists('is_refund', 'tbl_order_details');
+		$is_paid_sql = "LOWER(TRIM(COALESCE(d.payment_status, ''))) IN ('success', 'paid', 'captured')";
+		$is_unpaid_sql = "LOWER(TRIM(COALESCE(d.payment_status, ''))) NOT IN ('success', 'paid', 'captured')";
+		$is_cancelled_refunded_sql = $has_is_refund ? "(d.order_status='5' OR d.is_refund=1)" : "d.order_status='5'";
+		$base_from = "FROM tbl_order_details d INNER JOIN tbl_order_items oi ON oi.order_id = d.id WHERE d.id <> '' {$delivery_type_filter} {$type_scope_filter}";
+
+		$r = $this->db->query("SELECT COUNT(DISTINCT d.id) as cnt {$base_from}")->row();
+		$counts['total'] = $r ? (int)$r->cnt : 0;
+
+		$r = $this->db->query("SELECT COUNT(DISTINCT d.id) as cnt {$base_from} AND d.order_status<>'5' AND {$is_unpaid_sql}")->row();
+		$counts['payment_pending'] = $r ? (int)$r->cnt : 0;
+
+		$r = $this->db->query("SELECT COUNT(DISTINCT d.id) as cnt {$base_from} AND d.order_status NOT IN ('4','5','7') AND {$is_paid_sql}")->row();
+		$counts['paid_pending_delivery'] = $r ? (int)$r->cnt : 0;
+
+		$r = $this->db->query("SELECT COUNT(DISTINCT d.id) as cnt {$base_from} AND d.order_status='4'")->row();
+		$counts['delivered'] = $r ? (int)$r->cnt : 0;
+
+		$r = $this->db->query("SELECT COUNT(DISTINCT d.id) as cnt {$base_from} AND {$is_cancelled_refunded_sql}")->row();
+		$counts['cancelled_refunded'] = $r ? (int)$r->cnt : 0;
 
 		return $counts;
 	}

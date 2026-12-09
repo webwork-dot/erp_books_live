@@ -180,6 +180,73 @@
       padding: 0.35em 0.65em;
       border-radius: 4px;
    }
+   .erp-action-dropdown {
+      position: relative;
+      display: inline-block;
+   }
+   .erp-action-trigger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #475569;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+   }
+   .erp-action-dropdown:hover .erp-action-trigger,
+   .erp-action-trigger:focus {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #0f172a;
+   }
+   .erp-action-menu {
+      display: none;
+      position: fixed;
+      min-width: 155px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+      padding: 4px;
+      z-index: 9999;
+      text-align: left;
+   }
+   .erp-action-dropdown:hover .erp-action-menu,
+   .erp-action-dropdown:focus-within .erp-action-menu {
+      display: block;
+   }
+   .erp-action-menu .erp-action-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 6px 10px;
+      border: none;
+      background: transparent;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: 6px;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+   }
+   .erp-action-menu .erp-action-item:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+   }
+   .erp-action-menu .erp-action-item i {
+      width: 14px;
+      text-align: center;
+      color: #64748b;
+   }
+   .erp-action-menu .erp-action-item:hover i {
+      color: #2563eb;
+   }
 </style>
 
 <?php
@@ -189,17 +256,20 @@
       function erp_orders_view_href($orders_base, $item) {
          $id = isset($item['order_unique_id']) ? $item['order_unique_id'] : '';
          $base = rtrim((string) $orders_base, '/');
+         $dt_qs = (isset($_GET['delivery_type']) && trim((string) $_GET['delivery_type']) !== '')
+            ? ('?delivery_type=' . urlencode(trim((string) $_GET['delivery_type'])))
+            : '';
          if ($base !== '' && $base !== 'orders') {
-            return base_url($base . '/view/' . $id);
+            return base_url($base . '/view/' . $id) . $dt_qs;
          }
          $t = strtolower(trim((string) (isset($item['type_order']) ? $item['type_order'] : (isset($item['order_type']) ? $item['order_type'] : ''))));
          if ($t === 'shoes') $t = 'shoe';
          if ($t === 'package') $t = 'bookset';
          if (in_array($t, array('textbook', 'notebook', 'stationery'), true)) $t = 'individual';
          if (in_array($t, array('bookset', 'uniform', 'individual', 'shoe'), true)) {
-            return base_url('orders/' . $t . '/view/' . $id);
+            return base_url('orders/' . $t . '/view/' . $id) . $dt_qs;
          }
-         return base_url('orders/view/' . $id);
+         return base_url('orders/view/' . $id) . $dt_qs;
       }
    }
    $orders_page_title = 'All Orders';
@@ -212,7 +282,15 @@
    elseif ($order_status == 'return') $orders_page_title = 'Return';
    elseif ($order_status == 'cancelled') $orders_page_title = 'Cancelled';
    elseif ($order_status == 'failed_payment') $orders_page_title = 'Failed Payment';
+   elseif ($order_status == 'payment_pending') $orders_page_title = 'Payment Pending';
+   elseif ($order_status == 'paid_pending_delivery') $orders_page_title = 'Paid & Pending Delivery';
+   elseif ($order_status == 'cancelled_refunded') $orders_page_title = 'Cancelled & Refunded';
    elseif (!empty($order_status) && $order_status != 'all') $orders_page_title = ucfirst(str_replace('_', ' ', $order_status));
+
+   $active_dt_val = isset($filter_data['delivery_type']) ? strtolower(trim((string)$filter_data['delivery_type'])) : '';
+   $is_pickup_flow = !empty($is_pickup_flow) || in_array($active_dt_val, array('store', 'stall', 'school'), true);
+   $pickup_dt_qs = $active_dt_val !== '' ? ('?delivery_type=' . urlencode($active_dt_val)) : '';
+   $pc = isset($pickup_counts) && is_array($pickup_counts) ? $pickup_counts : array();
 
    if (!empty($order_type_scope)) {
       $orders_page_title = $type_scope_label . ' · ' . $orders_page_title;
@@ -229,6 +307,9 @@
 
    $orders_reset_url = base_url($orders_base . '/' . (($order_status && $order_status != 'all') ? $order_status : ''));
    $orders_reset_url = rtrim($orders_reset_url, '/');
+   if (!empty($filter_data['delivery_type'])) {
+      $orders_reset_url .= '?delivery_type=' . urlencode(trim((string) $filter_data['delivery_type']));
+   }
 ?>
 <div class="erp-orders-shell mobile_view home">
 
@@ -248,56 +329,101 @@
    ?>
 
    <?php
-   $kpi_cards = array(
-      array(
-         'label' => 'Successful Orders',
-         'value' => $kpi_total,
-         'theme' => 'is-blue',
-         'icon' => 'isax-chart-2',
-         'url' => base_url($orders_base),
-         'active' => ($order_status == 'all' || $order_status == '' || empty($order_status)),
-      ),
-      array(
-         'label' => 'New Order',
-         'value' => $kpi_pending,
-         'theme' => 'is-purple',
-         'icon' => 'isax-add-circle',
-         'url' => base_url($orders_base . '/pending'),
-         'active' => ($order_status == 'pending'),
-      ),
-      array(
-         'label' => 'Processing',
-         'value' => $kpi_processing,
-         'theme' => 'is-amber',
-         'icon' => 'isax-refresh',
-         'url' => base_url($orders_base . '/processing'),
-         'active' => ($order_status == 'processing'),
-      ),
-      array(
-         'label' => 'Ready to Ship',
-         'value' => $kpi_ready,
-         'theme' => 'is-green',
-         'icon' => 'isax-box-tick',
-         'url' => base_url($orders_base . '/ready_for_shipment'),
-         'active' => ($order_status == 'ready_for_shipment'),
-      ),
-      array(
-         'label' => 'Out for Delivery',
-         'value' => $kpi_out,
-         'theme' => 'is-teal',
-         'icon' => 'isax-truck-fast',
-         'url' => base_url($orders_base . '/out_for_delivery'),
-         'active' => ($order_status == 'out_for_delivery'),
-      ),
-      array(
-         'label' => 'Cancelled / Failed',
-         'value' => $kpi_cancelled + $kpi_failed,
-         'theme' => 'is-red',
-         'icon' => 'isax-close-circle',
-         'url' => base_url($orders_base . '/cancelled-orders'),
-         'active' => ($order_status == 'cancelled' || $order_status == 'failed_payment'),
-      ),
-   );
+   if ($is_pickup_flow) {
+      $kpi_cards = array(
+         array(
+            'label' => 'Total Orders',
+            'value' => isset($pc['total']) ? (int)$pc['total'] : 0,
+            'theme' => 'is-blue',
+            'icon' => 'isax-chart-2',
+            'url' => base_url($orders_base) . $pickup_dt_qs,
+            'active' => ($order_status == 'all' || $order_status == '' || empty($order_status)),
+         ),
+         array(
+            'label' => 'Payment Pending',
+            'value' => isset($pc['payment_pending']) ? (int)$pc['payment_pending'] : 0,
+            'theme' => 'is-amber',
+            'icon' => 'isax-clock',
+            'url' => base_url($orders_base . '/payment_pending') . $pickup_dt_qs,
+            'active' => ($order_status == 'payment_pending'),
+         ),
+         array(
+            'label' => 'Paid & Pending Delivery',
+            'value' => isset($pc['paid_pending_delivery']) ? (int)$pc['paid_pending_delivery'] : 0,
+            'theme' => 'is-purple',
+            'icon' => 'isax-box-tick',
+            'url' => base_url($orders_base . '/paid_pending_delivery') . $pickup_dt_qs,
+            'active' => ($order_status == 'paid_pending_delivery'),
+         ),
+         array(
+            'label' => 'Delivered',
+            'value' => isset($pc['delivered']) ? (int)$pc['delivered'] : 0,
+            'theme' => 'is-green',
+            'icon' => 'isax-tick-circle',
+            'url' => base_url($orders_base . '/delivered') . $pickup_dt_qs,
+            'active' => ($order_status == 'delivered'),
+         ),
+         array(
+            'label' => 'Cancelled & Refunded',
+            'value' => isset($pc['cancelled_refunded']) ? (int)$pc['cancelled_refunded'] : 0,
+            'theme' => 'is-red',
+            'icon' => 'isax-close-circle',
+            'url' => base_url($orders_base . '/cancelled_refunded') . $pickup_dt_qs,
+            'active' => ($order_status == 'cancelled_refunded' || $order_status == 'cancelled'),
+         ),
+      );
+   } else {
+      $kpi_cards = array(
+         array(
+            'label' => 'Successful Orders',
+            'value' => $kpi_total,
+            'theme' => 'is-blue',
+            'icon' => 'isax-chart-2',
+            'url' => base_url($orders_base) . $pickup_dt_qs,
+            'active' => ($order_status == 'all' || $order_status == '' || empty($order_status)),
+         ),
+         array(
+            'label' => 'New Order',
+            'value' => $kpi_pending,
+            'theme' => 'is-purple',
+            'icon' => 'isax-add-circle',
+            'url' => base_url($orders_base . '/pending') . $pickup_dt_qs,
+            'active' => ($order_status == 'pending'),
+         ),
+         array(
+            'label' => 'Processing',
+            'value' => $kpi_processing,
+            'theme' => 'is-amber',
+            'icon' => 'isax-refresh',
+            'url' => base_url($orders_base . '/processing') . $pickup_dt_qs,
+            'active' => ($order_status == 'processing'),
+         ),
+         array(
+            'label' => 'Ready to Ship',
+            'value' => $kpi_ready,
+            'theme' => 'is-green',
+            'icon' => 'isax-box-tick',
+            'url' => base_url($orders_base . '/ready_for_shipment') . $pickup_dt_qs,
+            'active' => ($order_status == 'ready_for_shipment'),
+         ),
+         array(
+            'label' => 'Out for Delivery',
+            'value' => $kpi_out,
+            'theme' => 'is-teal',
+            'icon' => 'isax-truck-fast',
+            'url' => base_url($orders_base . '/out_for_delivery') . $pickup_dt_qs,
+            'active' => ($order_status == 'out_for_delivery'),
+         ),
+         array(
+            'label' => 'Cancelled / Failed',
+            'value' => $kpi_cancelled + $kpi_failed,
+            'theme' => 'is-red',
+            'icon' => 'isax-close-circle',
+            'url' => base_url($orders_base . '/cancelled-orders') . $pickup_dt_qs,
+            'active' => ($order_status == 'cancelled' || $order_status == 'failed_payment'),
+         ),
+      );
+   }
    ?>
    <div class="erp-kpi-row">
       <?php foreach ($kpi_cards as $card): ?>
@@ -315,6 +441,7 @@
    $this->load->view('vendor/orders/_order_tabs', array(
       'order_status' => isset($order_status) ? $order_status : 'all',
       'orders_base_path' => $orders_base,
+      'pickup_counts' => $pc,
       'order_counts' => array(
          'pending' => $kpi_pending,
          'processing' => $kpi_processing,
@@ -395,7 +522,7 @@
    </form>
 
    <div class="row">
-	   <?php if ($order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery'): 
+	   <?php if (!$is_pickup_flow && ($order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery')):  
          $count_3rd_party = 0;
          $count_self_delivery = 0;
          if (!empty($order_list)) {
@@ -423,7 +550,11 @@
             <div class="card-body py-1 my-0"> -->
                <div class="erp-table-card card mrg_bottom">
 
-                  <?php if ($order_status == 'all' || $order_status == ''): ?>
+                  <?php if ($is_pickup_flow): ?>
+                     <?php if ($order_status == 'paid_pending_delivery'): ?>
+                        <?php echo form_open(base_url('orders/move_to_delivered'), ['id' => 'form_', 'class' => 'add-ajax-redirect-form', 'enctype' => 'multipart/form-data']); ?>
+                     <?php endif; ?>
+                  <?php elseif ($order_status == 'all' || $order_status == ''): ?>
                      <!-- No form for "All Orders" view -->
                   <?php elseif ($order_status == 'pending'): ?>
                      <?php echo form_open(base_url('orders/move_to_processing'), ['id' => 'form_', 'class' => 'add-ajax-redirect-form', 'enctype' => 'multipart/form-data']); ?>
@@ -438,7 +569,7 @@
                   <div class="col-md-12">
                      <div class="erp-table-card-head">
                         <?php
-                        $initial_header_count = ($order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery') ? (isset($count_3rd_party) ? $count_3rd_party : $total_count) : $total_count;
+                        $initial_header_count = (!$is_pickup_flow && ($order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery')) ? (isset($count_3rd_party) ? $count_3rd_party : $total_count) : $total_count;
                         $export_params = array_filter(array(
                            'order_status' => $order_status ?: 'all',
                            'keywords' => isset($filter_data['keywords']) ? $filter_data['keywords'] : '',
@@ -461,7 +592,15 @@
                               <i class="fa fa-file-excel-o"></i>
                               <span>Export</span>
                            </a>
-                        <?php if ($order_status == 'all' || $order_status == ''): ?>
+                        <?php if ($is_pickup_flow): ?>
+                           <?php if ($order_status == 'paid_pending_delivery'): ?>
+                              <button type="button" name="button" id="btn_delivered" value="update" class="erp-action-btn is-primary" disabled title="Mark selected orders as delivered">
+                                 <i class="fa fa-check-circle"></i>
+                                 <span>Mark Delivered</span>
+                                 <em class="total_orders">0</em>
+                              </button>
+                           <?php endif; ?>
+                        <?php elseif ($order_status == 'all' || $order_status == ''): ?>
                         <?php elseif ($order_status == 'pending'): ?>
                            <button type="button" id="btn_bulk_self_delivery" class="erp-action-btn is-self" disabled title="Assign self delivery">
                               <i class="fa fa-truck"></i>
@@ -545,24 +684,34 @@
                      <table class="table table-bordered table-hover align-middle erp-table">
                         <thead>
                            <tr>
-                              <?php if ($order_status == 'all' || $order_status == 'pending' || $order_status == '' || $order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery'): ?>
+                              <?php
+                              $has_checkbox_col = $is_pickup_flow
+                                 ? ($order_status == 'paid_pending_delivery')
+                                 : ($order_status == 'all' || $order_status == 'pending' || $order_status == '' || $order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery');
+                              ?>
+                              <?php if ($has_checkbox_col): ?>
                                  <th class="erp-select-cell text-center" style="width:44px;">
                                     <div class="form-check d-inline-flex justify-content-center m-0">
                                        <input type="checkbox" class="form-check-input package_change" id="checkAll_order" value="1" title="Select all">
                                     </div>
                                  </th>
+                                 <th class="cat_action_list">Action</th>
                               <?php endif; ?>
                               <th>Order ID</th>
+                              <?php if (!$has_checkbox_col): ?>
+                                 <th class="cat_action_list">Action</th>
+                              <?php endif; ?>
                               <?php if ($order_status == 'all' || $order_status == ''): ?>
                                  <th>Status</th>
                               <?php endif; ?>
                               <th>Source</th>
+                              <th>Delivery</th>
+                              <th>Payment Method</th>
                               <th>User Details</th>
                               <th>Product Name</th>
                               <th>Address</th>
                               <th>School</th>
                               <th>Grade</th>
-                              <th>Delivery</th>
                               <th nowrap="">
                                  <?php
                                  if ($order_status == 'all' || $order_status == '') {
@@ -584,13 +733,13 @@
                                  }
                                  ?>
                               </th>
-                              <th>Payment Method</th>
-                              <?php if ($order_status !== 'pending'): ?>
+                              <?php if ($is_pickup_flow): ?>
+                              <th>Invoice Number</th>
+                              <?php elseif ($order_status !== 'pending'): ?>
                               <th>Shipping Company</th>
                               <th>AWB Number</th>
                               <th>Invoice Number</th>
                               <?php endif; ?>
-                              <th class="cat_action_list">Action</th>
                            </tr>
                         </thead>
                         <tbody>
@@ -598,7 +747,7 @@
                            $i = 1;
                            $ci = &get_instance();
 						   $prev_has_label = null;
-                           $show_label_batches = ($order_status == 'processing' || $order_status == 'ready_for_shipment');
+                           $show_label_batches = (!$is_pickup_flow && ($order_status == 'processing' || $order_status == 'ready_for_shipment'));
                            if (!empty($order_list)):
                               foreach ($order_list as $key => $item): 
 									$has_label = $show_label_batches && (!empty($item['shipping_label']) || !empty($item['awb_no']));
@@ -615,8 +764,14 @@
                                  endif;
                                  $prev_has_label = $has_label;
                                  // Determine if order is actionable (can be moved to next status)
+                                 $row_pay_status_l = strtolower(trim((string)($item['payment_status'] ?? '')));
+                                 $row_is_paid = in_array($row_pay_status_l, array('success', 'paid', 'captured'), true);
+                                 $row_is_delivered = ((string)($item['status'] ?? '') === '4');
+                                 $row_is_cancelled = ((string)($item['status'] ?? '') === '5');
                                  $is_actionable = false;
-                                 if ($order_status == 'all' || $order_status == '') {
+                                 if ($is_pickup_flow) {
+                                    $is_actionable = ($order_status == 'paid_pending_delivery' && $row_is_paid && !$row_is_delivered && !$row_is_cancelled);
+                                 } elseif ($order_status == 'all' || $order_status == '') {
                                     $is_actionable = ($item['status'] == '1' || $item['status'] == '2' || $item['status'] == '6' || $item['status'] == '3');
                                  } else {
                                     $is_actionable = ($order_status == 'pending' || $order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery');
@@ -625,6 +780,21 @@
                                  // Get status label and class
                                  $status_label = '';
                                  $status_class = '';
+                                 if ($is_pickup_flow) {
+                                    if ($row_is_cancelled) {
+                                       $status_label = !empty($item['is_refund']) ? 'Cancelled · Refunded' : 'Cancelled';
+                                       $status_class = 'label-default';
+                                    } elseif ($row_is_delivered) {
+                                       $status_label = 'Delivered';
+                                       $status_class = 'label-success';
+                                    } elseif (!$row_is_paid) {
+                                       $status_label = 'Payment Pending';
+                                       $status_class = 'label-warning';
+                                    } else {
+                                       $status_label = 'Paid · Pending Delivery';
+                                       $status_class = 'label-primary';
+                                    }
+                                 } else {
                                  switch ($item['status']) {
                                     case '1':
                                        $status_label = 'New Order';
@@ -655,12 +825,13 @@
                                        $status_class = 'label-default';
                                        break;
                                  }
+                                 }
                                  $is_payment_at_school = isset($item['is_payment_at_school']) && $item['is_payment_at_school'];
                                  $is_deliver_at_school = isset($item['is_deliver_at_school']) && $item['is_deliver_at_school'];
                                  $courier_type = isset($item['courier']) ? $item['courier'] : '';
                               ?>
                                  <tr class="item_holder" data-courier="<?php echo htmlspecialchars($courier_type); ?>" data-order-unique-id="<?php echo htmlspecialchars(isset($item['order_unique_id']) ? $item['order_unique_id'] : ''); ?>">
-                                    <?php if ($order_status == 'all' || $order_status == 'pending' || $order_status == '' || $order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery'): ?>
+                                    <?php if ($has_checkbox_col): ?>
                                        <td class="erp-select-cell text-center">
                                           <div class="form-check d-inline-flex justify-content-center m-0">
                                              <input type="checkbox"
@@ -673,6 +844,49 @@
                                                 title="<?php echo $is_actionable ? 'Select order' : 'Not available for bulk action'; ?>">
                                           </div>
                                        </td>
+                                       <td class="text-nowrap text-center">
+                                          <div class="erp-action-dropdown">
+                                             <button type="button" class="erp-action-trigger" aria-label="Order Actions">
+                                                <i class="fa fa-ellipsis-v"></i>
+                                             </button>
+                                             <div class="erp-action-menu">
+                                                <?php if ($is_pickup_flow): ?>
+                                                   <?php if (!$row_is_paid && !$row_is_cancelled): ?>
+                                                   <a href="<?php echo base_url('pos-books?collect=' . rawurlencode((string)$item['order_unique_id'])); ?>" class="erp-action-item">
+                                                      <i class="fa fa-cash-register"></i> Mark Payment in POS
+                                                   </a>
+                                                   <?php endif; ?>
+                                                   <?php if ($row_is_paid && !$row_is_delivered && !$row_is_cancelled): ?>
+                                                   <button type="button" class="erp-action-item btn-pickup-mark-delivered" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
+                                                      <i class="fa fa-check-circle"></i> Mark Delivered
+                                                   </button>
+                                                   <?php endif; ?>
+                                                   <?php if ($row_is_paid && !$row_is_cancelled): ?>
+                                                   <a href="<?php echo base_url('orders/print_receipt/' . rawurlencode((string)$item['order_unique_id'])); ?>" target="_blank" class="erp-action-item">
+                                                      <i class="fa fa-print"></i> Print Invoice
+                                                   </a>
+                                                   <?php endif; ?>
+                                                   <?php if ($row_is_cancelled): ?>
+                                                   <a href="<?php echo erp_orders_view_href($orders_base, $item); ?>" class="erp-action-item btn_edit">
+                                                      <i class="fa fa-eye"></i> View Details
+                                                   </a>
+                                                   <?php endif; ?>
+                                                <?php else: ?>
+                                                <a href="<?php echo erp_orders_view_href($orders_base, $item); ?>" class="erp-action-item btn_edit">
+                                                   <i class="fa fa-eye"></i> View Details
+                                                </a>
+                                                <button type="button" class="erp-action-item btn-timeline" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
+                                                   <i class="fa fa-history"></i> Order Timeline
+                                                </button>
+                                                <?php if ($order_status == 'processing'): ?>
+                                                <button type="button" class="erp-action-item btn-print" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
+                                                   <i class="fa fa-print"></i> Print Label
+                                                </button>
+                                                <?php endif; ?>
+                                                <?php endif; ?>
+                                             </div>
+                                          </div>
+                                       </td>
                                     <?php endif; ?>
                                     <td class="text-nowrap">
                                        <a href="<?php echo erp_orders_view_href($orders_base, $item); ?>" class="text-primary fw-bold" style="text-decoration: underline;"><?php echo $item['order_unique_id']; ?></a>
@@ -680,6 +894,51 @@
                                        <i class="fa fa-print text-success ms-1" data-toggle="tooltip" title="Label Printed"></i>
                                        <?php endif; ?>
                                     </td>
+                                    <?php if (!$has_checkbox_col): ?>
+                                       <td class="text-nowrap text-center">
+                                          <div class="erp-action-dropdown">
+                                             <button type="button" class="erp-action-trigger" aria-label="Order Actions">
+                                                <i class="fa fa-ellipsis-v"></i>
+                                             </button>
+                                             <div class="erp-action-menu">
+                                                <?php if ($is_pickup_flow): ?>
+                                                   <?php if (!$row_is_paid && !$row_is_cancelled): ?>
+                                                   <a href="<?php echo base_url('pos-books?collect=' . rawurlencode((string)$item['order_unique_id'])); ?>" class="erp-action-item">
+                                                      <i class="fa fa-cash-register"></i> Mark Payment in POS
+                                                   </a>
+                                                   <?php endif; ?>
+                                                   <?php if ($row_is_paid && !$row_is_delivered && !$row_is_cancelled): ?>
+                                                   <button type="button" class="erp-action-item btn-pickup-mark-delivered" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
+                                                      <i class="fa fa-check-circle"></i> Mark Delivered
+                                                   </button>
+                                                   <?php endif; ?>
+                                                   <?php if ($row_is_paid && !$row_is_cancelled): ?>
+                                                   <a href="<?php echo base_url('orders/print_receipt/' . rawurlencode((string)$item['order_unique_id'])); ?>" target="_blank" class="erp-action-item">
+                                                      <i class="fa fa-print"></i> Print Invoice
+                                                   </a>
+                                                   <?php endif; ?>
+                                                   <?php if ($row_is_cancelled): ?>
+                                                   <a href="<?php echo erp_orders_view_href($orders_base, $item); ?>" class="erp-action-item btn_edit">
+                                                      <i class="fa fa-eye"></i> View Details
+                                                   </a>
+                                                   <?php endif; ?>
+                                                <?php else: ?>
+                                                <a href="<?php echo erp_orders_view_href($orders_base, $item); ?>" class="erp-action-item btn_edit">
+                                                   <i class="fa fa-eye"></i> View Details
+                                                </a>
+                                                <button type="button" class="erp-action-item btn-timeline" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
+                                                   <i class="fa fa-history"></i> Order Timeline
+                                                </button>
+                                                <?php if ($order_status == 'processing'): ?>
+                                                <button type="button" class="erp-action-item btn-print" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
+                                                   <i class="fa fa-print"></i> Print Label
+                                                </button>
+                                                <?php endif; ?>
+                                                <?php endif; ?>
+                                             </div>
+                                          </div>
+                                       </td>
+                                    <?php endif; ?>
                                     <?php if ($order_status == 'all' || $order_status == ''): ?>
                                        <td class="text-nowrap"><span class="label <?php echo $status_class; ?>"><?php echo $status_label; ?></span></td>
                                     <?php endif; ?>
@@ -700,22 +959,6 @@
                                           }
                                        ?>
                                     </td>
-                                    <td class="text-nowrap">
-                                       <span class="fw-semibold"><?php echo $item['user_name']; ?></span><?php if (!empty($item['user_phone'])): ?><span class="text-muted"> · <?php echo $item['user_phone']; ?></span><?php endif; ?>
-                                    </td>
-                                    <?php
-                                       $product_name = isset($item['product_name']) ? trim(preg_replace('/\s+/', ' ', (string)$item['product_name'])) : '';
-                                       $address_text = isset($item['address']) ? trim(preg_replace('/\s+/', ' ', (string)$item['address'])) : '';
-                                       $school_name = isset($item['school_name']) ? trim(preg_replace('/\s+/', ' ', (string)$item['school_name'])) : '';
-                                       $addr_l = strtolower($address_text);
-                                       if ($address_text === '' || $address_text === '-' || in_array($addr_l, array('store pickup', 'counter sale', 'deliver at school', 'pickup', 'collect at store'), true)) {
-                                          $address_text = '';
-                                       }
-                                    ?>
-                                    <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($product_name !== '' ? $product_name : '-'); ?>"><?php echo $product_name !== '' ? htmlspecialchars($product_name) : '-'; ?></span></td>
-                                    <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($address_text !== '' ? $address_text : '-'); ?>"><?php echo $address_text !== '' ? htmlspecialchars($address_text) : '-'; ?></span></td>
-                                    <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($school_name !== '' ? $school_name : '-'); ?>"><?php echo $school_name !== '' ? htmlspecialchars($school_name) : '-'; ?></span></td>
-                                    <td class="text-nowrap"><?php echo isset($item['grade_name']) ? $item['grade_name'] : '-'; ?></td>
                                     <td class="text-nowrap"><?php
                                         $dm = isset($item['delivery_mode']) ? $item['delivery_mode'] : ($is_deliver_at_school ? 'school' : 'home');
                                         if ($dm === 'at_stall' || $dm === 'at-stall') {
@@ -733,21 +976,53 @@
                                             echo '<span class="badge badge-pill badge-address">Deliver at Home</span>';
                                         }
                                     ?></td>
-                                    <td class="text-nowrap"><?php echo $item['date']; ?></td>
                                     <td class="text-nowrap"><?php 
+                                        $payment_method_raw = strtolower(trim((string)($item['payment_method'] ?? '')));
+                                        $payment_status_raw = strtolower(trim((string)($item['payment_status'] ?? '')));
+                                        $is_pay_later = in_array($payment_method_raw, array('payment_at_school', 'payment_at_scho', 'pay_later'), true);
+                                        $is_payment_completed = in_array($payment_status_raw, array('success', 'paid', 'captured'), true);
+
                                         $payment_method_display = $item['payment_method'];
-                                        if($payment_method_display == 'payment_at_school' || $payment_method_display == 'payment_at_scho' || $payment_method_display == 'pay_later') {
+                                        if ($is_pay_later) {
                                             $payment_method_display = 'Pay Later';
                                             echo '<span class="badge badge-pill badge-payment-school">' . htmlspecialchars($payment_method_display) . '</span>';
-                                        } elseif($payment_method_display == 'cod') {
+                                        } elseif ($payment_method_raw === 'cod') {
                                             $payment_method_display = 'Cash On Delivery';
                                             echo '<span class="badge badge-pill badge-payment-cod">' . htmlspecialchars($payment_method_display) . '</span>';
                                         } else {
                                             $payment_method_display = ucfirst(str_replace('_', ' ', $payment_method_display));
                                             echo '<span class="badge badge-pill badge-payment-other">' . htmlspecialchars($payment_method_display) . '</span>';
                                         }
+                                        if (($order_status === 'cancelled' || $order_status === 'cancelled_refunded' || $row_is_cancelled) && $is_payment_completed) {
+                                            if (!empty($item['is_refund'])) {
+                                                echo ' <span class="badge bg-success ms-1">Refunded</span>';
+                                            } else {
+                                                echo ' <span class="badge bg-warning text-dark ms-1">Refund Pending</span>';
+                                            }
+                                        } elseif ($order_status !== 'cancelled' && !$row_is_cancelled && $is_payment_completed && $is_pay_later) {
+                                            echo ' <span class="badge bg-success ms-1">Paid</span>';
+                                        }
                                     ?></td>
-                                    <?php if ($order_status !== 'pending'): ?>
+                                    <td class="text-nowrap">
+                                       <span class="fw-semibold"><?php echo $item['user_name']; ?></span><?php if (!empty($item['user_phone'])): ?><span class="text-muted fw-semibold" style="font-size: 14px;"> · <?php echo $item['user_phone']; ?></span><?php endif; ?>
+                                    </td>
+                                    <?php
+                                       $product_name = isset($item['product_name']) ? trim(preg_replace('/\s+/', ' ', (string)$item['product_name'])) : '';
+                                       $address_text = isset($item['address']) ? trim(preg_replace('/\s+/', ' ', (string)$item['address'])) : '';
+                                       $school_name = isset($item['school_name']) ? trim(preg_replace('/\s+/', ' ', (string)$item['school_name'])) : '';
+                                       $addr_l = strtolower($address_text);
+                                       if ($dm === 'store' || $address_text === '' || $address_text === '-' || in_array($addr_l, array('store pickup', 'counter sale', 'deliver at school', 'pickup', 'collect at store'), true)) {
+                                          $address_text = '';
+                                       }
+                                    ?>
+                                    <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($product_name !== '' ? $product_name : '-'); ?>"><?php echo $product_name !== '' ? htmlspecialchars($product_name) : '-'; ?></span></td>
+                                    <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($address_text !== '' ? $address_text : '-'); ?>"><?php echo $address_text !== '' ? htmlspecialchars($address_text) : '-'; ?></span></td>
+                                    <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($school_name !== '' ? $school_name : '-'); ?>"><?php echo $school_name !== '' ? htmlspecialchars($school_name) : '-'; ?></span></td>
+                                    <td class="text-nowrap"><?php echo isset($item['grade_name']) ? $item['grade_name'] : '-'; ?></td>
+                                    <td class="text-nowrap"><?php echo $item['date']; ?></td>
+                                    <?php if ($is_pickup_flow): ?>
+                                    <td class="text-nowrap"><?php echo $item['invoice_no']; ?></td>
+                                    <?php elseif ($order_status !== 'pending'): ?>
                                     <td class="text-nowrap">
                                        <?php
                                        $display_courier = '-';
@@ -785,16 +1060,6 @@
                                      </td>
                                     <td class="text-nowrap"><?php echo $item['invoice_no']; ?></td>
                                     <?php endif; ?>
-
-                                    <td class="text-nowrap">
-                                       <a href="<?php echo erp_orders_view_href($orders_base, $item); ?>" class="btn btn-sm btn-primary btn_edit" data-toggle="tooltip" title="View Details"><i class="fa fa-eye"></i></a>
-                                       <button type="button" class="btn btn-outline-primary btn-sm btn-timeline ms-1" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>" data-toggle="tooltip" title="Order Timeline"><i class="fa fa-history"></i></button>
-                                       <?php if ($order_status == 'processing'): ?>
-                                       <button type="button" class="btn btn-sm btn-outline-primary btn-print ms-1" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>" data-toggle="tooltip" title="Print Label">
-                                            <i class="fa fa-print"></i>
-                                       </button>
-                                       <?php endif; ?>
-                                    </td>
                                  </tr>
                               <?php endforeach;
                               // Hidden empty row — shown when courier sub-tab filters all rows out
@@ -962,7 +1227,12 @@
                      </div>
                   </div>
 
-                  <?php if ($order_status == 'pending'): ?>
+                  <?php if ($is_pickup_flow): ?>
+                     <?php if ($order_status == 'paid_pending_delivery'): ?>
+                        <input type="submit" name="submit_orderc" class="submit_orderc" value="1" style="display:none;">
+                        <?php echo form_close(); ?>
+                     <?php endif; ?>
+                  <?php elseif ($order_status == 'pending'): ?>
                      <input type="submit" name="submit_orderc" class="submit_orderc" value="1" style="display:none;">
                      <?php echo form_close(); ?>
                   <?php elseif ($order_status == 'processing'): ?>
@@ -1155,6 +1425,53 @@
             console.log("A new date selection was made: " + start.format('YYYY-MM-DD') + ' to ' + end.format('YYYY-MM-DD'));
          });
       }
+
+      // Pickup flow (Store / Stall / School) - single Mark Delivered action
+      $(document).on('click', '.btn-pickup-mark-delivered', function(e) {
+         e.preventDefault();
+         var $btn = $(this);
+         var orderId = $btn.data('order-id');
+         if (!orderId) return;
+         Swal.fire({
+            title: 'Mark Order as Delivered?',
+            text: 'Confirm that order ' + orderId + ' has been handed over / delivered.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#16a34a',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'Yes, Mark Delivered',
+            cancelButtonText: 'Cancel'
+         }).then(function(result) {
+            if (!result.isConfirmed) return;
+            $btn.prop('disabled', true);
+            $.ajax({
+               url: '<?php echo base_url("orders/move_to_delivered_single"); ?>',
+               type: 'POST',
+               dataType: 'json',
+               data: { order_unique_id: orderId },
+               success: function(res) {
+                  if (res && String(res.status) === '200') {
+                     Swal.fire({
+                        icon: 'success',
+                        title: 'Delivered',
+                        text: res.message || 'Order marked as delivered.',
+                        timer: 1400,
+                        showConfirmButton: false
+                     }).then(function() {
+                        window.location.reload();
+                     });
+                  } else {
+                     $btn.prop('disabled', false);
+                     Swal.fire('Error', (res && res.message) ? res.message : 'Failed to mark order as delivered.', 'error');
+                  }
+               },
+               error: function() {
+                  $btn.prop('disabled', false);
+                  Swal.fire('Error', 'Request failed while updating order status.', 'error');
+               }
+            });
+         });
+      });
 
       // Order Timeline button - load timeline via AJAX and show modal
       $('.btn-timeline').on('click', function() {
@@ -2151,5 +2468,25 @@ $(document).on('click', '#btn_bulk_download_labels', function(){
             alert('Failed to download: ' + (err.message || 'Unknown error'));
         }
     });
+});
+
+$(document).on('mouseenter focusin', '.erp-action-dropdown', function() {
+    var $dd = $(this);
+    var $trigger = $dd.find('.erp-action-trigger');
+    var $menu = $dd.find('.erp-action-menu');
+    if (!$trigger.length || !$menu.length) return;
+    var rect = $trigger[0].getBoundingClientRect();
+    $menu.css({ display: 'block', visibility: 'hidden', top: 0, left: 0 });
+    var menuH = $menu.outerHeight();
+    var menuW = $menu.outerWidth();
+    var top = rect.bottom;
+    if (top + menuH > window.innerHeight - 8 && rect.top - menuH > 8) {
+        top = rect.top - menuH;
+    }
+    var left = rect.left;
+    if (left + menuW > window.innerWidth - 8) {
+        left = Math.max(8, window.innerWidth - menuW - 8);
+    }
+    $menu.css({ top: top + 'px', left: left + 'px', visibility: 'visible', display: '' });
 });
 </script>

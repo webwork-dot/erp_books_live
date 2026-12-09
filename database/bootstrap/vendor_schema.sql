@@ -3584,6 +3584,9 @@ CREATE TABLE `tbl_order_details` (
   `refund_type` enum('wallet','bank_account','') DEFAULT NULL,
   `refund_txnid` varchar(50) DEFAULT NULL,
   `is_refund` tinyint(1) NOT NULL DEFAULT 0,
+  `refund_note` text DEFAULT NULL,
+  `refunded_at` datetime DEFAULT NULL,
+  `refunded_by` int(10) unsigned DEFAULT NULL,
   `payment_id` varchar(30) DEFAULT NULL,
   `razorpay_order_id` varchar(30) DEFAULT NULL,
   `invoice_no` varchar(50) DEFAULT NULL,
@@ -4334,6 +4337,12 @@ CREATE TABLE `vendor_site_settings` (
   `delivery_city_name` varchar(100) DEFAULT NULL,
   `delivery_pincode` varchar(100) DEFAULT NULL,
   `receipt_print_json` text DEFAULT NULL,
+  `allow_order_cancel` tinyint(1) unsigned NOT NULL DEFAULT 0,
+  `allow_paid_order_cancel` tinyint(1) unsigned NOT NULL DEFAULT 0,
+  `allow_paid_order_refund` tinyint(1) unsigned NOT NULL DEFAULT 0,
+  `cancel_policy_note` varchar(500) DEFAULT NULL,
+  `store_pickup_address` text DEFAULT NULL,
+  `store_pickup_pincode` varchar(20) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `unique_vendor` (`vendor_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

@@ -152,6 +152,7 @@
                   <thead>
                      <tr>
                         <th>Order ID</th>
+                        <th class="cat_action_list">Action</th>
                         <th>Order Type</th>
                         <th>User Name</th>
                         <th>User Phone</th>
@@ -165,7 +166,6 @@
                         <th>Payment Status</th>
                         <th>Payment ID</th>
                         <th>Razorpay Order ID</th>
-                        <th class="cat_action_list">Action</th>
                      </tr>
                   </thead>
                   <tbody>
@@ -174,6 +174,10 @@
                         foreach ($order_list as $key => $item): ?>
                            <tr class="item_holder">
                               <td><a href="<?php echo base_url(rtrim($orders_base, '/') . '/view/' . $item['order_unique_id']); ?>"><?php echo $item['order_unique_id']; ?></a></td>
+                              <td nowrap="">
+                                 <a href="<?php echo base_url(rtrim($orders_base, '/') . '/view/' . $item['order_unique_id']); ?>" class="btn btn-primary btn-sm btn_edit" data-toggle="tooltip" title="View Details"><i class="fa fa-eye"></i></a>
+                                 <button class="btn btn-success btn-sm btn-mark-success" data-id="<?php echo $item['order_unique_id']; ?>" data-toggle="tooltip" title="Mark as Success"><i class="fa fa-check"></i></button>
+                              </td>
                               <td><?php echo isset($item['order_type']) ? $item['order_type'] : '-'; ?></td>
                               <td><?php echo $item['user_name']; ?></td>
                               <td><?php echo $item['user_phone']; ?></td>
@@ -219,10 +223,6 @@
                               </td>
                               <td><?php echo $item['payment_id']; ?></td>
                               <td><?php echo isset($item['razorpay_order_id']) ? $item['razorpay_order_id'] : '-'; ?></td>
-                               <td nowrap="">
-                                  <a href="<?php echo base_url(rtrim($orders_base, '/') . '/view/' . $item['order_unique_id']); ?>" class="btn btn-primary btn-sm btn_edit" data-toggle="tooltip" title="View Details"><i class="fa fa-eye"></i></a>
-                                  <button class="btn btn-success btn-sm btn-mark-success" data-id="<?php echo $item['order_unique_id']; ?>" data-toggle="tooltip" title="Mark as Success"><i class="fa fa-check"></i></button>
-                               </td>
                            </tr>
                         <?php endforeach; 
                      else:

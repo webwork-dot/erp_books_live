@@ -159,6 +159,12 @@ class Vendor_site_settings_model extends CI_Model
 			'delivery_state_name' => 'Maharashtra',
 			'delivery_city_name' => 'Pune',
 			'delivery_pincode' => '',
+			'allow_order_cancel' => 0,
+			'allow_paid_order_cancel' => 0,
+			'allow_paid_order_refund' => 0,
+			'cancel_policy_note' => NULL,
+			'store_pickup_address' => NULL,
+			'store_pickup_pincode' => NULL,
 			'banner_image' => NULL,
 			'is_active' => 1
 		);
@@ -215,7 +221,13 @@ class Vendor_site_settings_model extends CI_Model
 			'delivery_state_name' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `delivery_state_name` VARCHAR(100) DEFAULT NULL",
 			'delivery_city_name' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `delivery_city_name` VARCHAR(100) DEFAULT NULL",
 			'delivery_pincode' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `delivery_pincode` VARCHAR(100) DEFAULT NULL",
-			'receipt_print_json' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `receipt_print_json` TEXT DEFAULT NULL"
+			'receipt_print_json' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `receipt_print_json` TEXT DEFAULT NULL",
+			'allow_order_cancel' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `allow_order_cancel` TINYINT(1) UNSIGNED NOT NULL DEFAULT 0",
+			'allow_paid_order_cancel' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `allow_paid_order_cancel` TINYINT(1) UNSIGNED NOT NULL DEFAULT 0",
+			'allow_paid_order_refund' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `allow_paid_order_refund` TINYINT(1) UNSIGNED NOT NULL DEFAULT 0",
+			'cancel_policy_note' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `cancel_policy_note` VARCHAR(500) DEFAULT NULL",
+			'store_pickup_address' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `store_pickup_address` TEXT DEFAULT NULL",
+			'store_pickup_pincode' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `store_pickup_pincode` VARCHAR(20) DEFAULT NULL"
 		);
 		$series_sql = "CREATE TABLE IF NOT EXISTS `vendor_number_series` (
 			`series_key` varchar(80) NOT NULL,

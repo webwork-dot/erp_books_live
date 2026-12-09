@@ -1,37 +1,278 @@
 <?php
-// Timeline partial - used by get_order_timeline (orders list) and can match order view design
+// Timeline partial - used by get_order_timeline (orders list)
 date_default_timezone_set('Asia/Kolkata');
+
+$od = !empty($order_data) && isset($order_data[0]) ? $order_data[0] : null;
+$summary_source = '';
+$summary_delivery = '';
+$summary_payment = '';
+$summary_payment_paid = false;
+$summary_customer = '';
+
+if ($od) {
+  $src_raw = isset($od->source) ? strtolower(trim((string)$od->source)) : 'web';
+  $summary_source = $src_raw === 'pos' ? 'POS Counter' : (($src_raw === 'app' || $src_raw === 'android' || $src_raw === 'ios') ? 'App' : 'Website');
+
+  $dm = '';
+  if (!empty($od->delivery_type)) {
+    $dt = strtolower(trim((string)$od->delivery_type));
+    if ($dt === 'pickup' || $dt === 'store') $dm = 'Collect at Store';
+    elseif ($dt === 'school') $dm = 'Deliver at School';
+    elseif ($dt === 'stall' || $dt === 'at_stall' || $dt === 'at-stall') $dm = 'At Stall';
+    elseif ($dt === 'delivery' || $dt === 'home') $dm = 'Deliver at Home';
+  }
+  if ($dm === '' && !empty($od->is_deliver_at_school)) $dm = 'Deliver at School';
+  if ($dm === '') $dm = 'Deliver at Home';
+  $summary_delivery = $dm;
+
+  $pm_raw = isset($od->payment_method) ? strtolower(trim((string)$od->payment_method)) : '';
+  $ps_raw = isset($od->payment_status) ? strtolower(trim((string)$od->payment_status)) : '';
+  $is_pay_later = in_array($pm_raw, array('payment_at_school', 'payment_at_scho', 'pay_later'), true)
+    || in_array($ps_raw, array('payment_at_school', 'payment_at_scho', 'pay_later'), true);
+  if ($is_pay_later) {
+    $pm_label = 'Pay Later';
+  } elseif ($pm_raw === 'cod') {
+    $pm_label = 'Cash on Delivery';
+  } elseif ($pm_raw !== '' && $pm_raw !== 'pending') {
+    $pm_label = ucwords(str_replace('_', ' ', $pm_raw));
+  } else {
+    $pm_label = 'Online';
+  }
+
+  $has_payment_event = false;
+  if (!empty($timeline_items) && is_array($timeline_items)) {
+    foreach ($timeline_items as $_ti) {
+      if (!empty($_ti['status']) && stripos((string)$_ti['status'], 'Payment Marked') !== false) {
+        $has_payment_event = true;
+        break;
+      }
+    }
+  }
+  $summary_payment_paid = in_array($ps_raw, array('paid', 'captured'), true)
+    || ($ps_raw === 'success' && ((!$is_pay_later && $pm_raw !== 'cod') || $has_payment_event));
+  $summary_payment = $pm_label . ' · ' . ($summary_payment_paid ? 'Paid' : ($ps_raw === 'failed' ? 'Failed' : 'Pending'));
+
+  if (!empty($od->user_name)) {
+    $summary_customer = trim((string)$od->user_name);
+  }
+}
+
+// Extract who marked payment & who marked delivery for quick audit badges
+$payment_marked_by = '';
+$delivery_marked_by = '';
+if (!empty($timeline_items) && is_array($timeline_items)) {
+  foreach ($timeline_items as $_ti) {
+    $_st = isset($_ti['status']) ? (string)$_ti['status'] : '';
+    $_who = !empty($_ti['who']) ? trim((string)$_ti['who']) : '';
+    if ($_who === '' && !empty($_ti['notes']) && preg_match('/Who:\s*([^·]+)/i', (string)$_ti['notes'], $_wm)) {
+      $_who = trim($_wm[1]);
+    }
+    if ($_who !== '') {
+      if (stripos($_st, 'Payment') !== false && $payment_marked_by === '') {
+        $payment_marked_by = $_who;
+      }
+      if ((stripos($_st, 'Delivered') !== false || stripos($_st, 'Delivery') !== false) && $delivery_marked_by === '') {
+        $delivery_marked_by = $_who;
+      }
+    }
+  }
+}
 ?>
 <style>
-.timeline-list-modal .timeline-item {
-  border-left: 2px solid #28a745;
-  padding-left: 10px;
-  margin-left: 5px;
-  margin-bottom: 15px;
-  position: relative;
+.tl-wrap {
+  font-family: inherit;
 }
-.timeline-list-modal .timeline-item:before {
+.tl-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+.tl-order-id {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: 0.2px;
+}
+.tl-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tl-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+}
+.tl-pill.paid {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+.tl-pill.pending {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+.tl-audit-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.tl-audit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+}
+.tl-list {
+  position: relative;
+  padding-left: 28px;
+  margin: 0;
+}
+.tl-list::before {
   content: '';
   position: absolute;
-  left: -6px;
-  top: 0;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #28a745;
+  left: 11px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: #e2e8f0;
 }
-.timeline-list-modal .timeline-item.completed { border-left-color: #28a745; }
-.timeline-list-modal .timeline-item.completed:before { background: #28a745; }
-.timeline-list-modal .timeline-item.pending { border-left-color: #ffc107; }
-.timeline-list-modal .timeline-item.pending:before { background: #ffc107; }
+.tl-step {
+  position: relative;
+  margin-bottom: 14px;
+}
+.tl-step:last-child {
+  margin-bottom: 0;
+}
+.tl-dot {
+  position: absolute;
+  left: -28px;
+  top: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: #ffffff;
+  background: #16a34a;
+  box-shadow: 0 0 0 3px #ffffff;
+}
+.tl-step.is-pending .tl-dot { background: #f59e0b; }
+.tl-step.is-payment .tl-dot { background: #2563eb; }
+.tl-step.is-delivery .tl-dot { background: #0d9488; }
+.tl-step.is-cancelled .tl-dot { background: #dc2626; }
+.tl-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.tl-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.tl-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.tl-date {
+  font-size: 12px;
+  color: #64748b;
+  white-space: nowrap;
+}
+.tl-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.tl-meta-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #334155;
+}
+.tl-meta-tag.actor {
+  background: #eef2ff;
+  color: #3730a3;
+  font-weight: 600;
+}
+.tl-notes {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.45;
+}
 </style>
-<div class="timeline-list-modal">
-  <h6 class="mb-3"><?= htmlspecialchars($order_no) ?></h6>
+
+<div class="tl-wrap">
+  <div class="tl-header">
+    <div>
+      <div class="tl-order-id"><?= htmlspecialchars($order_no) ?></div>
+      <?php if ($summary_customer !== ''): ?>
+        <div class="text-muted" style="font-size:12px;">Customer: <strong class="text-dark"><?= htmlspecialchars($summary_customer) ?></strong></div>
+      <?php endif; ?>
+    </div>
+    <div class="tl-pills">
+      <?php if ($summary_source !== ''): ?>
+        <span class="tl-pill"><i class="fa fa-globe"></i> <?= htmlspecialchars($summary_source) ?></span>
+      <?php endif; ?>
+      <?php if ($summary_delivery !== ''): ?>
+        <span class="tl-pill"><i class="fa fa-truck"></i> <?= htmlspecialchars($summary_delivery) ?></span>
+      <?php endif; ?>
+      <?php if ($summary_payment !== ''): ?>
+        <span class="tl-pill <?= $summary_payment_paid ? 'paid' : 'pending' ?>"><i class="fa fa-credit-card"></i> <?= htmlspecialchars($summary_payment) ?></span>
+      <?php endif; ?>
+    </div>
+  </div>
+
+  <?php if ($payment_marked_by !== '' || $delivery_marked_by !== ''): ?>
+    <div class="tl-audit-bar">
+      <?php if ($payment_marked_by !== ''): ?>
+        <span class="tl-audit-chip"><i class="fa fa-check-circle"></i> Payment marked by: <strong><?= htmlspecialchars($payment_marked_by) ?></strong></span>
+      <?php endif; ?>
+      <?php if ($delivery_marked_by !== ''): ?>
+        <span class="tl-audit-chip"><i class="fa fa-truck"></i> Delivery marked by: <strong><?= htmlspecialchars($delivery_marked_by) ?></strong></span>
+      <?php endif; ?>
+    </div>
+  <?php endif; ?>
+
+  <div class="tl-list">
   <?php
   if (empty($timeline_items) || !is_array($timeline_items)) {
-    $od = $order_data[0];
     $order_date_display = '';
-    if (!empty($od->order_date) && $od->order_date != '0000-00-00 00:00:00') {
+    if ($od && !empty($od->order_date) && $od->order_date != '0000-00-00 00:00:00') {
       try {
         $date_obj = new DateTime($od->order_date);
         $date_obj->setTimezone(new DateTimeZone('Asia/Kolkata'));
@@ -39,18 +280,36 @@ date_default_timezone_set('Asia/Kolkata');
       } catch (Exception $e) {
         $order_date_display = date('D, M d, Y, h:i A', strtotime($od->order_date));
       }
-    } else {
-      $order_date_display = date('D, M d, Y, h:i A', strtotime($od->order_date));
     }
     ?>
-    <div class="timeline-item completed">
-      <div><b>✔ Order Placed</b></div>
-      <small class="text-muted"><?= htmlspecialchars($order_date_display) ?></small>
+    <div class="tl-step">
+      <div class="tl-dot"><i class="fa fa-check"></i></div>
+      <div class="tl-card">
+        <div class="tl-card-top">
+          <span class="tl-title">Order Placed</span>
+          <span class="tl-date"><?= htmlspecialchars($order_date_display) ?></span>
+        </div>
+      </div>
     </div>
     <?php
   } else {
     foreach ($timeline_items as $item) {
-      $class = !empty($item['completed']) ? 'completed' : 'pending';
+      $status_text = isset($item['status']) ? (string)$item['status'] : '';
+      $step_class = !empty($item['completed']) ? 'is-completed' : 'is-pending';
+      $icon_class = 'fa-check';
+      if (stripos($status_text, 'Cancel') !== false) {
+        $step_class = 'is-cancelled';
+        $icon_class = 'fa-times';
+      } elseif (stripos($status_text, 'Payment') !== false) {
+        $step_class = 'is-payment';
+        $icon_class = 'fa-inr';
+      } elseif (stripos($status_text, 'Deliver') !== false || stripos($status_text, 'Ship') !== false || stripos($status_text, 'Courier') !== false) {
+        $step_class = 'is-delivery';
+        $icon_class = 'fa-truck';
+      } elseif (stripos($status_text, 'Placed') !== false) {
+        $icon_class = 'fa-shopping-bag';
+      }
+
       $display_date = '';
       if (!empty($item['date']) && $item['date'] != '0000-00-00 00:00:00') {
         try {
@@ -60,12 +319,11 @@ date_default_timezone_set('Asia/Kolkata');
         } catch (Exception $e) {
           $display_date = date('D, M d, Y, h:i A', strtotime($item['date']));
         }
-      } else {
-        $display_date = !empty($item['date']) ? date('D, M d, Y, h:i A', strtotime($item['date'])) : '';
       }
-      $who = !empty($item['who']) ? $item['who'] : '';
-      $from = !empty($item['from']) ? $item['from'] : '';
-      $notes = !empty($item['notes']) ? $item['notes'] : '';
+
+      $who = !empty($item['who']) ? trim((string)$item['who']) : '';
+      $from = !empty($item['from']) ? trim((string)$item['from']) : '';
+      $notes = !empty($item['notes']) ? trim((string)$item['notes']) : '';
       if (($who === '' || $from === '') && $notes !== '') {
         if (preg_match('/Who:\s*([^·]+)/i', $notes, $wm) && $who === '') {
           $who = trim($wm[1]);
@@ -74,39 +332,53 @@ date_default_timezone_set('Asia/Kolkata');
           $from = trim($fm[1]);
         }
       }
-      $from = preg_replace('/\s*\(::1\)\s*/', ' (localhost)', $from);
-      $from = preg_replace('/\s*\(127\.0\.0\.1\)\s*/', ' (localhost)', $from);
+      $from = preg_replace('/\s*\((::1|127\.0\.0\.1|localhost)\)\s*/i', '', $from);
+      $from = trim($from);
+      if (strcasecmp($from, 'web') === 0) {
+        $from = 'Website';
+      }
+
+      $clean_parts = array();
       if ($notes !== '') {
         $note_parts = preg_split('/\s*·\s*/u', $notes);
-        $clean_parts = array();
         foreach ($note_parts as $np) {
           $np = trim($np);
           if ($np === '') continue;
           if (preg_match('/^(Who|When|From)\s*:/i', $np)) continue;
+          // Avoid repeating summary fields already shown in header for Order Placed
+          if (stripos($status_text, 'Order Placed') !== false && preg_match('/^(Source|Customer)\s*:/i', $np)) continue;
           $clean_parts[] = $np;
         }
-        $notes = implode(' · ', $clean_parts);
       }
+      $notes = implode(' · ', $clean_parts);
       ?>
-      <div class="timeline-item <?= $class ?>">
-        <div><b>✔ <?= htmlspecialchars($item['status']) ?></b></div>
-        <small class="text-muted"><?= htmlspecialchars($display_date) ?></small>
-        <?php if ($who !== '' || $from !== ''): ?>
-          <div class="mt-1">
-            <?php if ($who !== ''): ?>
-              <small class="d-block text-dark"><strong>Who:</strong> <?= htmlspecialchars($who) ?></small>
-            <?php endif; ?>
-            <?php if ($from !== ''): ?>
-              <small class="d-block text-muted"><strong>From:</strong> <?= htmlspecialchars($from) ?></small>
+      <div class="tl-step <?= $step_class ?>">
+        <div class="tl-dot"><i class="fa <?= $icon_class ?>"></i></div>
+        <div class="tl-card">
+          <div class="tl-card-top">
+            <span class="tl-title"><?= htmlspecialchars($status_text) ?></span>
+            <?php if ($display_date !== ''): ?>
+              <span class="tl-date"><?= htmlspecialchars($display_date) ?></span>
             <?php endif; ?>
           </div>
-        <?php endif; ?>
-        <?php if ($notes !== ''): ?>
-          <div class="mt-1"><small class="text-muted"><?= htmlspecialchars($notes) ?></small></div>
-        <?php endif; ?>
+          <?php if ($who !== '' || $from !== ''): ?>
+            <div class="tl-meta">
+              <?php if ($who !== ''): ?>
+                <span class="tl-meta-tag actor"><i class="fa fa-user"></i> By: <?= htmlspecialchars($who) ?></span>
+              <?php endif; ?>
+              <?php if ($from !== ''): ?>
+                <span class="tl-meta-tag"><i class="fa fa-desktop"></i> <?= htmlspecialchars($from) ?></span>
+              <?php endif; ?>
+            </div>
+          <?php endif; ?>
+          <?php if ($notes !== ''): ?>
+            <div class="tl-notes"><?= htmlspecialchars($notes) ?></div>
+          <?php endif; ?>
+        </div>
       </div>
       <?php
     }
   }
   ?>
+  </div>
 </div>

@@ -411,7 +411,7 @@
 									'scope' => 'individual',
 									'label' => 'Individual Orders',
 									'icon' => 'isax-box-1',
-									'slugs' => array('individual', 'individual-product', 'individual_product', 'individual-products')
+									'slugs' => array('individual', 'individual-product', 'individual_product', 'individual-products', 'individual_products', 'stationery', 'textbook', 'textbooks', 'notebook', 'notebooks')
 								),
 							);
 
@@ -471,19 +471,31 @@
 							<li class="menu-title"><span>Orders</span></li>
 							<li>
 								<ul>
-									<?php foreach ($visible_typed_order_menus as $tom):
+									<?php
+									$current_delivery_type = strtolower(trim((string) $this->input->get('delivery_type')));
+									foreach ($visible_typed_order_menus as $tom):
 										$scope = $tom['scope'];
 										$base = 'orders/' . $scope;
 										$type_pending = isset($sidebar_new_order_counts[$scope]) ? (int) $sidebar_new_order_counts[$scope] : 0;
 										$is_typed_view = (bool) preg_match('#^orders/' . preg_quote($scope, '#') . '/view(/|$)#', $current_uri);
 										$type_section_active = ((strpos($current_uri, $base) !== false) || $is_typed_view) ? 'active subdrop' : '';
-										$status_links = array(
-											array('slug' => 'pending', 'label' => 'New Order', 'path' => $base . '/pending', 'badge' => true),
-											array('slug' => 'processing', 'label' => 'Processing', 'path' => $base . '/processing'),
-											array('slug' => 'ready_for_shipment', 'label' => 'Ready for Shipment', 'path' => $base . '/ready_for_shipment'),
-											array('slug' => 'out_for_delivery', 'label' => 'Out for Delivery', 'path' => $base . '/out_for_delivery'),
-											array('slug' => 'delivered', 'label' => 'Delivered', 'path' => $base . '/delivered'),
-										);
+										$is_school_product_scope = ($scope !== 'individual');
+										if ($is_school_product_scope) {
+											$status_links = array(
+												array('delivery_type' => 'store', 'label' => 'At Store', 'path' => $base . '/all?delivery_type=store'),
+												array('delivery_type' => 'address', 'label' => 'At Home', 'path' => $base . '/all?delivery_type=address'),
+												array('delivery_type' => 'stall', 'label' => 'At Stall', 'path' => $base . '/all?delivery_type=stall'),
+												array('delivery_type' => 'school', 'label' => 'At School', 'path' => $base . '/all?delivery_type=school'),
+											);
+										} else {
+											$status_links = array(
+												array('slug' => 'pending', 'label' => 'New Order', 'path' => $base . '/pending', 'badge' => true),
+												array('slug' => 'processing', 'label' => 'Processing', 'path' => $base . '/processing'),
+												array('slug' => 'ready_for_shipment', 'label' => 'Ready for Shipment', 'path' => $base . '/ready_for_shipment'),
+												array('slug' => 'out_for_delivery', 'label' => 'Out for Delivery', 'path' => $base . '/out_for_delivery'),
+												array('slug' => 'delivered', 'label' => 'Delivered', 'path' => $base . '/delivered'),
+											);
+										}
 									?>
 									<li class="submenu">
 										<a href="javascript:void(0);" class="<?php echo $type_section_active; ?>">
@@ -492,9 +504,15 @@
 											<span class="menu-arrow"></span>
 										</a>
 										<ul>
-											<?php foreach ($status_links as $sl): ?>
+											<?php foreach ($status_links as $sl):
+												if ($is_school_product_scope) {
+													$link_active = (strpos($current_uri, $base) !== false && $current_delivery_type === $sl['delivery_type']) ? 'active' : '';
+												} else {
+													$link_active = sidebar_orders_status_active($current_uri, $scope, $sl['slug']);
+												}
+											?>
 											<li>
-												<a href="<?php echo base_url($sl['path']); ?>" class="<?php echo sidebar_orders_status_active($current_uri, $scope, $sl['slug']); ?>">
+												<a href="<?php echo base_url($sl['path']); ?>" class="<?php echo $link_active; ?>">
 													<?php echo htmlspecialchars($sl['label']); ?>
 													<?php if (!empty($sl['badge']) && $type_pending > 0): ?>
 														<span class="sidebar-count-badge"><?php echo $type_pending > 99 ? '99+' : $type_pending; ?></span>

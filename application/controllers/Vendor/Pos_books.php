@@ -334,7 +334,8 @@ class Pos_books extends Vendor_base
 		if ($ref === '') {
 			$ref = trim((string)$this->input->get('order_id'));
 		}
-		$result = $this->Pos_books_model->get_pending_for_payment($ref);
+		$location_id = (int)$this->input->get('location_id');
+		$result = $this->Pos_books_model->get_pending_for_payment($ref, $location_id);
 		if (empty($result)) {
 			$this->json_out(array('status' => 'error', 'message' => 'Order not found.'), 404);
 			return;
@@ -377,7 +378,8 @@ class Pos_books extends Vendor_base
 		if ($ref === '') {
 			$ref = trim((string)$this->input->get('order_id'));
 		}
-		$result = $this->Pos_books_model->get_order_for_edit($ref);
+		$location_id = (int)$this->input->get('location_id');
+		$result = $this->Pos_books_model->get_order_for_edit($ref, $location_id);
 		if (empty($result)) {
 			$this->json_out(array('status' => 'error', 'message' => 'Order not found.'), 404);
 			return;

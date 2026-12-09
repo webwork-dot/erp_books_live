@@ -166,6 +166,15 @@ class SiteSettings extends Vendor_base
 		$settings_data['delivery_city_name'] = trim((string)$this->input->post('delivery_city_name', TRUE));
 		$settings_data['delivery_pincode'] = trim((string)$this->input->post('delivery_pincode', TRUE));
 
+		// Storefront Cancellation & Refund Policy
+		$allow_cancel = $this->input->post('allow_order_cancel') ? 1 : 0;
+		$allow_paid_cancel = ($allow_cancel && $this->input->post('allow_paid_order_cancel')) ? 1 : 0;
+		$allow_paid_refund = ($allow_paid_cancel && $this->input->post('allow_paid_order_refund')) ? 1 : 0;
+		$settings_data['allow_order_cancel'] = $allow_cancel;
+		$settings_data['allow_paid_order_cancel'] = $allow_paid_cancel;
+		$settings_data['allow_paid_order_refund'] = $allow_paid_refund;
+		$settings_data['cancel_policy_note'] = substr(trim((string)$this->input->post('cancel_policy_note', TRUE)), 0, 500);
+
 		// Handle logo upload
 		log_message('debug', 'Starting logo upload process');
 		$logo_uploaded = $this->_handle_logo_upload();

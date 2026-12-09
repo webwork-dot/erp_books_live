@@ -203,11 +203,12 @@ class Pos_books_model extends CI_Model
 
 		// Warehouses first (Purchase In)
 		if ($this->db->table_exists('erp_purchase_warehouses')) {
+			$this->db->reset_query();
 			$rows = $this->db
-				->select('id, warehouse_name')
+				->select('erp_purchase_warehouses.id, erp_purchase_warehouses.warehouse_name')
 				->from('erp_purchase_warehouses')
-				->where('status', 1)
-				->order_by('warehouse_name', 'ASC')
+				->where('erp_purchase_warehouses.status', 1)
+				->order_by('erp_purchase_warehouses.warehouse_name', 'ASC')
 				->get()
 				->result_array();
 			foreach ($rows as $w) {
@@ -761,14 +762,16 @@ class Pos_books_model extends CI_Model
 		}
 
 		$name_col = $this->db->field_exists('board_name', $table) ? 'board_name' : 'name';
+		$cur_period = $this->get_current_accounting_period_key();
+		$has_period = ($cur_period !== '' && $this->db->field_exists('accounting_period', 'erp_booksets'));
+		$this->db->reset_query();
 		$this->db
 			->select('b.id, b.' . $name_col . ' AS board_name', FALSE)
 			->from('erp_booksets bs')
 			->join($table . ' b', 'b.id = bs.board_id', 'inner')
 			->where('bs.school_id', $school_id)
 			->where('bs.status', 'active');
-		$cur_period = $this->get_current_accounting_period_key();
-		if ($cur_period !== '' && $this->db->field_exists('accounting_period', 'erp_booksets')) {
+		if ($has_period) {
 			$this->db->where('bs.accounting_period', $cur_period);
 		}
 		return $this->db
@@ -793,7 +796,8 @@ class Pos_books_model extends CI_Model
 		$reset_month = 4;
 		try {
 			if ($this->db->table_exists('vendor_site_settings') && $this->db->field_exists('invoice_reset_month', 'vendor_site_settings')) {
-				$row = $this->db->select('invoice_reset_month')->from('vendor_site_settings')->order_by('id', 'ASC')->limit(1)->get()->row_array();
+				$q = $this->db->query('SELECT invoice_reset_month FROM vendor_site_settings ORDER BY id ASC LIMIT 1');
+				$row = $q ? $q->row_array() : array();
 				if (!empty($row['invoice_reset_month'])) {
 					$m = (int)$row['invoice_reset_month'];
 					if ($m >= 1 && $m <= 12) {
@@ -822,14 +826,16 @@ class Pos_books_model extends CI_Model
 			return array();
 		}
 		$name_col = $this->resolve_grade_name_col($grade_table);
+		$cur_period = $this->get_current_accounting_period_key();
+		$has_period = ($cur_period !== '' && $this->db->field_exists('accounting_period', 'erp_booksets'));
 
+		$this->db->reset_query();
 		$this->db->select('g.id, g.' . $name_col . ' AS grade_name', FALSE);
 		$this->db->from('erp_booksets bs');
 		$this->db->join($grade_table . ' g', 'g.id = bs.grade_id', 'inner');
 		$this->db->where('bs.status', 'active');
 		$this->db->where('bs.school_id', $school_id);
-		$cur_period = $this->get_current_accounting_period_key();
-		if ($cur_period !== '' && $this->db->field_exists('accounting_period', 'erp_booksets')) {
+		if ($has_period) {
 			$this->db->where('bs.accounting_period', $cur_period);
 		}
 		if ($board_id > 0) {
@@ -942,23 +948,26 @@ class Pos_books_model extends CI_Model
 			? 'erp_school_boards'
 			: ($this->db->table_exists('erp_boards') ? 'erp_boards' : '');
 
+		$cur_period = $this->get_current_accounting_period_key();
+		$has_period = ($cur_period !== '' && $this->db->field_exists('accounting_period', 'erp_booksets'));
+		$bname = ($board_table !== '') ? ($this->db->field_exists('board_name', $board_table) ? 'board_name' : 'name') : '';
+		$gname = ($grade_table !== '') ? $this->resolve_grade_name_col($grade_table) : '';
+
+		$this->db->reset_query();
 		$this->db->select('bs.id, bs.bookset_name, bs.school_id, bs.board_id, bs.grade_id, bs.has_products, s.school_name');
 		$this->db->from('erp_booksets bs');
 		$this->db->join('erp_schools s', 's.id = bs.school_id', 'left');
 		if ($board_table !== '') {
-			$bname = $this->db->field_exists('board_name', $board_table) ? 'board_name' : 'name';
 			$this->db->select('b.' . $bname . ' AS board_name', FALSE);
 			$this->db->join($board_table . ' b', 'b.id = bs.board_id', 'left');
 		}
 		if ($grade_table !== '') {
-			$gname = $this->resolve_grade_name_col($grade_table);
 			$this->db->select('g.' . $gname . ' AS grade_name', FALSE);
 			$this->db->join($grade_table . ' g', 'g.id = bs.grade_id', 'left');
 		}
 		$this->db->where('bs.status', 'active');
 		$this->db->where('bs.school_id', $school_id);
-		$cur_period = $this->get_current_accounting_period_key();
-		if ($cur_period !== '' && $this->db->field_exists('accounting_period', 'erp_booksets')) {
+		if ($has_period) {
 			$this->db->where('bs.accounting_period', $cur_period);
 		}
 		if ($board_id > 0) {
@@ -1156,6 +1165,7 @@ class Pos_books_model extends CI_Model
 		if ($bookset_id <= 0 || !$this->db->table_exists('erp_booksets')) {
 			return NULL;
 		}
+		$this->db->reset_query();
 
 		$bs = $this->db->where('id', $bookset_id)->where('status', 'active')->get('erp_booksets')->row_array();
 		if (empty($bs)) {
@@ -1972,11 +1982,42 @@ class Pos_books_model extends CI_Model
 				$subtotal += $line_total;
 				$has_bookset = true;
 
+				$selected_ids_map = NULL;
+				if (isset($raw['selected_component_ids']) && is_array($raw['selected_component_ids'])) {
+					$selected_ids_map = array();
+					foreach ($raw['selected_component_ids'] as $sid) {
+						$sid_str = trim((string)$sid);
+						if ($sid_str !== '') $selected_ids_map[$sid_str] = TRUE;
+					}
+				}
+				$pkg_is_it = isset($pkg['is_it']) ? strtolower(trim((string)$pkg['is_it'])) : 'mandatory';
 				$comp_rows = array();
 				$comp_products_json = array();
+				$removed_products_json = array();
 				foreach ($pkg['components'] as $c) {
-					$need_qty = (int)$c['quantity'] * $qty;
+					$cid = isset($c['id']) ? (int)$c['id'] : 0;
+					$lpid = isset($c['legacy_product_id']) ? (int)$c['legacy_product_id'] : 0;
 					$erp_id = (int)$c['erp_product_id'];
+					if ($selected_ids_map !== NULL) {
+						$is_sel = ($cid > 0 && isset($selected_ids_map[(string)$cid]))
+							|| ($lpid > 0 && isset($selected_ids_map['lp:' . $lpid]))
+							|| ($erp_id > 0 && isset($selected_ids_map['ep:' . $erp_id]));
+						if (!$is_sel) {
+							if ($pkg_is_it !== 'optional') {
+								$removed_products_json[] = array(
+									'product_type' => $c['product_type'],
+									'product_id' => $lpid,
+									'erp_product_id' => $erp_id,
+									'product_name' => $c['display_name'],
+									'display_name' => $c['display_name'],
+									'quantity' => (int)$c['quantity'] * $qty,
+									'unit_price' => (float)$c['unit_price']
+								);
+							}
+							continue;
+						}
+					}
+					$need_qty = (int)$c['quantity'] * $qty;
 					if ($erp_id <= 0) {
 						return array('status' => 'error', 'message' => 'Unmapped component: ' . $c['display_name']);
 					}
@@ -2008,8 +2049,10 @@ class Pos_books_model extends CI_Model
 						'weight' => $comp_weight
 					);
 					$comp_products_json[] = array(
+						'id' => $cid,
 						'product_type' => $c['product_type'],
 						'product_id' => (int)$c['legacy_product_id'],
+						'erp_product_id' => $erp_id,
 						'product_name' => $c['display_name'],
 						'display_name' => $c['display_name'],
 						'quantity' => $need_qty,
@@ -2023,7 +2066,7 @@ class Pos_books_model extends CI_Model
 
 				$gst_rate = isset($pkg['gst']) ? (float)$pkg['gst'] : 0;
 				$offer_price = 0;
-				if (isset($pkg['package_offer_price']) && (float)$pkg['package_offer_price'] > 0) {
+				if (empty($removed_products_json) && isset($pkg['package_offer_price']) && (float)$pkg['package_offer_price'] > 0 && $selected_ids_map === NULL) {
 					$offer_price = (float)$pkg['package_offer_price'];
 				} else {
 					$offer_price = (float)$unit_price;
@@ -2035,11 +2078,13 @@ class Pos_books_model extends CI_Model
 					'packages' => array(array(
 						'package_id' => $package_id,
 						'package_name' => $pkg['package_name'],
+						'is_it' => $pkg_is_it,
 						'package_price' => $unit_price,
 						'package_offer_price' => $offer_price,
 						'gst' => $gst_rate,
 						'hsn' => isset($pkg['hsn']) ? $pkg['hsn'] : '',
-						'products' => $comp_products_json
+						'products' => $comp_products_json,
+						'removed_products' => $removed_products_json
 					))
 				));
 				$incl_total = max(0, $unit_price * $qty);
@@ -2783,12 +2828,128 @@ class Pos_books_model extends CI_Model
 	 * Load an unpaid/pending order for POS collect-payment UI.
 	 * $ref can be numeric order id or order_unique_id.
 	 */
-	public function get_pending_for_payment($ref)
+	protected function resolve_any_erp_product_id($product_id, $product_type = '', $product_name = '')
+	{
+		$pid = (int)$product_id;
+		$ptype = strtolower(trim((string)$product_type));
+		if (!$this->db->table_exists('erp_products')) {
+			return 0;
+		}
+		if ($ptype !== '' && $pid > 0) {
+			$eid = $this->resolve_erp_product_id($ptype, $pid);
+			if ($eid > 0) return $eid;
+		}
+		if ($pid > 0) {
+			$direct = $this->db->select('id')
+				->from('erp_products')
+				->where('id', $pid)
+				->where('is_deleted', 0)
+				->limit(1)
+				->get()
+				->row_array();
+			if (!empty($direct['id'])) {
+				return (int)$direct['id'];
+			}
+			$legacy = $this->db->select('id')
+				->from('erp_products')
+				->where('legacy_id', $pid)
+				->where('is_deleted', 0)
+				->limit(1)
+				->get()
+				->row_array();
+			if (!empty($legacy['id'])) {
+				return (int)$legacy['id'];
+			}
+		}
+		$pname = trim((string)$product_name);
+		if ($pname !== '' && $this->db->field_exists('title', 'erp_products')) {
+			$by_name = $this->db->select('id')
+				->from('erp_products')
+				->where('title', $pname)
+				->where('is_deleted', 0)
+				->limit(1)
+				->get()
+				->row_array();
+			if (!empty($by_name['id'])) {
+				return (int)$by_name['id'];
+			}
+		}
+		return 0;
+	}
+
+	protected function attach_warehouse_stock_to_order_detail(&$detail, $location_id = 0)
+	{
+		$location_id = (int)$location_id;
+		if ($location_id <= 0) {
+			$locs = $this->get_locations();
+			if (!empty($locs[0]['id'])) {
+				$location_id = (int)$locs[0]['id'];
+			}
+		}
+		if ($location_id <= 0) {
+			return;
+		}
+
+		$locs_all = $this->get_locations();
+		if (!empty($detail['bookset_products']) && is_array($detail['bookset_products'])) {
+			foreach ($detail['bookset_products'] as &$bp) {
+				$pid = isset($bp['erp_product_id']) && (int)$bp['erp_product_id'] > 0
+					? (int)$bp['erp_product_id']
+					: (isset($bp['product_id']) ? (int)$bp['product_id'] : 0);
+				$ptype = isset($bp['product_type']) ? (string)$bp['product_type'] : '';
+				$pname = isset($bp['product_name']) ? (string)$bp['product_name'] : (isset($bp['display_name']) ? (string)$bp['display_name'] : '');
+				$eid = $this->resolve_any_erp_product_id($pid, $ptype, $pname);
+				$bp['erp_product_id'] = $eid;
+				$bp['qty_available'] = $eid > 0 ? $this->get_stock_qty($location_id, $eid) : NULL;
+			}
+			unset($bp);
+		}
+
+		if (!empty($detail['items']) && is_array($detail['items'])) {
+			foreach ($detail['items'] as &$it) {
+				if (!empty($it['bookset_packages_json'])) {
+					$parsed = is_string($it['bookset_packages_json'])
+						? json_decode($it['bookset_packages_json'], TRUE)
+						: $it['bookset_packages_json'];
+					if (is_array($parsed) && !empty($parsed['packages']) && is_array($parsed['packages'])) {
+						foreach ($parsed['packages'] as &$pkg) {
+							if (!empty($pkg['products']) && is_array($pkg['products'])) {
+								foreach ($pkg['products'] as &$p) {
+									$pid = isset($p['erp_product_id']) && (int)$p['erp_product_id'] > 0
+										? (int)$p['erp_product_id']
+										: (isset($p['product_id']) ? (int)$p['product_id'] : 0);
+									$ptype = isset($p['product_type']) ? (string)$p['product_type'] : '';
+									$pname = isset($p['product_name']) ? (string)$p['product_name'] : (isset($p['display_name']) ? (string)$p['display_name'] : '');
+									$eid = $this->resolve_any_erp_product_id($pid, $ptype, $pname);
+									$p['erp_product_id'] = $eid;
+									$p['qty_available'] = $eid > 0 ? $this->get_stock_qty($location_id, $eid) : NULL;
+								}
+								unset($p);
+							}
+						}
+						unset($pkg);
+						$it['bookset_packages_json'] = json_encode($parsed);
+					}
+				} elseif (!empty($it['product_id']) && empty($it['package_id']) && empty($it['bookset_id'])) {
+					$eid = $this->resolve_any_erp_product_id((int)$it['product_id'], isset($it['order_type']) ? (string)$it['order_type'] : '', isset($it['product_name']) ? (string)$it['product_name'] : '');
+					if ($eid > 0) {
+						$it['erp_product_id'] = $eid;
+						$it['qty_available'] = $this->get_stock_qty($location_id, $eid);
+						$it['stock_by_location'] = $this->get_stock_by_location($eid, $locs_all);
+					}
+				}
+			}
+			unset($it);
+		}
+	}
+
+	public function get_pending_for_payment($ref, $location_id = 0)
 	{
 		$ref = trim((string)$ref);
 		if ($ref === '' || !$this->db->table_exists('tbl_order_details')) {
 			return NULL;
 		}
+		$this->db->reset_query();
 		$this->db->from('tbl_order_details');
 		if (ctype_digit($ref)) {
 			$this->db->where('id', (int)$ref);
@@ -2801,10 +2962,12 @@ class Pos_books_model extends CI_Model
 		}
 		$ps = strtolower(trim((string)(isset($order['payment_status']) ? $order['payment_status'] : '')));
 		$pm = strtolower(trim((string)(isset($order['payment_method']) ? $order['payment_method'] : '')));
-		if ($ps === 'success' || $ps === 'cod' || $ps === 'payment_at_school' || $ps === 'payment_at_scho') {
+		if ($ps === 'success' || $ps === 'paid' || $ps === 'captured') {
 			return array('status' => 'error', 'message' => 'This order is already paid.', 'order' => $order);
 		}
-		if ($ps !== 'pending' && $ps !== 'failed' && $pm !== 'pending') {
+		$awaiting_statuses = array('pending', 'failed', 'unpaid', 'cod', 'payment_at_school', 'payment_at_scho', 'pay_later', '');
+		$awaiting_methods = array('pending', 'cod', 'payment_at_school', 'payment_at_scho', 'pay_later');
+		if (!in_array($ps, $awaiting_statuses, TRUE) && !in_array($pm, $awaiting_methods, TRUE)) {
 			return array('status' => 'error', 'message' => 'This order is not awaiting payment.', 'order' => $order);
 		}
 
@@ -2834,11 +2997,20 @@ class Pos_books_model extends CI_Model
 		}
 
 		$delivery_mode = '';
-		if ($this->db->field_exists('delivery_type', 'tbl_order_details')) {
+		if (!empty($order['delivery_mode'])) {
+			$dm_raw = strtolower(trim((string)$order['delivery_mode']));
+			if (in_array($dm_raw, array('store', 'school', 'home', 'stall'), TRUE)) {
+				$delivery_mode = $dm_raw;
+			} elseif ($dm_raw === 'at_stall' || $dm_raw === 'at-stall') {
+				$delivery_mode = 'stall';
+			}
+		}
+		if ($delivery_mode === '' && $this->db->field_exists('delivery_type', 'tbl_order_details')) {
 			$dt = strtolower(trim((string)(isset($order['delivery_type']) ? $order['delivery_type'] : '')));
-			if ($dt === 'pickup') $delivery_mode = 'store';
+			if ($dt === 'pickup' || $dt === 'store') $delivery_mode = 'store';
 			elseif ($dt === 'school') $delivery_mode = 'school';
-			elseif ($dt === 'delivery') $delivery_mode = 'home';
+			elseif ($dt === 'stall' || $dt === 'at_stall' || $dt === 'at-stall') $delivery_mode = 'stall';
+			elseif ($dt === 'delivery' || $dt === 'home') $delivery_mode = 'home';
 		}
 		if ($delivery_mode === '' && !empty($order['is_deliver_at_school'])) {
 			$delivery_mode = 'school';
@@ -2858,6 +3030,8 @@ class Pos_books_model extends CI_Model
 			$student['dob'] = isset($first['dob']) ? (string)$first['dob'] : '';
 			$student['roll_no'] = isset($first['roll_number']) ? (string)$first['roll_number'] : (isset($first['roll_no']) ? (string)$first['roll_no'] : '');
 		}
+
+		$this->attach_warehouse_stock_to_order_detail($detail, $location_id);
 
 		return array(
 			'status' => 'success',
@@ -3151,12 +3325,13 @@ class Pos_books_model extends CI_Model
 	/**
 	 * Load New Order (status=1) for POS edit — paid or pending.
 	 */
-	public function get_order_for_edit($ref)
+	public function get_order_for_edit($ref, $location_id = 0)
 	{
 		$ref = trim((string)$ref);
 		if ($ref === '' || !$this->db->table_exists('tbl_order_details')) {
 			return NULL;
 		}
+		$this->db->reset_query();
 		$this->db->from('tbl_order_details');
 		if (ctype_digit($ref)) {
 			$this->db->where('id', (int)$ref);
@@ -3202,11 +3377,20 @@ class Pos_books_model extends CI_Model
 		}
 
 		$delivery_mode = '';
-		if ($this->db->field_exists('delivery_type', 'tbl_order_details')) {
+		if (!empty($order['delivery_mode'])) {
+			$dm_raw = strtolower(trim((string)$order['delivery_mode']));
+			if (in_array($dm_raw, array('store', 'school', 'home', 'stall'), TRUE)) {
+				$delivery_mode = $dm_raw;
+			} elseif ($dm_raw === 'at_stall' || $dm_raw === 'at-stall') {
+				$delivery_mode = 'stall';
+			}
+		}
+		if ($delivery_mode === '' && $this->db->field_exists('delivery_type', 'tbl_order_details')) {
 			$dt = strtolower(trim((string)(isset($order['delivery_type']) ? $order['delivery_type'] : '')));
-			if ($dt === 'pickup') $delivery_mode = 'store';
+			if ($dt === 'pickup' || $dt === 'store') $delivery_mode = 'store';
 			elseif ($dt === 'school') $delivery_mode = 'school';
-			elseif ($dt === 'delivery') $delivery_mode = 'home';
+			elseif ($dt === 'stall' || $dt === 'at_stall' || $dt === 'at-stall') $delivery_mode = 'stall';
+			elseif ($dt === 'delivery' || $dt === 'home') $delivery_mode = 'home';
 		}
 		if ($delivery_mode === '' && !empty($order['is_deliver_at_school'])) {
 			$delivery_mode = 'school';
@@ -3235,6 +3419,8 @@ class Pos_books_model extends CI_Model
 				$already_paid = (float)$order['payable_amt'];
 			}
 		}
+
+		$this->attach_warehouse_stock_to_order_detail($detail, $location_id);
 
 		return array(
 			'status' => 'success',
@@ -3839,11 +4025,42 @@ class Pos_books_model extends CI_Model
 				$subtotal += $line_total;
 				$has_bookset = true;
 
+				$selected_ids_map = NULL;
+				if (isset($raw['selected_component_ids']) && is_array($raw['selected_component_ids'])) {
+					$selected_ids_map = array();
+					foreach ($raw['selected_component_ids'] as $sid) {
+						$sid_str = trim((string)$sid);
+						if ($sid_str !== '') $selected_ids_map[$sid_str] = TRUE;
+					}
+				}
+				$pkg_is_it = isset($pkg['is_it']) ? strtolower(trim((string)$pkg['is_it'])) : 'mandatory';
 				$comp_rows = array();
 				$comp_products_json = array();
+				$removed_products_json = array();
 				foreach ($pkg['components'] as $c) {
-					$need_qty = (int)$c['quantity'] * $qty;
+					$cid = isset($c['id']) ? (int)$c['id'] : 0;
+					$lpid = isset($c['legacy_product_id']) ? (int)$c['legacy_product_id'] : 0;
 					$erp_id = (int)$c['erp_product_id'];
+					if ($selected_ids_map !== NULL) {
+						$is_sel = ($cid > 0 && isset($selected_ids_map[(string)$cid]))
+							|| ($lpid > 0 && isset($selected_ids_map['lp:' . $lpid]))
+							|| ($erp_id > 0 && isset($selected_ids_map['ep:' . $erp_id]));
+						if (!$is_sel) {
+							if ($pkg_is_it !== 'optional') {
+								$removed_products_json[] = array(
+									'product_type' => $c['product_type'],
+									'product_id' => $lpid,
+									'erp_product_id' => $erp_id,
+									'product_name' => $c['display_name'],
+									'display_name' => $c['display_name'],
+									'quantity' => (int)$c['quantity'] * $qty,
+									'unit_price' => (float)$c['unit_price']
+								);
+							}
+							continue;
+						}
+					}
+					$need_qty = (int)$c['quantity'] * $qty;
 					if ($erp_id <= 0) {
 						return array('status' => 'error', 'message' => 'Unmapped component: ' . $c['display_name']);
 					}
@@ -3871,8 +4088,10 @@ class Pos_books_model extends CI_Model
 						'weight' => $comp_weight
 					);
 					$comp_products_json[] = array(
+						'id' => $cid,
 						'product_type' => $c['product_type'],
 						'product_id' => (int)$c['legacy_product_id'],
+						'erp_product_id' => $erp_id,
 						'product_name' => $c['display_name'],
 						'display_name' => $c['display_name'],
 						'quantity' => $need_qty,
@@ -3886,7 +4105,7 @@ class Pos_books_model extends CI_Model
 
 				$gst_rate = isset($pkg['gst']) ? (float)$pkg['gst'] : 0;
 				$offer_price = 0;
-				if (isset($pkg['package_offer_price']) && (float)$pkg['package_offer_price'] > 0) {
+				if (empty($removed_products_json) && isset($pkg['package_offer_price']) && (float)$pkg['package_offer_price'] > 0 && $selected_ids_map === NULL) {
 					$offer_price = (float)$pkg['package_offer_price'];
 				} else {
 					$offer_price = (float)$unit_price;
@@ -3897,11 +4116,13 @@ class Pos_books_model extends CI_Model
 					'packages' => array(array(
 						'package_id' => $package_id,
 						'package_name' => $pkg['package_name'],
+						'is_it' => $pkg_is_it,
 						'package_price' => $unit_price,
 						'package_offer_price' => $offer_price,
 						'gst' => $gst_rate,
 						'hsn' => isset($pkg['hsn']) ? $pkg['hsn'] : '',
-						'products' => $comp_products_json
+						'products' => $comp_products_json,
+						'removed_products' => $removed_products_json
 					))
 				));
 				$incl_total = max(0, $unit_price * $qty);

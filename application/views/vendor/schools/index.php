@@ -197,21 +197,25 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="school">
 									<span class="school-del-mark <?php echo $del_school ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_school ? 'School delivery ON' : 'School delivery OFF'; ?>">
 										<i class="isax <?php echo $del_school ? 'isax-tick-circle' : 'isax-close-circle'; ?>"></i>
+										<span><?php echo $del_school ? 'ON' : 'OFF'; ?></span>
 									</span>
 								</td>
 								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="home">
 									<span class="school-del-mark <?php echo $del_home ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_home ? 'Home delivery ON' : 'Home delivery OFF'; ?>">
 										<i class="isax <?php echo $del_home ? 'isax-tick-circle' : 'isax-close-circle'; ?>"></i>
+										<span><?php echo $del_home ? 'ON' : 'OFF'; ?></span>
 									</span>
 								</td>
 								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="store">
 									<span class="school-del-mark <?php echo $del_store ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_store ? 'Store pickup ON' : 'Store pickup OFF'; ?>">
 										<i class="isax <?php echo $del_store ? 'isax-tick-circle' : 'isax-close-circle'; ?>"></i>
+										<span><?php echo $del_store ? 'ON' : 'OFF'; ?></span>
 									</span>
 								</td>
 								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="stall">
 									<span class="school-del-mark <?php echo $del_stall ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_stall ? 'Stall collection ON' : 'Stall collection OFF'; ?>">
 										<i class="isax <?php echo $del_stall ? 'isax-tick-circle' : 'isax-close-circle'; ?>"></i>
+										<span><?php echo $del_stall ? 'ON' : 'OFF'; ?></span>
 									</span>
 								</td>
 								<td>
@@ -452,8 +456,20 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 					<label class="form-check-label" for="do_deliver_store"><strong>Collect at store</strong><br><span class="text-muted small">Can work with school or home · Profile store address · no delivery charge</span></label>
 				</div>
 				<div id="do_store_preview_wrap" class="p-2 rounded border bg-light mb-3" style="display:none;">
-					<div class="small text-muted mb-1">Store address (from Profile)</div>
-					<pre id="do_store_address" class="mb-0 small" style="white-space:pre-wrap;font-family:inherit;"></pre>
+					<div class="d-flex align-items-center justify-content-between mb-1">
+						<label for="do_store_address_input" class="small fw-semibold mb-0">Store Pickup Address</label>
+						<span id="do_store_addr_badge" class="badge bg-secondary-subtle text-secondary" style="font-size:0.68rem;">From Profile</span>
+					</div>
+					<textarea id="do_store_address_input" class="form-control form-control-sm mb-2" rows="3" placeholder="Enter store pickup address shown on storefront checkout..."></textarea>
+					<div class="row g-2 align-items-center">
+						<div class="col-6">
+							<input type="text" id="do_store_pincode_input" class="form-control form-control-sm" maxlength="20" placeholder="Pincode">
+						</div>
+						<div class="col-6 text-end">
+							<button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" id="do_reset_profile_addr_btn" style="font-size:0.75rem;">Reset to Profile address</button>
+						</div>
+					</div>
+					<div class="text-muted mt-1" style="font-size:0.74rem;">Shown to customers at storefront checkout. Editing here does <strong>not</strong> change your Profile address.</div>
 				</div>
 				<hr class="my-2">
 				<div class="form-check form-switch mb-0" id="do_wrap_stall">
@@ -533,10 +549,16 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 1.55rem;
-	height: 1.55rem;
-	border-radius: 50%;
-	font-size: 1.05rem;
+	gap: 0.25rem;
+	padding: 0.2rem 0.5rem;
+	border-radius: 999px;
+	font-size: 0.72rem;
+	font-weight: 600;
+	line-height: 1.1;
+	white-space: nowrap;
+}
+.school-del-mark i {
+	font-size: 0.9rem;
 	line-height: 1;
 }
 .school-del-mark.is-on {
@@ -1239,18 +1261,31 @@ document.addEventListener('DOMContentLoaded', function() {
 			document.getElementById('do_deliver_home').checked = homeOn;
 			document.getElementById('do_deliver_store').checked = storeOn;
 			applyStallExclusiveUi();
-			document.getElementById('do_store_address').textContent = 'Loading…';
+			var addrInput = document.getElementById('do_store_address_input');
+			var pinInput = document.getElementById('do_store_pincode_input');
+			var addrBadge = document.getElementById('do_store_addr_badge');
+			if (addrInput) { addrInput.value = ''; addrInput.placeholder = 'Loading…'; }
+			if (pinInput) { pinInput.value = ''; }
 			fetch('<?php echo base_url('schools/get_store_address_preview'); ?>')
 				.then(function (r) { return r.json(); })
 				.then(function (data) {
 					var addr = (data && data.address) ? data.address : '';
 					var pin = (data && data.pincode) ? data.pincode : '';
-					var text = addr || 'No store address set in Profile.';
-					if (addr && pin) text += (text.indexOf(pin) === -1 ? ('\nPincode: ' + pin) : '');
-					document.getElementById('do_store_address').textContent = text;
+					if (addrInput) {
+						addrInput.value = addr;
+						addrInput.placeholder = 'Enter store pickup address shown on storefront checkout...';
+						addrInput.setAttribute('data-profile-address', (data && data.profile_address) ? data.profile_address : '');
+					}
+					if (pinInput) {
+						pinInput.value = pin;
+						pinInput.setAttribute('data-profile-pincode', (data && data.profile_pincode) ? data.profile_pincode : '');
+					}
+					if (addrBadge) {
+						addrBadge.textContent = (data && data.is_custom) ? 'Custom Store Address' : 'From Profile';
+					}
 				})
 				.catch(function () {
-					document.getElementById('do_store_address').textContent = 'Could not load store address.';
+					if (addrInput) addrInput.placeholder = 'Could not load store address.';
 				});
 			if (deliveryModal) {
 				deliveryModal.show();
@@ -1285,6 +1320,18 @@ document.addEventListener('DOMContentLoaded', function() {
 		});
 	}
 
+	var resetProfileAddrBtn = document.getElementById('do_reset_profile_addr_btn');
+	if (resetProfileAddrBtn) {
+		resetProfileAddrBtn.addEventListener('click', function () {
+			var addrInput = document.getElementById('do_store_address_input');
+			var pinInput = document.getElementById('do_store_pincode_input');
+			var addrBadge = document.getElementById('do_store_addr_badge');
+			if (addrInput) addrInput.value = addrInput.getAttribute('data-profile-address') || '';
+			if (pinInput) pinInput.value = pinInput.getAttribute('data-profile-pincode') || '';
+			if (addrBadge) addrBadge.textContent = 'From Profile';
+		});
+	}
+
 	var saveBtn = document.getElementById('do_save_btn');
 	if (saveBtn) {
 		saveBtn.addEventListener('click', function () {
@@ -1307,6 +1354,8 @@ document.addEventListener('DOMContentLoaded', function() {
 				return;
 			}
 			var schoolId = document.getElementById('do_school_id').value;
+			var storeAddrVal = document.getElementById('do_store_address_input') ? document.getElementById('do_store_address_input').value.trim() : '';
+			var storePinVal = document.getElementById('do_store_pincode_input') ? document.getElementById('do_store_pincode_input').value.trim() : '';
 			saveBtn.disabled = true;
 			fetch('<?php echo base_url('schools/save_delivery_options'); ?>', {
 				method: 'POST',
@@ -1316,6 +1365,8 @@ document.addEventListener('DOMContentLoaded', function() {
 					+ '&deliver_at_home=' + home
 					+ '&deliver_at_store=' + store
 					+ '&deliver_at_stall=' + stall
+					+ '&store_pickup_address=' + encodeURIComponent(storeAddrVal)
+					+ '&store_pickup_pincode=' + encodeURIComponent(storePinVal)
 			})
 			.then(function (r) {
 				return r.text().then(function (text) {
@@ -1343,7 +1394,8 @@ document.addEventListener('DOMContentLoaded', function() {
 						var cell = document.querySelector('.school-delivery-cell[data-school-id="' + schoolId + '"][data-deliver-key="' + key + '"]');
 						if (!cell) return;
 						cell.innerHTML = '<span class="school-del-mark ' + (on ? 'is-on' : 'is-off') + '" title="' + (on ? labelOn : labelOff) + '">'
-							+ '<i class="isax ' + (on ? 'isax-tick-circle' : 'isax-close-circle') + '"></i></span>';
+							+ '<i class="isax ' + (on ? 'isax-tick-circle' : 'isax-close-circle') + '"></i>'
+							+ '<span>' + (on ? 'ON' : 'OFF') + '</span></span>';
 					}
 					setDeliveryMark('school', !!s, 'School delivery ON', 'School delivery OFF');
 					setDeliveryMark('home', !!h, 'Home delivery ON', 'Home delivery OFF');

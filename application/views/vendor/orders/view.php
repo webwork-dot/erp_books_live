@@ -1535,6 +1535,12 @@
     margin-bottom: 0;
   }
 
+  .order-page .ov-alert-pending.is-pay-later {
+    background: #fffbeb;
+    border-color: #fde68a;
+    color: #92400e;
+  }
+
   .order-page .ov-alert-pending strong {
     display: block;
     margin-bottom: 0.15rem;
@@ -2270,9 +2276,30 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 <i class="fa fa-download"></i> Invoice
               </a>
           <?php endif; ?>
+          <?php
+          $ov_is_paid_cancelled = (
+            in_array(strtolower(trim((string)$order_data[0]->payment_status)), array('success', 'paid', 'captured'), true)
+            && (string)$order_data[0]->order_status === '5'
+          );
+          $ov_is_refunded = !empty($order_data[0]->is_refund);
+          ?>
+          <?php if ($ov_is_paid_cancelled): ?>
+            <button type="button" class="btn btn-sm <?= $ov_is_refunded ? 'btn-outline-success' : 'btn-warning' ?>"
+              data-bs-toggle="modal" data-bs-target="#markRefundModal">
+              <i class="fa <?= $ov_is_refunded ? 'fa-check-circle' : 'fa-undo' ?> me-1"></i>
+              <?= $ov_is_refunded ? 'Refunded · Edit Note' : 'Mark as Refunded' ?>
+            </button>
+          <?php endif; ?>
           </div>
         <div class="ov-summary-badges">
           <span class="badge <?= $status_badge ?>"><?= $status_text ?></span>
+          <?php if ($ov_is_paid_cancelled): ?>
+            <?php if ($ov_is_refunded): ?>
+              <span class="badge bg-success">Refunded</span>
+            <?php else: ?>
+              <span class="badge bg-warning text-dark">Refund Pending</span>
+            <?php endif; ?>
+          <?php endif; ?>
           <?php if ($header_source === 'pos'): ?>
             <span class="badge ov-badge-source-pos">POS</span>
           <?php elseif ($header_source === 'app'): ?>
@@ -2304,7 +2331,17 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
         </div>
         <?php if ((string) $order_data[0]->order_status === '5' && !empty($cancellation_reason)): ?>
           <div><small><strong>Cancellation Reason:</strong> <?= htmlspecialchars($cancellation_reason) ?></small></div>
-              <?php endif; ?>
+        <?php endif; ?>
+        <?php if (!empty($ov_is_paid_cancelled) && !empty($ov_is_refunded)): ?>
+          <div class="mt-2 p-2 rounded border border-success-subtle bg-success-subtle text-success-emphasis small">
+            <strong>Refunded: ₹<?= number_format((float)($order_data[0]->refund_amt ?? 0), 2) ?></strong>
+            <?php if (!empty($order_data[0]->refunded_at)): ?> · <?= htmlspecialchars(date('d M Y, h:i A', strtotime($order_data[0]->refunded_at))) ?><?php endif; ?>
+            <?php if (!empty($order_data[0]->refund_txnid)): ?> · Ref/UTR: <strong><?= htmlspecialchars($order_data[0]->refund_txnid) ?></strong><?php endif; ?>
+            <?php if (!empty($order_data[0]->refund_note)): ?>
+              <div class="mt-1"><strong>Live Storefront Note:</strong> <?= nl2br(htmlspecialchars($order_data[0]->refund_note)) ?></div>
+            <?php endif; ?>
+          </div>
+        <?php endif; ?>
       </div>
 
       <div class="ov-summary-block is-customer">
@@ -2579,6 +2616,24 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
             $ov_bs_name = trim(preg_replace('/\s+/u', ' ', preg_replace('/\s*\((with|without)\s+products\)\s*/iu', ' ', $ov_bs_name)));
             if ($ov_bs_name === '') $ov_bs_name = 'Bookset';
 
+            $ov_bs_removed_by_pkg = array();
+            if (!empty($items_arr) && is_array($items_arr)) {
+              foreach ($items_arr as $_bs_it_rem) {
+                if (empty($_bs_it_rem->bookset_packages_json)) continue;
+                $pj_rem = json_decode($_bs_it_rem->bookset_packages_json, true);
+                if (!is_array($pj_rem) || empty($pj_rem['packages']) || !is_array($pj_rem['packages'])) continue;
+                foreach ($pj_rem['packages'] as $_jp_rem) {
+                  if (!is_array($_jp_rem)) continue;
+                  $rem_is_it = isset($_jp_rem['is_it']) ? strtolower(trim((string) $_jp_rem['is_it'])) : 'mandatory';
+                  if ($rem_is_it === 'optional') continue;
+                  if (!empty($_jp_rem['removed_products']) && is_array($_jp_rem['removed_products'])) {
+                    $rpid = isset($_jp_rem['package_id']) ? (int) $_jp_rem['package_id'] : 0;
+                    $ov_bs_removed_by_pkg[$rpid] = $_jp_rem['removed_products'];
+                  }
+                }
+              }
+            }
+
             $ov_bs_product_count = 0;
             foreach ($ov_bs_packages as $_p) {
               $ov_bs_product_count += count($_p['books']);
@@ -2744,6 +2799,23 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       <?php else: ?>
                         <div class="ov-bs-empty">No products listed for this package.</div>
                       <?php endif; ?>
+                      <?php
+                        $pkg_rem_id = isset($package['package_id']) ? (int) $package['package_id'] : 0;
+                        $pkg_removed_list = isset($ov_bs_removed_by_pkg[$pkg_rem_id]) ? $ov_bs_removed_by_pkg[$pkg_rem_id] : array();
+                        if (!empty($pkg_removed_list)):
+                          $rem_names = array();
+                          foreach ($pkg_removed_list as $_rm) {
+                            $rn = !empty($_rm['display_name']) ? $_rm['display_name'] : (!empty($_rm['product_name']) ? $_rm['product_name'] : '');
+                            if ($rn !== '') $rem_names[] = $rn;
+                          }
+                          if (!empty($rem_names)):
+                      ?>
+                        <div class="mt-2 px-2 py-1 rounded" style="background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:0.78rem;">
+                          <i class="fa fa-minus-circle me-1"></i>
+                          <strong>Unselected from this bookset:</strong>
+                          <?= htmlspecialchars(implode(', ', $rem_names)) ?>
+                        </div>
+                      <?php endif; endif; ?>
                     </li>
                   <?php endforeach; ?>
                 </ul>
@@ -3067,12 +3139,21 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
               $view_pay_status === 'pending' || $view_pay_status === 'failed' || $view_pay_status === 'unpaid'
               || $view_pay_method === 'pending'
             );
+            $is_pay_later_method = in_array($view_pay_method, array('pay_later', 'payment_at_school', 'payment_at_scho'), true);
             ?>
+            <?php if ($is_pay_later_method): ?>
+            <div class="ov-alert-pending is-pay-later">
+              <strong><i class="fa fa-clock me-1"></i> Pay Later &mdash; Payment Pending</strong>
+              Collect payment and mark it as paid to proceed with order processing.
+            </div>
+            <?php else: ?>
             <div class="ov-alert-pending">
               <strong><i class="fa fa-exclamation-triangle me-1"></i> Payment Pending/Failed</strong>
               This order cannot be processed until payment is marked as success.
             </div>
-            <?php if ($is_pos_pending): ?>
+            <?php endif; ?>
+            <?php $ov_is_pickup_flow = in_array($view_delivery_mode, array('store', 'stall', 'school'), true); ?>
+            <?php if ($ov_is_pickup_flow || $is_pos_pending || (!empty($ov_pos_books_enabled) && !empty($ov_is_books_order))): ?>
             <div class="d-grid mt-3">
               <a class="btn btn-success btn-lg ov-action-cta" href="<?php echo base_url('pos-books?collect=' . rawurlencode((string)$order_data[0]->order_unique_id)); ?>">
                 <i class="fa fa-cash-register me-2"></i> Mark Payment in POS
@@ -3084,6 +3165,51 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 <i class="fa fa-check me-2"></i> Mark Payment as Success
               </button>
             </div>
+            <?php endif; ?>
+          <?php elseif (in_array($view_delivery_mode, array('store', 'stall', 'school'), true)): ?>
+            <?php if ((string)$current_status === '5'): ?>
+              <div class="ov-alert-pending">
+                <strong><i class="fa fa-times-circle me-1"></i> Order Cancelled</strong>
+                <?php echo !empty($order_data[0]->is_refund) ? 'This order has been cancelled and refunded.' : 'This order has been cancelled.'; ?>
+              </div>
+            <?php elseif ((string)$current_status === '4'): ?>
+              <div class="ov-status-panel is-done">
+                <span class="ov-status-icon"><i class="fa fa-check"></i></span>
+                <div class="ov-status-copy">
+                  <strong>Order delivered</strong>
+                  <span>
+                    <?php if (!empty($order_data[0]->delivery_date)): ?>
+                      <?= date('D, M d, Y · h:i A', strtotime($order_data[0]->delivery_date)) ?>
+                    <?php else: ?>
+                      Delivery completed
+                    <?php endif; ?>
+                  </span>
+                </div>
+              </div>
+              <div class="d-grid mt-2">
+                <a href="<?php echo base_url('orders/print_receipt/' . rawurlencode((string)$order_data[0]->order_unique_id)); ?>"
+                  class="btn btn-outline-primary btn-lg ov-action-cta" target="_blank">
+                  <i class="fa fa-print me-2"></i> Print Invoice
+                </a>
+              </div>
+            <?php else: ?>
+              <div class="ov-status-panel is-info">
+                <span class="ov-status-icon"><i class="fa fa-box-open"></i></span>
+                <div class="ov-status-copy">
+                  <strong>Paid &amp; Pending Delivery</strong>
+                  <span>Mark delivered once handed over to customer</span>
+                </div>
+              </div>
+              <div class="d-grid gap-2">
+                <button type="button" class="btn btn-success btn-lg ov-action-cta"
+                  onclick="moveToDelivered('<?= $order_data[0]->order_unique_id ?>', this)">
+                  <i class="fa fa-check-circle me-2"></i> Mark Delivered
+                </button>
+                <a href="<?php echo base_url('orders/print_receipt/' . rawurlencode((string)$order_data[0]->order_unique_id)); ?>"
+                  class="btn btn-outline-primary btn-lg ov-action-cta" target="_blank">
+                  <i class="fa fa-print me-2"></i> Print Invoice
+                </a>
+              </div>
             <?php endif; ?>
           <?php else: ?>
 
@@ -3366,9 +3492,6 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
             <span class="label">Method</span>
             <span class="value">
               <?= htmlspecialchars($payment_method_display) ?>
-              <?php if (isset($is_payment_at_school) && $is_payment_at_school): ?>
-                <span class="badge badge-payment-school ms-1">School</span>
-              <?php endif; ?>
             </span>
             </div>
           <div class="ov-side-metric">
@@ -4865,3 +4988,78 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
   });
 
 </script>
+
+<?php if (!empty($ov_is_paid_cancelled)): ?>
+<div class="modal fade" id="markRefundModal" tabindex="-1" aria-labelledby="markRefundModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title mb-0" id="markRefundModalLabel"><?= !empty($ov_is_refunded) ? 'Update Live Refund Note' : 'Mark Order as Refunded' ?> — #<?= htmlspecialchars($order_data[0]->order_unique_id) ?></h6>
+        <button type="button" class="btn-close btn-close-sm" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="markRefundForm">
+        <div class="modal-body py-3">
+          <input type="hidden" name="order_unique_id" value="<?= htmlspecialchars($order_data[0]->order_unique_id) ?>">
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <label for="rf_amt" class="form-label small fw-semibold">Refund Amount (₹)</label>
+              <input type="number" step="0.01" min="0.01" class="form-control form-control-sm" id="rf_amt" name="refund_amt"
+                value="<?= htmlspecialchars(!empty($order_data[0]->refund_amt) && (float)$order_data[0]->refund_amt > 0 ? $order_data[0]->refund_amt : ($order_data[0]->payable_amt ?: $order_data[0]->total_amt)) ?>" required>
+            </div>
+            <div class="col-md-6">
+              <label for="rf_type" class="form-label small fw-semibold">Refund Mode</label>
+              <select class="form-select form-select-sm" id="rf_type" name="refund_type">
+                <option value="bank_account" <?= (($order_data[0]->refund_type ?? '') === 'bank_account' || empty($order_data[0]->refund_type)) ? 'selected' : '' ?>>Original Source / Bank</option>
+                <option value="wallet" <?= (($order_data[0]->refund_type ?? '') === 'wallet') ? 'selected' : '' ?>>Store Wallet</option>
+              </select>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="rf_txnid" class="form-label small fw-semibold">Transaction / UTR Reference <small class="text-muted">(Optional)</small></label>
+            <input type="text" class="form-control form-control-sm" id="rf_txnid" name="refund_txnid" maxlength="50"
+              value="<?= htmlspecialchars($order_data[0]->refund_txnid ?? '') ?>" placeholder="e.g. rfnd_... or UTR number">
+          </div>
+          <div class="mb-0">
+            <label for="rf_note" class="form-label small fw-semibold">Live Refund Note <small class="text-muted">(Shown to customer on storefront)</small></label>
+            <textarea class="form-control form-control-sm" id="rf_note" name="refund_note" rows="3" maxlength="1000"
+              placeholder="e.g. Refund initiated via Razorpay. Amount will reflect in your account within 3–5 business days."><?= htmlspecialchars($order_data[0]->refund_note ?? '') ?></textarea>
+          </div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="submit" class="btn btn-sm btn-success" id="rfSubmitBtn">
+            <i class="fa fa-check me-1"></i> <?= !empty($ov_is_refunded) ? 'Save Refund Details' : 'Confirm & Mark Refunded' ?>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+jQuery(function($) {
+  $('#markRefundForm').on('submit', function(e) {
+    e.preventDefault();
+    var $btn = $('#rfSubmitBtn');
+    $btn.prop('disabled', true);
+    $.ajax({
+      url: '<?= base_url('orders/mark_refunded') ?>',
+      type: 'POST',
+      data: $(this).serialize(),
+      dataType: 'json',
+      success: function(res) {
+        if (res && String(res.status) === '200') {
+          location.reload();
+        } else {
+          alert((res && res.message) ? res.message : 'Failed to save refund details.');
+          $btn.prop('disabled', false);
+        }
+      },
+      error: function() {
+        alert('Network error. Please try again.');
+        $btn.prop('disabled', false);
+      }
+    });
+  });
+});
+</script>
+<?php endif; ?>
