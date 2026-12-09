@@ -20,6 +20,34 @@ class Vendor_base extends CI_Controller
 	 * @var	array
 	 */
 	protected $current_vendor;
+
+	/**
+	 * Selected accounting period for the vendor panel (session-backed).
+	 *
+	 * @var	array
+	 */
+	public $active_period = array();
+
+	/**
+	 * Today's live accounting period (used by POS & carry-forward trigger).
+	 *
+	 * @var	array
+	 */
+	public $current_period = array();
+
+	/**
+	 * Available accounting periods for the header dropdown.
+	 *
+	 * @var	array
+	 */
+	public $available_periods = array();
+
+	/**
+	 * Pending year-end carry-forward prompt metadata (null if not due).
+	 *
+	 * @var	array|null
+	 */
+	public $rollover_prompt = null;
 	
 	/**
 	 * Constructor
@@ -40,6 +68,123 @@ class Vendor_base extends CI_Controller
 
 		// Load current vendor
 		$this->loadCurrentVendor();
+
+		// Initialize accounting period & year-rollover state
+		$this->initAccountingPeriod();
+	}
+
+	/**
+	 * Resolve vendor's accounting period (from invoice_reset_month + session)
+	 * and share with all vendor views.
+	 *
+	 * @return	void
+	 */
+	protected function initAccountingPeriod()
+	{
+		if (empty($this->current_vendor['id'])) {
+			return;
+		}
+		try {
+			$this->load->model('Vendor_site_settings_model');
+			$vendor_id = (int) $this->current_vendor['id'];
+			$settings = $this->Vendor_site_settings_model->get_settings($vendor_id);
+			$reset_month = isset($settings['invoice_reset_month'])
+				? $this->Vendor_site_settings_model->normalize_reset_month($settings['invoice_reset_month'])
+				: 4;
+			$start_period_key = !empty($settings['accounting_start_period']) ? $settings['accounting_start_period'] : null;
+
+			$this->current_period = $this->Vendor_site_settings_model->build_period_info($reset_month);
+			$this->current_period['is_current'] = true;
+
+			$this->Vendor_site_settings_model->ensure_year_rollover_schema($this->db, $this->current_period['period_key']);
+
+			$this->available_periods = $this->Vendor_site_settings_model->get_available_periods(
+				$this->db,
+				$reset_month,
+				$start_period_key
+			);
+
+			$session_key = 'vendor_active_period_' . $vendor_id;
+			$selected_key = $this->session->userdata($session_key);
+			$matched = null;
+			if (!empty($selected_key)) {
+				foreach ($this->available_periods as $p) {
+					if ($p['period_key'] === $selected_key) {
+						$matched = $p;
+						break;
+					}
+				}
+			}
+			$this->active_period = $matched ? $matched : $this->current_period;
+
+			// Check if first-day-of-new-year carry-forward prompt should be shown
+			$this->rollover_prompt = $this->checkRolloverPrompt();
+
+			$this->load->vars(array(
+				'active_period' => $this->active_period,
+				'current_period' => $this->current_period,
+				'available_periods' => $this->available_periods,
+				'rollover_prompt' => $this->rollover_prompt,
+			));
+		} catch (Exception $e) {
+			log_message('error', 'initAccountingPeriod failed: ' . $e->getMessage());
+		}
+	}
+
+	/**
+	 * Determine if the vendor has entered a new accounting period with un-rolled
+	 * catalog items (Booksets, Uniforms, Shoes) from the previous period.
+	 *
+	 * @return	array|null
+	 */
+	protected function checkRolloverPrompt()
+	{
+		if (empty($this->current_period['period_key']) || !$this->db || !$this->db->table_exists('vendor_year_rollovers')) {
+			return null;
+		}
+		$cur_key = $this->current_period['period_key'];
+		$existing = $this->db->where('period_key', $cur_key)->get('vendor_year_rollovers')->row_array();
+		if (!empty($existing) && in_array($existing['status'], array('completed', 'skipped'), true)) {
+			return null;
+		}
+
+		$prev = $this->Vendor_site_settings_model->previous_period_info($this->current_period);
+		$prev_key = $prev['period_key'];
+		$bookset_cnt = 0;
+		$uniform_cnt = 0;
+		$shoe_cnt = 0;
+
+		if ($this->db->table_exists('erp_booksets') && $this->db->field_exists('accounting_period', 'erp_booksets')) {
+			$bookset_cnt = (int) $this->db->where('accounting_period', $prev_key)->count_all_results('erp_booksets');
+		}
+		if ($this->db->table_exists('erp_uniforms') && $this->db->field_exists('accounting_period', 'erp_uniforms')) {
+			$uniform_cnt = (int) $this->db->where('accounting_period', $prev_key)->where('product_kind', 'uniform')->count_all_results('erp_uniforms');
+			$shoe_cnt = (int) $this->db->where('accounting_period', $prev_key)->where('product_kind', 'shoe')->count_all_results('erp_uniforms');
+		}
+
+		if (($bookset_cnt + $uniform_cnt + $shoe_cnt) === 0) {
+			return null;
+		}
+
+		return array(
+			'source_period' => $prev,
+			'target_period' => $this->current_period,
+			'booksets_count' => $bookset_cnt,
+			'uniforms_count' => $uniform_cnt,
+			'shoes_count' => $shoe_cnt,
+		);
+	}
+
+	/**
+	 * Convenience getter for active accounting period key.
+	 *
+	 * @return	string
+	 */
+	protected function getActivePeriodKey()
+	{
+		return !empty($this->active_period['period_key'])
+			? $this->active_period['period_key']
+			: (!empty($this->current_period['period_key']) ? $this->current_period['period_key'] : date('Y'));
 	}
 	
 	/**

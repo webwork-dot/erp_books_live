@@ -439,6 +439,7 @@ $route['features/delete_image'] = 'Vendor/features/delete_image';
 
 // Vendor reports routes
 $route['reports'] = 'Vendor/reports/index';
+$route['reports/stock-ledger'] = 'Vendor/reports/stock_ledger';
 $route['reports/get_data'] = 'Vendor/reports/get_data';
 $route['reports/export/(:any)'] = 'Vendor/reports/export/$1';
 
@@ -506,6 +507,10 @@ $route['couriers/toggle_status/(:num)'] = 'Vendor/couriers/toggle_status/$1';
 // Site Settings routes
 $route['site-settings'] = 'Vendor/SiteSettings/index';
 $route['site-settings/save'] = 'Vendor/SiteSettings/save';
+$route['site-settings/switch-year'] = 'Vendor/SiteSettings/switch_year';
+$route['year-rollover'] = 'Vendor/Year_rollover/index';
+$route['year-rollover/execute'] = 'Vendor/Year_rollover/execute';
+$route['year-rollover/skip'] = 'Vendor/Year_rollover/skip';
 $route['site-settings/delete-logo'] = 'Vendor/SiteSettings/delete_logo';
 $route['site-settings/delete-favicon'] = 'Vendor/SiteSettings/delete_favicon';
 $route['site-settings/delete-banner'] = 'Vendor/SiteSettings/delete_banner';

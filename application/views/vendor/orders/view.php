@@ -2098,8 +2098,8 @@ if ($order_data[0]->payment_method == 'cod') {
   $payment_method_display = 'Cashfree';
 } elseif ($order_data[0]->payment_method == 'razorpay') {
   $payment_method_display = 'Razorpay';
-} elseif ($order_data[0]->payment_method == 'payment_at_school' || $order_data[0]->payment_method == 'payment_at_scho') {
-  $payment_method_display = 'Payment at School';
+} elseif ($order_data[0]->payment_method == 'payment_at_school' || $order_data[0]->payment_method == 'payment_at_scho' || $order_data[0]->payment_method == 'pay_later') {
+  $payment_method_display = 'Pay Later';
 } else {
   $payment_method_display = ucfirst(str_replace('_', ' ', $order_data[0]->payment_method));
 }
@@ -2290,7 +2290,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
             <span class="badge ov-badge-type">Individual</span>
           <?php endif; ?>
             <?php if (isset($is_payment_at_school) && $is_payment_at_school): ?>
-              <span class="badge badge-pill badge-payment-school">Payment at School</span>
+              <span class="badge badge-pill badge-payment-school">Pay Later</span>
           <?php endif; ?>
           <?php if ($view_delivery_mode === 'store'): ?>
             <span class="badge badge-pill badge-deliver-store">Collect at Store</span>

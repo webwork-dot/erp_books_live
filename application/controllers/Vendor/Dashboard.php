@@ -283,10 +283,18 @@ class Dashboard extends Vendor_base
 		
 		// Only calculate if booksets table exists
 		if ($this->db->table_exists('erp_booksets')) {
+			$has_ap = $this->db->field_exists('accounting_period', 'erp_booksets');
+			$ap_key = $this->getActivePeriodKey();
 			$this->db->where('status', 'active');
+			if ($has_ap) {
+				$this->db->where('accounting_period', $ap_key);
+			}
 			$data['booksets']['active'] = $this->db->count_all_results('erp_booksets');
 			
 			$this->db->where('status', 'inactive');
+			if ($has_ap) {
+				$this->db->where('accounting_period', $ap_key);
+			}
 			$data['booksets']['inactive'] = $this->db->count_all_results('erp_booksets');
 		}
 		

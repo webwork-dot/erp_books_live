@@ -232,7 +232,7 @@ class School_reports_model extends CI_Model
 			CASE
 				WHEN d.payment_method = 'cashfree' OR d.payment_status = 'success' THEN 'Online Payment'
 				WHEN d.payment_method = 'cod' THEN 'Cash on Delivery'
-				WHEN d.payment_method = 'payment_at_school' OR d.payment_status = 'payment_at_school' THEN 'Payment at School'
+				WHEN d.payment_method = 'payment_at_school' OR d.payment_status = 'payment_at_school' THEN 'Pay Later'
 				ELSE 'Other'
 			END as payment_method,
 			COUNT(DISTINCT d.id) as order_count,
@@ -248,7 +248,7 @@ class School_reports_model extends CI_Model
 			CASE
 				WHEN d.payment_method = 'cashfree' OR d.payment_status = 'success' THEN 'Online Payment'
 				WHEN d.payment_method = 'cod' THEN 'Cash on Delivery'
-				WHEN d.payment_method = 'payment_at_school' OR d.payment_status = 'payment_at_school' THEN 'Payment at School'
+				WHEN d.payment_method = 'payment_at_school' OR d.payment_status = 'payment_at_school' THEN 'Pay Later'
 				ELSE 'Other'
 			END
 			ORDER BY revenue DESC";

@@ -548,6 +548,8 @@ class Vendors extends Erp_base
 			}
 			
 			$data['vendor'] = $vendor;
+			$this->load->model('Vendor_site_settings_model');
+			$data['vendor_site_settings'] = $this->Vendor_site_settings_model->get_settings($vendor_id);
 			$data['title'] = 'Edit Vendor';
 			$data['current_user'] = $this->current_user;
 			$data['notification_settings'] = $notification_settings;
@@ -814,6 +816,20 @@ class Vendors extends Erp_base
 				
 				// Update vendor
 				$update_result = $this->Erp_client_model->updateClient($vendor_id, $vendor_data);
+
+				// Super Admin override for vendor's invoice/accounting year reset month
+				$posted_reset_month = $this->input->post('invoice_reset_month');
+				if ($posted_reset_month !== null && $posted_reset_month !== '') {
+					$rm = (int)$posted_reset_month;
+					if ($rm >= 1 && $rm <= 12) {
+						$this->load->model('Vendor_site_settings_model');
+						$reset_update = array(
+							'invoice_reset_month' => $rm,
+							'invoice_reset_month_locked' => $this->input->post('invoice_reset_month_locked') ? 1 : 0,
+						);
+						$this->Vendor_site_settings_model->save_settings($vendor_id, $reset_update);
+					}
+				}
 				
 				
 				$update_shipping = $this->Erp_client_model->updateClientShipping($vendor_id);

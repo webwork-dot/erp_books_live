@@ -151,6 +151,9 @@ class Vendor_site_settings_model extends CI_Model
 			'shipping_charge' => 60.00,
 			'order_prefix' => '',
 			'invoice_prefix' => 'INV',
+			'invoice_reset_month' => 4,
+			'invoice_reset_month_locked' => 0,
+			'accounting_start_period' => $this->financial_year_code(null, 4),
 			'pos_order_prefix' => '',
 			'pos_invoice_prefix' => '',
 			'delivery_state_name' => 'Maharashtra',
@@ -204,6 +207,9 @@ class Vendor_site_settings_model extends CI_Model
 			'po_signature_path' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `po_signature_path` VARCHAR(500) DEFAULT NULL",
 			'order_prefix' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `order_prefix` VARCHAR(20) DEFAULT NULL",
 			'invoice_prefix' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `invoice_prefix` VARCHAR(20) DEFAULT 'INV'",
+			'invoice_reset_month' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `invoice_reset_month` TINYINT(2) UNSIGNED NOT NULL DEFAULT 4",
+			'invoice_reset_month_locked' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `invoice_reset_month_locked` TINYINT(1) UNSIGNED NOT NULL DEFAULT 0",
+			'accounting_start_period' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `accounting_start_period` VARCHAR(16) DEFAULT NULL",
 			'pos_order_prefix' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `pos_order_prefix` VARCHAR(20) DEFAULT NULL",
 			'pos_invoice_prefix' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `pos_invoice_prefix` VARCHAR(20) DEFAULT NULL",
 			'delivery_state_name' => "ALTER TABLE `vendor_site_settings` ADD COLUMN `delivery_state_name` VARCHAR(100) DEFAULT NULL",
@@ -217,13 +223,32 @@ class Vendor_site_settings_model extends CI_Model
 			`updated_at` datetime DEFAULT NULL,
 			PRIMARY KEY (`series_key`)
 		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci";
+		$seen_dbs = array();
 		foreach ($targets as $conn) {
 			try {
+				$db_key = !empty($conn->database) ? (string) $conn->database : spl_object_hash($conn);
+				if (isset($seen_dbs[$db_key])) {
+					continue;
+				}
+				$seen_dbs[$db_key] = true;
+
 				if ($conn->table_exists('vendor_site_settings')) {
-					foreach ($cols as $col => $sql) {
-						if (!$conn->field_exists($col, 'vendor_site_settings')) {
-							$conn->query($sql);
+					$existing_cols = array();
+					$col_rows = $conn->query("SHOW COLUMNS FROM `vendor_site_settings`")->result_array();
+					foreach ($col_rows as $col_row) {
+						if (!empty($col_row['Field'])) {
+							$existing_cols[strtolower($col_row['Field'])] = true;
 						}
+					}
+					$added_any = false;
+					foreach ($cols as $col => $sql) {
+						if (!isset($existing_cols[strtolower($col)])) {
+							$conn->query($sql);
+							$added_any = true;
+						}
+					}
+					if ($added_any && isset($conn->data_cache['field_names'])) {
+						unset($conn->data_cache['field_names']);
 					}
 				}
 				if (!$conn->table_exists('vendor_number_series')) {
@@ -773,15 +798,40 @@ class Vendor_site_settings_model extends CI_Model
 	 * @param	string|null	$date
 	 * @return	string
 	 */
-	public function financial_year_code($date = null)
+	/**
+	 * Normalize invoice series reset month (1=Jan .. 12=Dec, default 4=Financial Year Apr-Mar).
+	 *
+	 * @param	mixed	$month
+	 * @return	int
+	 */
+	public function normalize_reset_month($month)
+	{
+		$m = (int) $month;
+		return ($m >= 1 && $m <= 12) ? $m : 4;
+	}
+
+	/**
+	 * Compute period code for invoice series based on reset month.
+	 * - Reset month 1 (January / Calendar Year): YYYY (e.g. 2026)
+	 * - Reset month 4 (Financial Year Apr-Mar) or any other month 2..12: YY-YY (e.g. 26-27)
+	 *
+	 * @param	string|null	$date
+	 * @param	int	$reset_month	1..12 (default 4 = Financial Year Apr-Mar)
+	 * @return	string
+	 */
+	public function financial_year_code($date = null, $reset_month = 4)
 	{
 		$ts = !empty($date) ? strtotime($date) : time();
 		if ($ts === false) {
 			$ts = time();
 		}
+		$reset_month = $this->normalize_reset_month($reset_month);
 		$year = (int) date('Y', $ts);
 		$month = (int) date('n', $ts);
-		if ($month >= 4) {
+		if ($reset_month === 1) {
+			return (string) $year;
+		}
+		if ($month >= $reset_month) {
 			$start = $year % 100;
 			$end = ($year + 1) % 100;
 		} else {
@@ -789,6 +839,216 @@ class Vendor_site_settings_model extends CI_Model
 			$end = $year % 100;
 		}
 		return str_pad((string) $start, 2, '0', STR_PAD_LEFT) . '-' . str_pad((string) $end, 2, '0', STR_PAD_LEFT);
+	}
+
+	/**
+	 * Build full accounting period metadata for a given reset month and reference date.
+	 *
+	 * @param	int	$reset_month	1..12 (4 = Financial Year Apr-Mar)
+	 * @param	string|null	$reference_date
+	 * @return	array
+	 */
+	public function build_period_info($reset_month = 4, $reference_date = null)
+	{
+		$reset_month = $this->normalize_reset_month($reset_month);
+		$ts = !empty($reference_date) ? strtotime($reference_date) : time();
+		if ($ts === false) {
+			$ts = time();
+		}
+		$year = (int) date('Y', $ts);
+		$month = (int) date('n', $ts);
+
+		if ($reset_month === 1) {
+			$start_year = $year;
+			$end_year = $year;
+			$period_key = (string) $start_year;
+			$start_date_only = sprintf('%04d-01-01', $start_year);
+			$end_date_only = sprintf('%04d-12-31', $end_year);
+			$label = (string) $start_year;
+		} else {
+			$start_year = ($month >= $reset_month) ? $year : ($year - 1);
+			$end_year = $start_year + 1;
+			$s2 = str_pad((string) ($start_year % 100), 2, '0', STR_PAD_LEFT);
+			$e2 = str_pad((string) ($end_year % 100), 2, '0', STR_PAD_LEFT);
+			$period_key = $s2 . '-' . $e2;
+			$start_date_only = sprintf('%04d-%02d-01', $start_year, $reset_month);
+			$end_month = $reset_month - 1;
+			$end_day = (int) date('t', mktime(0, 0, 0, $end_month, 1, $end_year));
+			$end_date_only = sprintf('%04d-%02d-%02d', $end_year, $end_month, $end_day);
+			if ($reset_month === 4) {
+				$label = 'FY ' . $start_year . '–' . $e2;
+			} else {
+				$m_short = date('M', mktime(0, 0, 0, $reset_month, 1, 2000));
+				$em_short = date('M', mktime(0, 0, 0, $end_month, 1, 2000));
+				$label = $start_year . '–' . $e2 . ' (' . $m_short . '–' . $em_short . ')';
+			}
+		}
+
+		return array(
+			'period_key' => $period_key,
+			'label' => $label,
+			'start_year' => $start_year,
+			'end_year' => $end_year,
+			'reset_month' => $reset_month,
+			'start_date_only' => $start_date_only,
+			'end_date_only' => $end_date_only,
+			'start_date' => $start_date_only . ' 00:00:00',
+			'end_date' => $end_date_only . ' 23:59:59',
+		);
+	}
+
+	/**
+	 * Reconstruct period metadata from a period_key ('26-27' or '2026').
+	 *
+	 * @param	string	$period_key
+	 * @param	int	$reset_month
+	 * @return	array|null
+	 */
+	public function build_period_from_key($period_key, $reset_month = 4)
+	{
+		$reset_month = $this->normalize_reset_month($reset_month);
+		$key = trim((string) $period_key);
+		if ($key === '') {
+			return null;
+		}
+		if ($reset_month === 1 && preg_match('/^(\d{4})$/', $key, $m)) {
+			$start_year = (int) $m[1];
+			return $this->build_period_info(1, sprintf('%04d-06-15', $start_year));
+		}
+		if ($reset_month !== 1 && preg_match('/^(\d{2})-(\d{2})$/', $key, $m)) {
+			$start_year = 2000 + (int) $m[1];
+			return $this->build_period_info($reset_month, sprintf('%04d-%02d-15', $start_year, $reset_month));
+		}
+		if (preg_match('/^(\d{4})$/', $key, $m)) {
+			$start_year = (int) $m[1];
+			return $this->build_period_info($reset_month, sprintf('%04d-%02d-15', $start_year, $reset_month));
+		}
+		return null;
+	}
+
+	/**
+	 * Return the immediately preceding period info.
+	 *
+	 * @param	array	$period_info
+	 * @return	array
+	 */
+	public function previous_period_info($period_info)
+	{
+		$reset_month = isset($period_info['reset_month']) ? (int) $period_info['reset_month'] : 4;
+		$prev_start_year = (isset($period_info['start_year']) ? (int) $period_info['start_year'] : (int) date('Y')) - 1;
+		return $this->build_period_info($reset_month, sprintf('%04d-%02d-15', $prev_start_year, $reset_month));
+	}
+
+	/**
+	 * List available accounting periods for a vendor, dynamically anchored to
+	 * the vendor's start period / earliest data up to today's active period.
+	 * Never hardcodes 2026 for future vendors.
+	 *
+	 * @param	object|null	$db
+	 * @param	int	$reset_month
+	 * @param	string|null	$start_period_key
+	 * @return	array
+	 */
+	public function get_available_periods($db = null, $reset_month = 4, $start_period_key = null)
+	{
+		$reset_month = $this->normalize_reset_month($reset_month);
+		$current = $this->build_period_info($reset_month);
+		$min_start_year = $current['start_year'];
+
+		if (!empty($start_period_key)) {
+			$parsed = $this->build_period_from_key($start_period_key, $reset_month);
+			if ($parsed && $parsed['start_year'] < $min_start_year) {
+				$min_start_year = $parsed['start_year'];
+			}
+		}
+
+		$conn = ($db && is_object($db)) ? $db : (isset($this->db) ? $this->db : null);
+		if ($conn && method_exists($conn, 'table_exists')) {
+			try {
+				if ($conn->table_exists('tbl_order_details')) {
+					$row = $conn->query("SELECT MIN(order_date) AS min_dt FROM tbl_order_details WHERE order_date IS NOT NULL AND order_date > '2000-01-01'")->row_array();
+					if (!empty($row['min_dt'])) {
+						$earliest = $this->build_period_info($reset_month, $row['min_dt']);
+						if ($earliest['start_year'] < $min_start_year) {
+							$min_start_year = $earliest['start_year'];
+						}
+					}
+				}
+			} catch (Exception $e) {
+				// ignore
+			}
+		}
+
+		$periods = array();
+		for ($y = $current['start_year']; $y >= $min_start_year; $y--) {
+			$p = $this->build_period_info($reset_month, sprintf('%04d-%02d-15', $y, $reset_month));
+			$p['is_current'] = ($p['period_key'] === $current['period_key']);
+			$periods[] = $p;
+		}
+		return $periods;
+	}
+
+	/**
+	 * Lightweight idempotent schema guard for year-wise catalog & rollover tables.
+	 *
+	 * @param	object|null	$conn
+	 * @param	string	$current_period_key
+	 * @return	void
+	 */
+	public function ensure_year_rollover_schema($conn = null, $current_period_key = '')
+	{
+		static $checked_dbs = array();
+		$conn = ($conn && is_object($conn)) ? $conn : (isset($this->db) ? $this->db : null);
+		if (!$conn || !method_exists($conn, 'table_exists')) {
+			return;
+		}
+		$db_key = !empty($conn->database) ? (string) $conn->database : spl_object_hash($conn);
+		if (isset($checked_dbs[$db_key])) {
+			return;
+		}
+		$checked_dbs[$db_key] = true;
+
+		try {
+			foreach (array('erp_booksets', 'erp_uniforms') as $tbl) {
+				if (!$conn->table_exists($tbl)) {
+					continue;
+				}
+				$cols = array();
+				foreach ($conn->query("SHOW COLUMNS FROM `{$tbl}`")->result_array() as $r) {
+					if (!empty($r['Field'])) {
+						$cols[strtolower($r['Field'])] = true;
+					}
+				}
+				$added = false;
+				if (!isset($cols['accounting_period'])) {
+					$conn->query("ALTER TABLE `{$tbl}` ADD COLUMN `accounting_period` VARCHAR(16) DEFAULT NULL");
+					$added = true;
+				}
+				if (!isset($cols['carried_from_id'])) {
+					$conn->query("ALTER TABLE `{$tbl}` ADD COLUMN `carried_from_id` INT(11) UNSIGNED DEFAULT NULL");
+					$added = true;
+				}
+				if ($added && $current_period_key !== '') {
+					$conn->query("UPDATE `{$tbl}` SET `accounting_period` = " . $conn->escape($current_period_key) . " WHERE `accounting_period` IS NULL OR `accounting_period` = ''");
+					if (isset($conn->data_cache['field_names'])) {
+						unset($conn->data_cache['field_names']);
+					}
+				}
+			}
+			if (!$conn->table_exists('vendor_year_rollovers')) {
+				$conn->query("CREATE TABLE IF NOT EXISTS `vendor_year_rollovers` (
+					`period_key` varchar(16) NOT NULL,
+					`source_period_key` varchar(16) DEFAULT NULL,
+					`status` enum('pending','completed','skipped') NOT NULL DEFAULT 'pending',
+					`summary_json` text DEFAULT NULL,
+					`completed_by` int(10) unsigned DEFAULT NULL,
+					`completed_at` datetime DEFAULT NULL,
+					PRIMARY KEY (`period_key`)
+				) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+			}
+		} catch (Exception $e) {
+			log_message('error', 'ensure_year_rollover_schema failed: ' . $e->getMessage());
+		}
 	}
 
 	/**
@@ -846,9 +1106,14 @@ class Vendor_site_settings_model extends CI_Model
 			? $this->sanitize_prefix($pos_invoice_raw, $invoice_prefix, 10)
 			: $invoice_prefix;
 
+		$invoice_reset_month = $this->normalize_reset_month(
+			isset($settings['invoice_reset_month']) ? $settings['invoice_reset_month'] : 4
+		);
+
 		return array(
 			'order_prefix' => $order_prefix,
 			'invoice_prefix' => $invoice_prefix,
+			'invoice_reset_month' => $invoice_reset_month,
 			'pos_order_prefix' => $pos_order_prefix,
 			'pos_invoice_prefix' => $pos_invoice_prefix,
 		);
@@ -1022,19 +1287,21 @@ class Vendor_site_settings_model extends CI_Model
 	}
 
 	/**
-	 * Next invoice number: PREFIX/FY/NNN (resets each financial year).
+	 * Next invoice number: PREFIX/PERIOD/NNN (resets on the configured reset month; default April / Financial Year).
 	 * Locked series; blank POS prefix shares this series.
 	 *
 	 * @param	object|null	$db
 	 * @param	string	$invoice_prefix
 	 * @param	string|null	$order_date
+	 * @param	int	$reset_month	1..12 (default 4 = Financial Year Apr-Mar)
 	 * @return	string
 	 */
-	public function next_invoice_number($db = null, $invoice_prefix = 'INV', $order_date = null)
+	public function next_invoice_number($db = null, $invoice_prefix = 'INV', $order_date = null, $reset_month = 4)
 	{
 		$conn = ($db && is_object($db)) ? $db : (isset($this->db) ? $this->db : null);
 		$code = $this->sanitize_prefix($invoice_prefix, 'INV', 10);
-		$fy = $this->financial_year_code($order_date);
+		$reset_month = $this->normalize_reset_month($reset_month);
+		$fy = $this->financial_year_code($order_date, $reset_month);
 		$prefix = $code . '/' . $fy . '/';
 		$series_key = 'inv:' . $code . ':' . $fy;
 		$self = $this;

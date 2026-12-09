@@ -353,6 +353,58 @@ $(document).ajaxComplete(function (event, xhr) {
 })(window.jQuery);
 </script>
 
+<?php
+$__cur_uri = function_exists('uri_string') ? trim((string)uri_string(), '/') : '';
+if (!empty($rollover_prompt) && strpos($__cur_uri, 'year-rollover') === false):
+?>
+<div class="modal fade" id="yearRolloverPromptModal" tabindex="-1" aria-labelledby="yearRolloverPromptLabel" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title" id="yearRolloverPromptLabel">New Accounting Year: <?php echo htmlspecialchars($rollover_prompt['target_period']['label']); ?></h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+			</div>
+			<div class="modal-body">
+				<p class="mb-2">
+					Welcome to <strong><?php echo htmlspecialchars($rollover_prompt['target_period']['label']); ?></strong>!
+					Would you like to carry forward your catalog from <strong><?php echo htmlspecialchars($rollover_prompt['source_period']['label']); ?></strong>?
+				</p>
+				<ul class="list-group list-group-flush mb-3">
+					<li class="list-group-item d-flex justify-content-between align-items-center px-0">
+						<span>Booksets</span>
+						<span class="badge bg-primary rounded-pill"><?php echo (int)$rollover_prompt['booksets_count']; ?></span>
+					</li>
+					<li class="list-group-item d-flex justify-content-between align-items-center px-0">
+						<span>Uniforms</span>
+						<span class="badge bg-primary rounded-pill"><?php echo (int)$rollover_prompt['uniforms_count']; ?></span>
+					</li>
+					<li class="list-group-item d-flex justify-content-between align-items-center px-0">
+						<span>Shoes</span>
+						<span class="badge bg-primary rounded-pill"><?php echo (int)$rollover_prompt['shoes_count']; ?></span>
+					</li>
+				</ul>
+				<p class="text-muted small mb-0">You can choose exactly which items to carry forward. Product stock remains continuous.</p>
+			</div>
+			<div class="modal-footer d-flex justify-content-between">
+				<form method="post" action="<?php echo base_url('year-rollover/skip'); ?>" class="m-0">
+					<button type="submit" class="btn btn-outline-secondary btn-sm">Skip / Start Fresh</button>
+				</form>
+				<a href="<?php echo base_url('year-rollover'); ?>" class="btn btn-primary">Choose Items to Carry Forward &rarr;</a>
+			</div>
+		</div>
+	</div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+	var el = document.getElementById('yearRolloverPromptModal');
+	if (el && window.bootstrap && bootstrap.Modal) {
+		var m = new bootstrap.Modal(el);
+		m.show();
+	}
+});
+</script>
+<?php endif; ?>
+
 </body>
 </html>
 

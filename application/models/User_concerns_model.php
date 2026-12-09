@@ -45,6 +45,12 @@ class User_concerns_model extends CI_Model
 		if (!empty($filters['concern_type'])) {
 			$this->db->where('c.concern_type', $filters['concern_type']);
 		}
+		if (!empty($filters['date_from'])) {
+			$this->db->where('c.created_at >=', $filters['date_from']);
+		}
+		if (!empty($filters['date_to'])) {
+			$this->db->where('c.created_at <=', $filters['date_to']);
+		}
 		if (!empty($filters['search'])) {
 			$s = $this->db->escape_like_str($filters['search']);
 			$this->db->group_start();
@@ -82,6 +88,12 @@ class User_concerns_model extends CI_Model
 		}
 		if (!empty($filters['concern_type'])) {
 			$this->db->where('c.concern_type', $filters['concern_type']);
+		}
+		if (!empty($filters['date_from'])) {
+			$this->db->where('c.created_at >=', $filters['date_from']);
+		}
+		if (!empty($filters['date_to'])) {
+			$this->db->where('c.created_at <=', $filters['date_to']);
 		}
 		if (!empty($filters['search'])) {
 			$s = $this->db->escape_like_str($filters['search']);

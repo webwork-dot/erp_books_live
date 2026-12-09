@@ -718,12 +718,17 @@ class Pos_books_model extends CI_Model
 		if (!$this->db->table_exists('erp_schools')) {
 			return array();
 		}
-		// Only schools that have at least one active bookset (keeps school search useful at POS).
+		// Only schools that have at least one active bookset in the CURRENT accounting period (keeps school search useful at POS).
 		if ($this->db->table_exists('erp_booksets')) {
+			$cur_period = $this->get_current_accounting_period_key();
+			$join_cond = "bs.school_id = s.id AND bs.status = 'active'";
+			if ($cur_period !== '' && $this->db->field_exists('accounting_period', 'erp_booksets')) {
+				$join_cond .= " AND bs.accounting_period = " . $this->db->escape($cur_period);
+			}
 			return $this->db
 				->select('s.id, s.school_name')
 				->from('erp_schools s')
-				->join('erp_booksets bs', "bs.school_id = s.id AND bs.status = 'active'", 'inner')
+				->join('erp_booksets bs', $join_cond, 'inner')
 				->group_by('s.id')
 				->order_by('s.school_name', 'ASC')
 				->get()
@@ -756,16 +761,52 @@ class Pos_books_model extends CI_Model
 		}
 
 		$name_col = $this->db->field_exists('board_name', $table) ? 'board_name' : 'name';
-		return $this->db
+		$this->db
 			->select('b.id, b.' . $name_col . ' AS board_name', FALSE)
 			->from('erp_booksets bs')
 			->join($table . ' b', 'b.id = bs.board_id', 'inner')
 			->where('bs.school_id', $school_id)
-			->where('bs.status', 'active')
+			->where('bs.status', 'active');
+		$cur_period = $this->get_current_accounting_period_key();
+		if ($cur_period !== '' && $this->db->field_exists('accounting_period', 'erp_booksets')) {
+			$this->db->where('bs.accounting_period', $cur_period);
+		}
+		return $this->db
 			->group_by('b.id')
 			->order_by('board_name', 'ASC')
 			->get()
 			->result_array();
+	}
+
+	/**
+	 * Always returns today's live accounting period key so POS only shows
+	 * booksets belonging to the current active year.
+	 *
+	 * @return	string
+	 */
+	public function get_current_accounting_period_key()
+	{
+		static $cached = null;
+		if ($cached !== null) {
+			return $cached;
+		}
+		$reset_month = 4;
+		try {
+			if ($this->db->table_exists('vendor_site_settings') && $this->db->field_exists('invoice_reset_month', 'vendor_site_settings')) {
+				$row = $this->db->select('invoice_reset_month')->from('vendor_site_settings')->order_by('id', 'ASC')->limit(1)->get()->row_array();
+				if (!empty($row['invoice_reset_month'])) {
+					$m = (int)$row['invoice_reset_month'];
+					if ($m >= 1 && $m <= 12) {
+						$reset_month = $m;
+					}
+				}
+			}
+			$this->load->model('Vendor_site_settings_model');
+			$cached = $this->Vendor_site_settings_model->financial_year_code(null, $reset_month);
+		} catch (Exception $e) {
+			$cached = '';
+		}
+		return $cached;
 	}
 
 	public function get_grades($school_id = 0, $board_id = 0)
@@ -787,6 +828,10 @@ class Pos_books_model extends CI_Model
 		$this->db->join($grade_table . ' g', 'g.id = bs.grade_id', 'inner');
 		$this->db->where('bs.status', 'active');
 		$this->db->where('bs.school_id', $school_id);
+		$cur_period = $this->get_current_accounting_period_key();
+		if ($cur_period !== '' && $this->db->field_exists('accounting_period', 'erp_booksets')) {
+			$this->db->where('bs.accounting_period', $cur_period);
+		}
 		if ($board_id > 0) {
 			$this->db->where('bs.board_id', $board_id);
 		}
@@ -912,6 +957,10 @@ class Pos_books_model extends CI_Model
 		}
 		$this->db->where('bs.status', 'active');
 		$this->db->where('bs.school_id', $school_id);
+		$cur_period = $this->get_current_accounting_period_key();
+		if ($cur_period !== '' && $this->db->field_exists('accounting_period', 'erp_booksets')) {
+			$this->db->where('bs.accounting_period', $cur_period);
+		}
 		if ($board_id > 0) {
 			$this->db->where('bs.board_id', $board_id);
 		}

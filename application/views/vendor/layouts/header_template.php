@@ -358,6 +358,44 @@
 						<!-- /Search -->
 
 						<div class="header-actions d-flex align-items-center">
+							<?php if (!empty($available_periods) && !empty($active_period)): ?>
+								<div class="dropdown me-2" id="headerYearSwitcherWrap">
+									<button type="button"
+										class="btn btn-sm <?php echo !empty($active_period['is_current']) ? 'btn-outline-secondary' : 'btn-warning text-dark'; ?> dropdown-toggle d-inline-flex align-items-center gap-1"
+										data-bs-toggle="dropdown" aria-expanded="false"
+										title="Switch Accounting Year"
+										style="border-radius: 8px; font-weight: 600; font-size: 0.8rem; padding: 0.38rem 0.65rem;">
+										<i class="isax isax-calendar-1" style="font-size: 0.95rem;"></i>
+										<span><?php echo htmlspecialchars($active_period['label']); ?></span>
+									</button>
+									<ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 190px;">
+										<li class="dropdown-header text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">Accounting Year</li>
+										<?php foreach ($available_periods as $p_opt): ?>
+											<?php $is_sel = ($p_opt['period_key'] === $active_period['period_key']); ?>
+											<li>
+												<form method="post" action="<?php echo base_url('site-settings/switch-year'); ?>" class="m-0">
+													<input type="hidden" name="period_key" value="<?php echo htmlspecialchars($p_opt['period_key']); ?>">
+													<input type="hidden" name="redirect_url" value="<?php echo htmlspecialchars(current_url() . (!empty($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '')); ?>">
+													<button type="submit" class="dropdown-item d-flex align-items-center justify-content-between <?php echo $is_sel ? 'active' : ''; ?>">
+														<span><?php echo htmlspecialchars($p_opt['label']); ?></span>
+														<?php if (!empty($p_opt['is_current'])): ?>
+															<span class="badge <?php echo $is_sel ? 'bg-light text-primary' : 'bg-success-subtle text-success'; ?> ms-2" style="font-size: 0.65rem;">Current</span>
+														<?php endif; ?>
+													</button>
+												</form>
+											</li>
+										<?php endforeach; ?>
+										<?php if (!empty($rollover_prompt)): ?>
+											<li><hr class="dropdown-divider"></li>
+											<li>
+												<a class="dropdown-item text-primary fw-semibold" href="<?php echo base_url('year-rollover'); ?>">
+													<i class="fas fa-sync-alt me-1"></i> Carry Forward Catalog
+												</a>
+											</li>
+										<?php endif; ?>
+									</ul>
+								</div>
+							<?php endif; ?>
 							<?php
 							$header_pos_books_enabled = false;
 							if (isset($enabled_features) && is_array($enabled_features)) {

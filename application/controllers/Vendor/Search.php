@@ -472,7 +472,7 @@ class Search extends Vendor_base
 			// Format payment method
 			$payment_display = $order['payment_method'];
 			if ($payment_display == 'payment_at_school' || $payment_display == 'payment_at_scho') {
-				$payment_display = 'Payment at School';
+				$payment_display = 'Pay Later';
 			} elseif ($payment_display == 'cod') {
 				$payment_display = 'Cash On Delivery';
 			} else {

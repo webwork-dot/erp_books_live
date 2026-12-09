@@ -51,6 +51,10 @@ class Uniform_model extends CI_Model
 			$this->db->join('erp_master_size_charts', 'erp_master_size_charts.id = erp_uniforms.master_size_chart_id', 'left');
 		}
 		$this->db->where('erp_uniforms.vendor_id', $vendor_id);
+		if (!empty($filters['accounting_period']) && $this->db->field_exists('accounting_period', 'erp_uniforms'))
+		{
+			$this->db->where('erp_uniforms.accounting_period', $filters['accounting_period']);
+		}
 		
 		if (isset($filters['status']))
 		{
@@ -132,6 +136,10 @@ class Uniform_model extends CI_Model
 	{
 		$this->db->from('erp_uniforms');
 		$this->db->where('vendor_id', $vendor_id);
+		if (!empty($filters['accounting_period']) && $this->db->field_exists('accounting_period', 'erp_uniforms'))
+		{
+			$this->db->where('accounting_period', $filters['accounting_period']);
+		}
 		
 		if (isset($filters['status']))
 		{

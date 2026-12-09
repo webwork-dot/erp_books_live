@@ -121,7 +121,7 @@ if (empty($receipt_templates)) {
 							<span class="erp-settings-section-icon"><i class="fas fa-receipt"></i></span>
 							<div>
 								<h5>Checkout &amp; orders</h5>
-								<p>Shipping fee, order numbers, and invoice initials. Invoice sequence resets each financial year (Apr–Mar).</p>
+								<p>Shipping fee, order numbers, invoice initials, and series reset month.</p>
 							</div>
 						</div>
 						<div class="erp-settings-section-body">
@@ -159,13 +159,58 @@ if (empty($receipt_templates)) {
 									<div class="form-group mb-0">
 										<label for="invoice_prefix" class="erp-settings-label-with-tip">
 											Invoice Prefix
-											<span class="erp-settings-tip" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top" title="Becomes INV/26-27/001 (prefix / financial year / sequence). Sequence resets each FY (Apr–Mar). Shared with POS when POS Invoice Prefix is blank.">
+											<span class="erp-settings-tip" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top" title="Becomes INV/26-27/001 (prefix / period / sequence). Resets on the selected reset month. Shared with POS when POS Invoice Prefix is blank.">
 												<i class="fas fa-info-circle" aria-hidden="true"></i>
 											</span>
 										</label>
 										<input type="text" class="form-control" id="invoice_prefix" name="invoice_prefix" maxlength="10"
 											value="<?php echo isset($settings['invoice_prefix']) && $settings['invoice_prefix'] !== '' ? htmlspecialchars($settings['invoice_prefix']) : 'INV'; ?>"
 											placeholder="INV">
+									</div>
+								</div>
+								<div class="col-md-6">
+									<div class="form-group mb-0">
+										<?php
+										$selected_reset_month = isset($settings['invoice_reset_month']) && (int)$settings['invoice_reset_month'] >= 1 && (int)$settings['invoice_reset_month'] <= 12
+											? (int)$settings['invoice_reset_month']
+											: 4;
+										$is_reset_month_locked = !empty($settings['invoice_reset_month_locked']);
+										$custom_reset_months = array(
+											1  => 'January (Jan – Dec)',
+											2  => 'February (Feb – Jan)',
+											3  => 'March (Mar – Feb)',
+											5  => 'May (May – Apr)',
+											6  => 'June (Jun – May)',
+											7  => 'July (Jul – Jun)',
+											8  => 'August (Aug – Jul)',
+											9  => 'September (Sep – Aug)',
+											10 => 'October (Oct – Sep)',
+											11 => 'November (Nov – Oct)',
+											12 => 'December (Dec – Nov)',
+										);
+										?>
+										<label for="invoice_reset_month" class="erp-settings-label-with-tip">
+											Invoice Series Reset Month
+											<?php if ($is_reset_month_locked): ?>
+												<span class="badge bg-secondary-subtle text-secondary ms-1" style="font-size: 0.7rem; font-weight: 600;"><i class="fas fa-lock me-1"></i>Locked</span>
+											<?php endif; ?>
+											<span class="erp-settings-tip" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top" title="Choose when the accounting year and invoice numbering sequence reset. Once saved, only Super Admin can change it.">
+												<i class="fas fa-info-circle" aria-hidden="true"></i>
+											</span>
+										</label>
+										<select class="form-select" id="invoice_reset_month" name="invoice_reset_month" <?php echo $is_reset_month_locked ? 'disabled' : ''; ?>>
+											<option value="4" <?php echo $selected_reset_month === 4 ? 'selected' : ''; ?>>Financial Year (Apr – Mar)</option>
+											<optgroup label="Custom Reset Month">
+												<?php foreach ($custom_reset_months as $m_val => $m_label): ?>
+													<option value="<?php echo $m_val; ?>" <?php echo $selected_reset_month === $m_val ? 'selected' : ''; ?>><?php echo htmlspecialchars($m_label); ?></option>
+												<?php endforeach; ?>
+											</optgroup>
+										</select>
+										<?php if ($is_reset_month_locked): ?>
+											<small class="form-text text-muted">Locked after initial setup. Contact Super Admin to change.</small>
+										<?php else: ?>
+											<small class="form-text text-muted">Once saved, this setting locks and can only be changed by Super Admin.</small>
+										<?php endif; ?>
 									</div>
 								</div>
 							</div>

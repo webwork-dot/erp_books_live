@@ -33,6 +33,11 @@
 </style>
 
 <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
+	<div class="w-100 d-flex justify-content-end mb-n2">
+		<a href="<?php echo base_url('reports/stock-ledger'); ?>" class="btn btn-outline-primary btn-sm">
+			<i class="fas fa-boxes me-1"></i> Stock &amp; Bookset Movement Ledger (Month / Year)
+		</a>
+	</div>
 	<div>
 		<h6 class="mb-1">Reports</h6>
 		<p class="text-muted mb-0 fs-13">Sales, orders by school, location & delivery performance</p>

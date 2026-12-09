@@ -110,6 +110,7 @@ class SiteSettings extends Vendor_base
 		$this->form_validation->set_rules('shipping_charge', 'Shipping Charge', 'trim|numeric|greater_than_equal_to[0]');
 		$this->form_validation->set_rules('order_prefix', 'Order Prefix', 'trim|max_length[10]');
 		$this->form_validation->set_rules('invoice_prefix', 'Invoice Prefix', 'trim|max_length[10]');
+		$this->form_validation->set_rules('invoice_reset_month', 'Invoice Series Reset Month', 'trim|integer|greater_than_equal_to[1]|less_than_equal_to[12]');
 		$this->form_validation->set_rules('pos_order_prefix', 'POS Order Prefix', 'trim|max_length[10]');
 		$this->form_validation->set_rules('pos_invoice_prefix', 'POS Invoice Prefix', 'trim|max_length[10]');
 		$this->form_validation->set_rules('delivery_state_name', 'Delivery State', 'trim|max_length[100]');
@@ -144,6 +145,19 @@ class SiteSettings extends Vendor_base
 		$settings_data['order_prefix'] = substr($order_prefix, 0, 10);
 		$invoice_prefix = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$this->input->post('invoice_prefix', TRUE)));
 		$settings_data['invoice_prefix'] = $invoice_prefix !== '' ? substr($invoice_prefix, 0, 10) : 'INV';
+
+		// Lock invoice_reset_month once set by vendor; only Super Admin can change it afterwards.
+		$existing_settings = $this->Vendor_site_settings_model->get_settings($vendor_id);
+		$is_reset_month_locked = !empty($existing_settings['invoice_reset_month_locked']);
+		if (!$is_reset_month_locked && $this->input->post('invoice_reset_month') !== null && $this->input->post('invoice_reset_month') !== '') {
+			$invoice_reset_month = (int)$this->input->post('invoice_reset_month', TRUE);
+			$invoice_reset_month = ($invoice_reset_month >= 1 && $invoice_reset_month <= 12) ? $invoice_reset_month : 4;
+			$settings_data['invoice_reset_month'] = $invoice_reset_month;
+			$settings_data['invoice_reset_month_locked'] = 1;
+			if (empty($existing_settings['accounting_start_period'])) {
+				$settings_data['accounting_start_period'] = $this->Vendor_site_settings_model->financial_year_code(null, $invoice_reset_month);
+			}
+		}
 		$pos_order_prefix = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$this->input->post('pos_order_prefix', TRUE)));
 		$settings_data['pos_order_prefix'] = substr($pos_order_prefix, 0, 10);
 		$pos_invoice_prefix = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$this->input->post('pos_invoice_prefix', TRUE)));
@@ -1870,6 +1884,41 @@ class SiteSettings extends Vendor_base
 			$html = $toolbar . $html . $close_wrap;
 		}
 		echo $html;
+	}
+
+	/**
+	 * Switch the active accounting year in the vendor panel session.
+	 *
+	 * @return	void
+	 */
+	public function switch_year()
+	{
+		$vendor_id = !empty($this->current_vendor['id']) ? (int) $this->current_vendor['id'] : 0;
+		$period_key = trim((string) $this->input->post('period_key', TRUE));
+		if ($period_key === '') {
+			$period_key = trim((string) $this->input->get('period_key', TRUE));
+		}
+
+		if ($vendor_id > 0 && $period_key !== '' && !empty($this->available_periods)) {
+			foreach ($this->available_periods as $p) {
+				if ($p['period_key'] === $period_key) {
+					$this->session->set_userdata('vendor_active_period_' . $vendor_id, $period_key);
+					break;
+				}
+			}
+		}
+
+		$redirect_url = trim((string) $this->input->post('redirect_url', TRUE));
+		if ($redirect_url !== '' && strpos($redirect_url, base_url()) === 0) {
+			redirect($redirect_url);
+			return;
+		}
+		$ref = isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : '';
+		if ($ref !== '' && strpos($ref, base_url()) === 0) {
+			redirect($ref);
+			return;
+		}
+		redirect('dashboard');
 	}
 }
 

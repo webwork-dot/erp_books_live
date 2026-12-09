@@ -155,7 +155,7 @@
 								$is_deliver_at_school = isset($order['is_deliver_at_school']) && $order['is_deliver_at_school'];
 								$payment_method_display = $order['payment_method'];
 								if ($payment_method_display == 'payment_at_school' || $payment_method_display == 'payment_at_scho') {
-									$payment_method_display = 'Payment at School';
+									$payment_method_display = 'Pay Later';
 									$payment_badge = 'badge-payment-school';
 								} elseif ($payment_method_display == 'cod') {
 									$payment_method_display = 'Cash On Delivery';

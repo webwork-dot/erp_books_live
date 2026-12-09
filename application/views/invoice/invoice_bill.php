@@ -164,7 +164,7 @@ $payment_method_display = 'Online Payment';
 if ($pm === 'cod') {
   $payment_method_display = 'Cash on Delivery';
 } elseif ($pm === 'payment_at_school' || $pm === 'payment_at_scho') {
-  $payment_method_display = 'Payment at School';
+  $payment_method_display = 'Pay Later';
 } elseif ($pm === 'cash' || $pm === 'cash_payment') {
   $payment_method_display = 'Cash';
 } elseif ($pm === 'upi' || $pm === 'upi_payment') {

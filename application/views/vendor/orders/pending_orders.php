@@ -201,7 +201,7 @@
                                   if(isset($item['payment_method'])) {
                                       $payment_method_display = $item['payment_method'];
                                       if($payment_method_display == 'payment_at_school' || $payment_method_display == 'payment_at_scho') {
-                                          $payment_method_display = 'Payment at School';
+                                          $payment_method_display = 'Pay Later';
                                       } elseif($payment_method_display == 'cod') {
                                           $payment_method_display = 'Cash On Delivery';
                                       } else {

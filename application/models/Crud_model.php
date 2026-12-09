@@ -4014,8 +4014,9 @@ class Crud_model extends CI_Model{
             $prefixes = $CI->Vendor_site_settings_model->get_numbering_prefixes($vendor_id, isset($CI->current_vendor) ? $CI->current_vendor : null);
             $is_pos = !empty($order_details->source) && strtolower((string) $order_details->source) === 'pos';
             $inv_code = $is_pos ? $prefixes['pos_invoice_prefix'] : $prefixes['invoice_prefix'];
+            $reset_month = isset($prefixes['invoice_reset_month']) ? (int) $prefixes['invoice_reset_month'] : 4;
             $odate = !empty($order_details->order_date) ? $order_details->order_date : null;
-            $invoiceNumber = $CI->Vendor_site_settings_model->next_invoice_number($this->db, $inv_code, $odate);
+            $invoiceNumber = $CI->Vendor_site_settings_model->next_invoice_number($this->db, $inv_code, $odate, $reset_month);
             $fy_bits = explode('/', $invoiceNumber);
             $next_seq = isset($fy_bits[2]) ? (int) $fy_bits[2] : 1;
 

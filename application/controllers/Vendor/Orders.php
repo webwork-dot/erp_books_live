@@ -861,7 +861,7 @@ class Orders extends Vendor_base
 			$status_text = isset($status_label_map[$o['status']]) ? $status_label_map[$o['status']] : 'Unknown';
 			$payment = $o['payment_method'];
 			if ($payment == 'payment_at_school' || $payment == 'payment_at_scho') {
-				$payment = 'Payment at School';
+				$payment = 'Pay Later';
 			} elseif ($payment == 'cod') {
 				$payment = 'Cash On Delivery';
 			} else {
@@ -5513,7 +5513,8 @@ class Orders extends Vendor_base
 			? (strtolower($for_pos) === 'pos')
 			: !empty($for_pos);
 		$code = $is_pos ? $prefixes['pos_invoice_prefix'] : $prefixes['invoice_prefix'];
-		return $this->Vendor_site_settings_model->next_invoice_number($this->db, $code, $order_date);
+		$reset_month = isset($prefixes['invoice_reset_month']) ? (int) $prefixes['invoice_reset_month'] : 4;
+		return $this->Vendor_site_settings_model->next_invoice_number($this->db, $code, $order_date, $reset_month);
 	}
 
 	/**

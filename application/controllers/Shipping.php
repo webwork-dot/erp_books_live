@@ -241,8 +241,9 @@ class Shipping extends CI_Controller {
 		$vendor_id = is_array($vendor) && !empty($vendor['id']) ? (int) $vendor['id'] : 0;
 		$prefixes = $this->Vendor_site_settings_model->get_numbering_prefixes($vendor_id, $vendor);
 		$code = $is_pos ? $prefixes['pos_invoice_prefix'] : $prefixes['invoice_prefix'];
+		$reset_month = isset($prefixes['invoice_reset_month']) ? (int) $prefixes['invoice_reset_month'] : 4;
 		$odate = !empty($order['order_date']) ? $order['order_date'] : null;
-		return $this->Vendor_site_settings_model->next_invoice_number($this->db, $code, $odate);
+		return $this->Vendor_site_settings_model->next_invoice_number($this->db, $code, $odate, $reset_month);
 	}
 
 	private function _shipping_get_company()

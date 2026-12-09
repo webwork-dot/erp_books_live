@@ -40,6 +40,10 @@ class Concerns extends Vendor_base
 		if ($this->input->get('search')) {
 			$filters['search'] = trim($this->input->get('search'));
 		}
+		if (!empty($this->active_period['start_date']) && !empty($this->active_period['end_date'])) {
+			$filters['date_from'] = $this->active_period['start_date'];
+			$filters['date_to'] = $this->active_period['end_date'];
+		}
 
 		$per_page = 20;
 		$page = $this->input->get('page') ? (int) $this->input->get('page') : 1;

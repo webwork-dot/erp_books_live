@@ -8836,6 +8836,9 @@ class Products extends Vendor_base
 			$this->db->join('erp_school_boards b', 'b.id = bs.board_id', 'left');
 			$this->db->join('erp_textbook_grades tg', 'tg.id = bs.grade_id', 'left');
 			$this->db->where('bs.vendor_id', $this->current_vendor['id']);
+			if ($this->db->field_exists('accounting_period', 'erp_booksets')) {
+				$this->db->where('bs.accounting_period', $this->getActivePeriodKey());
+			}
 		} else {
 			// Fallback to packages (old structure)
 			$this->db->select('bp.*, s.school_name, b.board_name, tg.name as grade_name, bc.name as category_name');
@@ -9614,6 +9617,9 @@ class Products extends Vendor_base
 						
 						// Generate slug for the bookset
 						$bookset_data['slug'] = $this->generate_bookset_slug($bookset_data);
+						if ($this->db->field_exists('accounting_period', 'erp_booksets')) {
+							$bookset_data['accounting_period'] = $this->getActivePeriodKey();
+						}
 						
 						$this->db->insert('erp_booksets', $bookset_data);
 						$bookset_id = $this->db->insert_id();
@@ -9910,6 +9916,9 @@ class Products extends Vendor_base
 				);
 				
 				$bookset_data['slug'] = $this->generate_bookset_slug($bookset_data);
+					if ($this->db->field_exists('accounting_period', 'erp_booksets')) {
+						$bookset_data['accounting_period'] = $this->getActivePeriodKey();
+					}
 					
 					$this->db->insert('erp_booksets', $bookset_data);
 					$bookset_id = $this->db->insert_id();
@@ -10687,6 +10696,9 @@ class Products extends Vendor_base
 						'updated_at' => date('Y-m-d H:i:s')
 					);
 					$bookset_data['slug'] = $this->generate_bookset_slug($bookset_data);
+					if ($this->db->field_exists('accounting_period', 'erp_booksets')) {
+						$bookset_data['accounting_period'] = $this->getActivePeriodKey();
+					}
 
 					$this->db->insert('erp_booksets', $bookset_data);
 					$new_bookset_id = $this->db->insert_id();

@@ -218,12 +218,32 @@ class Order_model extends CI_Model
 	 * @param	string	$alias	tbl_order_details alias (e.g. d) or empty for bare table name
 	 * @return	string
 	 */
+	/**
+	 * Build SQL fragment restricting orders to the vendor panel's active accounting period.
+	 *
+	 * @param	string	$alias
+	 * @return	string
+	 */
+	public function build_active_period_sql($alias = 'd')
+	{
+		$CI =& get_instance();
+		if (!isset($CI->active_period) || !is_array($CI->active_period) || empty($CI->active_period['start_date']) || empty($CI->active_period['end_date'])) {
+			return '';
+		}
+		$a = preg_replace('/[^a-zA-Z0-9_]/', '', (string) $alias);
+		$col = ($a !== '') ? "{$a}.order_date" : 'tbl_order_details.order_date';
+		$start = $this->db->escape($CI->active_period['start_date']);
+		$end = $this->db->escape($CI->active_period['end_date']);
+		return " AND ({$col} >= {$start} AND {$col} <= {$end})";
+	}
+
 	public function build_order_type_scope_sql($scope, $alias = 'd')
 	{
+		$period_sql = $this->build_active_period_sql($alias);
 		$scope = strtolower(trim((string) $scope));
 		if (!in_array($scope, array('bookset', 'uniform', 'individual', 'shoe'), TRUE))
 		{
-			return '';
+			return $period_sql;
 		}
 
 		$a = preg_replace('/[^a-zA-Z0-9_]/', '', (string) $alias);
@@ -246,7 +266,7 @@ class Order_model extends CI_Model
 				$parts[] = "{$type_order_expr} IN ('bookset', 'package')";
 			}
 			$parts[] = "EXISTS (SELECT 1 FROM tbl_order_items oi_ts WHERE oi_ts.order_id = {$id_expr} AND LOWER(TRIM(COALESCE(oi_ts.order_type, ''))) IN ('bookset', 'package'))";
-			return ' AND (' . implode(' OR ', $parts) . ')';
+			return $period_sql . ' AND (' . implode(' OR ', $parts) . ')';
 		}
 
 		if ($scope === 'individual')
@@ -258,7 +278,7 @@ class Order_model extends CI_Model
 				$parts[] = "{$type_order_expr} IN ({$list})";
 			}
 			$parts[] = "EXISTS (SELECT 1 FROM tbl_order_items oi_ts WHERE oi_ts.order_id = {$id_expr} AND LOWER(TRIM(COALESCE(oi_ts.order_type, ''))) IN ({$list}))";
-			return ' AND (' . implode(' OR ', $parts) . ')';
+			return $period_sql . ' AND (' . implode(' OR ', $parts) . ')';
 		}
 
 		if ($scope === 'shoe')
@@ -279,7 +299,7 @@ class Order_model extends CI_Model
 					  AND u.product_kind = 'shoe'
 				)";
 			}
-			return ' AND (' . implode(' OR ', $parts) . ')';
+			return $period_sql . ' AND (' . implode(' OR ', $parts) . ')';
 		}
 
 		// uniform — exclude shoe-kind lines when product_kind exists
@@ -317,7 +337,7 @@ class Order_model extends CI_Model
 			$parts[] = "EXISTS (SELECT 1 FROM tbl_order_items oi_ts WHERE oi_ts.order_id = {$id_expr} AND LOWER(TRIM(COALESCE(oi_ts.order_type, ''))) IN ('uniform', 'uniforms'))";
 		}
 
-		return ' AND (' . implode(' OR ', $parts) . ')';
+		return $period_sql . ' AND (' . implode(' OR ', $parts) . ')';
 	}
 
 	/**
@@ -337,7 +357,7 @@ class Order_model extends CI_Model
 		$counts = array('store' => $empty, 'school' => $empty, 'home' => $empty, 'stall' => $empty);
 		$pay_ok = "(d.payment_status='success' OR d.payment_status='cod' OR d.payment_status='payment_at_school' OR d.payment_status='payment_at_scho' OR d.payment_method='cod' OR d.payment_method='payment_at_school' OR d.payment_method='payment_at_scho' OR (d.source='pos' AND (d.payment_status='pending' OR d.payment_method='pending')))";
 		$undelivered = "d.order_status IN ('1','2','3','6')";
-		$is_pending = "(d.payment_status='pending' OR d.payment_method='pending')";
+		$is_pending = "(d.payment_status IN ('pending','payment_at_school','payment_at_scho','pay_later','cod') OR (d.payment_status <> 'success' AND d.payment_method IN ('pending','payment_at_school','payment_at_scho','pay_later','cod')))";
 		$type_scope_filter = $this->build_order_type_scope_sql($order_type_scope, 'd');
 
 		$amt_expr = 'COALESCE(NULLIF(d.payable_amt, 0), NULLIF(d.total_amt, 0), 0)';
@@ -932,10 +952,7 @@ class Order_model extends CI_Model
 			$delivery_type_filter = $this->build_delivery_type_sql($filter_data['delivery_type'], 'd');
 		}
 
-		$type_scope_filter = '';
-		if (!empty($filter_data['order_type_scope'])) {
-			$type_scope_filter = $this->build_order_type_scope_sql($filter_data['order_type_scope'], 'd');
-		}
+		$type_scope_filter = $this->build_order_type_scope_sql(isset($filter_data['order_type_scope']) ? $filter_data['order_type_scope'] : '', 'd');
 
 		if (isset($filter_data['date_range']) && $filter_data['date_range'] != "") :
 				$order_date = explode(' - ', $filter_data['date_range']);
@@ -1087,10 +1104,7 @@ class Order_model extends CI_Model
 			$delivery_type_filter = $this->build_delivery_type_sql($filter_data['delivery_type'], 'd');
 		}
 
-		$type_scope_filter = '';
-		if (!empty($filter_data['order_type_scope'])) {
-			$type_scope_filter = $this->build_order_type_scope_sql($filter_data['order_type_scope'], 'd');
-		}
+		$type_scope_filter = $this->build_order_type_scope_sql(isset($filter_data['order_type_scope']) ? $filter_data['order_type_scope'] : '', 'd');
 
 		if (isset($filter_data['date_range']) && $filter_data['date_range'] != "") :
 				$order_date = explode(' - ', $filter_data['date_range']);
@@ -1780,10 +1794,7 @@ class Order_model extends CI_Model
 			$order_date_filter = " AND (DATE(order_date) BETWEEN '" . $this->db->escape_str($from) . "' AND '" . $this->db->escape_str($to) . "')";
 		}
 
-		$type_scope_filter = '';
-		if (!empty($filter_data['order_type_scope'])) {
-			$type_scope_filter = $this->build_order_type_scope_sql($filter_data['order_type_scope'], '');
-		}
+		$type_scope_filter = $this->build_order_type_scope_sql(isset($filter_data['order_type_scope']) ? $filter_data['order_type_scope'] : '', '');
 
 		$query = $this->db->query("SELECT id FROM tbl_order_details WHERE (id<>'') AND ((payment_status='pending' or payment_status='failed') AND payment_method<>'cod' AND payment_method<>'payment_at_school' AND payment_method<>'payment_at_scho' AND NOT (IFNULL(source,'')='pos' AND (payment_status='pending' OR payment_method='pending'))) $keyword_filter $machine_filter $order_date_filter $pincode_filter $school_filter $grade_filter $type_scope_filter ORDER BY id asc");
 		return $query->num_rows();
@@ -1848,10 +1859,7 @@ class Order_model extends CI_Model
 			$order_date_filter = " AND (DATE(order_date) BETWEEN '" . $this->db->escape_str($from) . "' AND '" . $this->db->escape_str($to) . "')";
 		}
 
-		$type_scope_filter = '';
-		if (!empty($filter_data['order_type_scope'])) {
-			$type_scope_filter = $this->build_order_type_scope_sql($filter_data['order_type_scope'], '');
-		}
+		$type_scope_filter = $this->build_order_type_scope_sql(isset($filter_data['order_type_scope']) ? $filter_data['order_type_scope'] : '', '');
 
 		$query = $this->db->query("SELECT id,razorpay_order_id,payment_id,order_type,order_token,order_unique_id,user_name,user_phone,order_status,payment_method,payment_status,order_date,is_deliver_at_school,source FROM tbl_order_details WHERE (id<>'') AND ((payment_status='pending' or payment_status='failed') and payment_method<>'cod' and payment_method<>'payment_at_school' and payment_method<>'payment_at_scho' AND NOT (IFNULL(source,'')='pos' AND (payment_status='pending' OR payment_method='pending'))) $keyword_filter $machine_filter $order_date_filter $pincode_filter $school_filter $grade_filter $type_scope_filter ORDER BY id desc LIMIT $offset,$per_page");
 		
@@ -1988,10 +1996,7 @@ class Order_model extends CI_Model
 			$order_date_filter = " AND (DATE(d.order_date) BETWEEN '" . $this->db->escape_str($from) . "' AND '" . $this->db->escape_str($to) . "')";
 		}
 
-		$type_scope_filter = '';
-		if (!empty($filter_data['order_type_scope'])) {
-			$type_scope_filter = $this->build_order_type_scope_sql($filter_data['order_type_scope'], 'd');
-		}
+		$type_scope_filter = $this->build_order_type_scope_sql(isset($filter_data['order_type_scope']) ? $filter_data['order_type_scope'] : '', 'd');
 
 		// Query for cancelled orders - order_status = '5'
 		$query = $this->db->query("
@@ -2082,10 +2087,7 @@ class Order_model extends CI_Model
 				$order_date_filter = " AND (DATE(d.order_date) BETWEEN '" . $this->db->escape_str($from) . "' AND '" . $this->db->escape_str($to) . "')";
 		}
 
-		$type_scope_filter = '';
-		if (!empty($filter_data['order_type_scope'])) {
-			$type_scope_filter = $this->build_order_type_scope_sql($filter_data['order_type_scope'], 'd');
-		}
+		$type_scope_filter = $this->build_order_type_scope_sql(isset($filter_data['order_type_scope']) ? $filter_data['order_type_scope'] : '', 'd');
 
 		$query = $this->db->query("
 				SELECT 

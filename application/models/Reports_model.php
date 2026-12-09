@@ -565,4 +565,133 @@ class Reports_model extends CI_Model
         }
         return $sql;
     }
+
+    /**
+     * Month-wise / Year-wise Product Stock Ledger:
+     * Opening Stock, Inward (+), Sold (-), Adjustments (+/-), Closing Stock
+     * computed from continuous inventory_stock_movements + inventory_stock_snapshot.
+     *
+     * @param string $from YYYY-MM-DD
+     * @param string $to   YYYY-MM-DD
+     * @param string $item_type Optional filter (textbook, notebook, stationery, uniform, shoe, etc.)
+     * @return array
+     */
+    public function get_stock_movement_ledger($from, $to, $item_type = '')
+    {
+        if (!$this->db->table_exists('inventory_stock_movements') && !$this->db->table_exists('inventory_stock_snapshot')) {
+            return array();
+        }
+        $from_dt = $this->db->escape($from . ' 00:00:00');
+        $to_dt = $this->db->escape($to . ' 23:59:59');
+        $type_where = '';
+        if (trim((string)$item_type) !== '') {
+            $type_where = " AND m.item_type = " . $this->db->escape(trim((string)$item_type));
+        }
+
+        // Aggregate movements in [from_dt, to_dt] and movements after to_dt so we can derive exact
+        // Opening & Closing relative to current snapshot (continuous inventory).
+        $snap_map = array();
+        if ($this->db->table_exists('inventory_stock_snapshot')) {
+            $snap_type_where = trim((string)$item_type) !== ''
+                ? " WHERE item_type = " . $this->db->escape(trim((string)$item_type))
+                : '';
+            $snap_rows = $this->db->query(
+                "SELECT item_type, item_ref_id, COALESCE(variation_key, '') AS variation_key, SUM(qty_available) AS current_qty
+                 FROM inventory_stock_snapshot {$snap_type_where}
+                 GROUP BY item_type, item_ref_id, COALESCE(variation_key, '')"
+            )->result_array();
+            foreach ($snap_rows as $sr) {
+                $k = $sr['item_type'] . ':' . (int)$sr['item_ref_id'] . ':' . $sr['variation_key'];
+                $snap_map[$k] = (float)$sr['current_qty'];
+            }
+        }
+
+        $ledger = array();
+        if ($this->db->table_exists('inventory_stock_movements')) {
+            $rows = $this->db->query(
+                "SELECT
+                    m.item_type,
+                    m.item_ref_id,
+                    COALESCE(m.variation_key, '') AS variation_key,
+                    SUM(CASE WHEN m.created_at >= {$from_dt} AND m.created_at <= {$to_dt} AND m.qty_delta > 0 AND LOWER(m.movement_type) NOT LIKE '%adjust%' THEN m.qty_delta ELSE 0 END) AS inward_qty,
+                    SUM(CASE WHEN m.created_at >= {$from_dt} AND m.created_at <= {$to_dt} AND m.qty_delta < 0 AND (LOWER(m.movement_type) LIKE '%sale%' OR LOWER(m.movement_type) LIKE '%order%' OR LOWER(m.movement_type) LIKE '%pos%' OR LOWER(m.movement_type) LIKE '%out%') THEN ABS(m.qty_delta) ELSE 0 END) AS sold_qty,
+                    SUM(CASE WHEN m.created_at >= {$from_dt} AND m.created_at <= {$to_dt} AND (LOWER(m.movement_type) LIKE '%adjust%' OR (m.qty_delta < 0 AND LOWER(m.movement_type) NOT LIKE '%sale%' AND LOWER(m.movement_type) NOT LIKE '%order%' AND LOWER(m.movement_type) NOT LIKE '%pos%' AND LOWER(m.movement_type) NOT LIKE '%out%')) THEN m.qty_delta ELSE 0 END) AS adjust_qty,
+                    SUM(CASE WHEN m.created_at >= {$from_dt} AND m.created_at <= {$to_dt} THEN m.qty_delta ELSE 0 END) AS period_net_delta,
+                    SUM(CASE WHEN m.created_at > {$to_dt} THEN m.qty_delta ELSE 0 END) AS after_period_delta
+                 FROM inventory_stock_movements m
+                 WHERE 1=1 {$type_where}
+                 GROUP BY m.item_type, m.item_ref_id, COALESCE(m.variation_key, '')
+                 ORDER BY m.item_type ASC, m.item_ref_id ASC"
+            )->result_array();
+
+            foreach ($rows as $r) {
+                $k = $r['item_type'] . ':' . (int)$r['item_ref_id'] . ':' . $r['variation_key'];
+                $current_qty = isset($snap_map[$k]) ? $snap_map[$k] : 0.0;
+                $closing_qty = $current_qty - (float)$r['after_period_delta'];
+                $opening_qty = $closing_qty - (float)$r['period_net_delta'];
+                $ledger[$k] = array(
+                    'item_type' => $r['item_type'],
+                    'item_ref_id' => (int)$r['item_ref_id'],
+                    'variation_key' => $r['variation_key'],
+                    'opening_qty' => round($opening_qty, 2),
+                    'inward_qty' => round((float)$r['inward_qty'], 2),
+                    'sold_qty' => round((float)$r['sold_qty'], 2),
+                    'adjust_qty' => round((float)$r['adjust_qty'], 2),
+                    'closing_qty' => round($closing_qty, 2),
+                );
+            }
+        }
+
+        // Include snapshot items that had zero movements during/after the period
+        foreach ($snap_map as $k => $cur_qty) {
+            if (!isset($ledger[$k])) {
+                list($it, $rid, $vk) = explode(':', $k, 3);
+                $ledger[$k] = array(
+                    'item_type' => $it,
+                    'item_ref_id' => (int)$rid,
+                    'variation_key' => $vk,
+                    'opening_qty' => round($cur_qty, 2),
+                    'inward_qty' => 0.0,
+                    'sold_qty' => 0.0,
+                    'adjust_qty' => 0.0,
+                    'closing_qty' => round($cur_qty, 2),
+                );
+            }
+        }
+
+        return array_values($ledger);
+    }
+
+    /**
+     * Month-wise Bookset Sales Breakdown within [from, to].
+     *
+     * @param string $from YYYY-MM-DD
+     * @param string $to   YYYY-MM-DD
+     * @return array
+     */
+    public function get_bookset_monthly_sales($from, $to)
+    {
+        if (!$this->db->table_exists('tbl_order_details') || !$this->db->table_exists('tbl_order_items')) {
+            return array();
+        }
+        $from_dt = $this->db->escape($from . ' 00:00:00');
+        $to_dt = $this->db->escape($to . ' 23:59:59');
+
+        $sql = "SELECT
+                    DATE_FORMAT(d.order_date, '%Y-%m') AS ym,
+                    COALESCE(s.school_name, 'Unassigned School') AS school_name,
+                    COUNT(DISTINCT d.id) AS orders_count,
+                    COALESCE(SUM(oi.quantity), 0) AS units_sold,
+                    COALESCE(SUM(oi.total_price), 0) AS revenue
+                FROM tbl_order_details d
+                INNER JOIN tbl_order_items oi ON oi.order_id = d.id
+                LEFT JOIN erp_schools s ON s.id = oi.school_id
+                WHERE d.order_date >= {$from_dt}
+                  AND d.order_date <= {$to_dt}
+                  AND d.order_status <> '5'
+                  AND LOWER(TRIM(COALESCE(oi.order_type, ''))) IN ('bookset', 'package')
+                GROUP BY DATE_FORMAT(d.order_date, '%Y-%m'), COALESCE(s.school_name, 'Unassigned School')
+                ORDER BY ym ASC, units_sold DESC";
+        return $this->db->query($sql)->result_array();
+    }
 }

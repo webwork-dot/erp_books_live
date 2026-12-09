@@ -86,6 +86,70 @@ class Reports extends Vendor_base
     }
 
     /**
+     * Month-wise & Year-wise Stock Opening/Inward/Sold/Closing Ledger + Bookset Sales
+     */
+    public function stock_ledger()
+    {
+        $ap_start = !empty($this->active_period['start_date_only']) ? $this->active_period['start_date_only'] : date('Y-01-01');
+        $ap_end = !empty($this->active_period['end_date_only']) ? $this->active_period['end_date_only'] : date('Y-12-31');
+
+        // Build list of months inside the active accounting period
+        $months = array();
+        $cur = strtotime($ap_start);
+        $end_ts = strtotime($ap_end);
+        while ($cur <= $end_ts) {
+            $ym = date('Y-m', $cur);
+            $months[$ym] = date('M Y', $cur);
+            $cur = strtotime('+1 month', $cur);
+        }
+
+        $selected_month = trim((string)$this->input->get('month', TRUE));
+        if ($selected_month !== '' && isset($months[$selected_month])) {
+            $from = $selected_month . '-01';
+            $to = date('Y-m-t', strtotime($from));
+        } else {
+            $selected_month = '';
+            $from = $ap_start;
+            $to = $ap_end;
+        }
+
+        $item_type = trim((string)$this->input->get('item_type', TRUE));
+        $stock_rows = $this->Reports_model->get_stock_movement_ledger($from, $to, $item_type);
+        $bookset_rows = $this->Reports_model->get_bookset_monthly_sales($from, $to);
+
+        if ($this->input->get('export') === 'csv') {
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Content-Disposition: attachment; filename="stock_ledger_' . ($selected_month ?: $this->getActivePeriodKey()) . '.csv"');
+            $out = fopen('php://output', 'w');
+            fputcsv($out, array('Item Type', 'Item ID', 'Variation', 'Opening Stock', 'Inward (+)', 'Sold (-)', 'Adjustments (+/-)', 'Closing Stock'));
+            foreach ($stock_rows as $r) {
+                fputcsv($out, array($r['item_type'], $r['item_ref_id'], $r['variation_key'], $r['opening_qty'], $r['inward_qty'], $r['sold_qty'], $r['adjust_qty'], $r['closing_qty']));
+            }
+            fclose($out);
+            exit;
+        }
+
+        $data = array(
+            'title' => 'Stock & Bookset Ledger',
+            'current_vendor' => $this->current_vendor,
+            'vendor_domain' => $this->getVendorDomainForUrl(),
+            'months' => $months,
+            'selected_month' => $selected_month,
+            'item_type' => $item_type,
+            'date_from' => $from,
+            'date_to' => $to,
+            'stock_rows' => $stock_rows,
+            'bookset_rows' => $bookset_rows,
+            'breadcrumb' => array(
+                array('label' => 'Reports', 'url' => base_url('reports')),
+                array('label' => 'Stock & Bookset Ledger', 'active' => true),
+            ),
+        );
+        $data['content'] = $this->load->view('vendor/reports/stock_ledger', $data, TRUE);
+        $this->load->view('vendor/layouts/index_template', $data);
+    }
+
+    /**
      * AJAX: Get report data (for dynamic filter updates)
      */
     public function get_data()
@@ -301,6 +365,15 @@ class Reports extends Vendor_base
     protected function _get_date_range($preset)
     {
         $today = date('Y-m-d');
+        $ap_start = !empty($this->active_period['start_date_only']) ? $this->active_period['start_date_only'] : date('Y-01-01');
+        $ap_end = !empty($this->active_period['end_date_only']) ? $this->active_period['end_date_only'] : $today;
+        $is_current = !isset($this->active_period['is_current']) || !empty($this->active_period['is_current']);
+
+        // When viewing a past accounting year, default non-custom presets to that period's full range
+        if (!$is_current && $preset !== 'custom') {
+            return array($ap_start, $ap_end);
+        }
+
         switch ($preset) {
             case 'today':
                 return array($today, $today);
@@ -326,17 +399,16 @@ class Reports extends Vendor_base
                 $start = date('Y-m-d', strtotime(date('Y') . '-' . (($q - 1) * 3 + 1) . '-01'));
                 return array($start, $today);
             case 'this_year':
-                $start = date('Y-01-01');
-                return array($start, $today);
+                return array($ap_start, min($today, $ap_end));
             case 'custom':
                 $from = $this->input->get('from') ?: $this->input->post('from');
                 $to = $this->input->get('to') ?: $this->input->post('to');
                 if ($from && $to) {
                     return array($from, $to);
                 }
-                return array(date('Y-m-01'), $today);
+                return array($ap_start, min($today, $ap_end));
             default:
-                return array(date('Y-m-01'), $today);
+                return array($ap_start, min($today, $ap_end));
         }
     }
 

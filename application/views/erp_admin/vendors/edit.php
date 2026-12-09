@@ -1435,6 +1435,47 @@ document.addEventListener('DOMContentLoaded', function () {
               <?php echo form_error('meta_keywords', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
             </div>
 
+            <hr class="my-4">
+            <?php
+            $vss = isset($vendor_site_settings) && is_array($vendor_site_settings) ? $vendor_site_settings : [];
+            $v_reset_month = isset($vss['invoice_reset_month']) && (int)$vss['invoice_reset_month'] >= 1 && (int)$vss['invoice_reset_month'] <= 12
+              ? (int)$vss['invoice_reset_month']
+              : 4;
+            $v_reset_locked = !empty($vss['invoice_reset_month_locked']);
+            $v_custom_months = array(
+              1  => 'January (Jan – Dec)',
+              2  => 'February (Feb – Jan)',
+              3  => 'March (Mar – Feb)',
+              5  => 'May (May – Apr)',
+              6  => 'June (Jun – May)',
+              7  => 'July (Jul – Jun)',
+              8  => 'August (Aug – Jul)',
+              9  => 'September (Sep – Aug)',
+              10 => 'October (Oct – Sep)',
+              11 => 'November (Nov – Oct)',
+              12 => 'December (Dec – Nov)',
+            );
+            ?>
+            <!-- Accounting / Invoice Series Reset Month (Super Admin Control) -->
+            <div class="mb-3">
+              <label for="invoice_reset_month" class="form-label fw-medium">Accounting Year / Invoice Series Reset Month</label>
+              <select name="invoice_reset_month" id="invoice_reset_month" class="form-select">
+                <option value="4" <?php echo $v_reset_month === 4 ? 'selected' : ''; ?>>Financial Year (Apr – Mar)</option>
+                <optgroup label="Custom Reset Month">
+                  <?php foreach ($v_custom_months as $m_val => $m_label): ?>
+                    <option value="<?php echo $m_val; ?>" <?php echo $v_reset_month === $m_val ? 'selected' : ''; ?>><?php echo htmlspecialchars($m_label); ?></option>
+                  <?php endforeach; ?>
+                </optgroup>
+              </select>
+              <small class="text-muted fs-13">Controls when this vendor's accounting year and invoice number series reset. Vendors cannot modify this once locked.</small>
+            </div>
+            <div class="form-check mb-4">
+              <input class="form-check-input" type="checkbox" name="invoice_reset_month_locked" id="invoice_reset_month_locked" value="1" <?php echo $v_reset_locked ? 'checked' : ''; ?>>
+              <label class="form-check-label" for="invoice_reset_month_locked">
+                Lock reset month in Vendor Site Settings (uncheck to let vendor set it once)
+              </label>
+            </div>
+
 
           </div>
         </div>

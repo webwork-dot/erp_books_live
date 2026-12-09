@@ -373,7 +373,7 @@
                <option value="">All Methods</option>
                <option value="cod" <?php echo (isset($filter_data['payment_method']) && $filter_data['payment_method'] == 'cod') ? 'selected' : ''; ?>>Cash On Delivery</option>
                <option value="non_cod" <?php echo (isset($filter_data['payment_method']) && $filter_data['payment_method'] == 'non_cod') ? 'selected' : ''; ?>>Online / Non-COD</option>
-               <option value="payment_at_school" <?php echo (isset($filter_data['payment_method']) && $filter_data['payment_method'] == 'payment_at_school') ? 'selected' : ''; ?>>Payment at School</option>
+               <option value="payment_at_school" <?php echo (isset($filter_data['payment_method']) && $filter_data['payment_method'] == 'payment_at_school') ? 'selected' : ''; ?>>Pay Later</option>
             </select>
          </div>
          <div class="erp-filter-field is-delivery">
@@ -736,8 +736,8 @@
                                     <td class="text-nowrap"><?php echo $item['date']; ?></td>
                                     <td class="text-nowrap"><?php 
                                         $payment_method_display = $item['payment_method'];
-                                        if($payment_method_display == 'payment_at_school' || $payment_method_display == 'payment_at_scho') {
-                                            $payment_method_display = 'Payment at School';
+                                        if($payment_method_display == 'payment_at_school' || $payment_method_display == 'payment_at_scho' || $payment_method_display == 'pay_later') {
+                                            $payment_method_display = 'Pay Later';
                                             echo '<span class="badge badge-pill badge-payment-school">' . htmlspecialchars($payment_method_display) . '</span>';
                                         } elseif($payment_method_display == 'cod') {
                                             $payment_method_display = 'Cash On Delivery';

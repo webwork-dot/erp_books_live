@@ -130,6 +130,9 @@ class Uniforms extends Vendor_base
 			$page = 1;
 		$offset = ($page - 1) * $per_page;
 
+		// Scope to active accounting period
+		$filters['accounting_period'] = $this->getActivePeriodKey();
+
 		// Get total count for pagination
 		$total_uniforms = $this->Uniform_model->getTotalUniformsByVendor($this->current_vendor['id'], $filters);
 
@@ -346,6 +349,9 @@ class Uniforms extends Vendor_base
 			}
 			if ($this->db->field_exists('product_kind', 'erp_uniforms')) {
 				$uniform_data['product_kind'] = $this->product_kind;
+			}
+			if ($this->db->field_exists('accounting_period', 'erp_uniforms')) {
+				$uniform_data['accounting_period'] = $this->getActivePeriodKey();
 			}
 
 			$uniform_id = $this->Uniform_model->createUniform($uniform_data);

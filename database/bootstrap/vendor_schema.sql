@@ -479,6 +479,8 @@ CREATE TABLE `erp_booksets` (
   `mandatory_packages` int(11) NOT NULL DEFAULT 0 COMMENT 'Number of mandatory packages required',
   `total_packages` int(11) NOT NULL DEFAULT 0 COMMENT 'Total number of packages in this bookset',
   `status` enum('active','inactive') NOT NULL DEFAULT 'active',
+  `accounting_period` varchar(16) DEFAULT NULL,
+  `carried_from_id` int(11) unsigned DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
@@ -487,7 +489,8 @@ CREATE TABLE `erp_booksets` (
   KEY `idx_board_id` (`board_id`),
   KEY `idx_grade_id` (`grade_id`),
   KEY `idx_status` (`status`),
-  KEY `idx_has_products` (`has_products`)
+  KEY `idx_has_products` (`has_products`),
+  KEY `idx_accounting_period` (`accounting_period`)
 ) ENGINE=InnoDB AUTO_INCREMENT=87 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Booksets - Groups of Packages';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -2549,8 +2552,11 @@ CREATE TABLE `erp_uniforms` (
   `house_ids` varchar(255) DEFAULT NULL,
   `uniform_tag` varchar(50) NOT NULL DEFAULT 'regular',
   `product_kind` enum('uniform','shoe') NOT NULL DEFAULT 'uniform',
+  `accounting_period` varchar(16) DEFAULT NULL,
+  `carried_from_id` int(11) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_vendor_id` (`vendor_id`),
+  KEY `idx_accounting_period` (`accounting_period`),
   KEY `idx_uniform_type_id` (`uniform_type_id`),
   KEY `idx_school_id` (`school_id`),
   KEY `idx_branch_id` (`branch_id`),
@@ -2916,7 +2922,8 @@ CREATE TABLE `inventory_stock_movements` (
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_external_ref` (`external_ref`),
-  KEY `idx_order` (`order_id`,`order_item_id`)
+  KEY `idx_order` (`order_id`,`order_item_id`),
+  KEY `idx_item_created` (`item_type`,`item_ref_id`,`created_at`)
 ) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -4318,6 +4325,9 @@ CREATE TABLE `vendor_site_settings` (
   `po_signature_path` varchar(500) DEFAULT NULL,
   `order_prefix` varchar(20) DEFAULT NULL,
   `invoice_prefix` varchar(20) DEFAULT 'INV',
+  `invoice_reset_month` tinyint(2) unsigned NOT NULL DEFAULT 4,
+  `invoice_reset_month_locked` tinyint(1) unsigned NOT NULL DEFAULT 0,
+  `accounting_start_period` varchar(16) DEFAULT NULL,
   `pos_order_prefix` varchar(20) DEFAULT NULL,
   `pos_invoice_prefix` varchar(20) DEFAULT NULL,
   `delivery_state_name` varchar(100) DEFAULT NULL,
@@ -4342,6 +4352,24 @@ CREATE TABLE `vendor_number_series` (
   `last_seq` int(10) unsigned NOT NULL DEFAULT 0,
   `updated_at` datetime DEFAULT NULL,
   PRIMARY KEY (`series_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Table structure for table `vendor_year_rollovers`
+-- Tracks year-end carry-forward wizard completion per accounting period.
+--
+
+DROP TABLE IF EXISTS `vendor_year_rollovers`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `vendor_year_rollovers` (
+  `period_key` varchar(16) NOT NULL,
+  `source_period_key` varchar(16) DEFAULT NULL,
+  `status` enum('pending','completed','skipped') NOT NULL DEFAULT 'pending',
+  `summary_json` text DEFAULT NULL,
+  `completed_by` int(10) unsigned DEFAULT NULL,
+  `completed_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`period_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
