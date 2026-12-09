@@ -1874,6 +1874,24 @@ class Orders extends Vendor_base
 				}
 			}
 		}
+		if ($delivery_mode === '' || $delivery_mode === 'home') {
+			$addr_hint_str = (!empty($address_arr[0]->address)) ? strtolower(trim((string) $address_arr[0]->address)) : '';
+			if ($addr_hint_str !== '' && (in_array($addr_hint_str, array('store pickup', 'counter sale', 'collect at store', 'pickup'), true) || strpos($addr_hint_str, 'store pickup') !== false || strpos($addr_hint_str, 'counter sale') !== false)) {
+				$delivery_mode = 'store';
+			} elseif ($addr_hint_str !== '' && (in_array($addr_hint_str, array('deliver at school', 'school delivery'), true) || strpos($addr_hint_str, 'deliver at school') !== false)) {
+				$delivery_mode = 'school';
+			}
+		}
+		if ($delivery_mode === '' || $delivery_mode === 'home') {
+			$req_dt = strtolower(trim((string) $this->input->get('delivery_type')));
+			if ($req_dt === 'pickup' || $req_dt === 'store') {
+				$delivery_mode = 'store';
+			} elseif ($req_dt === 'stall' || $req_dt === 'at_stall' || $req_dt === 'at-stall') {
+				$delivery_mode = 'stall';
+			} elseif ($req_dt === 'school') {
+				$delivery_mode = 'school';
+			}
+		}
 		if ($delivery_mode === '' || !in_array($delivery_mode, array('home', 'school', 'store', 'stall'), true)) {
 			$delivery_mode = 'home';
 		}
@@ -4649,6 +4667,14 @@ class Orders extends Vendor_base
 			|| $is_deliver_school_flag
 			|| (!empty($order_data->remark) && preg_match('/delivery=(school|store|stall)/i', (string)$order_data->remark));
 
+		if (!$is_pickup_order && $this->db->table_exists('tbl_order_address')) {
+			$addr_row = $this->db->select('address')->from('tbl_order_address')->where('order_id', $order_id)->limit(1)->get()->row();
+			$addr_l = ($addr_row && !empty($addr_row->address)) ? strtolower(trim((string)$addr_row->address)) : '';
+			if ($addr_l !== '' && (in_array($addr_l, array('store pickup', 'counter sale', 'collect at store', 'pickup', 'deliver at school', 'school delivery'), true) || strpos($addr_l, 'store pickup') !== false || strpos($addr_l, 'counter sale') !== false || strpos($addr_l, 'deliver at school') !== false)) {
+				$is_pickup_order = true;
+			}
+		}
+
 		if ($is_pickup_order) {
 			$pay_st = strtolower(trim((string)($order_data->payment_status ?? '')));
 			if (!in_array($pay_st, array('success', 'paid', 'captured'), true)) {
@@ -4719,6 +4745,130 @@ class Orders extends Vendor_base
 			echo json_encode([
 				'status' => '400',
 				'message' => 'Failed to update order status.',
+			]);
+		}
+	}
+
+	/**
+	 * Revert single delivered order back to Paid & Pending Delivery (status 1)
+	 *
+	 * @return	void
+	 */
+	public function revert_delivered_single()
+	{
+		$order_unique_id = $this->input->post('order_unique_id');
+		if (empty($order_unique_id)) {
+			echo json_encode(['status' => '400', 'message' => 'Order ID is required.']);
+			return;
+		}
+
+		$order = $this->Order_model->get_order($order_unique_id);
+		if (empty($order)) {
+			echo json_encode(['status' => '400', 'message' => 'Order not found.']);
+			return;
+		}
+
+		$order_data = $order[0];
+		$order_id = $order_data->id;
+
+		if ((string)$order_data->order_status !== '4') {
+			echo json_encode(['status' => '400', 'message' => 'Only delivered orders can have delivery reverted.']);
+			return;
+		}
+
+		$now = date('Y-m-d H:i:s');
+		$this->db->where('id', $order_id);
+		$this->db->update('tbl_order_details', array(
+			'order_status' => '1',
+			'delivery_date' => NULL
+		));
+
+		if ($this->db->affected_rows() > 0) {
+			$this->db->where('order_id', $order_id);
+			$this->db->update('tbl_order_items', array('pro_order_status' => '1'));
+
+			$this->db->insert('tbl_order_status', array(
+				'order_id' => $order_id,
+				'user_id' => $order_data->user_id,
+				'product_id' => 0,
+				'status_title' => '1',
+				'status_desc' => 'Delivery reverted to Paid & Pending Delivery',
+				'created_at' => $now
+			));
+
+			echo json_encode([
+				'status' => '200',
+				'message' => 'Delivery status reverted successfully.',
+			]);
+		} else {
+			echo json_encode([
+				'status' => '400',
+				'message' => 'Failed to revert delivery status.',
+			]);
+		}
+	}
+
+	/**
+	 * Revert single paid order back to Payment Pending
+	 *
+	 * @return	void
+	 */
+	public function revert_payment_single()
+	{
+		$order_unique_id = $this->input->post('order_unique_id');
+		if (empty($order_unique_id)) {
+			echo json_encode(['status' => '400', 'message' => 'Order ID is required.']);
+			return;
+		}
+
+		$order = $this->Order_model->get_order($order_unique_id);
+		if (empty($order)) {
+			echo json_encode(['status' => '400', 'message' => 'Order not found.']);
+			return;
+		}
+
+		$order_data = $order[0];
+		$order_id = $order_data->id;
+
+		if ((string)$order_data->order_status === '4') {
+			echo json_encode(['status' => '400', 'message' => 'Revert delivery first before reverting payment.']);
+			return;
+		}
+		if ((string)$order_data->order_status === '5') {
+			echo json_encode(['status' => '400', 'message' => 'Cannot revert payment for a cancelled order.']);
+			return;
+		}
+
+		$pay_st = strtolower(trim((string)($order_data->payment_status ?? '')));
+		if (!in_array($pay_st, array('success', 'paid', 'captured'), true)) {
+			echo json_encode(['status' => '400', 'message' => 'Order payment is already pending.']);
+			return;
+		}
+
+		$now = date('Y-m-d H:i:s');
+		$this->db->where('id', $order_id);
+		$this->db->update('tbl_order_details', array(
+			'payment_status' => 'pending'
+		));
+
+		if ($this->db->affected_rows() > 0) {
+			$this->db->insert('tbl_order_status', array(
+				'order_id' => $order_id,
+				'user_id' => $order_data->user_id,
+				'product_id' => 0,
+				'status_title' => (string)$order_data->order_status,
+				'status_desc' => 'Payment status reverted to Pending',
+				'created_at' => $now
+			));
+
+			echo json_encode([
+				'status' => '200',
+				'message' => 'Payment reverted to pending successfully.',
+			]);
+		} else {
+			echo json_encode([
+				'status' => '400',
+				'message' => 'Failed to revert payment status.',
 			]);
 		}
 	}
@@ -6959,7 +7109,16 @@ class Orders extends Vendor_base
 			}
 		}
 
-		if ($force_html) {
+		$is_print_mode = ($this->input->get('print') === '1' || $this->input->get('print') === 'true');
+		if ($force_html || $is_print_mode) {
+			if ($is_print_mode) {
+				$print_script = '<script>window.addEventListener("load", function(){ setTimeout(function(){ window.print(); }, 250); });</script>';
+				if (stripos($html_content, '</body>') !== false) {
+					$html_content = str_ireplace('</body>', $print_script . '</body>', $html_content);
+				} else {
+					$html_content .= $print_script;
+				}
+			}
 			$this->output
 				->set_content_type('text/html', 'utf-8')
 				->set_output($html_content);

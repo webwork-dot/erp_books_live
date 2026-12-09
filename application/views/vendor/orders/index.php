@@ -862,15 +862,27 @@
                                                    </button>
                                                    <?php endif; ?>
                                                    <?php if ($row_is_paid && !$row_is_cancelled): ?>
-                                                   <a href="<?php echo base_url('orders/print_receipt/' . rawurlencode((string)$item['order_unique_id'])); ?>" target="_blank" class="erp-action-item">
+                                                   <a href="<?php echo base_url('orders/download_invoice/' . rawurlencode((string)$item['order_unique_id']) . '?print=1'); ?>" target="_blank" class="erp-action-item">
                                                       <i class="fa fa-print"></i> Print Invoice
                                                    </a>
+                                                   <?php endif; ?>
+                                                   <?php if ($row_is_delivered && !$row_is_cancelled): ?>
+                                                   <button type="button" class="erp-action-item text-warning btn-pickup-revert-delivered" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
+                                                      <i class="fa fa-undo"></i> Undo Delivered
+                                                   </button>
+                                                   <?php elseif ($row_is_paid && !$row_is_delivered && !$row_is_cancelled): ?>
+                                                   <button type="button" class="erp-action-item text-warning btn-pickup-revert-payment" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
+                                                      <i class="fa fa-undo"></i> Undo Payment
+                                                   </button>
                                                    <?php endif; ?>
                                                    <?php if ($row_is_cancelled): ?>
                                                    <a href="<?php echo erp_orders_view_href($orders_base, $item); ?>" class="erp-action-item btn_edit">
                                                       <i class="fa fa-eye"></i> View Details
                                                    </a>
                                                    <?php endif; ?>
+                                                   <button type="button" class="erp-action-item btn-timeline" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
+                                                      <i class="fa fa-history"></i> Order Timeline
+                                                   </button>
                                                 <?php else: ?>
                                                 <a href="<?php echo erp_orders_view_href($orders_base, $item); ?>" class="erp-action-item btn_edit">
                                                    <i class="fa fa-eye"></i> View Details
@@ -913,15 +925,27 @@
                                                    </button>
                                                    <?php endif; ?>
                                                    <?php if ($row_is_paid && !$row_is_cancelled): ?>
-                                                   <a href="<?php echo base_url('orders/print_receipt/' . rawurlencode((string)$item['order_unique_id'])); ?>" target="_blank" class="erp-action-item">
+                                                   <a href="<?php echo base_url('orders/download_invoice/' . rawurlencode((string)$item['order_unique_id']) . '?print=1'); ?>" target="_blank" class="erp-action-item">
                                                       <i class="fa fa-print"></i> Print Invoice
                                                    </a>
+                                                   <?php endif; ?>
+                                                   <?php if ($row_is_delivered && !$row_is_cancelled): ?>
+                                                   <button type="button" class="erp-action-item text-warning btn-pickup-revert-delivered" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
+                                                      <i class="fa fa-undo"></i> Undo Delivered
+                                                   </button>
+                                                   <?php elseif ($row_is_paid && !$row_is_delivered && !$row_is_cancelled): ?>
+                                                   <button type="button" class="erp-action-item text-warning btn-pickup-revert-payment" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
+                                                      <i class="fa fa-undo"></i> Undo Payment
+                                                   </button>
                                                    <?php endif; ?>
                                                    <?php if ($row_is_cancelled): ?>
                                                    <a href="<?php echo erp_orders_view_href($orders_base, $item); ?>" class="erp-action-item btn_edit">
                                                       <i class="fa fa-eye"></i> View Details
                                                    </a>
                                                    <?php endif; ?>
+                                                   <button type="button" class="erp-action-item btn-timeline" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
+                                                      <i class="fa fa-history"></i> Order Timeline
+                                                   </button>
                                                 <?php else: ?>
                                                 <a href="<?php echo erp_orders_view_href($orders_base, $item); ?>" class="erp-action-item btn_edit">
                                                    <i class="fa fa-eye"></i> View Details
@@ -1468,6 +1492,84 @@
                error: function() {
                   $btn.prop('disabled', false);
                   Swal.fire('Error', 'Request failed while updating order status.', 'error');
+               }
+            });
+         });
+      });
+
+      // Pickup flow - Undo Delivered
+      $(document).on('click', '.btn-pickup-revert-delivered', function(e) {
+         e.preventDefault();
+         var $btn = $(this);
+         var orderId = $btn.data('order-id');
+         if (!orderId) return;
+         Swal.fire({
+            title: 'Undo Delivered?',
+            text: 'Move order ' + orderId + ' back to Paid & Pending Delivery?',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d97706',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'Yes, Undo Delivered',
+            cancelButtonText: 'Cancel'
+         }).then(function(result) {
+            if (!result.isConfirmed) return;
+            $btn.prop('disabled', true);
+            $.ajax({
+               url: '<?php echo base_url("orders/revert_delivered_single"); ?>',
+               type: 'POST',
+               dataType: 'json',
+               data: { order_unique_id: orderId },
+               success: function(res) {
+                  if (res && String(res.status) === '200') {
+                     Swal.fire({ icon: 'success', title: 'Reverted', text: res.message || 'Delivery reverted.', timer: 1400, showConfirmButton: false }).then(function() { window.location.reload(); });
+                  } else {
+                     $btn.prop('disabled', false);
+                     Swal.fire('Error', (res && res.message) ? res.message : 'Failed to revert delivery.', 'error');
+                  }
+               },
+               error: function() {
+                  $btn.prop('disabled', false);
+                  Swal.fire('Error', 'Request failed while reverting delivery.', 'error');
+               }
+            });
+         });
+      });
+
+      // Pickup flow - Undo Payment
+      $(document).on('click', '.btn-pickup-revert-payment', function(e) {
+         e.preventDefault();
+         var $btn = $(this);
+         var orderId = $btn.data('order-id');
+         if (!orderId) return;
+         Swal.fire({
+            title: 'Undo Payment?',
+            text: 'Move order ' + orderId + ' back to Payment Pending?',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d97706',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'Yes, Undo Payment',
+            cancelButtonText: 'Cancel'
+         }).then(function(result) {
+            if (!result.isConfirmed) return;
+            $btn.prop('disabled', true);
+            $.ajax({
+               url: '<?php echo base_url("orders/revert_payment_single"); ?>',
+               type: 'POST',
+               dataType: 'json',
+               data: { order_unique_id: orderId },
+               success: function(res) {
+                  if (res && String(res.status) === '200') {
+                     Swal.fire({ icon: 'success', title: 'Reverted', text: res.message || 'Payment reverted to pending.', timer: 1400, showConfirmButton: false }).then(function() { window.location.reload(); });
+                  } else {
+                     $btn.prop('disabled', false);
+                     Swal.fire('Error', (res && res.message) ? res.message : 'Failed to revert payment.', 'error');
+                  }
+               },
+               error: function() {
+                  $btn.prop('disabled', false);
+                  Swal.fire('Error', 'Request failed while reverting payment.', 'error');
                }
             });
          });

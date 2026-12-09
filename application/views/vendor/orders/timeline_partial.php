@@ -184,6 +184,42 @@ if (!empty($timeline_items) && is_array($timeline_items)) {
 .tl-step.is-payment .tl-dot { background: #2563eb; }
 .tl-step.is-delivery .tl-dot { background: #0d9488; }
 .tl-step.is-cancelled .tl-dot { background: #dc2626; }
+.tl-step.is-refunded .tl-dot { background: #16a34a; }
+.tl-detail-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.tl-detail-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 11.5px;
+  color: #334155;
+  line-height: 1.4;
+}
+.tl-detail-chip .k {
+  color: #64748b;
+  font-weight: 600;
+}
+.tl-detail-chip .v {
+  color: #0f172a;
+  font-weight: 600;
+}
+.tl-note-line {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #475569;
+  background: #f8fafc;
+  border-left: 2.5px solid #cbd5e1;
+  padding: 4px 8px;
+  border-radius: 0 5px 5px 0;
+}
 .tl-card {
   background: #ffffff;
   border: 1px solid #e2e8f0;
@@ -295,9 +331,18 @@ if (!empty($timeline_items) && is_array($timeline_items)) {
   } else {
     foreach ($timeline_items as $item) {
       $status_text = isset($item['status']) ? (string)$item['status'] : '';
+      $raw_notes_check = isset($item['notes']) ? (string)$item['notes'] : '';
+      $is_refund_step = (stripos($status_text, 'Refund') !== false)
+        || (stripos($raw_notes_check, 'Marked as Refunded') !== false);
+      if ($is_refund_step) {
+        $status_text = 'Refunded';
+      }
       $step_class = !empty($item['completed']) ? 'is-completed' : 'is-pending';
       $icon_class = 'fa-check';
-      if (stripos($status_text, 'Cancel') !== false) {
+      if ($is_refund_step) {
+        $step_class = 'is-refunded';
+        $icon_class = 'fa-undo';
+      } elseif (stripos($status_text, 'Cancel') !== false) {
         $step_class = 'is-cancelled';
         $icon_class = 'fa-times';
       } elseif (stripos($status_text, 'Payment') !== false) {
@@ -338,19 +383,55 @@ if (!empty($timeline_items) && is_array($timeline_items)) {
         $from = 'Website';
       }
 
-      $clean_parts = array();
+      $detail_chips = array();
+      $note_lines = array();
+      $seen_keys = array();
       if ($notes !== '') {
         $note_parts = preg_split('/\s*·\s*/u', $notes);
         foreach ($note_parts as $np) {
           $np = trim($np);
           if ($np === '') continue;
           if (preg_match('/^(Who|When|From)\s*:/i', $np)) continue;
+          // Skip internal/raw POS remark tokens
+          if (preg_match('/^POS for Books\s*:/i', $np)) continue;
+          if (preg_match('/^delivery\s*=\s*\w+$/i', $np)) continue;
+          if (strcasecmp($np, 'payment pending') === 0) continue;
           // Avoid repeating summary fields already shown in header for Order Placed
           if (stripos($status_text, 'Order Placed') !== false && preg_match('/^(Source|Customer)\s*:/i', $np)) continue;
-          $clean_parts[] = $np;
+
+          // Normalize "Marked as Refunded — ₹2,148.00" -> Amount: ₹2,148.00
+          if (preg_match('/^Marked as Refunded\s*[—–-]\s*(.+)$/iu', $np, $rm)) {
+            $np = 'Amount: ' . trim($rm[1]);
+          }
+
+          if (preg_match('/^([^:]{2,24})\s*:\s*(.+)$/u', $np, $kv)) {
+            $k = trim($kv[1]);
+            $v = trim($kv[2]);
+            $k_low = strtolower($k);
+            // Deduplicate Payable when Amount is already shown
+            if ($k_low === 'payable' && isset($seen_keys['amount'])) continue;
+            if (isset($seen_keys[$k_low])) continue;
+            $seen_keys[$k_low] = true;
+
+            // Friendly value formatting
+            if ($k_low === 'payment' && strcasecmp($v, 'CASH') === 0) {
+              $v = 'Cash';
+            } elseif ($k_low === 'delivery' && strcasecmp($v, 'At store') === 0) {
+              $v = 'Collect at Store';
+            } elseif ($k_low === 'ref') {
+              $k = 'Ref / UTR';
+            }
+
+            if ($k_low === 'note' || $k_low === 'reason') {
+              $note_lines[] = $k . ': ' . $v;
+            } else {
+              $detail_chips[] = array('k' => $k, 'v' => $v);
+            }
+          } else {
+            $note_lines[] = $np;
+          }
         }
       }
-      $notes = implode(' · ', $clean_parts);
       ?>
       <div class="tl-step <?= $step_class ?>">
         <div class="tl-dot"><i class="fa <?= $icon_class ?>"></i></div>
@@ -371,8 +452,17 @@ if (!empty($timeline_items) && is_array($timeline_items)) {
               <?php endif; ?>
             </div>
           <?php endif; ?>
-          <?php if ($notes !== ''): ?>
-            <div class="tl-notes"><?= htmlspecialchars($notes) ?></div>
+          <?php if (!empty($detail_chips)): ?>
+            <div class="tl-detail-chips">
+              <?php foreach ($detail_chips as $chip): ?>
+                <span class="tl-detail-chip"><span class="k"><?= htmlspecialchars($chip['k']) ?>:</span> <span class="v"><?= htmlspecialchars($chip['v']) ?></span></span>
+              <?php endforeach; ?>
+            </div>
+          <?php endif; ?>
+          <?php if (!empty($note_lines)): ?>
+            <?php foreach ($note_lines as $nl): ?>
+              <div class="tl-note-line"><?= htmlspecialchars($nl) ?></div>
+            <?php endforeach; ?>
           <?php endif; ?>
         </div>
       </div>

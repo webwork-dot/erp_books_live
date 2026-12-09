@@ -2674,7 +2674,7 @@ class Pos_books_model extends CI_Model
 			'order_id' => $order_id,
 			'order_unique_id' => $order_unique_id,
 			'payable_amt' => $payable,
-			'invoice_url' => $mark_paid ? site_url('orders/download_invoice/' . $order_unique_id) : '',
+			'invoice_url' => $mark_paid ? site_url('orders/download_invoice/' . $order_unique_id . '?print=1') : '',
 			'customer_user_id' => $order_user_id,
 			'customer_created' => !empty($customer_account['created']) ? 1 : 0
 		);
@@ -3318,7 +3318,7 @@ class Pos_books_model extends CI_Model
 			'payable_amt' => $new_payable,
 			'marked_by' => $actor_name,
 			'marked_at' => $mark_when,
-			'invoice_url' => site_url('orders/download_invoice/' . $order_unique_id),
+			'invoice_url' => site_url('orders/download_invoice/' . $order_unique_id . '?print=1'),
 		);
 	}
 
@@ -3929,7 +3929,7 @@ class Pos_books_model extends CI_Model
 			'refund_amt' => $refund_amt,
 			'is_refund' => $is_refund,
 			'delta' => $delta,
-			'invoice_url' => ($payment_status === 'success') ? site_url('orders/download_invoice/' . $order_unique_id) : '',
+			'invoice_url' => ($payment_status === 'success') ? site_url('orders/download_invoice/' . $order_unique_id . '?print=1') : '',
 		);
 	}
 

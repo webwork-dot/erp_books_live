@@ -2116,6 +2116,9 @@ if (!empty($additional_status)) {
     $status_row = $additional_status[$i];
     if (isset($status_row->status_title) && (string) $status_row->status_title === '5' && !empty($status_row->status_desc)) {
       $status_desc = trim($status_row->status_desc);
+      if (stripos($status_desc, 'Marked as Refunded') === 0) {
+        continue;
+      }
       if (preg_match('/Reason\s*:\s*(.*)$/i', $status_desc, $matches) && !empty($matches[1])) {
         $cancellation_reason = trim($matches[1]);
       } else {
@@ -2332,16 +2335,6 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
         <?php if ((string) $order_data[0]->order_status === '5' && !empty($cancellation_reason)): ?>
           <div><small><strong>Cancellation Reason:</strong> <?= htmlspecialchars($cancellation_reason) ?></small></div>
         <?php endif; ?>
-        <?php if (!empty($ov_is_paid_cancelled) && !empty($ov_is_refunded)): ?>
-          <div class="mt-2 p-2 rounded border border-success-subtle bg-success-subtle text-success-emphasis small">
-            <strong>Refunded: ₹<?= number_format((float)($order_data[0]->refund_amt ?? 0), 2) ?></strong>
-            <?php if (!empty($order_data[0]->refunded_at)): ?> · <?= htmlspecialchars(date('d M Y, h:i A', strtotime($order_data[0]->refunded_at))) ?><?php endif; ?>
-            <?php if (!empty($order_data[0]->refund_txnid)): ?> · Ref/UTR: <strong><?= htmlspecialchars($order_data[0]->refund_txnid) ?></strong><?php endif; ?>
-            <?php if (!empty($order_data[0]->refund_note)): ?>
-              <div class="mt-1"><strong>Live Storefront Note:</strong> <?= nl2br(htmlspecialchars($order_data[0]->refund_note)) ?></div>
-            <?php endif; ?>
-          </div>
-        <?php endif; ?>
       </div>
 
       <div class="ov-summary-block is-customer">
@@ -2350,6 +2343,49 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
         <span><?= htmlspecialchars($ov_customer_phone) ?></span>
       </div>
 
+      <?php if (in_array($view_delivery_mode, array('store', 'stall', 'school'), true)): ?>
+        <?php
+          $sum_pay_status = strtolower(trim((string)($order_data[0]->payment_status ?? '')));
+          $sum_is_paid = in_array($sum_pay_status, array('success', 'paid', 'captured'), true);
+          $sum_order_status = (string)($order_data[0]->order_status ?? '');
+        ?>
+        <div class="ov-summary-block is-courier">
+          <div class="ov-summary-label"><i class="fa fa-bolt"></i> Actions</div>
+          <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+            <?php if ($sum_order_status === '5'): ?>
+              <span class="badge bg-danger"><?= !empty($order_data[0]->is_refund) ? 'Cancelled & Refunded' : 'Order Cancelled' ?></span>
+            <?php elseif (!$sum_is_paid): ?>
+              <a href="<?php echo base_url('pos-books?collect=' . rawurlencode((string)$order_data[0]->order_unique_id)); ?>"
+                class="btn btn-sm btn-success">
+                <i class="fa fa-cash-register me-1"></i> Mark Payment in POS
+              </a>
+            <?php elseif ($sum_order_status === '4'): ?>
+              <span class="badge bg-success"><i class="fa fa-check me-1"></i> Delivered</span>
+              <a href="<?php echo base_url('orders/download_invoice/' . rawurlencode((string)$order_data[0]->order_unique_id) . '?print=1'); ?>"
+                class="btn btn-sm btn-outline-primary" target="_blank">
+                <i class="fa fa-print me-1"></i> Print Invoice
+              </a>
+              <button type="button" class="btn btn-sm btn-outline-warning"
+                onclick="revertDeliveredSingle('<?= $order_data[0]->order_unique_id ?>', this)">
+                <i class="fa fa-undo me-1"></i> Undo Delivered
+              </button>
+            <?php else: ?>
+              <button type="button" class="btn btn-sm btn-success"
+                onclick="moveToDelivered('<?= $order_data[0]->order_unique_id ?>', this)">
+                <i class="fa fa-check-circle me-1"></i> Mark Delivered
+              </button>
+              <a href="<?php echo base_url('orders/download_invoice/' . rawurlencode((string)$order_data[0]->order_unique_id) . '?print=1'); ?>"
+                class="btn btn-sm btn-outline-primary" target="_blank">
+                <i class="fa fa-print me-1"></i> Print Invoice
+              </a>
+              <button type="button" class="btn btn-sm btn-outline-warning"
+                onclick="revertPaymentSingle('<?= $order_data[0]->order_unique_id ?>', this)">
+                <i class="fa fa-undo me-1"></i> Undo Payment
+              </button>
+            <?php endif; ?>
+          </div>
+        </div>
+      <?php else: ?>
       <div class="ov-summary-block is-courier">
         <div class="ov-summary-label"><i class="fa fa-truck"></i> Courier</div>
         <?php if ($show_courier_block): ?>
@@ -2382,6 +2418,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           <span>No courier assigned</span>
             <?php endif; ?>
           </div>
+      <?php endif; ?>
         </div>
       </div>
 
@@ -3124,7 +3161,8 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
     <!-- RIGHT PANEL (30%) - Sticky -->
     <div class="col-lg-4 sticky-sidebar">
 
-      <!-- ORDER ACTIONS CARD -->
+      <!-- ORDER ACTIONS CARD (Home delivery only; pickup actions are in the summary bar) -->
+      <?php if (!in_array($view_delivery_mode, array('store', 'stall', 'school'), true)): ?>
       <div class="card ov-actions-card">
         <div class="card-header ov-card-header">
           <i class="fa fa-bolt"></i> Order Actions
@@ -3187,17 +3225,27 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 </div>
               </div>
               <div class="d-grid mt-2">
-                <a href="<?php echo base_url('orders/print_receipt/' . rawurlencode((string)$order_data[0]->order_unique_id)); ?>"
+                <a href="<?php echo base_url('orders/download_invoice/' . rawurlencode((string)$order_data[0]->order_unique_id) . '?print=1'); ?>"
                   class="btn btn-outline-primary btn-lg ov-action-cta" target="_blank">
                   <i class="fa fa-print me-2"></i> Print Invoice
                 </a>
               </div>
             <?php else: ?>
+              <?php
+              $pickup_action_hint = 'Mark delivered once handed over to customer';
+              if ($view_delivery_mode === 'store') {
+                $pickup_action_hint = 'Collect at Store · Mark delivered once customer collects the order';
+              } elseif ($view_delivery_mode === 'stall') {
+                $pickup_action_hint = 'Collect at Stall · Mark delivered once handed over at stall';
+              } elseif ($view_delivery_mode === 'school') {
+                $pickup_action_hint = 'Deliver at School · Mark delivered once handed over at school';
+              }
+              ?>
               <div class="ov-status-panel is-info">
                 <span class="ov-status-icon"><i class="fa fa-box-open"></i></span>
                 <div class="ov-status-copy">
                   <strong>Paid &amp; Pending Delivery</strong>
-                  <span>Mark delivered once handed over to customer</span>
+                  <span><?= htmlspecialchars($pickup_action_hint) ?></span>
                 </div>
               </div>
               <div class="d-grid gap-2">
@@ -3205,7 +3253,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                   onclick="moveToDelivered('<?= $order_data[0]->order_unique_id ?>', this)">
                   <i class="fa fa-check-circle me-2"></i> Mark Delivered
                 </button>
-                <a href="<?php echo base_url('orders/print_receipt/' . rawurlencode((string)$order_data[0]->order_unique_id)); ?>"
+                <a href="<?php echo base_url('orders/download_invoice/' . rawurlencode((string)$order_data[0]->order_unique_id) . '?print=1'); ?>"
                   class="btn btn-outline-primary btn-lg ov-action-cta" target="_blank">
                   <i class="fa fa-print me-2"></i> Print Invoice
                 </a>
@@ -3471,6 +3519,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           <?php endif; ?>
         </div>
       </div>
+      <?php endif; ?>
 
       <!-- PAYMENT ROW -->
       <?php
@@ -3525,23 +3574,54 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 </div>
               </div>
 
-      <!-- PACKAGE ROW -->
-                <?php
+      <?php if (!empty($ov_is_paid_cancelled) && !empty($ov_is_refunded)): ?>
+      <div class="ov-side-row" style="border-color: #bbf7d0; background: #f0fdf4;">
+        <div class="ov-side-row-head d-flex align-items-center justify-content-between" style="color: #166534;">
+          <span><i class="fa fa-undo"></i> Refund Details</span>
+          <button type="button" class="btn btn-xs btn-outline-success py-0 px-2" style="font-size: 0.72rem;"
+            data-bs-toggle="modal" data-bs-target="#markRefundModal">
+            <i class="fa fa-pencil me-1"></i> Edit Note
+          </button>
+        </div>
+        <div class="ov-side-metrics">
+          <div class="ov-side-metric">
+            <span class="label">Refund Amount</span>
+            <span class="value text-success"><?= $currency_code . ' ' . number_format((float)($order_data[0]->refund_amt ?? 0), 2) ?></span>
+          </div>
+          <?php if (!empty($order_data[0]->refund_type)): ?>
+          <div class="ov-side-metric">
+            <span class="label">Refund Mode</span>
+            <span class="value"><?= htmlspecialchars(ucfirst(str_replace('_', ' ', (string)$order_data[0]->refund_type))) ?></span>
+          </div>
+          <?php endif; ?>
+          <?php if (!empty($order_data[0]->refund_txnid)): ?>
+          <div class="ov-side-metric">
+            <span class="label">Ref / UTR</span>
+            <span class="value"><code><?= htmlspecialchars($order_data[0]->refund_txnid) ?></code></span>
+          </div>
+          <?php endif; ?>
+          <?php if (!empty($order_data[0]->refunded_at)): ?>
+          <div class="ov-side-metric">
+            <span class="label">Refunded On</span>
+            <span class="value"><?= htmlspecialchars(date('d M Y, h:i A', strtotime($order_data[0]->refunded_at))) ?></span>
+          </div>
+          <?php endif; ?>
+          <?php if (!empty($order_data[0]->refund_note)): ?>
+          <div class="ov-side-metric" style="grid-column: 1 / -1;">
+            <span class="label">Note</span>
+            <span class="value" style="font-weight: 500;"><?= nl2br(htmlspecialchars($order_data[0]->refund_note)) ?></span>
+          </div>
+          <?php endif; ?>
+        </div>
+      </div>
+      <?php endif; ?>
+
+      <!-- PACKAGE ROW (Home delivery only) -->
+      <?php
         $total_weight_gm = isset($order_data[0]->total_weight_gm) ? (float) $order_data[0]->total_weight_gm : 0;
         $total_weight_kg = $total_weight_gm > 0 ? $total_weight_gm / 1000 : 0;
-        $view_delivery_mode = 'home';
-        if (isset($delivery_mode) && is_string($delivery_mode) && $delivery_mode !== '') {
-          $view_delivery_mode = strtolower(trim($delivery_mode));
-        } elseif (!empty($is_deliver_at_school)) {
-          $view_delivery_mode = 'school';
-        }
-        if ($view_delivery_mode === 'at_stall' || $view_delivery_mode === 'at-stall') {
-          $view_delivery_mode = 'stall';
-        }
-        if (!in_array($view_delivery_mode, array('home', 'school', 'store', 'stall'), true)) {
-          $view_delivery_mode = 'home';
-        }
       ?>
+      <?php if ($view_delivery_mode === 'home'): ?>
       <div class="ov-side-row">
         <div class="ov-side-row-head"><i class="fa fa-weight"></i> Package</div>
         <div class="ov-side-metrics is-single">
@@ -3555,9 +3635,10 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                 Not available
               <?php endif; ?>
             </span>
-                </div>
-                </div>
-                </div>
+          </div>
+        </div>
+      </div>
+      <?php endif; ?>
 
           <?php if ($view_delivery_mode === 'store'): ?>
         <div class="ov-package-extra">
@@ -3714,17 +3795,15 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
               <i class="fa fa-map-marker-alt"></i>
               <?php
                 $addr_card_title = 'Billing & Shipping Address';
-                if (isset($delivery_mode)) {
-                  if ($delivery_mode === 'store') $addr_card_title = 'Customer / Collect at Store';
-                  elseif ($delivery_mode === 'stall') $addr_card_title = 'Customer / Collect at Stall';
-                  elseif ($delivery_mode === 'school') $addr_card_title = 'Customer / School Delivery';
-                  elseif ($delivery_mode === 'home') $addr_card_title = 'Shipping Address';
-                }
+                if ($view_delivery_mode === 'store') $addr_card_title = 'Customer / Collect at Store';
+                elseif ($view_delivery_mode === 'stall') $addr_card_title = 'Customer / Collect at Stall';
+                elseif ($view_delivery_mode === 'school') $addr_card_title = 'Customer / School Delivery';
+                elseif ($view_delivery_mode === 'home') $addr_card_title = 'Shipping Address';
                 echo htmlspecialchars($addr_card_title);
               ?>
             </div>
             <div class="card-body">
-              <?php if (isset($delivery_mode) && $delivery_mode === 'store'): ?>
+              <?php if ($view_delivery_mode === 'store'): ?>
                 <div class="ov-addr-person">
                   <span class="ov-addr-avatar"><i class="fa fa-user"></i></span>
                   <div>
@@ -3748,7 +3827,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                     <?php endif; ?>
                   </div>
                 </div>
-              <?php elseif (isset($delivery_mode) && $delivery_mode === 'stall'): ?>
+              <?php elseif ($view_delivery_mode === 'stall'): ?>
                 <div class="ov-addr-person">
                   <span class="ov-addr-avatar"><i class="fa fa-user"></i></span>
                   <div>
@@ -3761,12 +3840,49 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                   </div>
                 </div>
                 <div class="ov-addr-panel">
-                  <span class="ov-addr-label">Stall delivery</span>
+                  <span class="ov-addr-label">Stall collection</span>
                   <div class="ov-addr-line">
-                    Customer collects / receives at stall.
+                    <?php
+                    $stall_school_name = !empty($bookset_info->school_name) ? $bookset_info->school_name : (!empty($uniform_info->display_name) ? $uniform_info->display_name : '');
+                    echo $stall_school_name !== '' ? htmlspecialchars($stall_school_name) : 'Customer collects / receives at stall.';
+                    ?>
                   </div>
                   <div class="ov-addr-chips">
-                    <span class="badge badge-pill badge-deliver-stall">At Stall</span>
+                    <span class="badge badge-pill badge-deliver-stall">Collect at Stall</span>
+                  </div>
+                </div>
+              <?php elseif ($view_delivery_mode === 'school'): ?>
+                <div class="ov-addr-person">
+                  <span class="ov-addr-avatar"><i class="fa fa-user"></i></span>
+                  <div>
+                    <strong><?= htmlspecialchars($order_data[0]->user_name) ?></strong>
+                    <?php if (!empty($order_data[0]->user_phone)): ?>
+                      <a href="tel:<?= htmlspecialchars($order_data[0]->user_phone) ?>">
+                        <i class="fa fa-phone"></i> <?= htmlspecialchars($order_data[0]->user_phone) ?>
+                      </a>
+                    <?php endif; ?>
+                  </div>
+                </div>
+                <div class="ov-addr-panel is-school">
+                  <span class="ov-addr-label">School delivery</span>
+                  <div class="ov-addr-line">
+                    <?php
+                    $school_del_name = '';
+                    if (!empty($uniform_info->display_name)) {
+                      $school_del_name = $uniform_info->display_name;
+                    } elseif (!empty($bookset_info->school_name)) {
+                      $school_del_name = $bookset_info->school_name;
+                    } elseif (!empty($address_arr[0]->address)) {
+                      $school_del_name = $address_arr[0]->address;
+                    }
+                    echo $school_del_name !== '' ? htmlspecialchars($school_del_name) : 'Customer collects / receives at school.';
+                    if (!empty($uniform_info->address)) {
+                      echo '<span class="muted">' . htmlspecialchars($uniform_info->address) . '</span>';
+                    }
+                    ?>
+                  </div>
+                  <div class="ov-addr-chips">
+                    <span class="badge badge-pill badge-deliver-school">Deliver at School</span>
                   </div>
                 </div>
               <?php elseif (isset($address_arr[0])):
@@ -3913,80 +4029,11 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
       </div>
       <div class="modal-body">
         <?php
-        date_default_timezone_set('Asia/Kolkata');
-        if (empty($timeline_items) || !is_array($timeline_items)) {
-          $timeline_items = array(
-            array(
-          'status' => 'Order Placed',
-          'date' => $order_data[0]->order_date,
-          'completed' => true,
-              'notes' => '',
-              'who' => '',
-              'from' => ''
-            )
-          );
-        }
-          foreach ($timeline_items as $item) {
-          $class = !empty($item['completed']) ? 'completed' : 'pending';
-          $display_date = '';
-          if (!empty($item['date']) && $item['date'] != '0000-00-00 00:00:00') {
-            try {
-              $date_obj = new DateTime($item['date']);
-              $date_obj->setTimezone(new DateTimeZone('Asia/Kolkata'));
-              $display_date = $date_obj->format('D, M d, Y, h:i A');
-            } catch (Exception $e) {
-              $display_date = date('D, M d, Y, h:i A', strtotime($item['date']));
-            }
-          } else {
-            $display_date = !empty($item['date']) ? date('D, M d, Y, h:i A', strtotime($item['date'])) : '';
-          }
-          $who = !empty($item['who']) ? $item['who'] : '';
-          $from = !empty($item['from']) ? $item['from'] : '';
-          $notes = !empty($item['notes']) ? $item['notes'] : '';
-          // Prefer structured Who/From from notes when missing
-          if (($who === '' || $from === '') && $notes !== '') {
-            if (preg_match('/Who:\s*([^·]+)/i', $notes, $wm) && $who === '') {
-              $who = trim($wm[1]);
-            }
-            if (preg_match('/From:\s*([^·]+)/i', $notes, $fm) && $from === '') {
-              $from = trim($fm[1]);
-            }
-          }
-          // Clean localhost IP display
-          $from = preg_replace('/\s*\(::1\)\s*/', ' (localhost)', $from);
-          $from = preg_replace('/\s*\(127\.0\.0\.1\)\s*/', ' (localhost)', $from);
-          // Remove duplicated Who/When/From segments from notes body
-          if ($notes !== '') {
-            $note_parts = preg_split('/\s*·\s*/u', $notes);
-            $clean_parts = array();
-            foreach ($note_parts as $np) {
-              $np = trim($np);
-              if ($np === '') continue;
-              if (preg_match('/^(Who|When|From)\s*:/i', $np)) continue;
-              $clean_parts[] = $np;
-            }
-            $notes = implode(' · ', $clean_parts);
-          }
-          ?>
-          <div class="timeline-item <?= $class ?>">
-            <div><b>✔ <?= htmlspecialchars($item['status']) ?></b></div>
-            <small class="text-muted"><?= htmlspecialchars($display_date) ?></small>
-            <?php if ($who !== '' || $from !== ''): ?>
-              <div class="mt-1">
-                <?php if ($who !== ''): ?>
-                  <small class="d-block text-dark"><strong>Who:</strong> <?= htmlspecialchars($who) ?></small>
-                <?php endif; ?>
-                <?php if ($from !== ''): ?>
-                  <small class="d-block text-muted"><strong>From:</strong> <?= htmlspecialchars($from) ?></small>
-                <?php endif; ?>
-              </div>
-            <?php endif; ?>
-            <?php if ($notes !== ''): ?>
-              <div class="mt-1"><small class="text-muted"><?= htmlspecialchars($notes) ?></small></div>
-            <?php endif; ?>
-          </div>
-          <?php
-        }
+        $this->load->view('vendor/orders/timeline_partial', array(
+          'order_no' => !empty($order_data[0]->order_unique_id) ? $order_data[0]->order_unique_id : '',
+          'order_data' => isset($order_data) ? $order_data : array(),
+          'timeline_items' => isset($timeline_items) && is_array($timeline_items) ? $timeline_items : array()
+        ));
         ?>
       </div>
     </div>
@@ -4267,6 +4314,56 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
 
       }
 
+    });
+  }
+
+  function revertDeliveredSingle(orderUniqueId, btnElement) {
+    if (!confirm('Undo Delivered and move order ' + orderUniqueId + ' back to Paid & Pending Delivery?')) return;
+    var $btn = $(btnElement);
+    var originalText = $btn.html();
+    $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Reverting...');
+    $.ajax({
+      url: '<?php echo base_url("orders/revert_delivered_single"); ?>',
+      type: 'POST',
+      data: { order_unique_id: orderUniqueId },
+      dataType: 'json',
+      success: function (response) {
+        if (response && String(response.status) === '200') {
+          location.reload();
+        } else {
+          alert((response && response.message) ? response.message : 'Failed to revert delivery status');
+          $btn.prop('disabled', false).html(originalText);
+        }
+      },
+      error: function () {
+        alert('Error reverting delivery status. Please try again.');
+        $btn.prop('disabled', false).html(originalText);
+      }
+    });
+  }
+
+  function revertPaymentSingle(orderUniqueId, btnElement) {
+    if (!confirm('Undo Payment and move order ' + orderUniqueId + ' back to Payment Pending?')) return;
+    var $btn = $(btnElement);
+    var originalText = $btn.html();
+    $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Reverting...');
+    $.ajax({
+      url: '<?php echo base_url("orders/revert_payment_single"); ?>',
+      type: 'POST',
+      data: { order_unique_id: orderUniqueId },
+      dataType: 'json',
+      success: function (response) {
+        if (response && String(response.status) === '200') {
+          location.reload();
+        } else {
+          alert((response && response.message) ? response.message : 'Failed to revert payment status');
+          $btn.prop('disabled', false).html(originalText);
+        }
+      },
+      error: function () {
+        alert('Error reverting payment status. Please try again.');
+        $btn.prop('disabled', false).html(originalText);
+      }
     });
   }
 
