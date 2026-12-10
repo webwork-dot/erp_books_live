@@ -411,7 +411,7 @@
 									'scope' => 'individual',
 									'label' => 'Individual Orders',
 									'icon' => 'isax-box-1',
-									'slugs' => array('individual', 'individual-product', 'individual_product', 'individual-products', 'individual_products', 'stationery', 'textbook', 'textbooks', 'notebook', 'notebooks')
+									'slugs' => array('individual', 'individual-product', 'individual_product', 'individual-products', 'individual_products', 'stationery', 'textbook', 'textbooks', 'notebook', 'notebooks', 'cloth', 'cloths')
 								),
 							);
 
@@ -472,6 +472,16 @@
 							<li>
 								<ul>
 									<?php
+									$sidebar_pos_books_enabled = false;
+									if (isset($enabled_features) && is_array($enabled_features)) {
+										foreach ($enabled_features as $_ef_sb) {
+											$_ef_slug = isset($_ef_sb['slug']) ? strtolower(trim((string) $_ef_sb['slug'])) : '';
+											if ($_ef_slug === 'pos-books' || $_ef_slug === 'pos_books') {
+												$sidebar_pos_books_enabled = true;
+												break;
+											}
+										}
+									}
 									$current_delivery_type = strtolower(trim((string) $this->input->get('delivery_type')));
 									foreach ($visible_typed_order_menus as $tom):
 										$scope = $tom['scope'];
@@ -481,12 +491,19 @@
 										$type_section_active = ((strpos($current_uri, $base) !== false) || $is_typed_view) ? 'active subdrop' : '';
 										$is_school_product_scope = ($scope !== 'individual');
 										if ($is_school_product_scope) {
-											$status_links = array(
-												array('delivery_type' => 'store', 'label' => 'At Store', 'path' => $base . '/all?delivery_type=store'),
-												array('delivery_type' => 'address', 'label' => 'At Home', 'path' => $base . '/all?delivery_type=address'),
-												array('delivery_type' => 'stall', 'label' => 'At Stall', 'path' => $base . '/all?delivery_type=stall'),
-												array('delivery_type' => 'school', 'label' => 'At School', 'path' => $base . '/all?delivery_type=school'),
-											);
+											$status_links = array();
+											if ($sidebar_pos_books_enabled && vendor_has_module('orders_store')) {
+												$status_links[] = array('delivery_type' => 'store', 'label' => 'At Store', 'path' => $base . '/payment_pending?delivery_type=store');
+											}
+											if (vendor_has_module('orders_home')) {
+												$status_links[] = array('delivery_type' => 'address', 'label' => 'At Home', 'path' => $base . '/pending?delivery_type=address');
+											}
+											if ($sidebar_pos_books_enabled && vendor_has_module('orders_stall')) {
+												$status_links[] = array('delivery_type' => 'stall', 'label' => 'At Stall', 'path' => $base . '/payment_pending?delivery_type=stall');
+											}
+											if (vendor_has_module('orders_school')) {
+												$status_links[] = array('delivery_type' => 'school', 'label' => 'At School', 'path' => $base . '/payment_pending?delivery_type=school');
+											}
 										} else {
 											$status_links = array(
 												array('slug' => 'pending', 'label' => 'New Order', 'path' => $base . '/pending', 'badge' => true),

@@ -191,6 +191,44 @@
   .order-page .ov-side-metrics.is-single {
     grid-template-columns: 1fr;
   }
+  .order-page .ov-kv-list {
+    display: flex;
+    flex-direction: column;
+  }
+  .order-page .ov-kv-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 0;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 0.84rem;
+  }
+  .order-page .ov-kv-row:first-child {
+    padding-top: 0;
+  }
+  .order-page .ov-kv-row:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  .order-page .ov-kv-label {
+    color: #64748b;
+    font-weight: 500;
+    font-size: 0.78rem;
+    flex-shrink: 0;
+  }
+  .order-page .ov-kv-val {
+    color: #0f172a;
+    font-weight: 600;
+    text-align: right;
+    min-width: 0;
+    word-break: break-word;
+  }
+  .order-page .ov-kv-val.is-amt {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #0f172a;
+  }
 
   .order-page .ov-side-metric {
     display: flex;
@@ -404,19 +442,94 @@
   }
 
   .order-page .ov-summary-inner {
-    display: grid;
-    grid-template-columns: auto minmax(240px, 1.5fr) minmax(160px, 0.9fr) minmax(180px, 1fr);
+    display: flex;
     align-items: center;
-    gap: 0.85rem 1.15rem;
-    padding: 0.9rem 1.05rem 0.35rem;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.25rem;
+    padding: 0.65rem 1rem;
+  }
+  .order-page .ov-summary-bar-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+    min-width: 0;
+  }
+  .order-page .ov-summary-pill-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+  .order-page .ov-summary-pill-ico {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 9px;
+    background: #eef2ff;
+    color: #4f46e5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+  }
+  .order-page .ov-summary-pill-ico.is-student {
+    background: #ecfdf5;
+    color: #059669;
+  }
+  .order-page .ov-summary-pill-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+    min-width: 0;
+  }
+  .order-page .ov-summary-pill-label {
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+  }
+  .order-page .ov-summary-pill-val {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #0f172a;
+    white-space: nowrap;
+  }
+  .order-page .ov-summary-pill-val .sep {
+    color: #94a3b8;
+    font-weight: 400;
+    margin: 0 0.3rem;
+  }
+  .order-page .ov-summary-pill-val .muted {
+    color: #475569;
+    font-weight: 500;
   }
 
   .order-page .ov-summary-nav {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: max-content;
+    display: flex;
     align-items: center;
-    gap: 0.4rem;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    padding: 0.15rem 0;
+    margin-bottom: 0.75rem;
+  }
+  .order-page .ov-summary-nav-left {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .order-page .ov-summary-nav-right {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-left: auto;
+    flex: 0 0 auto;
   }
 
   .order-page .ov-summary-nav .btn {
@@ -441,12 +554,14 @@
     position: relative;
   }
 
-  .order-page .ov-summary-order,
   .order-page .ov-summary-block {
-    padding-left: 1rem;
+    padding-left: 1.25rem;
   }
 
-  .order-page .ov-summary-order::before,
+  .order-page .ov-summary-block:first-child {
+    padding-left: 0;
+  }
+
   .order-page .ov-summary-block::before {
     content: '';
     position: absolute;
@@ -455,6 +570,14 @@
     bottom: 0.15rem;
     width: 1px;
     background: color-mix(in srgb, var(--ov-accent) 16%, var(--ov-border));
+  }
+
+  .order-page .ov-summary-block:first-child::before {
+    display: none;
+  }
+
+  .order-page .ov-summary-block.is-courier {
+    margin-left: auto;
   }
 
   .order-page .ov-summary-order {
@@ -1530,9 +1653,11 @@
     background: #fef2f2;
     border: 1px solid #fecaca;
     color: #991b1b;
-    border-radius: 12px;
-    padding: 0.85rem 0.95rem;
+    border-radius: 9px;
+    padding: 0.5rem 0.7rem;
     margin-bottom: 0;
+    font-size: 0.78rem;
+    line-height: 1.35;
   }
 
   .order-page .ov-alert-pending.is-pay-later {
@@ -1543,7 +1668,8 @@
 
   .order-page .ov-alert-pending strong {
     display: block;
-    margin-bottom: 0.15rem;
+    font-size: 0.8rem;
+    margin-bottom: 0.1rem;
   }
 
   .order-page .ov-status-panel {
@@ -2173,15 +2299,92 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
   }
   ?>
 
-  <div class="card ov-summary-bar">
-    <div class="ov-summary-inner">
-      <div class="ov-summary-nav">
+  <div class="ov-summary-nav">
+      <div class="ov-summary-nav-left">
       <?php
         $orders_back_href = !empty($orders_back_url) ? $orders_back_url : base_url(!empty($orders_base_path) ? $orders_base_path : 'orders');
       ?>
       <a href="<?php echo htmlspecialchars($orders_back_href); ?>" class="btn btn-secondary btn-sm ov-btn-icon" title="Back" aria-label="Back">
           <i class="fa fa-arrow-left"></i>
       </a>
+      <div class="ov-summary-order">
+        <div class="ov-summary-order-top">
+          <h5>Order #<?= $order_data[0]->order_unique_id ?></h5>
+          <span class="ov-summary-date"><?= date('D, M d, Y · h:i A', strtotime($order_data[0]->order_date)); ?></span>
+          <?php if ($order_data[0]->payment_status == 'success' && $order_data[0]->order_status != 5): ?>
+              <a href="<?php echo base_url('orders/download_invoice/' . $order_data[0]->order_unique_id); ?>"
+                class="btn btn-sm btn-success" download>
+                <i class="fa fa-download"></i> Invoice
+              </a>
+          <?php endif; ?>
+          <?php
+          $ov_is_paid_cancelled = (
+            in_array(strtolower(trim((string)$order_data[0]->payment_status)), array('success', 'paid', 'captured'), true)
+            && (string)$order_data[0]->order_status === '5'
+          );
+          $ov_is_refunded = !empty($order_data[0]->is_refund);
+          ?>
+          <?php if ($ov_is_paid_cancelled): ?>
+            <button type="button" class="btn btn-sm <?= $ov_is_refunded ? 'btn-outline-success' : 'btn-warning' ?>"
+              data-bs-toggle="modal" data-bs-target="#markRefundModal">
+              <i class="fa <?= $ov_is_refunded ? 'fa-check-circle' : 'fa-undo' ?> me-1"></i>
+              <?= $ov_is_refunded ? 'Refunded · Edit Note' : 'Mark as Refunded' ?>
+            </button>
+          <?php endif; ?>
+          </div>
+        <div class="ov-summary-badges">
+          <span class="badge <?= $status_badge ?>"><?= $status_text ?></span>
+          <?php if ($ov_is_paid_cancelled): ?>
+            <?php if ($ov_is_refunded): ?>
+              <span class="badge bg-success">Refunded</span>
+            <?php else: ?>
+              <span class="badge bg-warning text-dark">Refund Pending</span>
+            <?php endif; ?>
+          <?php endif; ?>
+          <?php if ($header_source === 'pos'): ?>
+            <span class="badge ov-badge-source-pos">POS</span>
+          <?php elseif ($header_source === 'app'): ?>
+            <span class="badge ov-badge-source-app">App</span>
+          <?php else: ?>
+            <span class="badge ov-badge-source-web">Website</span>
+          <?php endif; ?>
+            <?php if (isset($is_payment_at_school) && $is_payment_at_school): ?>
+              <span class="badge badge-pill badge-payment-school">Pay Later</span>
+          <?php endif; ?>
+          <?php if ($view_delivery_mode === 'store'): ?>
+            <span class="badge badge-pill badge-deliver-store">Collect at Store</span>
+            <?php elseif ($view_delivery_mode === 'stall'): ?>
+              <span class="badge badge-pill badge-deliver-stall">Collect at Stall</span>
+            <?php elseif ($view_delivery_mode === 'school' || (isset($is_deliver_at_school) && $is_deliver_at_school)): ?>
+              <span class="badge badge-pill badge-deliver-school">Deliver at School</span>
+            <?php else: ?>
+              <span class="badge badge-pill badge-address">Deliver at Home</span>
+            <?php endif; ?>
+        </div>
+        <?php if ((string) $order_data[0]->order_status === '5' && !empty($cancellation_reason)): ?>
+          <div><small><strong>Cancellation Reason:</strong> <?= htmlspecialchars($cancellation_reason) ?></small></div>
+        <?php endif; ?>
+      </div>
+      </div>
+      <div class="ov-summary-nav-right">
+      <?php if (!empty($ov_stock_warehouses)): ?>
+        <div class="d-inline-flex align-items-center gap-1" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 10px;font-size:0.8rem;height:31px;">
+          <i class="fa fa-warehouse text-primary" style="font-size:0.78rem;"></i>
+          <span class="text-muted fw-semibold">Warehouse:</span>
+          <?php if (count($ov_stock_warehouses) === 1): ?>
+            <span class="fw-semibold text-dark"><?= htmlspecialchars($ov_stock_warehouses[0]['name']) ?></span>
+            <input type="hidden" id="ovStockWarehouseSelect" value="<?= (int) $ov_stock_warehouses[0]['id'] ?>">
+          <?php else: ?>
+            <select id="ovStockWarehouseSelect" class="form-select form-select-sm border-0 bg-transparent py-0 ps-1 pe-4 fw-semibold" style="width:auto;min-width:150px;font-size:0.8rem;box-shadow:none;">
+              <?php foreach ($ov_stock_warehouses as $_owh): ?>
+                <option value="<?= (int) $_owh['id'] ?>" <?= ((int) $_owh['id'] === (int) $ov_selected_stock_wh_id) ? 'selected' : '' ?>>
+                  <?= htmlspecialchars($_owh['name']) ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
+          <?php endif; ?>
+        </div>
+      <?php endif; ?>
       <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal"
         data-bs-target="#orderTimelineModal">
           <i class="fa fa-history"></i> Timeline
@@ -2267,160 +2470,9 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           </button>
           <?php endif; ?>
       <?php endif; ?>
+      </div>
   </div>
 
-      <div class="ov-summary-order">
-        <div class="ov-summary-order-top">
-          <h5>Order #<?= $order_data[0]->order_unique_id ?></h5>
-          <span class="ov-summary-date"><?= date('D, M d, Y · h:i A', strtotime($order_data[0]->order_date)); ?></span>
-          <?php if ($order_data[0]->payment_status == 'success' && $order_data[0]->order_status != 5): ?>
-              <a href="<?php echo base_url('orders/download_invoice/' . $order_data[0]->order_unique_id); ?>"
-                class="btn btn-sm btn-success" download>
-                <i class="fa fa-download"></i> Invoice
-              </a>
-          <?php endif; ?>
-          <?php
-          $ov_is_paid_cancelled = (
-            in_array(strtolower(trim((string)$order_data[0]->payment_status)), array('success', 'paid', 'captured'), true)
-            && (string)$order_data[0]->order_status === '5'
-          );
-          $ov_is_refunded = !empty($order_data[0]->is_refund);
-          ?>
-          <?php if ($ov_is_paid_cancelled): ?>
-            <button type="button" class="btn btn-sm <?= $ov_is_refunded ? 'btn-outline-success' : 'btn-warning' ?>"
-              data-bs-toggle="modal" data-bs-target="#markRefundModal">
-              <i class="fa <?= $ov_is_refunded ? 'fa-check-circle' : 'fa-undo' ?> me-1"></i>
-              <?= $ov_is_refunded ? 'Refunded · Edit Note' : 'Mark as Refunded' ?>
-            </button>
-          <?php endif; ?>
-          </div>
-        <div class="ov-summary-badges">
-          <span class="badge <?= $status_badge ?>"><?= $status_text ?></span>
-          <?php if ($ov_is_paid_cancelled): ?>
-            <?php if ($ov_is_refunded): ?>
-              <span class="badge bg-success">Refunded</span>
-            <?php else: ?>
-              <span class="badge bg-warning text-dark">Refund Pending</span>
-            <?php endif; ?>
-          <?php endif; ?>
-          <?php if ($header_source === 'pos'): ?>
-            <span class="badge ov-badge-source-pos">POS</span>
-          <?php elseif ($header_source === 'app'): ?>
-            <span class="badge ov-badge-source-app">App</span>
-          <?php else: ?>
-            <span class="badge ov-badge-source-web">Website</span>
-          <?php endif; ?>
-            <?php if (isset($order_type) && $order_type == 'bookset'): ?>
-            <span class="badge ov-badge-type">Bookset</span>
-          <?php elseif (isset($order_type) && ($order_type == 'shoe' || $order_type == 'shoes')): ?>
-            <span class="badge ov-badge-type">Shoe</span>
-          <?php elseif (isset($order_type) && $order_type == 'uniform'): ?>
-            <span class="badge ov-badge-type">Uniform</span>
-          <?php else: ?>
-            <span class="badge ov-badge-type">Individual</span>
-          <?php endif; ?>
-            <?php if (isset($is_payment_at_school) && $is_payment_at_school): ?>
-              <span class="badge badge-pill badge-payment-school">Pay Later</span>
-          <?php endif; ?>
-          <?php if ($view_delivery_mode === 'store'): ?>
-            <span class="badge badge-pill badge-deliver-store">Collect at Store</span>
-            <?php elseif ($view_delivery_mode === 'stall'): ?>
-              <span class="badge badge-pill badge-deliver-stall">Collect at Stall</span>
-            <?php elseif ($view_delivery_mode === 'school' || (isset($is_deliver_at_school) && $is_deliver_at_school)): ?>
-              <span class="badge badge-pill badge-deliver-school">Deliver at School</span>
-            <?php else: ?>
-              <span class="badge badge-pill badge-address">Deliver at Home</span>
-            <?php endif; ?>
-        </div>
-        <?php if ((string) $order_data[0]->order_status === '5' && !empty($cancellation_reason)): ?>
-          <div><small><strong>Cancellation Reason:</strong> <?= htmlspecialchars($cancellation_reason) ?></small></div>
-        <?php endif; ?>
-      </div>
-
-      <div class="ov-summary-block is-customer">
-        <div class="ov-summary-label"><i class="fa fa-user"></i> Customer</div>
-        <strong><?= htmlspecialchars($ov_customer_name) ?></strong>
-        <span><?= htmlspecialchars($ov_customer_phone) ?></span>
-      </div>
-
-      <?php if (in_array($view_delivery_mode, array('store', 'stall', 'school'), true)): ?>
-        <?php
-          $sum_pay_status = strtolower(trim((string)($order_data[0]->payment_status ?? '')));
-          $sum_is_paid = in_array($sum_pay_status, array('success', 'paid', 'captured'), true);
-          $sum_order_status = (string)($order_data[0]->order_status ?? '');
-        ?>
-        <div class="ov-summary-block is-courier">
-          <div class="ov-summary-label"><i class="fa fa-bolt"></i> Actions</div>
-          <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
-            <?php if ($sum_order_status === '5'): ?>
-              <span class="badge bg-danger"><?= !empty($order_data[0]->is_refund) ? 'Cancelled & Refunded' : 'Order Cancelled' ?></span>
-            <?php elseif (!$sum_is_paid): ?>
-              <a href="<?php echo base_url('pos-books?collect=' . rawurlencode((string)$order_data[0]->order_unique_id)); ?>"
-                class="btn btn-sm btn-success">
-                <i class="fa fa-cash-register me-1"></i> Mark Payment in POS
-              </a>
-            <?php elseif ($sum_order_status === '4'): ?>
-              <span class="badge bg-success"><i class="fa fa-check me-1"></i> Delivered</span>
-              <a href="<?php echo base_url('orders/download_invoice/' . rawurlencode((string)$order_data[0]->order_unique_id) . '?print=1'); ?>"
-                class="btn btn-sm btn-outline-primary" target="_blank">
-                <i class="fa fa-print me-1"></i> Print Invoice
-              </a>
-              <button type="button" class="btn btn-sm btn-outline-warning"
-                onclick="revertDeliveredSingle('<?= $order_data[0]->order_unique_id ?>', this)">
-                <i class="fa fa-undo me-1"></i> Undo Delivered
-              </button>
-            <?php else: ?>
-              <button type="button" class="btn btn-sm btn-success"
-                onclick="moveToDelivered('<?= $order_data[0]->order_unique_id ?>', this)">
-                <i class="fa fa-check-circle me-1"></i> Mark Delivered
-              </button>
-              <a href="<?php echo base_url('orders/download_invoice/' . rawurlencode((string)$order_data[0]->order_unique_id) . '?print=1'); ?>"
-                class="btn btn-sm btn-outline-primary" target="_blank">
-                <i class="fa fa-print me-1"></i> Print Invoice
-              </a>
-              <button type="button" class="btn btn-sm btn-outline-warning"
-                onclick="revertPaymentSingle('<?= $order_data[0]->order_unique_id ?>', this)">
-                <i class="fa fa-undo me-1"></i> Undo Payment
-              </button>
-            <?php endif; ?>
-          </div>
-        </div>
-      <?php else: ?>
-      <div class="ov-summary-block is-courier">
-        <div class="ov-summary-label"><i class="fa fa-truck"></i> Courier</div>
-        <?php if ($show_courier_block): ?>
-          <strong><?= htmlspecialchars($courier_name_display) ?></strong>
-          <span>
-            <?php if (!empty($shipping_no)): ?>
-              #<code><?= htmlspecialchars($shipping_no) ?></code>
-            <?php endif; ?>
-            <?php if (!empty($awb_no)): ?>
-              <?php if (!empty($shipping_no)): ?> · <?php endif; ?>AWB <code><?= htmlspecialchars($awb_no) ?></code>
-            <?php endif; ?>
-            <?php if (!empty($order_data[0]->track_date)): ?>
-              <?php if (!empty($shipping_no) || !empty($awb_no)): ?> · <?php endif; ?>
-              <?= date('d M Y, h:i A', strtotime($order_data[0]->track_date)) ?>
-            <?php endif; ?>
-          </span>
-        <?php elseif ($courier == '3rd_party' || $courier == 'shiprocket'): ?>
-          <?php
-            $third_party_provider = isset($order_data[0]->third_party_provider) ? $order_data[0]->third_party_provider : 'shiprocket';
-            $provider_label = ucfirst($third_party_provider);
-            if ($provider_label == 'Bigship') $provider_label = 'Big Ship';
-          ?>
-          <strong>3rd Party · <?= htmlspecialchars($provider_label) ?></strong>
-          <?php if (!empty($awb_no)): ?>
-            <span>AWB <code><?= htmlspecialchars($awb_no) ?></code></span>
-          <?php endif; ?>
-        <?php elseif (!empty($courier)): ?>
-          <strong><?= htmlspecialchars(ucfirst(str_replace('_', ' ', $courier))) ?></strong>
-        <?php else: ?>
-          <span>No courier assigned</span>
-            <?php endif; ?>
-          </div>
-      <?php endif; ?>
-        </div>
-      </div>
 
   <div class="row ov-layout g-3">
 
@@ -2439,6 +2491,34 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           $ov_products_icon = 'fa-tags';
         }
       ?>
+      <?php
+        $ov_bs_school = !empty($bookset_info->school_name) ? trim((string) $bookset_info->school_name) : '';
+        $ov_bs_grade = !empty($bookset_info->grade_name) ? trim((string) $bookset_info->grade_name) : '';
+        $ov_bs_board = !empty($bookset_info->board_name) ? trim((string) $bookset_info->board_name) : '';
+      ?>
+      <?php if ($ov_bs_school !== '' || $ov_bs_grade !== '' || $ov_bs_board !== ''): ?>
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1" style="padding: 0.7rem 1rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);">
+        <?php if ($ov_bs_school !== ''): ?>
+          <div class="d-flex align-items-center gap-2" style="font-size: 1.1rem; font-weight: 700; color: #0f172a; line-height: 1.3;">
+            <i class="fa fa-university text-primary"></i>
+            <span><?= htmlspecialchars($ov_bs_school) ?></span>
+          </div>
+        <?php endif; ?>
+        <?php if ($ov_bs_grade !== '' || $ov_bs_board !== ''): ?>
+          <div class="d-flex flex-wrap align-items-center gap-2" style="font-size: 0.85rem; color: #334155;">
+            <?php if ($ov_bs_grade !== ''): ?>
+              <span><i class="fa fa-graduation-cap text-primary me-1"></i><span class="text-muted">Grade:</span> <strong><?= htmlspecialchars($ov_bs_grade) ?></strong></span>
+            <?php endif; ?>
+            <?php if ($ov_bs_grade !== '' && $ov_bs_board !== ''): ?>
+              <span class="text-muted">·</span>
+            <?php endif; ?>
+            <?php if ($ov_bs_board !== ''): ?>
+              <span><i class="fa fa-certificate text-primary me-1"></i><span class="text-muted">Board:</span> <strong><?= htmlspecialchars($ov_bs_board) ?></strong></span>
+            <?php endif; ?>
+          </div>
+        <?php endif; ?>
+      </div>
+      <?php endif; ?>
       <div class="card ov-products-card">
         <div class="card-header ov-card-header">
           <span><i class="fa <?= $ov_products_icon ?>"></i> <?= htmlspecialchars($ov_products_title) ?></span>
@@ -2680,13 +2760,9 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
               <div class="ov-bs-root">
                 <div class="ov-bs-root-icon"><i class="fa fa-book"></i></div>
                 <div class="ov-bs-root-body">
-                  <span class="ov-bs-root-label">Bookset</span>
                   <h3 class="ov-bs-root-title"><?= htmlspecialchars($ov_bs_name) ?></h3>
                               </div>
                 <div class="ov-bs-root-meta">
-                  <?php if ($ov_bs_sku !== ''): ?>
-                    <span class="ov-bs-chip"><i class="fa fa-barcode"></i> <code><?= htmlspecialchars($ov_bs_sku) ?></code></span>
-                  <?php endif; ?>
                   <span class="ov-bs-chip"><?= (int) count($ov_bs_packages) ?> package<?= count($ov_bs_packages) === 1 ? '' : 's' ?> · <?= (int) $ov_bs_product_count ?> item<?= $ov_bs_product_count === 1 ? '' : 's' ?></span>
                             </div>
               </div>
@@ -2815,6 +2891,23 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                                   <h5 class="ov-bs-leaf-title" title="<?= htmlspecialchars(isset($book['product_name']) ? $book['product_name'] : 'Product') ?>"><?= htmlspecialchars(isset($book['product_name']) ? $book['product_name'] : 'Product') ?></h5>
                                   <div class="ov-bs-leaf-meta">
                                     <span class="ov-bs-gst">GST <?= number_format($book_gst_pct, 0) ?>%</span>
+                                    <?php if (!empty($ov_stock_warehouses)):
+                                      $_bk_pt = strtolower(trim((string) (isset($book['product_type']) ? $book['product_type'] : '')));
+                                      if ($_bk_pt !== 'notebook' && $_bk_pt !== 'textbook') {
+                                        $_bk_pt = ($_bk_pt === '') ? 'stationery' : $_bk_pt;
+                                      }
+                                      $_bk_pid = isset($book['product_id']) ? (int) $book['product_id'] : 0;
+                                      $_bk_skey = $_bk_pt . ':' . $_bk_pid;
+                                      $_bk_cur_wh = (int) $ov_selected_stock_wh_id;
+                                      $_bk_stk = isset($ov_stock_by_wh_key[$_bk_cur_wh][$_bk_skey]) ? (float) $ov_stock_by_wh_key[$_bk_cur_wh][$_bk_skey] : 0.0;
+                                      $_bk_stk_bg = ($_bk_stk >= $book_qty) ? '#ecfdf5' : (($_bk_stk > 0) ? '#fffbeb' : '#fef2f2');
+                                      $_bk_stk_fg = ($_bk_stk >= $book_qty) ? '#047857' : (($_bk_stk > 0) ? '#b45309' : '#b91c1c');
+                                      $_bk_stk_bd = ($_bk_stk >= $book_qty) ? '#a7f3d0' : (($_bk_stk > 0) ? '#fde68a' : '#fecaca');
+                                    ?>
+                                      <span class="ov-bs-stock-badge" data-stock-key="<?= htmlspecialchars($_bk_skey) ?>" data-need="<?= (int) $book_qty ?>" style="display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;font-size:0.72rem;font-weight:600;background:<?= $_bk_stk_bg ?>;color:<?= $_bk_stk_fg ?>;border:1px solid <?= $_bk_stk_bd ?>;">
+                                        Stock: <?= rtrim(rtrim(number_format($_bk_stk, 2, '.', ''), '0'), '.') ?>
+                                      </span>
+                                    <?php endif; ?>
                                     <?php if ($book_qty > 1): ?>
                                       <span class="ov-bs-chip">×<?= $book_qty ?></span>
                                     <?php endif; ?>
@@ -2836,23 +2929,6 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       <?php else: ?>
                         <div class="ov-bs-empty">No products listed for this package.</div>
                       <?php endif; ?>
-                      <?php
-                        $pkg_rem_id = isset($package['package_id']) ? (int) $package['package_id'] : 0;
-                        $pkg_removed_list = isset($ov_bs_removed_by_pkg[$pkg_rem_id]) ? $ov_bs_removed_by_pkg[$pkg_rem_id] : array();
-                        if (!empty($pkg_removed_list)):
-                          $rem_names = array();
-                          foreach ($pkg_removed_list as $_rm) {
-                            $rn = !empty($_rm['display_name']) ? $_rm['display_name'] : (!empty($_rm['product_name']) ? $_rm['product_name'] : '');
-                            if ($rn !== '') $rem_names[] = $rn;
-                          }
-                          if (!empty($rem_names)):
-                      ?>
-                        <div class="mt-2 px-2 py-1 rounded" style="background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:0.78rem;">
-                          <i class="fa fa-minus-circle me-1"></i>
-                          <strong>Unselected from this bookset:</strong>
-                          <?= htmlspecialchars(implode(', ', $rem_names)) ?>
-                        </div>
-                      <?php endif; endif; ?>
                     </li>
                   <?php endforeach; ?>
                 </ul>
@@ -3161,8 +3237,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
     <!-- RIGHT PANEL (30%) - Sticky -->
     <div class="col-lg-4 sticky-sidebar">
 
-      <!-- ORDER ACTIONS CARD (Home delivery only; pickup actions are in the summary bar) -->
-      <?php if (!in_array($view_delivery_mode, array('store', 'stall', 'school'), true)): ?>
+      <!-- ORDER ACTIONS CARD -->
       <div class="card ov-actions-card">
         <div class="card-header ov-card-header">
           <i class="fa fa-bolt"></i> Order Actions
@@ -3519,7 +3594,82 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           <?php endif; ?>
         </div>
       </div>
-      <?php endif; ?>
+
+      <!-- CUSTOMER & STUDENT CARD -->
+      <?php
+        $ov_stu_name = '';
+        $ov_stu_meta = array();
+        if (!empty($uniform_student_details) && is_array($uniform_student_details)) {
+          $_st0 = $uniform_student_details[0];
+          $_fn = trim((string) ($_st0->f_name ?? ''));
+          $_mn = trim((string) ($_st0->m_name ?? ''));
+          $_sn = trim((string) ($_st0->s_name ?? ($_st0->l_name ?? '')));
+          $ov_stu_name = trim(implode(' ', array_filter(array($_fn, $_mn, $_sn), function($v) { return $v !== ''; })));
+          if (!empty($_st0->grade)) $ov_stu_meta[] = 'Grade: ' . trim((string) $_st0->grade);
+          if (!empty($_st0->roll_number)) $ov_stu_meta[] = 'Roll: ' . trim((string) $_st0->roll_number);
+          if (!empty($_st0->dob)) $ov_stu_meta[] = 'DOB: ' . trim((string) $_st0->dob);
+        } elseif (!empty($items_arr) && is_array($items_arr)) {
+          $_it0 = $items_arr[0];
+          $_fn = !empty($_it0->f_name) ? trim((string) $_it0->f_name) : (!empty($bookset_info->f_name) ? trim((string) $bookset_info->f_name) : '');
+          $_mn = !empty($_it0->m_name) ? trim((string) $_it0->m_name) : (!empty($bookset_info->m_name) ? trim((string) $bookset_info->m_name) : '');
+          $_sn = !empty($_it0->s_name) ? trim((string) $_it0->s_name) : (!empty($_it0->l_name) ? trim((string) $_it0->l_name) : (!empty($bookset_info->s_name) ? trim((string) $bookset_info->s_name) : ''));
+          if ($_sn === '' && !empty($_it0->bookset_packages_json)) {
+            $_bpj = json_decode((string) $_it0->bookset_packages_json, true);
+            if (is_array($_bpj)) {
+              if (!empty($_bpj['s_name'])) $_sn = trim((string) $_bpj['s_name']);
+              elseif (!empty($_bpj['l_name'])) $_sn = trim((string) $_bpj['l_name']);
+              elseif (!empty($_bpj['last_name'])) $_sn = trim((string) $_bpj['last_name']);
+            }
+          }
+          $ov_stu_name = trim(implode(' ', array_filter(array($_fn, $_mn, $_sn), function($v) { return $v !== ''; })));
+          if (!empty($_it0->roll_number)) $ov_stu_meta[] = 'Roll: ' . trim((string) $_it0->roll_number);
+          elseif (!empty($_it0->roll_no)) $ov_stu_meta[] = 'Roll: ' . trim((string) $_it0->roll_no);
+          if (!empty($_it0->dob)) $ov_stu_meta[] = 'DOB: ' . trim((string) $_it0->dob);
+        }
+        $ov_has_student = ($ov_stu_name !== '' || !empty($ov_stu_meta));
+      ?>
+      <div class="card">
+        <div class="card-header ov-card-header">
+          <i class="fa fa-user"></i> <?= $ov_has_student ? 'Customer & Student' : 'Customer' ?>
+        </div>
+        <div class="card-body py-2 px-3">
+          <div class="ov-kv-list">
+            <div class="ov-kv-row">
+              <span class="ov-kv-label">Customer</span>
+              <span class="ov-kv-val"><?= htmlspecialchars($ov_customer_name) ?></span>
+            </div>
+            <?php if (!empty($ov_customer_phone)): ?>
+            <div class="ov-kv-row">
+              <span class="ov-kv-label">Phone</span>
+              <span class="ov-kv-val"><a href="tel:<?= htmlspecialchars($ov_customer_phone) ?>" class="text-decoration-none"><?= htmlspecialchars($ov_customer_phone) ?></a></span>
+            </div>
+            <?php endif; ?>
+            <?php
+              $ov_customer_email = !empty($order_data[0]->user_email) ? trim((string) $order_data[0]->user_email) : (!empty($order_data[0]->email) ? trim((string) $order_data[0]->email) : '');
+            ?>
+            <?php if ($ov_customer_email !== ''): ?>
+            <div class="ov-kv-row">
+              <span class="ov-kv-label">Email</span>
+              <span class="ov-kv-val"><a href="mailto:<?= htmlspecialchars($ov_customer_email) ?>" class="text-decoration-none"><?= htmlspecialchars($ov_customer_email) ?></a></span>
+            </div>
+            <?php endif; ?>
+            <?php if ($ov_has_student): ?>
+              <?php if ($ov_stu_name !== ''): ?>
+              <div class="ov-kv-row">
+                <span class="ov-kv-label">Student</span>
+                <span class="ov-kv-val"><?= htmlspecialchars($ov_stu_name) ?></span>
+              </div>
+              <?php endif; ?>
+              <?php if (!empty($ov_stu_meta)): ?>
+              <div class="ov-kv-row">
+                <span class="ov-kv-label">Details</span>
+                <span class="ov-kv-val"><?= htmlspecialchars(implode(' · ', $ov_stu_meta)) ?></span>
+              </div>
+              <?php endif; ?>
+            <?php endif; ?>
+          </div>
+        </div>
+      </div>
 
       <!-- PAYMENT ROW -->
       <?php
@@ -3529,50 +3679,235 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
         $final_payment = isset($order_data[0]->payable_amt) && $order_data[0]->payable_amt > 0
           ? (float) $order_data[0]->payable_amt
           : $payment_total;
+
+        $ov_pay_st_raw = strtolower(trim((string) ($order_data[0]->payment_status ?? '')));
+        $ov_pay_is_paid = in_array($ov_pay_st_raw, array('success', 'paid', 'captured'), true);
+        $ov_pay_is_failed = in_array($ov_pay_st_raw, array('failed', 'failure', 'cancelled', 'canceled'), true);
+        if ($ov_pay_is_paid) {
+          $ov_pay_badge_cls = 'bg-success';
+          $ov_pay_badge_txt = 'Paid';
+        } elseif ($ov_pay_is_failed) {
+          $ov_pay_badge_cls = 'bg-danger';
+          $ov_pay_badge_txt = 'Failed';
+        } else {
+          $ov_pay_badge_cls = 'bg-warning text-dark';
+          $ov_pay_badge_txt = 'Payment Pending';
+        }
+        $ov_pay_method_raw = strtolower(trim((string) ($order_data[0]->payment_method ?? '')));
+        $ov_is_online_pay = in_array($ov_pay_method_raw, array('razorpay', 'cashfree', 'online', 'upi', 'card', 'netbanking', 'wallet', 'payu', 'stripe', 'phonepe'), true)
+          || !empty($order_data[0]->payment_id)
+          || !empty($order_data[0]->razorpay_order_id)
+          || !empty($order_data[0]->txn_id);
       ?>
-      <div class="ov-side-row">
-        <div class="ov-side-row-head"><i class="fa fa-credit-card"></i> Payment</div>
-        <div class="ov-side-metrics">
-          <div class="ov-side-metric">
-            <span class="label">Amount</span>
-            <span class="value"><?= $currency_code . ' ' . number_format($final_payment, 2) ?></span>
-          </div>
-          <div class="ov-side-metric">
-            <span class="label">Method</span>
-            <span class="value">
-              <?= htmlspecialchars($payment_method_display) ?>
-            </span>
+      <div class="card">
+        <div class="card-header ov-card-header d-flex align-items-center justify-content-between">
+          <span><i class="fa fa-credit-card"></i> Payment</span>
+          <span class="badge <?= $ov_pay_badge_cls ?>" style="font-size: 0.7rem;"><?= $ov_pay_badge_txt ?></span>
+        </div>
+        <div class="card-body py-2 px-3">
+          <div class="ov-kv-list">
+            <div class="ov-kv-row">
+              <span class="ov-kv-label">Amount</span>
+              <span class="ov-kv-val is-amt"><?= $currency_code . ' ' . number_format($final_payment, 2) ?></span>
             </div>
-          <div class="ov-side-metric">
-            <span class="label">Date</span>
-            <span class="value"><?= date('d M Y, h:i A', strtotime($order_data[0]->order_date)); ?></span>
+            <div class="ov-kv-row">
+              <span class="ov-kv-label">Method</span>
+              <span class="ov-kv-val"><?= htmlspecialchars($payment_method_display) ?></span>
+            </div>
+            <?php if (!$ov_pay_is_paid): ?>
+            <div class="ov-kv-row">
+              <span class="ov-kv-label">Status</span>
+              <span class="ov-kv-val text-warning-emphasis"><?= $ov_pay_is_failed ? 'Payment Failed' : 'Pending Collection' ?></span>
+            </div>
+            <?php endif; ?>
+            <?php if ($ov_is_online_pay): ?>
+              <?php if (!empty($order_data[0]->payment_id)): ?>
+              <div class="ov-kv-row">
+                <span class="ov-kv-label">Payment ID</span>
+                <span class="ov-kv-val"><code><?= htmlspecialchars($order_data[0]->payment_id) ?></code></span>
               </div>
-          <?php if (!empty($order_data[0]->payment_id)): ?>
-            <div class="ov-side-metric">
-              <span class="label">Payment ID</span>
-              <span class="value"><code><?= htmlspecialchars($order_data[0]->payment_id) ?></code></span>
+              <?php endif; ?>
+              <?php if (!empty($order_data[0]->razorpay_order_id)): ?>
+              <div class="ov-kv-row">
+                <span class="ov-kv-label">Gateway Order</span>
+                <span class="ov-kv-val"><code><?= htmlspecialchars($order_data[0]->razorpay_order_id) ?></code></span>
               </div>
-          <?php endif; ?>
-          <?php if (!empty($order_data[0]->razorpay_order_id)): ?>
-            <div class="ov-side-metric">
-              <span class="label">Razorpay</span>
-              <span class="value"><code><?= htmlspecialchars($order_data[0]->razorpay_order_id) ?></code></span>
+              <?php endif; ?>
+              <?php if (!empty($order_data[0]->txn_id)): ?>
+              <div class="ov-kv-row">
+                <span class="ov-kv-label">Transaction ID</span>
+                <span class="ov-kv-val"><code><?= htmlspecialchars($order_data[0]->txn_id) ?></code></span>
+              </div>
+              <?php endif; ?>
+            <?php endif; ?>
+            <?php if (!empty($order_data[0]->invoice_no)): ?>
+            <div class="ov-kv-row">
+              <span class="ov-kv-label">Invoice</span>
+              <span class="ov-kv-val"><?= htmlspecialchars($order_data[0]->invoice_no) ?></span>
+            </div>
+            <?php endif; ?>
+            <?php
+              // Refund summary (for both cancelled refunds and edit-order partial refunds)
+              $ov_ref_amt = isset($order_data[0]->refund_amt) ? (float) $order_data[0]->refund_amt : 0.0;
+              $ov_ref_done = !empty($order_data[0]->is_refund);
+              $ov_ref_by = '';
+              $ov_ref_at = !empty($order_data[0]->refunded_at) ? (string) $order_data[0]->refunded_at : '';
+              $ov_pr_decoded = !empty($order_data[0]->payment_response) ? json_decode((string) $order_data[0]->payment_response, true) : null;
+              if (is_array($ov_pr_decoded) && !empty($ov_pr_decoded['refunded_by'])) {
+                $ov_ref_by = trim((string) $ov_pr_decoded['refunded_by']);
+              }
+              if ($ov_ref_at === '' && is_array($ov_pr_decoded) && !empty($ov_pr_decoded['recorded_at']) && $ov_ref_amt > 0) {
+                $ov_ref_at = (string) $ov_pr_decoded['recorded_at'];
+              }
+
+              // Build Payment History from pos_activity & order_status
+              $ov_pay_history = array();
+              if (!empty($pos_activity) && is_array($pos_activity)) {
+                foreach ($pos_activity as $_pa) {
+                  $_meta = array();
+                  if (!empty($_pa->meta_json)) {
+                    $_dm = json_decode((string) $_pa->meta_json, true);
+                    if (is_array($_dm)) $_meta = $_dm;
+                  }
+                  $_ev = strtolower(trim((string) (isset($_pa->event_type) ? $_pa->event_type : '')));
+                  $_who = !empty($_pa->actor_name) ? trim((string) $_pa->actor_name) : (!empty($_meta['actor_name']) ? trim((string) $_meta['actor_name']) : '');
+                  $_when = !empty($_pa->created_at) ? (string) $_pa->created_at : '';
+                  $_amt = isset($_meta['amount_received']) ? (float) $_meta['amount_received'] : 0.0;
+                  $_pm = !empty($_meta['payment_method']) ? strtoupper((string) $_meta['payment_method']) : '';
+                  $_pa_ref = isset($_meta['refund_amt']) ? (float) $_meta['refund_amt'] : 0.0;
+                  $_pa_ref_done = !empty($_meta['is_refund']) || !empty($_meta['mark_refunded']);
+
+                  if ($_pa_ref > 0 && $ov_ref_by === '' && $_who !== '') {
+                    $ov_ref_by = $_who;
+                  }
+                  if ($_pa_ref > 0 && $ov_ref_at === '' && $_when !== '') {
+                    $ov_ref_at = $_when;
+                  }
+
+                  if ($_amt > 0) {
+                    $lbl = (strpos($_ev, 'edit') !== false) ? 'Extra Payment Collected' : ((strpos($_ev, 'collect') !== false || strpos($_ev, 'mark') !== false) ? 'Payment Collected' : 'Payment Received');
+                    $ov_pay_history[] = array(
+                      'label' => $lbl,
+                      'amount' => $_amt,
+                      'is_refund' => false,
+                      'method' => $_pm,
+                      'who' => $_who,
+                      'when' => $_when,
+                    );
+                  }
+                  if ($_pa_ref > 0) {
+                    $ov_pay_history[] = array(
+                      'label' => $_pa_ref_done ? 'Refunded' : 'Refund Pending',
+                      'amount' => $_pa_ref,
+                      'is_refund' => true,
+                      'method' => '',
+                      'who' => $_who,
+                      'when' => $_when,
+                    );
+                  }
+                }
+              }
+              if ($ov_ref_by === '' && !empty($timeline_items) && is_array($timeline_items)) {
+                foreach ($timeline_items as $_ti) {
+                  $_t_notes = isset($_ti['notes']) ? (string) $_ti['notes'] : '';
+                  $_t_st = isset($_ti['status']) ? (string) $_ti['status'] : '';
+                  if (stripos($_t_notes, 'refund') !== false || stripos($_t_st, 'refund') !== false) {
+                    if (!empty($_ti['who'])) {
+                      $ov_ref_by = trim((string) $_ti['who']);
+                      break;
+                    } elseif (preg_match('/by\s+([^·\n(]+)/i', $_t_notes, $_rm_who)) {
+                      $ov_ref_by = trim($_rm_who[1]);
+                      break;
+                    }
+                  }
+                }
+              }
+
+              // If no initial payment entry was in pos_activity (e.g. storefront / online / marked earlier), prepend Initial Payment
+              $ov_has_positive_pay = false;
+              foreach ($ov_pay_history as $_ph_chk) {
+                if (empty($_ph_chk['is_refund']) && $_ph_chk['amount'] > 0) {
+                  $ov_has_positive_pay = true;
+                  break;
+                }
+              }
+              if (!$ov_has_positive_pay && ($ov_pay_is_paid || $ov_ref_amt > 0)) {
+                $ov_init_amt = 0.0;
+                if (is_array($ov_pr_decoded) && !empty($ov_pr_decoded['already_paid_before'])) {
+                  $ov_init_amt = (float) $ov_pr_decoded['already_paid_before'];
+                } elseif ($ov_ref_amt > 0) {
+                  $ov_init_amt = $final_payment + $ov_ref_amt;
+                } else {
+                  $ov_init_amt = $final_payment;
+                }
+                if ($ov_init_amt > 0) {
+                  array_unshift($ov_pay_history, array(
+                    'label' => 'Initial Payment',
+                    'amount' => $ov_init_amt,
+                    'is_refund' => false,
+                    'method' => $payment_method_display,
+                    'who' => '',
+                    'when' => !empty($order_data[0]->order_date) ? (string) $order_data[0]->order_date : '',
+                  ));
+                }
+              }
+              $ov_net_after_refund = $final_payment;
+              if ($ov_ref_amt > 0 && is_array($ov_pr_decoded) && isset($ov_pr_decoded['new_payable'])) {
+                $ov_net_after_refund = (float) $ov_pr_decoded['new_payable'];
+              }
+            ?>
+            <?php if ($ov_ref_amt > 0 || $ov_ref_done): ?>
+            <div class="ov-kv-row">
+              <span class="ov-kv-label">Refund</span>
+              <span class="ov-kv-val <?= $ov_ref_done ? 'text-success' : 'text-warning-emphasis' ?> fw-bold">
+                -<?= $currency_code . ' ' . number_format($ov_ref_amt, 2) ?>
+                <span class="badge <?= $ov_ref_done ? 'bg-success' : 'bg-warning text-dark' ?> ms-1" style="font-size:0.65rem;"><?= $ov_ref_done ? 'Refunded' : 'Pending' ?></span>
+              </span>
+            </div>
+            <?php if ($ov_ref_by !== ''): ?>
+            <div class="ov-kv-row">
+              <span class="ov-kv-label">Refunded By</span>
+              <span class="ov-kv-val"><?= htmlspecialchars($ov_ref_by) ?></span>
+            </div>
+            <?php endif; ?>
+            <?php if ($ov_ref_at !== ''): ?>
+            <div class="ov-kv-row">
+              <span class="ov-kv-label">Refunded On</span>
+              <span class="ov-kv-val"><?= htmlspecialchars(date('d M Y, h:i A', strtotime($ov_ref_at))) ?></span>
+            </div>
+            <?php endif; ?>
+            <?php endif; ?>
           </div>
-          <?php endif; ?>
-          <?php if (!empty($order_data[0]->invoice_no)): ?>
-            <div class="ov-side-metric">
-              <span class="label">Invoice</span>
-              <span class="value"><?= htmlspecialchars($order_data[0]->invoice_no) ?></span>
-        </div>
-          <?php endif; ?>
-          <?php if (!empty($order_data[0]->txn_id)): ?>
-            <div class="ov-side-metric">
-              <span class="label">Txn</span>
-              <span class="value"><code><?= htmlspecialchars($order_data[0]->txn_id) ?></code></span>
-        </div>
-          <?php endif; ?>
+          <?php if (!empty($ov_pay_history)): ?>
+            <div class="mt-2 pt-2" style="border-top: 1px dashed #e2e8f0;">
+              <div class="text-muted fw-semibold mb-1" style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.03em;">Payment History</div>
+              <ul class="list-unstyled mb-0" style="font-size:0.78rem;">
+                <?php foreach ($ov_pay_history as $_ph): ?>
+                  <li class="d-flex justify-content-between align-items-start gap-2 py-1" style="border-bottom:1px solid #f1f5f9;">
+                    <div>
+                      <div class="fw-semibold <?= $_ph['is_refund'] ? 'text-danger' : 'text-dark' ?>"><?= htmlspecialchars($_ph['label']) ?><?php if ($_ph['method'] !== ''): ?> <span class="text-muted fw-normal">· <?= htmlspecialchars($_ph['method']) ?></span><?php endif; ?></div>
+                      <div class="text-muted" style="font-size:0.72rem;">
+                        <?php if ($_ph['who'] !== ''): ?>By <?= htmlspecialchars($_ph['who']) ?><?php endif; ?>
+                        <?php if ($_ph['who'] !== '' && $_ph['when'] !== ''): ?> · <?php endif; ?>
+                        <?php if ($_ph['when'] !== ''): ?><?= htmlspecialchars(date('d M Y, h:i A', strtotime($_ph['when']))) ?><?php endif; ?>
+                      </div>
+                    </div>
+                    <span class="fw-bold text-nowrap <?= $_ph['is_refund'] ? 'text-danger' : 'text-success' ?>">
+                      <?= $_ph['is_refund'] ? '-' : '+' ?><?= $currency_code . ' ' . number_format($_ph['amount'], 2) ?>
+                    </span>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+              <?php if ($ov_ref_amt > 0): ?>
+                <div class="d-flex justify-content-between align-items-center pt-2 mt-1" style="border-top:1px dashed #cbd5e1;font-size:0.8rem;">
+                  <span class="fw-bold text-dark">Final Amount After Refund</span>
+                  <span class="fw-bold text-primary"><?= $currency_code . ' ' . number_format($ov_net_after_refund, 2) ?></span>
                 </div>
-              </div>
+              <?php endif; ?>
+            </div>
+          <?php endif; ?>
+        </div>
+      </div>
 
       <?php if (!empty($ov_is_paid_cancelled) && !empty($ov_is_refunded)): ?>
       <div class="ov-side-row" style="border-color: #bbf7d0; background: #f0fdf4;">
@@ -3640,6 +3975,18 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
       </div>
       <?php endif; ?>
 
+          <?php
+            $ov_school_id_lookup = 0;
+            if (!empty($bookset_info->school_id)) {
+              $ov_school_id_lookup = (int) $bookset_info->school_id;
+            } elseif (!empty($uniform_info->school_id)) {
+              $ov_school_id_lookup = (int) $uniform_info->school_id;
+            }
+            $ov_school_row = null;
+            if ($ov_school_id_lookup > 0 && isset($this) && isset($this->db) && $this->db->table_exists('erp_schools')) {
+              $ov_school_row = $this->db->where('id', $ov_school_id_lookup)->get('erp_schools')->row();
+            }
+          ?>
           <?php if ($view_delivery_mode === 'store'): ?>
         <div class="ov-package-extra">
           <strong>Collect at Store</strong>
@@ -3652,308 +3999,166 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
               </div>
             </div>
           <?php elseif ($view_delivery_mode === 'stall'): ?>
-        <div class="ov-package-extra">
-          <strong>At Stall</strong>
-          <div class="ov-info-panel mb-0">
-                <i class="fa fa-store me-2" style="color:#7c3aed;"></i>
-                Customer collects / receives at stall.
-              </div>
-            </div>
-          <?php endif; ?>
-
-          <?php
-          if (($view_delivery_mode === 'school' || $view_delivery_mode === 'stall') && isset($is_deliver_at_school) && $is_deliver_at_school && ((!empty($uniform_info) && !empty($uniform_info->display_name)) || !empty($address_arr[0]->address))) {
+            <?php
+              $ov_stall_note_txt = ($ov_school_row && !empty($ov_school_row->stall_note))
+                ? trim((string) $ov_school_row->stall_note)
+                : 'You have to pickup your order from the stall. Please keep your order confirmation ready when you visit.';
             ?>
         <div class="ov-package-extra">
-          <strong><?= $view_delivery_mode === 'stall' ? 'Collect at Stall (School/Branch)' : 'Delivery (School/Branch)' ?></strong>
-          <div class="ov-info-panel ov-info-panel--student mb-0">
-            <div>
-              <i class="fa fa-school me-1 text-danger"></i>
-                <strong><?= htmlspecialchars((!empty($uniform_info) && !empty($uniform_info->display_name)) ? $uniform_info->display_name : $address_arr[0]->address) ?></strong>
+          <strong>Collect at Stall</strong>
+          <div class="ov-info-panel mb-0">
+                <i class="fa fa-store me-2" style="color:#7c3aed;"></i>
+                <strong>Note:-</strong> <?= nl2br(htmlspecialchars($ov_stall_note_txt)) ?>
               </div>
-              <?php if (!empty($uniform_info) && !empty($uniform_info->address)): ?>
-              <div class="text-muted small mt-1">
-                <i class="fa fa-map-marker-alt me-1"></i>
-                  <?= htmlspecialchars($uniform_info->address) ?>
-                </div>
+            </div>
+          <?php elseif ($view_delivery_mode === 'school'): ?>
+            <?php
+              $ov_sch_name = '';
+              if (!empty($uniform_info->display_name)) {
+                $ov_sch_name = (string) $uniform_info->display_name;
+              } elseif (!empty($bookset_info->school_name)) {
+                $ov_sch_name = (string) $bookset_info->school_name;
+              } elseif ($ov_school_row && !empty($ov_school_row->school_name)) {
+                $ov_sch_name = (string) $ov_school_row->school_name;
+              }
+              $ov_sch_addr = '';
+              if (!empty($uniform_info->address)) {
+                $ov_sch_addr = (string) $uniform_info->address;
+              } elseif ($ov_school_row && !empty($ov_school_row->address)) {
+                $ov_sch_addr = (string) $ov_school_row->address;
+              } elseif (!empty($address_arr[0]->address)) {
+                $ov_sch_addr = (string) $address_arr[0]->address;
+              }
+            ?>
+        <div class="ov-package-extra">
+          <strong>Deliver at School</strong>
+          <div class="ov-info-panel ov-info-panel--student mb-0">
+            <?php if ($ov_sch_name !== ''): ?>
+              <div><i class="fa fa-school me-1 text-danger"></i> <strong><?= htmlspecialchars($ov_sch_name) ?></strong></div>
+            <?php endif; ?>
+            <?php if ($ov_sch_addr !== ''): ?>
+              <div class="text-muted small mt-1"><i class="fa fa-map-marker-alt me-1"></i> <?= nl2br(htmlspecialchars($ov_sch_addr)) ?></div>
+            <?php elseif ($ov_sch_name === ''): ?>
+              <div class="text-muted small">School address not recorded</div>
             <?php endif; ?>
           </div>
             </div>
+          <?php else: ?>
             <?php
-          }
-
-          if (($view_delivery_mode === 'school' || $view_delivery_mode === 'stall') && isset($is_deliver_at_school) && $is_deliver_at_school) {
+              $ov_home_addr = isset($address_arr[0]) ? $address_arr[0] : null;
+              $ov_home_name = !empty($ov_home_addr->name) ? (string) $ov_home_addr->name : (string) ($order_data[0]->user_name ?? '');
+              $ov_home_phone = !empty($ov_home_addr->mobile_no) ? (string) $ov_home_addr->mobile_no : (string) ($order_data[0]->user_phone ?? '');
+              $ov_home_parts = array();
+              if ($ov_home_addr) {
+                if (!empty($ov_home_addr->address)) $ov_home_parts[] = trim((string) $ov_home_addr->address);
+                if (!empty($ov_home_addr->landmark)) $ov_home_parts[] = trim((string) $ov_home_addr->landmark);
+                $cs = array_filter(array(
+                  !empty($ov_home_addr->city) ? trim((string) $ov_home_addr->city) : '',
+                  !empty($ov_home_addr->state) ? trim((string) $ov_home_addr->state) : '',
+                  !empty($ov_home_addr->pincode) ? trim((string) $ov_home_addr->pincode) : ''
+                ));
+                if (!empty($cs)) $ov_home_parts[] = implode(', ', $cs);
+              }
             ?>
         <div class="ov-package-extra">
-          <strong>Student Details</strong>
-              <?php if (!empty($uniform_student_details)): ?>
-                <?php foreach ($uniform_student_details as $stu): ?>
-              <div class="ov-info-panel ov-info-panel--student mb-2">
-                    <?php if (!empty($stu->f_name)): ?>
-                  <div><strong>Name:</strong> <?= htmlspecialchars($stu->f_name) ?></div>
+          <strong>Deliver at Home</strong>
+          <div class="ov-info-panel mb-0">
+            <?php if ($ov_home_name !== '' || $ov_home_phone !== ''): ?>
+              <div class="mb-1">
+                <strong><?= htmlspecialchars($ov_home_name) ?></strong>
+                <?php if ($ov_home_phone !== ''): ?>
+                  <span class="text-muted"> · <?= htmlspecialchars($ov_home_phone) ?></span>
                 <?php endif; ?>
-                    <?php if (!empty($stu->grade)): ?>
-                  <div><strong>Grade:</strong> <?= htmlspecialchars($stu->grade) ?></div>
-                <?php endif; ?>
-                    <?php if (!empty($stu->roll_number)): ?>
-                  <div><strong>Roll Number:</strong> <?= htmlspecialchars($stu->roll_number) ?></div>
-                <?php endif; ?>
-                    <?php if (!empty($stu->remarks)): ?>
-                  <div><strong>Remarks:</strong> <?= htmlspecialchars($stu->remarks) ?></div>
-                <?php endif; ?>
-                  </div>
-            <?php endforeach; ?>
-          <?php else: ?>
-                <div class="text-muted small">No student details</div>
-          <?php endif; ?>
+              </div>
+            <?php endif; ?>
+            <?php if (!empty($ov_home_parts)): ?>
+              <div class="text-muted small"><i class="fa fa-map-marker-alt me-1"></i> <?= nl2br(htmlspecialchars(implode(', ', $ov_home_parts))) ?></div>
+            <?php else: ?>
+              <div class="text-muted small">Delivery address not recorded</div>
+            <?php endif; ?>
+          </div>
             </div>
-            <?php
-          }
-          ?>
+          <?php endif; ?>
 
-
+      <!-- UNSELECTED FROM BOOKSET CARD -->
       <?php
-        $show_student_card = (isset($order_type) && $order_type == 'bookset' && !empty($bookset_info));
-        if ($show_student_card) {
-          $ov_student_name = trim(
-            (isset($bookset_info->f_name) ? $bookset_info->f_name : '') . ' ' .
-            (isset($bookset_info->m_name) ? $bookset_info->m_name : '') . ' ' .
-            (isset($bookset_info->s_name) ? $bookset_info->s_name : '')
-          );
+        $ov_all_unselected = array();
+        if (!empty($ov_bs_removed_by_pkg) && is_array($ov_bs_removed_by_pkg)) {
+          $pkg_name_map = array();
+          if (!empty($ov_bs_packages) && is_array($ov_bs_packages)) {
+            foreach ($ov_bs_packages as $_bp) {
+              $pid = isset($_bp['package_id']) ? (int) $_bp['package_id'] : 0;
+              if ($pid > 0 && !empty($_bp['package_name'])) {
+                $pkg_name_map[$pid] = (string) $_bp['package_name'];
+              }
+            }
+          }
+          foreach ($ov_bs_removed_by_pkg as $_pid => $_rlist) {
+            if (!is_array($_rlist)) continue;
+            $from_pkg = isset($pkg_name_map[(int) $_pid]) ? $pkg_name_map[(int) $_pid] : '';
+            foreach ($_rlist as $_rm) {
+              $rn = !empty($_rm['display_name']) ? (string) $_rm['display_name'] : (!empty($_rm['product_name']) ? (string) $_rm['product_name'] : '');
+              if ($rn !== '') {
+                $ov_all_unselected[] = array('name' => $rn, 'pkg' => $from_pkg);
+              }
+            }
+          }
+        }
+        $ov_unselected_note = '';
+        $ov_note_sources = array();
+        if (!empty($order_data[0]->remark)) {
+          $ov_note_sources[] = (string) $order_data[0]->remark;
+        }
+        if (!empty($order_data[0]->payment_response)) {
+          $_pr_arr = json_decode((string) $order_data[0]->payment_response, true);
+          if (is_array($_pr_arr) && !empty($_pr_arr['notes'])) {
+            $ov_note_sources[] = (string) $_pr_arr['notes'];
+          }
+        }
+        if (!empty($pos_activity) && is_array($pos_activity)) {
+          foreach ($pos_activity as $_pa_n) {
+            if (!empty($_pa_n->meta_json)) {
+              $_pm_n = json_decode((string) $_pa_n->meta_json, true);
+              if (is_array($_pm_n) && !empty($_pm_n['notes'])) {
+                $ov_note_sources[] = (string) $_pm_n['notes'];
+              }
+            }
+          }
+        }
+        foreach ($ov_note_sources as $_nsrc) {
+          if (preg_match('/Unselected note:\s*([^|·\n]+)/i', $_nsrc, $_unm)) {
+            $ov_unselected_note = trim($_unm[1]);
+            break;
+          }
         }
       ?>
-      <div class="ov-below-items">
-        <?php if ($show_student_card): ?>
-          <div class="ov-below-col">
-            <div class="card ov-info-card">
-              <div class="card-header ov-card-header">
-                <i class="fa fa-user-graduate"></i> Student Details
-              </div>
-              <div class="card-body">
-                <div class="ov-student-hero">
-                  <span class="ov-addr-avatar"><i class="fa fa-user"></i></span>
-                  <div>
-                    <span class="label">Student</span>
-                    <strong><?= $ov_student_name !== '' ? htmlspecialchars($ov_student_name) : '—' ?></strong>
-                  </div>
-                </div>
-                <div class="ov-student-grid">
-                  <?php if (!empty($bookset_info->school_name)): ?>
-                    <div class="ov-student-row is-wide">
-                      <span class="ov-meta-icon"><i class="fa fa-school"></i></span>
-                      <div>
-                        <span class="label">School</span>
-                        <strong><?= htmlspecialchars($bookset_info->school_name) ?></strong>
-                      </div>
-                    </div>
-                  <?php endif; ?>
-                  <?php if (!empty($bookset_info->grade_name)): ?>
-                    <div class="ov-student-row">
-                      <span class="ov-meta-icon"><i class="fa fa-graduation-cap"></i></span>
-                      <div>
-                        <span class="label">Grade</span>
-                        <strong><?= htmlspecialchars($bookset_info->grade_name) ?></strong>
-                      </div>
-                    </div>
-                  <?php endif; ?>
-                  <?php if (!empty($bookset_info->board_name)): ?>
-                    <div class="ov-student-row">
-                      <span class="ov-meta-icon"><i class="fa fa-book"></i></span>
-                      <div>
-                        <span class="label">Board</span>
-                        <strong><?= htmlspecialchars($bookset_info->board_name) ?></strong>
-                      </div>
-                    </div>
-                  <?php endif; ?>
-                  <?php if (!empty($bookset_info->roll_number)): ?>
-                    <div class="ov-student-row">
-                      <span class="ov-meta-icon"><i class="fa fa-id-badge"></i></span>
-                      <div>
-                        <span class="label">Roll</span>
-                        <strong><?= htmlspecialchars($bookset_info->roll_number) ?></strong>
-                      </div>
-                    </div>
-                  <?php endif; ?>
-                  <?php if (!empty($bookset_info->dob)): ?>
-                    <div class="ov-student-row">
-                      <span class="ov-meta-icon"><i class="fa fa-calendar"></i></span>
-                      <div>
-                        <span class="label">DOB</span>
-                        <strong><?= date('d-m-Y', strtotime($bookset_info->dob)) ?></strong>
-                      </div>
-                    </div>
-                  <?php endif; ?>
-                </div>
-              </div>
-            </div>
+      <?php if (!empty($ov_all_unselected) || $ov_unselected_note !== ''): ?>
+        <div class="card mb-3">
+          <div class="card-header ov-card-header" style="background:#fff7ed;color:#9a3412;border-bottom:1px solid #fed7aa;">
+            <i class="fa fa-minus-circle me-1"></i> Unselected from Bookset
           </div>
-        <?php endif; ?>
-
-        <div class="ov-below-col">
-          <div class="card ov-info-card">
-            <div class="card-header ov-card-header">
-              <i class="fa fa-map-marker-alt"></i>
-              <?php
-                $addr_card_title = 'Billing & Shipping Address';
-                if ($view_delivery_mode === 'store') $addr_card_title = 'Customer / Collect at Store';
-                elseif ($view_delivery_mode === 'stall') $addr_card_title = 'Customer / Collect at Stall';
-                elseif ($view_delivery_mode === 'school') $addr_card_title = 'Customer / School Delivery';
-                elseif ($view_delivery_mode === 'home') $addr_card_title = 'Shipping Address';
-                echo htmlspecialchars($addr_card_title);
-              ?>
-            </div>
-            <div class="card-body">
-              <?php if ($view_delivery_mode === 'store'): ?>
-                <div class="ov-addr-person">
-                  <span class="ov-addr-avatar"><i class="fa fa-user"></i></span>
-                  <div>
-                    <strong><?= htmlspecialchars($order_data[0]->user_name) ?></strong>
-                    <?php if (!empty($order_data[0]->user_phone)): ?>
-                      <a href="tel:<?= htmlspecialchars($order_data[0]->user_phone) ?>">
-                        <i class="fa fa-phone"></i> <?= htmlspecialchars($order_data[0]->user_phone) ?>
-                      </a>
+          <div class="card-body py-2 px-3">
+            <?php if (!empty($ov_all_unselected)): ?>
+              <ul class="list-unstyled mb-0" style="font-size:0.82rem;">
+                <?php foreach ($ov_all_unselected as $_ui): ?>
+                  <li class="py-1" style="border-bottom:1px dashed #fed7aa;">
+                    <span class="fw-semibold" style="color:#9a3412;"><?= htmlspecialchars($_ui['name']) ?></span>
+                    <?php if ($_ui['pkg'] !== ''): ?>
+                      <span class="text-muted" style="font-size:0.75rem;"> (from <?= htmlspecialchars($_ui['pkg']) ?>)</span>
                     <?php endif; ?>
-                  </div>
-                </div>
-                <div class="ov-addr-panel is-store">
-                  <span class="ov-addr-label">Collection point</span>
-                  <div class="ov-addr-line">
-                    <?= nl2br(htmlspecialchars(!empty($store_address) ? $store_address : 'No home shipping address — customer collects at store.')) ?>
-                  </div>
-                  <div class="ov-addr-chips">
-                    <span class="badge badge-pill badge-deliver-store">Collect at Store</span>
-                    <?php if (!empty($store_pincode)): ?>
-                      <span class="ov-addr-chip"><i class="fa fa-map-pin"></i> <?= htmlspecialchars($store_pincode) ?></span>
-                    <?php endif; ?>
-                  </div>
-                </div>
-              <?php elseif ($view_delivery_mode === 'stall'): ?>
-                <div class="ov-addr-person">
-                  <span class="ov-addr-avatar"><i class="fa fa-user"></i></span>
-                  <div>
-                    <strong><?= htmlspecialchars($order_data[0]->user_name) ?></strong>
-                    <?php if (!empty($order_data[0]->user_phone)): ?>
-                      <a href="tel:<?= htmlspecialchars($order_data[0]->user_phone) ?>">
-                        <i class="fa fa-phone"></i> <?= htmlspecialchars($order_data[0]->user_phone) ?>
-                      </a>
-                    <?php endif; ?>
-                  </div>
-                </div>
-                <div class="ov-addr-panel">
-                  <span class="ov-addr-label">Stall collection</span>
-                  <div class="ov-addr-line">
-                    <?php
-                    $stall_school_name = !empty($bookset_info->school_name) ? $bookset_info->school_name : (!empty($uniform_info->display_name) ? $uniform_info->display_name : '');
-                    echo $stall_school_name !== '' ? htmlspecialchars($stall_school_name) : 'Customer collects / receives at stall.';
-                    ?>
-                  </div>
-                  <div class="ov-addr-chips">
-                    <span class="badge badge-pill badge-deliver-stall">Collect at Stall</span>
-                  </div>
-                </div>
-              <?php elseif ($view_delivery_mode === 'school'): ?>
-                <div class="ov-addr-person">
-                  <span class="ov-addr-avatar"><i class="fa fa-user"></i></span>
-                  <div>
-                    <strong><?= htmlspecialchars($order_data[0]->user_name) ?></strong>
-                    <?php if (!empty($order_data[0]->user_phone)): ?>
-                      <a href="tel:<?= htmlspecialchars($order_data[0]->user_phone) ?>">
-                        <i class="fa fa-phone"></i> <?= htmlspecialchars($order_data[0]->user_phone) ?>
-                      </a>
-                    <?php endif; ?>
-                  </div>
-                </div>
-                <div class="ov-addr-panel is-school">
-                  <span class="ov-addr-label">School delivery</span>
-                  <div class="ov-addr-line">
-                    <?php
-                    $school_del_name = '';
-                    if (!empty($uniform_info->display_name)) {
-                      $school_del_name = $uniform_info->display_name;
-                    } elseif (!empty($bookset_info->school_name)) {
-                      $school_del_name = $bookset_info->school_name;
-                    } elseif (!empty($address_arr[0]->address)) {
-                      $school_del_name = $address_arr[0]->address;
-                    }
-                    echo $school_del_name !== '' ? htmlspecialchars($school_del_name) : 'Customer collects / receives at school.';
-                    if (!empty($uniform_info->address)) {
-                      echo '<span class="muted">' . htmlspecialchars($uniform_info->address) . '</span>';
-                    }
-                    ?>
-                  </div>
-                  <div class="ov-addr-chips">
-                    <span class="badge badge-pill badge-deliver-school">Deliver at School</span>
-                  </div>
-                </div>
-              <?php elseif (isset($address_arr[0])):
-                $addr = $address_arr[0];
-                $use_school_address = (isset($is_deliver_at_school) && $is_deliver_at_school && !empty($uniform_info) && !empty($uniform_info->display_name));
-                $addr_line_empty = empty($addr->address) && empty($addr->city) && empty($addr->state) && empty($addr->pincode);
-                $recipient_name = clean_recipient_name($addr->name ?? '', $order_data[0]->user_name ?? '');
-                $recipient_phone = $addr->mobile_no ?? '';
-                ?>
-                <div class="ov-addr-person">
-                  <span class="ov-addr-avatar"><i class="fa fa-user"></i></span>
-                  <div>
-                    <strong><?= htmlspecialchars($recipient_name) ?></strong>
-                    <?php if (!empty($recipient_phone)): ?>
-                      <a href="tel:<?= htmlspecialchars($recipient_phone) ?>">
-                        <i class="fa fa-phone"></i> <?= htmlspecialchars($recipient_phone) ?>
-                      </a>
-                    <?php endif; ?>
-                  </div>
-                </div>
-                <div class="ov-addr-panel<?= $use_school_address ? ' is-school' : '' ?>">
-                  <span class="ov-addr-label"><?= $use_school_address ? 'School delivery' : 'Deliver to' ?></span>
-                  <div class="ov-addr-line">
-                    <?php
-                    if ($use_school_address) {
-                      echo htmlspecialchars($uniform_info->display_name);
-                      if (!empty($uniform_info->address)) {
-                        echo '<span class="muted">' . htmlspecialchars($uniform_info->address) . '</span>';
-                      }
-                    } elseif ($addr_line_empty) {
-                      echo '<span class="text-muted">No shipping address recorded.</span>';
-                    } else {
-                      $address_parts = array();
-                      if (!empty($addr->address))
-                        $address_parts[] = htmlspecialchars($addr->address);
-                      if (!empty($addr->city))
-                        $address_parts[] = htmlspecialchars($addr->city);
-                      if (!empty($addr->state))
-                        $address_parts[] = htmlspecialchars($addr->state);
-                      if (!empty($addr->pincode))
-                        $address_parts[] = htmlspecialchars($addr->pincode);
-                      if (!empty($addr->country))
-                        $address_parts[] = htmlspecialchars($addr->country);
-                      echo implode(', ', $address_parts);
-                    }
-                    ?>
-                  </div>
-                  <?php if ($use_school_address || (!$use_school_address && !empty($addr->landmark)) || (!$use_school_address && !empty($addr->pincode))): ?>
-                    <div class="ov-addr-chips">
-                      <?php if ($use_school_address): ?>
-                        <span class="badge badge-pill badge-deliver-school">Deliver at School</span>
-                      <?php endif; ?>
-                      <?php if (!$use_school_address && !empty($addr->landmark)): ?>
-                        <span class="ov-addr-chip"><i class="fa fa-landmark"></i> <?= htmlspecialchars($addr->landmark) ?></span>
-                      <?php endif; ?>
-                      <?php if (!$use_school_address && !empty($addr->pincode)): ?>
-                        <span class="ov-addr-chip"><i class="fa fa-map-pin"></i> <?= htmlspecialchars($addr->pincode) ?></span>
-                      <?php endif; ?>
-                    </div>
-                  <?php endif; ?>
-                </div>
-              <?php else: ?>
-                <div class="ov-addr-panel">
-                  <span class="ov-addr-label">Address</span>
-                  <div class="ov-addr-line"><span class="text-muted">No address available</span></div>
-                </div>
-              <?php endif; ?>
-            </div>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            <?php endif; ?>
+            <?php if ($ov_unselected_note !== ''): ?>
+              <div class="mt-2 pt-2" style="border-top:1px solid #fed7aa;font-size:0.8rem;color:#7c2d12;">
+                <strong>Note:</strong> <?= htmlspecialchars($ov_unselected_note) ?>
+              </div>
+            <?php endif; ?>
           </div>
         </div>
-      </div>
+      <?php endif; ?>
+
 
       <!-- SOURCE INFO CARD -->
       <?php if (isset($order_data[0]->source) && $order_data[0]->source == 'app'): ?>
@@ -4377,7 +4582,8 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
       url: '<?php echo base_url("orders/move_to_out_for_delivery_single"); ?>',
       type: 'POST',
       data: {
-        order_unique_id: orderUniqueId
+        order_unique_id: orderUniqueId,
+        warehouse_id: ($('#ovStockWarehouseSelect').length ? ($('#ovStockWarehouseSelect').val() || 0) : 0)
       },
       dataType: 'json',
       success: function (response) {
@@ -4405,7 +4611,8 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
       url: '<?php echo base_url("orders/move_to_delivered_single"); ?>',
       type: 'POST',
       data: {
-        order_unique_id: orderUniqueId
+        order_unique_id: orderUniqueId,
+        warehouse_id: ($('#ovStockWarehouseSelect').length ? ($('#ovStockWarehouseSelect').val() || 0) : 0)
       },
       dataType: 'json',
       success: function (response) {
@@ -5158,5 +5365,44 @@ jQuery(function($) {
     });
   });
 });
+</script>
+<?php endif; ?>
+
+<?php if (!empty($ov_stock_warehouses)): ?>
+<script>
+(function() {
+  var stockMap = <?= json_encode($ov_stock_by_wh_key) ?>;
+  var sel = document.getElementById('ovStockWarehouseSelect');
+  if (!sel) return;
+  function refreshBadges() {
+    var whId = sel.value;
+    var whStock = stockMap[whId] || {};
+    var badges = document.querySelectorAll('.ov-bs-stock-badge[data-stock-key]');
+    for (var i = 0; i < badges.length; i++) {
+      var b = badges[i];
+      var key = b.getAttribute('data-stock-key');
+      var need = parseFloat(b.getAttribute('data-need') || '1') || 1;
+      var qty = parseFloat(whStock[key] || 0);
+      var label = (Math.round(qty * 100) / 100).toString();
+      b.textContent = 'Stock: ' + label;
+      if (qty >= need) {
+        b.style.background = '#ecfdf5';
+        b.style.color = '#047857';
+        b.style.borderColor = '#a7f3d0';
+      } else if (qty > 0) {
+        b.style.background = '#fffbeb';
+        b.style.color = '#b45309';
+        b.style.borderColor = '#fde68a';
+      } else {
+        b.style.background = '#fef2f2';
+        b.style.color = '#b91c1c';
+        b.style.borderColor = '#fecaca';
+      }
+    }
+  }
+  if (sel.tagName === 'SELECT') {
+    sel.addEventListener('change', refreshBadges);
+  }
+})();
 </script>
 <?php endif; ?>

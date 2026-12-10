@@ -111,6 +111,84 @@ class Order_model extends CI_Model
 	 * @param	string	$alias	Table alias (default d)
 	 * @return	string	AND (...) clause, or empty string
 	 */
+	public function build_staff_stall_filter_sql($staff_warehouse_ids, $alias = 'd')
+	{
+		if (empty($staff_warehouse_ids) || !is_array($staff_warehouse_ids)) {
+			return '';
+		}
+		if (!$this->db->field_exists('pos_location_id', 'tbl_order_details')) {
+			return '';
+		}
+		$wh_ids = array_values(array_filter(array_map('intval', $staff_warehouse_ids)));
+		if (empty($wh_ids)) {
+			return '';
+		}
+		$loc_ids = array();
+		if ($this->db->table_exists('inventory_locations')) {
+			$rows = $this->db->select('id')
+				->from('inventory_locations')
+				->where('location_type', 'warehouse')
+				->where_in('location_ref_id', $wh_ids)
+				->get()
+				->result_array();
+			foreach ($rows as $r) {
+				if (!empty($r['id'])) $loc_ids[] = (int)$r['id'];
+			}
+		}
+		$school_ids = array();
+		if ($this->db->table_exists('erp_schools') && $this->db->field_exists('default_stall_id', 'erp_schools')) {
+			$srows = $this->db->select('id')
+				->from('erp_schools')
+				->where_in('default_stall_id', $wh_ids)
+				->get()
+				->result_array();
+			foreach ($srows as $sr) {
+				if (!empty($sr['id'])) $school_ids[(int)$sr['id']] = (int)$sr['id'];
+			}
+		}
+		if ($this->db->table_exists('erp_stall_schools')) {
+			$mrows = $this->db->select('school_id')
+				->from('erp_stall_schools')
+				->where_in('stall_id', $wh_ids)
+				->get()
+				->result_array();
+			foreach ($mrows as $mr) {
+				if (!empty($mr['school_id'])) $school_ids[(int)$mr['school_id']] = (int)$mr['school_id'];
+			}
+		}
+		if ($this->db->table_exists('erp_purchase_warehouses')) {
+			$wrows = $this->db->select('school_id')
+				->from('erp_purchase_warehouses')
+				->where_in('id', $wh_ids)
+				->where('is_stall', 1)
+				->where('school_id IS NOT NULL', null, false)
+				->where('school_id >', 0)
+				->get()
+				->result_array();
+			foreach ($wrows as $wr) {
+				if (!empty($wr['school_id'])) $school_ids[(int)$wr['school_id']] = (int)$wr['school_id'];
+			}
+		}
+		if (empty($loc_ids) && empty($school_ids)) {
+			return ' AND 1=0';
+		}
+		$a = preg_replace('/[^a-zA-Z0-9_]/', '', (string)$alias) ?: 'd';
+		$or_parts = array();
+		if (!empty($loc_ids)) {
+			$or_parts[] = $a . '.pos_location_id IN (' . implode(',', $loc_ids) . ')';
+		}
+		if (!empty($school_ids)) {
+			$sc_csv = implode(',', array_values($school_ids));
+			$school_conds = array();
+			if ($this->db->field_exists('school_id', 'tbl_order_details')) {
+				$school_conds[] = $a . '.school_id IN (' . $sc_csv . ')';
+			}
+			$school_conds[] = "EXISTS (SELECT 1 FROM tbl_order_items oi_st LEFT JOIN erp_booksets bs_st ON (bs_st.id = oi_st.product_id AND oi_st.order_type = 'bookset') LEFT JOIN erp_bookset_packages bp_st ON (bp_st.id = oi_st.product_id AND oi_st.order_type = 'package') LEFT JOIN erp_uniforms u_st ON (u_st.id = oi_st.product_id AND LOWER(TRIM(COALESCE(oi_st.order_type, ''))) IN ('uniform','uniforms','shoe')) WHERE oi_st.order_id = {$a}.id AND (bs_st.school_id IN ({$sc_csv}) OR bp_st.school_id IN ({$sc_csv}) OR u_st.school_id IN ({$sc_csv})))";
+			$or_parts[] = '((' . $a . '.pos_location_id IS NULL OR ' . $a . '.pos_location_id = 0) AND (' . implode(' OR ', $school_conds) . '))';
+		}
+		return ' AND (' . implode(' OR ', $or_parts) . ')';
+	}
+
 	public function build_delivery_type_sql($type, $alias = 'd')
 	{
 		$type = strtolower(trim((string) $type));
@@ -282,13 +360,15 @@ class Order_model extends CI_Model
 		if ($scope === 'individual')
 		{
 			$list = "'individual', 'textbook', 'notebook', 'stationery', 'cloth', 'cloths', 'pos_books'";
+			$non_ind_list = "'bookset', 'package', 'uniform', 'uniforms', 'shoe'";
 			$parts = array();
+			$parts[] = "EXISTS (SELECT 1 FROM tbl_order_items oi_ts WHERE oi_ts.order_id = {$id_expr} AND LOWER(TRIM(COALESCE(oi_ts.order_type, ''))) IN ({$list}))";
 			if ($type_order_expr !== '')
 			{
-				$parts[] = "{$type_order_expr} IN ({$list})";
+				$parts[] = "({$type_order_expr} IN ({$list}) AND NOT EXISTS (SELECT 1 FROM tbl_order_items oi_ni WHERE oi_ni.order_id = {$id_expr} AND LOWER(TRIM(COALESCE(oi_ni.order_type, ''))) IN ({$non_ind_list})))";
 			}
-			$parts[] = "EXISTS (SELECT 1 FROM tbl_order_items oi_ts WHERE oi_ts.order_id = {$id_expr} AND LOWER(TRIM(COALESCE(oi_ts.order_type, ''))) IN ({$list}))";
-			return $period_sql . ' AND (' . implode(' OR ', $parts) . ')';
+			$no_school_sql = " AND NOT EXISTS (SELECT 1 FROM tbl_order_items oi_sc WHERE oi_sc.order_id = {$id_expr} AND (COALESCE(oi_sc.school_id, 0) > 0 OR COALESCE(oi_sc.branch_id, 0) > 0))";
+			return $period_sql . ' AND (' . implode(' OR ', $parts) . ')' . $no_school_sql;
 		}
 
 		if ($scope === 'shoe')
@@ -984,6 +1064,7 @@ class Order_model extends CI_Model
 		}
 
 		$type_scope_filter = $this->build_order_type_scope_sql(isset($filter_data['order_type_scope']) ? $filter_data['order_type_scope'] : '', 'd');
+		$staff_stall_filter = $this->build_staff_stall_filter_sql(isset($filter_data['staff_warehouse_ids']) ? $filter_data['staff_warehouse_ids'] : array(), 'd');
 
 		if (isset($filter_data['date_range']) && $filter_data['date_range'] != "") :
 				$order_date = explode(' - ', $filter_data['date_range']);
@@ -1015,6 +1096,7 @@ class Order_model extends CI_Model
 					$payment_method_filter
 					$delivery_type_filter
 					$type_scope_filter
+					$staff_stall_filter
 				GROUP BY d.id
 				ORDER BY d.id ASC
 		");
@@ -1160,6 +1242,7 @@ class Order_model extends CI_Model
 		}
 
 		$type_scope_filter = $this->build_order_type_scope_sql(isset($filter_data['order_type_scope']) ? $filter_data['order_type_scope'] : '', 'd');
+		$staff_stall_filter = $this->build_staff_stall_filter_sql(isset($filter_data['staff_warehouse_ids']) ? $filter_data['staff_warehouse_ids'] : array(), 'd');
 
 		if (isset($filter_data['date_range']) && $filter_data['date_range'] != "") :
 				$order_date = explode(' - ', $filter_data['date_range']);
@@ -1189,6 +1272,21 @@ class Order_model extends CI_Model
 		if ($this->db->field_exists('delivery_mode', 'tbl_order_details')) {
 			$cols .= ', d.delivery_mode';
 		}
+		if ($this->db->field_exists('pos_location_id', 'tbl_order_details')) {
+			$cols .= ', d.pos_location_id';
+		}
+		if ($this->db->field_exists('stall_name', 'tbl_order_details')) {
+			$cols .= ', d.stall_name';
+		}
+		if ($this->db->field_exists('payment_response', 'tbl_order_details')) {
+			$cols .= ', d.payment_response';
+		}
+		if ($this->db->field_exists('cancelled_at', 'tbl_order_details')) {
+			$cols .= ', d.cancelled_at';
+		}
+		if ($this->db->field_exists('cancel_date', 'tbl_order_details')) {
+			$cols .= ', d.cancel_date';
+		}
 		if ($this->db->field_exists('store_address', 'tbl_order_details')) {
 			$cols .= ', d.store_address, d.store_pincode';
 		}
@@ -1216,7 +1314,7 @@ class Order_model extends CI_Model
 				SELECT {$cols}
 				FROM tbl_order_details d
 				INNER JOIN tbl_order_items oi ON oi.order_id = d.id
-				WHERE {$base_list_where} $keyword_filter $order_status_filter $order_date_filter $vendor_filter $pincode_filter $school_filter $grade_filter $payment_method_filter $delivery_type_filter $type_scope_filter
+				WHERE {$base_list_where} $keyword_filter $order_status_filter $order_date_filter $vendor_filter $pincode_filter $school_filter $grade_filter $payment_method_filter $delivery_type_filter $type_scope_filter $staff_stall_filter
 				GROUP BY d.id
 				" . (($order_status == 'processing' || $order_status == 'ready_for_shipment') ? "ORDER BY (CASE WHEN (d.shipping_label IS NOT NULL AND TRIM(d.shipping_label) != '') OR (d.awb_no IS NOT NULL AND TRIM(d.awb_no) != '') THEN 0 ELSE 1 END) ASC, d.id DESC" : "ORDER BY d.id DESC") . "
 				LIMIT $offset, $per_page
@@ -1289,20 +1387,28 @@ class Order_model extends CI_Model
 					$address = $school_name;
 				}
 
-				// Get grade name
+				// Get grade name & board name
 				$grade_name = '-';
+				$board_name = '-';
 				$grade_query = $this->db->query("
-					SELECT tg.name as grade_name
+					SELECT tg.name as grade_name, sb.board_name as board_name
 					FROM tbl_order_items oi
 					LEFT JOIN erp_booksets bs ON (bs.id = oi.product_id AND oi.order_type = 'bookset')
 					LEFT JOIN erp_bookset_packages bp ON (bp.id = oi.product_id AND oi.order_type = 'package')
 					LEFT JOIN erp_textbook_grades tg ON (tg.id = bs.grade_id OR tg.id = bp.grade_id)
+					LEFT JOIN erp_school_boards sb ON (sb.id = bs.board_id OR sb.id = bp.board_id)
 					WHERE oi.order_id = '" . (int)$item['id'] . "'
-					AND tg.id IS NOT NULL
+					AND (tg.id IS NOT NULL OR sb.id IS NOT NULL)
 					LIMIT 1
 				");
-				if ($grade_query->num_rows() > 0 && !empty($grade_query->row()->grade_name)) {
-					$grade_name = $grade_query->row()->grade_name;
+				if ($grade_query->num_rows() > 0) {
+					$gr_row = $grade_query->row();
+					if (!empty($gr_row->grade_name)) {
+						$grade_name = $gr_row->grade_name;
+					}
+					if (!empty($gr_row->board_name)) {
+						$board_name = $gr_row->board_name;
+					}
 				}
 
 				$checkout_type = '';
@@ -1370,6 +1476,65 @@ class Order_model extends CI_Model
 				$ship_order_id = isset($item['ship_order_id']) ? $item['ship_order_id'] : '';
 				$awb_no       = isset($item['awb_no']) ? $item['awb_no'] : '';
 				$third_party_provider = isset($item['third_party_provider']) ? $item['third_party_provider'] : '';
+				$resolved_stall_name = isset($item['stall_name']) ? trim((string)$item['stall_name']) : '';
+				if ($resolved_stall_name === '' && $this->db->table_exists('erp_purchase_warehouses')) {
+					$ord_school_id = (int)(isset($item['school_id']) ? $item['school_id'] : 0);
+					if ($ord_school_id <= 0) {
+						$sc_q = $this->db->query("
+							SELECT COALESCE(bs.school_id, bp.school_id, u_w.school_id) AS sid
+							FROM tbl_order_items oi_w
+							LEFT JOIN erp_booksets bs ON (bs.id = oi_w.product_id AND oi_w.order_type = 'bookset')
+							LEFT JOIN erp_bookset_packages bp ON (bp.id = oi_w.product_id AND oi_w.order_type = 'package')
+							LEFT JOIN erp_uniforms u_w ON (u_w.id = oi_w.product_id AND LOWER(TRIM(COALESCE(oi_w.order_type, ''))) IN ('uniform','uniforms','shoe'))
+							WHERE oi_w.order_id = '" . (int)$item['id'] . "' AND COALESCE(bs.school_id, bp.school_id, u_w.school_id, 0) > 0
+							LIMIT 1
+						");
+						if ($sc_q && $sc_q->num_rows() > 0 && !empty($sc_q->row()->sid)) {
+							$ord_school_id = (int)$sc_q->row()->sid;
+						}
+					}
+					if ($ord_school_id > 0) {
+						// 1. Prefer school's explicitly selected default_stall_id
+						if ($this->db->table_exists('erp_schools') && $this->db->field_exists('default_stall_id', 'erp_schools')) {
+							$def_q = $this->db->select('pw.warehouse_name')
+								->from('erp_schools s')
+								->join('erp_purchase_warehouses pw', 'pw.id = s.default_stall_id AND pw.status = 1', 'inner')
+								->where('s.id', $ord_school_id)
+								->limit(1)->get();
+							if ($def_q && $def_q->num_rows() > 0 && !empty($def_q->row()->warehouse_name)) {
+								$resolved_stall_name = trim((string)$def_q->row()->warehouse_name);
+							}
+						}
+						// 2. Fallback to erp_stall_schools mapping
+						if ($resolved_stall_name === '' && $this->db->table_exists('erp_stall_schools')) {
+							$map_q = $this->db->select('pw.warehouse_name')
+								->from('erp_stall_schools ss')
+								->join('erp_purchase_warehouses pw', 'pw.id = ss.stall_id AND pw.is_stall = 1 AND pw.status = 1', 'inner')
+								->where('ss.school_id', $ord_school_id)
+								->limit(1)->get();
+							if ($map_q && $map_q->num_rows() > 0 && !empty($map_q->row()->warehouse_name)) {
+								$resolved_stall_name = trim((string)$map_q->row()->warehouse_name);
+							}
+						}
+						// 3. Fallback to legacy erp_purchase_warehouses.school_id
+						if ($resolved_stall_name === '') {
+							$stall_q = $this->db->select('warehouse_name')
+								->from('erp_purchase_warehouses')
+								->where('is_stall', 1)->where('status', 1)->where('school_id', $ord_school_id)
+								->limit(1)->get();
+							if ($stall_q && $stall_q->num_rows() > 0 && !empty($stall_q->row()->warehouse_name)) {
+								$resolved_stall_name = trim((string)$stall_q->row()->warehouse_name);
+							}
+						}
+					}
+				}
+				$payment_date_display = $date;
+				if (!empty($item['payment_response'])) {
+					$_pr_d = json_decode((string)$item['payment_response'], true);
+					if (is_array($_pr_d) && !empty($_pr_d['recorded_at'])) {
+						$payment_date_display = date("d M, Y H:i:s", strtotime($_pr_d['recorded_at']));
+					}
+				}
 				$resultdata[] = array(
 					"id"              => $item['id'],
 					"order_type"      => $item['order_type'],
@@ -1396,6 +1561,8 @@ class Order_model extends CI_Model
 					"is_payment_at_school" => $is_payment_at_school,
 					"is_deliver_at_school" => $is_deliver_at_school,
 					"delivery_mode" => $delivery_mode,
+					"pos_location_id" => isset($item['pos_location_id']) ? (int)$item['pos_location_id'] : 0,
+					"stall_name" => $resolved_stall_name,
 					"store_address" => isset($item['store_address']) ? $item['store_address'] : '',
 					"store_pincode" => isset($item['store_pincode']) ? $item['store_pincode'] : '',
 					"checkout_type"      => $checkout_type,
@@ -1403,10 +1570,13 @@ class Order_model extends CI_Model
 					"shipment_date"   => date("d M, Y H:i:s", strtotime($item['shipment_date'])),
 					"delivery_date"   => date("d M, Y H:i:s", strtotime($item['delivery_date'])),
 					"date"            => $date,
+					"payment_date"    => $payment_date_display,
+					"cancelled_date"  => !empty($item['cancelled_at']) ? date("d M, Y H:i:s", strtotime($item['cancelled_at'])) : (!empty($item['cancel_date']) ? date("d M, Y H:i:s", strtotime($item['cancel_date'])) : $date),
 					"product_name"    => $product_name,
 					"address"         => $address,
 					"school_name"     => $school_name,
 					"grade_name"      => $grade_name,
+					"board_name"      => $board_name,
 					// Shipping info for list views
 					"ship_order_id"   => $ship_order_id,
 					"awb_no"          => $awb_no,
@@ -1993,20 +2163,28 @@ class Order_model extends CI_Model
 					$address = $school_name;
 				}
 
-				// Get grade name
+				// Get grade name & board name
 				$grade_name = '-';
+				$board_name = '-';
 				$grade_query = $this->db->query("
-					SELECT tg.name as grade_name
+					SELECT tg.name as grade_name, sb.board_name as board_name
 					FROM tbl_order_items oi
 					LEFT JOIN erp_booksets bs ON (bs.id = oi.product_id AND oi.order_type = 'bookset')
 					LEFT JOIN erp_bookset_packages bp ON (bp.id = oi.product_id AND oi.order_type = 'package')
 					LEFT JOIN erp_textbook_grades tg ON (tg.id = bs.grade_id OR tg.id = bp.grade_id)
+					LEFT JOIN erp_school_boards sb ON (sb.id = bs.board_id OR sb.id = bp.board_id)
 					WHERE oi.order_id = '" . (int)$item['id'] . "'
-					AND tg.id IS NOT NULL
+					AND (tg.id IS NOT NULL OR sb.id IS NOT NULL)
 					LIMIT 1
 				");
-				if ($grade_query->num_rows() > 0 && !empty($grade_query->row()->grade_name)) {
-					$grade_name = $grade_query->row()->grade_name;
+				if ($grade_query->num_rows() > 0) {
+					$gr_row = $grade_query->row();
+					if (!empty($gr_row->grade_name)) {
+						$grade_name = $gr_row->grade_name;
+					}
+					if (!empty($gr_row->board_name)) {
+						$board_name = $gr_row->board_name;
+					}
 				}
 
 				$is_deliver_at_school = (isset($item['is_deliver_at_school']) && (int)$item['is_deliver_at_school'] === 1);
@@ -2027,6 +2205,7 @@ class Order_model extends CI_Model
 					"address"         => $address,
 					"school_name"     => $school_name,
 					"grade_name"      => $grade_name,
+					"board_name"      => $board_name,
 					"is_deliver_at_school" => $is_deliver_at_school,
 				);
 			}
@@ -2103,6 +2282,7 @@ class Order_model extends CI_Model
 		}
 
 		$type_scope_filter = $this->build_order_type_scope_sql(isset($filter_data['order_type_scope']) ? $filter_data['order_type_scope'] : '', 'd');
+		$staff_stall_filter = $this->build_staff_stall_filter_sql(isset($filter_data['staff_warehouse_ids']) ? $filter_data['staff_warehouse_ids'] : array(), 'd');
 
 		// Query for cancelled orders - order_status = '5'
 		$query = $this->db->query("
@@ -2194,6 +2374,7 @@ class Order_model extends CI_Model
 		}
 
 		$type_scope_filter = $this->build_order_type_scope_sql(isset($filter_data['order_type_scope']) ? $filter_data['order_type_scope'] : '', 'd');
+		$staff_stall_filter = $this->build_staff_stall_filter_sql(isset($filter_data['staff_warehouse_ids']) ? $filter_data['staff_warehouse_ids'] : array(), 'd');
 
 		$query = $this->db->query("
 				SELECT 
@@ -2255,20 +2436,28 @@ class Order_model extends CI_Model
 					$address = $school_name;
 				}
 
-				// Get grade name
+				// Get grade name & board name
 				$grade_name = '-';
+				$board_name = '-';
 				$grade_query = $this->db->query("
-					SELECT tg.name as grade_name
+					SELECT tg.name as grade_name, sb.board_name as board_name
 					FROM tbl_order_items oi
 					LEFT JOIN erp_booksets bs ON (bs.id = oi.product_id AND oi.order_type = 'bookset')
 					LEFT JOIN erp_bookset_packages bp ON (bp.id = oi.product_id AND oi.order_type = 'package')
 					LEFT JOIN erp_textbook_grades tg ON (tg.id = bs.grade_id OR tg.id = bp.grade_id)
+					LEFT JOIN erp_school_boards sb ON (sb.id = bs.board_id OR sb.id = bp.board_id)
 					WHERE oi.order_id = '" . (int)$item['id'] . "'
-					AND tg.id IS NOT NULL
+					AND (tg.id IS NOT NULL OR sb.id IS NOT NULL)
 					LIMIT 1
 				");
-				if ($grade_query->num_rows() > 0 && !empty($grade_query->row()->grade_name)) {
-					$grade_name = $grade_query->row()->grade_name;
+				if ($grade_query->num_rows() > 0) {
+					$gr_row = $grade_query->row();
+					if (!empty($gr_row->grade_name)) {
+						$grade_name = $gr_row->grade_name;
+					}
+					if (!empty($gr_row->board_name)) {
+						$board_name = $gr_row->board_name;
+					}
 				}
 
 				$resultdata[] = array(
@@ -2290,6 +2479,7 @@ class Order_model extends CI_Model
 					"address"         => $address,
 					"school_name"     => $school_name,
 					"grade_name"      => $grade_name,
+					"board_name"      => $board_name,
 				);
 			}
 		}

@@ -1813,12 +1813,26 @@ class Tenant_model extends CI_Model
 				`state_id` INT UNSIGNED DEFAULT NULL,
 				`city_id` INT UNSIGNED DEFAULT NULL,
 				`pincode` VARCHAR(20) DEFAULT NULL,
+				`is_stall` TINYINT(1) NOT NULL DEFAULT 0,
+				`school_id` INT UNSIGNED DEFAULT NULL,
 				`status` TINYINT(1) NOT NULL DEFAULT 1,
 				`created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 				`updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 				PRIMARY KEY (`id`),
 				KEY `idx_vendor_id` (`vendor_id`),
-				KEY `idx_status` (`status`)
+				KEY `idx_status` (`status`),
+				KEY `idx_is_stall` (`is_stall`),
+				KEY `idx_school_id` (`school_id`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
+
+			"CREATE TABLE IF NOT EXISTS `erp_stall_schools` (
+				`id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+				`stall_id` INT UNSIGNED NOT NULL,
+				`school_id` INT UNSIGNED NOT NULL,
+				`created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+				PRIMARY KEY (`id`),
+				UNIQUE KEY `uniq_stall_school` (`stall_id`, `school_id`),
+				KEY `idx_school_id` (`school_id`)
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
 
 			"CREATE TABLE IF NOT EXISTS `erp_purchase_warehouse_companies` (
@@ -2026,6 +2040,26 @@ class Tenant_model extends CI_Model
 		if ($mysqli_table_exists('erp_purchase_settings')) {
 			$alters['erp_purchase_settings'] = array(
 				'stock_maintain' => "ALTER TABLE `erp_purchase_settings` ADD COLUMN `stock_maintain` TINYINT(1) NOT NULL DEFAULT 0"
+			);
+		}
+
+		if ($mysqli_table_exists('erp_purchase_warehouses')) {
+			$alters['erp_purchase_warehouses'] = array(
+				'is_stall' => "ALTER TABLE `erp_purchase_warehouses` ADD COLUMN `is_stall` TINYINT(1) NOT NULL DEFAULT 0",
+				'school_id' => "ALTER TABLE `erp_purchase_warehouses` ADD COLUMN `school_id` INT UNSIGNED DEFAULT NULL"
+			);
+		}
+
+		if ($mysqli_table_exists('erp_schools')) {
+			$alters['erp_schools'] = array(
+				'default_stall_id' => "ALTER TABLE `erp_schools` ADD COLUMN `default_stall_id` INT UNSIGNED DEFAULT NULL"
+			);
+		}
+
+		if ($mysqli_table_exists('tbl_order_details')) {
+			$alters['tbl_order_details'] = array(
+				'pos_location_id' => "ALTER TABLE `tbl_order_details` ADD COLUMN `pos_location_id` INT UNSIGNED DEFAULT NULL",
+				'stall_name' => "ALTER TABLE `tbl_order_details` ADD COLUMN `stall_name` VARCHAR(200) DEFAULT NULL"
 			);
 		}
 

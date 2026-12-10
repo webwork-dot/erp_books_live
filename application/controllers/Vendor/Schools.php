@@ -1364,7 +1364,9 @@ class Schools extends Vendor_base
 			'deliver_at_school' => (int) $this->input->post('deliver_at_school'),
 			'deliver_at_home' => (int) $this->input->post('deliver_at_home'),
 			'deliver_at_store' => (int) $this->input->post('deliver_at_store'),
-			'deliver_at_stall' => (int) $this->input->post('deliver_at_stall')
+			'deliver_at_stall' => (int) $this->input->post('deliver_at_stall'),
+			'stall_note' => $this->input->post('stall_note') !== null ? trim((string) $this->input->post('stall_note', TRUE)) : NULL,
+			'default_stall_id' => (int) $this->input->post('default_stall_id')
 		);
 
 		// Stall is exclusive — clears school / home / store

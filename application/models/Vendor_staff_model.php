@@ -9,7 +9,11 @@ class Vendor_staff_model extends CI_Model
 	/** @var array */
 	public static $module_definitions = array(
 		'dashboard' => 'Dashboard',
-		'orders' => 'Orders',
+		'orders' => 'Orders (All)',
+		'orders_store' => 'Orders — At Store',
+		'orders_home' => 'Orders — At Home',
+		'orders_stall' => 'Orders — At Stall',
+		'orders_school' => 'Orders — At School',
 		'products' => 'Products / Catalog',
 		'stock_management' => 'Stock Management',
 		'schools' => 'Schools',

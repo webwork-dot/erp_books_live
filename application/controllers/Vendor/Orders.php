@@ -78,7 +78,7 @@ class Orders extends Vendor_base
 			'actor_type' => 'vendor_admin',
 			'actor_id' => (int)$this->current_vendor['id']
 		);
-		if ($mode === 'manual') {
+		if ($mode === 'manual' || (int)$warehouse_id > 0) {
 			$result = $this->Inventory_stock_model->deductOrderItems($order_id, 'manual', (int)$warehouse_id, $actor);
 		} else {
 			$result = $this->Inventory_stock_model->deductOrderItems($order_id, 'automatic', 0, $actor);
@@ -588,8 +588,9 @@ class Orders extends Vendor_base
 	 * @param	mixed	$status
 	 * @return	string
 	 */
-	private function order_status_list_slug($status)
+	private function order_status_list_slug($status, $delivery_type = '')
 	{
+		$is_pickup_flow = in_array(strtolower(trim((string) $delivery_type)), array('store', 'stall', 'school'), true);
 		$map = array(
 			'1' => 'pending',
 			'2' => 'processing',
@@ -597,7 +598,7 @@ class Orders extends Vendor_base
 			'3' => 'out_for_delivery',
 			'4' => 'delivered',
 			'7' => 'return',
-			'5' => 'cancelled-orders',
+			'5' => $is_pickup_flow ? 'cancelled_refunded' : 'cancelled-orders',
 		);
 		$key = (string) $status;
 		return isset($map[$key]) ? $map[$key] : '';
@@ -616,7 +617,7 @@ class Orders extends Vendor_base
 			return '';
 		}
 		$path = (string) parse_url($ref, PHP_URL_PATH);
-		if (!preg_match('#/orders/(bookset|uniform|individual|shoe)(?:/(pending|processing|ready_for_shipment|out_for_delivery|delivered|return|cancelled-orders|failed-payment|all))?/?$#i', $path, $m)) {
+		if (!preg_match('#/orders/(bookset|uniform|individual|shoe)(?:/(pending|processing|ready_for_shipment|out_for_delivery|delivered|return|cancelled-orders|cancelled_refunded|payment_pending|paid_pending_delivery|failed-payment|all))?/?$#i', $path, $m)) {
 			return '';
 		}
 		$scope = strtolower($m[1]);
@@ -653,9 +654,9 @@ class Orders extends Vendor_base
 	 * @param	mixed	$order_status
 	 * @return	string
 	 */
-	private function orders_back_url_for_order($order_type = '', $order_status = '')
+	private function orders_back_url_for_order($order_type = '', $order_status = '', $delivery_type = '')
 	{
-		$slug = $this->order_status_list_slug($order_status);
+		$slug = $this->order_status_list_slug($order_status, $delivery_type);
 		$typed = $this->orders_typed_path_from_referer($slug);
 		if ($typed !== '') {
 			return base_url($typed);
@@ -692,6 +693,33 @@ class Orders extends Vendor_base
 		$filter_data['grade'] = $this->input->get('grade');
 		$filter_data['payment_method'] = $this->input->get('payment_method');
 		$filter_data['delivery_type'] = $this->input->get('delivery_type');
+		$stall_warehouses = array();
+		$selected_stall_id = (int)$this->input->get('stall_id');
+		if (strtolower(trim((string)$filter_data['delivery_type'])) === 'stall') {
+			$staff_wh_ids = $this->getStaffWarehouseIds();
+			if ($this->db->table_exists('erp_purchase_warehouses')) {
+				$this->db->select('id, warehouse_name')
+					->from('erp_purchase_warehouses')
+					->where('status', 1)
+					->where('is_stall', 1);
+				if (!empty($staff_wh_ids)) {
+					$this->db->where_in('id', $staff_wh_ids);
+				}
+				$stall_warehouses = $this->db->order_by('warehouse_name', 'ASC')->get()->result_array();
+			}
+			if ($selected_stall_id > 0) {
+				if (empty($staff_wh_ids) || in_array($selected_stall_id, $staff_wh_ids, true)) {
+					$filter_data['staff_warehouse_ids'] = array($selected_stall_id);
+				} else {
+					$filter_data['staff_warehouse_ids'] = $staff_wh_ids;
+					$selected_stall_id = 0;
+				}
+			} else {
+				$filter_data['staff_warehouse_ids'] = $staff_wh_ids;
+			}
+		}
+		$page_data['stall_warehouses'] = $stall_warehouses;
+		$page_data['selected_stall_id'] = $selected_stall_id;
 		$filter_data['order_status'] = ($param1 != "" ? $param1 : 'all');
 		if ($order_type_scope !== '')
 		{
@@ -774,6 +802,17 @@ class Orders extends Vendor_base
 			? $this->Purchase_in_model->get_warehouses((int)$this->current_vendor['id'])
 			: array();
 
+		$default_shipping_charge = 60.00;
+		$this->load->model('Vendor_site_settings_model');
+		$site_settings = $this->Vendor_site_settings_model->get_settings((int)$this->current_vendor['id']);
+		if (is_array($site_settings) && isset($site_settings['shipping_charge'])) {
+			$default_shipping_charge = (float)$site_settings['shipping_charge'];
+		}
+		$page_data['default_shipping_charge'] = $default_shipping_charge;
+
+		$this->load->model('Location_model');
+		$page_data['cdt_states'] = $this->Location_model->getAllStates();
+
 		// Load content view
 		$data['title'] = $type_label . ' - ' . $this->current_vendor['name'];
 		$data['current_vendor'] = $this->current_vendor;
@@ -782,6 +821,647 @@ class Orders extends Vendor_base
 
 		// Load main layout
 		$this->load->view('vendor/layouts/index_template', $data);
+	}
+
+	/**
+	 * JSON: Cities by state_id for Change Delivery Type modal.
+	 */
+	public function cdt_cities()
+	{
+		$state_id = (int)$this->input->get('state_id');
+		$items = array();
+		if ($state_id > 0) {
+			$this->load->model('Location_model');
+			$items = $this->Location_model->getCitiesByState($state_id);
+		}
+		header('Content-Type: application/json');
+		echo json_encode(array('status' => 'success', 'items' => $items));
+	}
+
+	/**
+	 * JSON: Saved addresses for an existing customer (Change Delivery Type modal).
+	 */
+	public function cdt_customer_addresses()
+	{
+		$user_id = (int)$this->input->get('user_id');
+		$order_unique_id = trim((string)$this->input->get('order_unique_id'));
+		$phone = preg_replace('/\D+/', '', (string)$this->input->get('phone'));
+		if (strlen($phone) > 10) {
+			$phone = substr($phone, -10);
+		}
+
+		if ($user_id <= 0 && $order_unique_id !== '' && $this->db->table_exists('tbl_order_details')) {
+			$ord = $this->db->select('user_id, user_phone')->where('order_unique_id', $order_unique_id)->limit(1)->get('tbl_order_details')->row_array();
+			if (!empty($ord)) {
+				if (!empty($ord['user_id'])) {
+					$user_id = (int)$ord['user_id'];
+				}
+				if ($phone === '' && !empty($ord['user_phone'])) {
+					$p = preg_replace('/\D+/', '', (string)$ord['user_phone']);
+					$phone = strlen($p) > 10 ? substr($p, -10) : $p;
+				}
+			}
+		}
+
+		if ($user_id <= 0 && strlen($phone) === 10 && $this->db->table_exists('users')) {
+			$u = $this->db->select('id')->like('phone', $phone, 'before')->limit(1)->get('users')->row_array();
+			if (!empty($u['id'])) {
+				$user_id = (int)$u['id'];
+			}
+		}
+
+		$items = array();
+		$seen = array();
+		if ($user_id > 0) {
+			$this->load->model('Pos_books_model');
+			$saved = $this->Pos_books_model->get_customer_addresses($user_id, 20);
+			foreach ($saved as $a) {
+				$k = strtolower(trim((string)(isset($a['address']) ? $a['address'] : '')) . '|' . trim((string)(isset($a['pincode']) ? $a['pincode'] : '')));
+				if ($k === '|' || isset($seen[$k])) continue;
+				$seen[$k] = true;
+				$items[] = $a;
+			}
+		}
+
+		// Also include past shipping addresses from tbl_order_address for this customer
+		if ($this->db->table_exists('tbl_order_address') && $this->db->table_exists('tbl_order_details') && ($user_id > 0 || strlen($phone) === 10)) {
+			$this->db->select('oa.name, oa.mobile_no, oa.address, oa.city, oa.state, oa.pincode, oa.landmark')
+				->from('tbl_order_address oa')
+				->join('tbl_order_details od', 'od.id = oa.order_id', 'inner')
+				->where("TRIM(COALESCE(oa.address, '')) !=", '')
+				->where('oa.address !=', 'Counter Sale');
+			if ($user_id > 0 && strlen($phone) === 10) {
+				$this->db->group_start()
+					->where('od.user_id', $user_id)
+					->or_like('od.user_phone', $phone, 'before')
+					->group_end();
+			} elseif ($user_id > 0) {
+				$this->db->where('od.user_id', $user_id);
+			} else {
+				$this->db->like('od.user_phone', $phone, 'before');
+			}
+			$rows = $this->db->order_by('oa.id', 'DESC')->limit(20)->get()->result_array();
+			foreach ($rows as $r) {
+				$k = strtolower(trim((string)$r['address']) . '|' . trim((string)$r['pincode']));
+				if ($k === '|' || isset($seen[$k])) continue;
+				$seen[$k] = true;
+				$items[] = $r;
+			}
+		}
+
+		header('Content-Type: application/json');
+		echo json_encode(array('status' => 'success', 'items' => $items));
+	}
+
+	/**
+	 * AJAX: Change delivery type (home, school, store, stall) for an order.
+	 */
+	public function change_delivery_type()
+	{
+		header('Content-Type: application/json');
+
+		$order_unique_id = trim((string)$this->input->post('order_unique_id'));
+		$delivery_mode = strtolower(trim((string)$this->input->post('delivery_mode')));
+		if ($delivery_mode === 'at_stall' || $delivery_mode === 'at-stall') {
+			$delivery_mode = 'stall';
+		}
+
+		if ($order_unique_id === '' || !in_array($delivery_mode, array('home', 'school', 'store', 'stall'), true)) {
+			echo json_encode(array('status' => '400', 'message' => 'Invalid order or delivery type.'));
+			return;
+		}
+
+		$vendor_id = isset($this->current_vendor['id']) ? (int)$this->current_vendor['id'] : 0;
+		$this->db->where('order_unique_id', $order_unique_id);
+		if ($vendor_id > 0 && $this->db->field_exists('vendor_id', 'tbl_order_details')) {
+			$this->db->where('vendor_id', $vendor_id);
+		}
+		$order = $this->db->limit(1)->get('tbl_order_details')->row_array();
+		if (empty($order)) {
+			echo json_encode(array('status' => '404', 'message' => 'Order not found.'));
+			return;
+		}
+
+		$order_id = (int)$order['id'];
+		$cur_status = isset($order['order_status']) ? (string)$order['order_status'] : '';
+		if ($cur_status === '4' || $cur_status === '5') {
+			echo json_encode(array('status' => '400', 'message' => 'Delivered or cancelled orders cannot have their delivery type changed.'));
+			return;
+		}
+
+		// Determine previous delivery mode
+		$old_mode = '';
+		if (!empty($order['delivery_mode'])) {
+			$dm = strtolower(trim((string)$order['delivery_mode']));
+			if ($dm === 'at_stall' || $dm === 'at-stall') $dm = 'stall';
+			if (in_array($dm, array('home', 'school', 'store', 'stall'), true)) {
+				$old_mode = $dm;
+			}
+		}
+		if ($old_mode === '' && !empty($order['delivery_type'])) {
+			$dt = strtolower(trim((string)$order['delivery_type']));
+			if ($dt === 'pickup' || $dt === 'store') $old_mode = 'store';
+			elseif ($dt === 'school') $old_mode = 'school';
+			elseif ($dt === 'stall' || $dt === 'at_stall' || $dt === 'at-stall') $old_mode = 'stall';
+			elseif ($dt === 'delivery' || $dt === 'home') $old_mode = 'home';
+		}
+		if ($old_mode === '' && !empty($order['is_deliver_at_school'])) {
+			$old_mode = 'school';
+		}
+		if ($old_mode === '') {
+			$old_mode = 'home';
+		}
+
+		// For Home delivery orders, delivery type can only be changed while in New Order (status = 1)
+		if ($old_mode === 'home' && (string)(isset($order['order_status']) ? $order['order_status'] : '') !== '1') {
+			echo json_encode(array('status' => '400', 'message' => 'For Home delivery orders, delivery type can only be changed while the order is in New Order status.'));
+			return;
+		}
+
+		// Validate address when switching to home delivery
+		$addr_name = trim((string)$this->input->post('name'));
+		$addr_phone = trim((string)$this->input->post('mobile_no'));
+		$addr_line = trim((string)$this->input->post('address'));
+		$addr_pincode = trim((string)$this->input->post('pincode'));
+		$addr_city = trim((string)$this->input->post('city'));
+		$addr_state = trim((string)$this->input->post('state'));
+		$addr_landmark = trim((string)$this->input->post('landmark'));
+
+		if ($delivery_mode === 'home') {
+			if ($addr_line === '' || $addr_city === '' || $addr_state === '' || $addr_pincode === '') {
+				echo json_encode(array('status' => '400', 'message' => 'Please enter Address, Pincode, City, and State for Home delivery.'));
+				return;
+			}
+		}
+
+		$old_delivery_charge = isset($order['delivery_charge']) ? (float)$order['delivery_charge'] : 0.0;
+		$new_delivery_charge = ($delivery_mode === 'home') ? max(0.0, (float)$this->input->post('delivery_charge')) : 0.0;
+		$old_payable = isset($order['payable_amt']) ? (float)$order['payable_amt'] : 0.0;
+		$base_payable = max(0.0, $old_payable - $old_delivery_charge);
+		$new_payable = max(0.0, $base_payable + $new_delivery_charge);
+
+		$update = array(
+			'delivery_charge' => (string)$new_delivery_charge,
+			'payable_amt' => $new_payable,
+			'is_deliver_at_school' => ($delivery_mode === 'school') ? 1 : 0,
+		);
+		if ($this->db->field_exists('new_payable_amt', 'tbl_order_details')) {
+			$update['new_payable_amt'] = $new_payable;
+		}
+		if ($this->db->field_exists('freight_charges_excl', 'tbl_order_details')) {
+			$update['freight_charges_excl'] = $new_delivery_charge > 0 ? $new_delivery_charge : 0;
+		}
+		if ($this->db->field_exists('delivery_type', 'tbl_order_details')) {
+			if ($delivery_mode === 'store') $update['delivery_type'] = 'pickup';
+			elseif ($delivery_mode === 'home') $update['delivery_type'] = 'delivery';
+			elseif ($delivery_mode === 'school') $update['delivery_type'] = 'school';
+			elseif ($delivery_mode === 'stall') $update['delivery_type'] = 'stall';
+		}
+		if ($this->db->field_exists('delivery_mode', 'tbl_order_details')) {
+			$update['delivery_mode'] = $delivery_mode;
+		}
+		if ($this->db->field_exists('remark', 'tbl_order_details')) {
+			$remark = isset($order['remark']) ? trim((string)$order['remark']) : '';
+			if (preg_match('/delivery=(school|store|stall|home)/i', $remark)) {
+				$remark = preg_replace('/delivery=(school|store|stall|home)/i', 'delivery=' . $delivery_mode, $remark, 1);
+			} else {
+				$remark = ($remark !== '' ? ($remark . ' · ') : '') . 'delivery=' . $delivery_mode;
+			}
+			$update['remark'] = $remark;
+		}
+
+		// Upsert shipping address in tbl_order_address when switching to home delivery
+		if ($delivery_mode === 'home' && $this->db->table_exists('tbl_order_address')) {
+			$addr_row = array(
+				'order_id' => $order_id,
+				'name' => $addr_name !== '' ? $addr_name : (isset($order['user_name']) ? (string)$order['user_name'] : ''),
+				'mobile_no' => $addr_phone !== '' ? $addr_phone : (isset($order['user_phone']) ? (string)$order['user_phone'] : ''),
+				'address' => $addr_line,
+				'pincode' => $addr_pincode,
+				'city' => $addr_city,
+				'state' => $addr_state,
+				'landmark' => $addr_landmark,
+			);
+			foreach (array_keys($addr_row) as $col) {
+				if ($col !== 'order_id' && !$this->db->field_exists($col, 'tbl_order_address')) {
+					unset($addr_row[$col]);
+				}
+			}
+
+			$existing_addr_id = !empty($order['order_address']) ? (int)$order['order_address'] : 0;
+			if ($existing_addr_id <= 0) {
+				$existing_row = $this->db->select('id')->where('order_id', $order_id)->limit(1)->get('tbl_order_address')->row_array();
+				if (!empty($existing_row['id'])) {
+					$existing_addr_id = (int)$existing_row['id'];
+				}
+			}
+
+			if ($existing_addr_id > 0) {
+				$this->db->where('id', $existing_addr_id)->update('tbl_order_address', $addr_row);
+				if ($this->db->field_exists('order_address', 'tbl_order_details')) {
+					$update['order_address'] = $existing_addr_id;
+				}
+			} else {
+				if ($this->db->field_exists('created_at', 'tbl_order_address')) {
+					$addr_row['created_at'] = date('Y-m-d H:i:s');
+				}
+				if ($this->db->field_exists('user_id', 'tbl_order_address') && !empty($order['user_id'])) {
+					$addr_row['user_id'] = (int)$order['user_id'];
+				}
+				$this->db->insert('tbl_order_address', $addr_row);
+				$new_addr_id = (int)$this->db->insert_id();
+				if ($new_addr_id > 0 && $this->db->field_exists('order_address', 'tbl_order_details')) {
+					$update['order_address'] = $new_addr_id;
+				}
+			}
+		}
+
+		$this->db->where('id', $order_id)->update('tbl_order_details', $update);
+
+		// Log status entry in tbl_order_status
+		if ($this->db->table_exists('tbl_order_status')) {
+			$actor_name = trim((string)($this->session->userdata('name') ?: $this->session->userdata('username') ?: $this->session->userdata('email') ?: 'Admin'));
+			$old_label = $this->_timeline_delivery_label($old_mode);
+			$new_label = $this->_timeline_delivery_label($delivery_mode);
+			$parts = array();
+			$parts[] = 'Delivery type changed from ' . $old_label . ' to ' . $new_label . ' by ' . $actor_name;
+			if ($delivery_mode === 'home' && $new_delivery_charge > 0) {
+				$parts[] = 'Shipping: ₹' . number_format($new_delivery_charge, 2);
+			}
+			if (abs($new_payable - $old_payable) > 0.009) {
+				$parts[] = 'Order Total: ₹' . number_format($old_payable, 2) . ' → ₹' . number_format($new_payable, 2);
+			}
+			if ($delivery_mode === 'home') {
+				$addr_bits = array_filter(array($addr_line, $addr_landmark, $addr_city, $addr_state), function($v) { return $v !== ''; });
+				$addr_str = implode(', ', $addr_bits) . ($addr_pincode !== '' ? (' - ' . $addr_pincode) : '');
+				if ($addr_str !== '') {
+					$parts[] = 'Address: ' . $addr_str;
+				}
+			}
+			$this->db->insert('tbl_order_status', array(
+				'order_id' => $order_id,
+				'user_id' => !empty($order['user_id']) ? (int)$order['user_id'] : 0,
+				'product_id' => 0,
+				'status_title' => 'Delivery Type Changed',
+				'status_desc' => implode(' · ', $parts),
+				'created_at' => date('Y-m-d H:i:s'),
+			));
+		}
+
+		echo json_encode(array(
+			'status' => '200',
+			'message' => 'Delivery type updated successfully.',
+			'delivery_mode' => $delivery_mode,
+			'delivery_charge' => $new_delivery_charge,
+			'payable_amt' => $new_payable,
+		));
+	}
+
+	/**
+	 * AJAX: Bulk change delivery type for selected orders (school, store, stall only — cannot bulk switch to home).
+	 */
+	public function bulk_change_delivery_type()
+	{
+		header('Content-Type: application/json');
+
+		$order_ids = $this->input->post('order_ids');
+		$delivery_mode = strtolower(trim((string)$this->input->post('delivery_mode')));
+		if ($delivery_mode === 'at_stall' || $delivery_mode === 'at-stall') {
+			$delivery_mode = 'stall';
+		}
+
+		if ($delivery_mode === 'home') {
+			echo json_encode(array('status' => '400', 'message' => 'Bulk switching to Home delivery is not allowed. Please change to Home individually to enter shipping address.'));
+			return;
+		}
+		if (!in_array($delivery_mode, array('school', 'store', 'stall'), true)) {
+			echo json_encode(array('status' => '400', 'message' => 'Invalid delivery type. Allowed options: School, Store, or Stall.'));
+			return;
+		}
+		if (!is_array($order_ids) || empty($order_ids)) {
+			echo json_encode(array('status' => '400', 'message' => 'Please select at least one order.'));
+			return;
+		}
+
+		$clean_ids = array();
+		foreach ($order_ids as $oid) {
+			$id = (int)$oid;
+			if ($id > 0) $clean_ids[$id] = $id;
+		}
+		if (empty($clean_ids)) {
+			echo json_encode(array('status' => '400', 'message' => 'No valid orders selected.'));
+			return;
+		}
+
+		$vendor_id = isset($this->current_vendor['id']) ? (int)$this->current_vendor['id'] : 0;
+		$this->db->where_in('id', array_values($clean_ids));
+		if ($vendor_id > 0 && $this->db->field_exists('vendor_id', 'tbl_order_details')) {
+			$this->db->where('vendor_id', $vendor_id);
+		}
+		$orders = $this->db->get('tbl_order_details')->result_array();
+		if (empty($orders)) {
+			echo json_encode(array('status' => '404', 'message' => 'Selected orders not found.'));
+			return;
+		}
+
+		$has_new_payable = $this->db->field_exists('new_payable_amt', 'tbl_order_details');
+		$has_freight = $this->db->field_exists('freight_charges_excl', 'tbl_order_details');
+		$has_delivery_type = $this->db->field_exists('delivery_type', 'tbl_order_details');
+		$has_delivery_mode = $this->db->field_exists('delivery_mode', 'tbl_order_details');
+		$has_remark = $this->db->field_exists('remark', 'tbl_order_details');
+		$has_status_tbl = $this->db->table_exists('tbl_order_status');
+
+		$actor_name = trim((string)($this->session->userdata('name') ?: $this->session->userdata('username') ?: $this->session->userdata('email') ?: 'Admin'));
+		$new_label = $this->_timeline_delivery_label($delivery_mode);
+		$now = date('Y-m-d H:i:s');
+
+		$updated = 0;
+		$skipped = 0;
+
+		foreach ($orders as $order) {
+			$st = isset($order['order_status']) ? (string)$order['order_status'] : '';
+			if ($st === '4' || $st === '5') {
+				$skipped++;
+				continue;
+			}
+
+			$order_id = (int)$order['id'];
+			$old_mode = '';
+			if (!empty($order['delivery_mode'])) {
+				$dm = strtolower(trim((string)$order['delivery_mode']));
+				if ($dm === 'at_stall' || $dm === 'at-stall') $dm = 'stall';
+				if (in_array($dm, array('home', 'school', 'store', 'stall'), true)) {
+					$old_mode = $dm;
+				}
+			}
+			if ($old_mode === '' && !empty($order['delivery_type'])) {
+				$dt = strtolower(trim((string)$order['delivery_type']));
+				if ($dt === 'pickup' || $dt === 'store') $old_mode = 'store';
+				elseif ($dt === 'school') $old_mode = 'school';
+				elseif ($dt === 'stall' || $dt === 'at_stall' || $dt === 'at-stall') $old_mode = 'stall';
+				elseif ($dt === 'delivery' || $dt === 'home') $old_mode = 'home';
+			}
+			if ($old_mode === '' && !empty($order['is_deliver_at_school'])) {
+				$old_mode = 'school';
+			}
+			if ($old_mode === '') {
+				$old_mode = 'home';
+			}
+
+			// For Home delivery orders, only allow changing delivery type while in New Order (status = 1)
+			if ($old_mode === 'home' && $st !== '1') {
+				$skipped++;
+				continue;
+			}
+
+			$old_delivery_charge = isset($order['delivery_charge']) ? (float)$order['delivery_charge'] : 0.0;
+			$old_payable = isset($order['payable_amt']) ? (float)$order['payable_amt'] : 0.0;
+			$new_payable = max(0.0, $old_payable - $old_delivery_charge);
+
+			$update = array(
+				'delivery_charge' => '0',
+				'payable_amt' => $new_payable,
+				'is_deliver_at_school' => ($delivery_mode === 'school') ? 1 : 0,
+			);
+			if ($has_new_payable) $update['new_payable_amt'] = $new_payable;
+			if ($has_freight) $update['freight_charges_excl'] = 0;
+			if ($has_delivery_type) {
+				$update['delivery_type'] = ($delivery_mode === 'store') ? 'pickup' : $delivery_mode;
+			}
+			if ($has_delivery_mode) {
+				$update['delivery_mode'] = $delivery_mode;
+			}
+			if ($has_remark) {
+				$remark = isset($order['remark']) ? trim((string)$order['remark']) : '';
+				if (preg_match('/delivery=(school|store|stall|home)/i', $remark)) {
+					$remark = preg_replace('/delivery=(school|store|stall|home)/i', 'delivery=' . $delivery_mode, $remark, 1);
+				} else {
+					$remark = ($remark !== '' ? ($remark . ' · ') : '') . 'delivery=' . $delivery_mode;
+				}
+				$update['remark'] = $remark;
+			}
+
+			$this->db->where('id', $order_id)->update('tbl_order_details', $update);
+
+			if ($has_status_tbl) {
+				$old_label = $this->_timeline_delivery_label($old_mode);
+				$parts = array(
+					'Delivery type changed from ' . $old_label . ' to ' . $new_label . ' by ' . $actor_name . ' (Bulk)'
+				);
+				if (abs($new_payable - $old_payable) > 0.009) {
+					$parts[] = 'Order Total: ₹' . number_format($old_payable, 2) . ' → ₹' . number_format($new_payable, 2);
+				}
+				$this->db->insert('tbl_order_status', array(
+					'order_id' => $order_id,
+					'user_id' => !empty($order['user_id']) ? (int)$order['user_id'] : 0,
+					'product_id' => 0,
+					'status_title' => 'Delivery Type Changed',
+					'status_desc' => implode(' · ', $parts),
+					'created_at' => $now,
+				));
+			}
+
+			$updated++;
+		}
+
+		$msg = $updated . ' order' . ($updated === 1 ? '' : 's') . ' updated to ' . $new_label . '.';
+		if ($skipped > 0) {
+			$msg .= ' (' . $skipped . ' delivered/cancelled order' . ($skipped === 1 ? '' : 's') . ' skipped.)';
+		}
+
+		echo json_encode(array(
+			'status' => '200',
+			'message' => $msg,
+			'updated' => $updated,
+			'skipped' => $skipped,
+		));
+	}
+
+	/**
+	 * AJAX: Get current shipping address for an order (Edit Address modal).
+	 */
+	public function get_order_address()
+	{
+		header('Content-Type: application/json');
+
+		$order_unique_id = trim((string)$this->input->get('order_unique_id'));
+		if ($order_unique_id === '') {
+			echo json_encode(array('status' => '400', 'message' => 'Missing order ID.'));
+			return;
+		}
+
+		$vendor_id = isset($this->current_vendor['id']) ? (int)$this->current_vendor['id'] : 0;
+		$this->db->where('order_unique_id', $order_unique_id);
+		if ($vendor_id > 0 && $this->db->field_exists('vendor_id', 'tbl_order_details')) {
+			$this->db->where('vendor_id', $vendor_id);
+		}
+		$order = $this->db->limit(1)->get('tbl_order_details')->row_array();
+		if (empty($order)) {
+			echo json_encode(array('status' => '404', 'message' => 'Order not found.'));
+			return;
+		}
+
+		$addr = array(
+			'name' => isset($order['user_name']) ? (string)$order['user_name'] : '',
+			'mobile_no' => isset($order['user_phone']) ? (string)$order['user_phone'] : '',
+			'address' => '',
+			'pincode' => '',
+			'city' => '',
+			'state' => '',
+			'landmark' => '',
+		);
+
+		if ($this->db->table_exists('tbl_order_address')) {
+			$row = null;
+			if (!empty($order['order_address'])) {
+				$row = $this->db->where('id', (int)$order['order_address'])->limit(1)->get('tbl_order_address')->row_array();
+			}
+			if (empty($row)) {
+				$row = $this->db->where('order_id', (int)$order['id'])->order_by('id', 'DESC')->limit(1)->get('tbl_order_address')->row_array();
+			}
+			if (!empty($row)) {
+				foreach (array('name', 'mobile_no', 'address', 'pincode', 'city', 'state', 'landmark') as $k) {
+					if (isset($row[$k]) && trim((string)$row[$k]) !== '') {
+						$addr[$k] = trim((string)$row[$k]);
+					}
+				}
+			}
+		}
+
+		echo json_encode(array('status' => '200', 'address' => $addr));
+	}
+
+	/**
+	 * AJAX: Update shipping address for a home delivery order (including paid orders) and log timeline.
+	 */
+	public function update_order_address()
+	{
+		header('Content-Type: application/json');
+
+		$order_unique_id = trim((string)$this->input->post('order_unique_id'));
+		$addr_name = trim((string)$this->input->post('name'));
+		$addr_phone = trim((string)$this->input->post('mobile_no'));
+		$addr_line = trim((string)$this->input->post('address'));
+		$addr_pincode = trim((string)$this->input->post('pincode'));
+		$addr_city = trim((string)$this->input->post('city'));
+		$addr_state = trim((string)$this->input->post('state'));
+		$addr_landmark = trim((string)$this->input->post('landmark'));
+
+		if ($order_unique_id === '') {
+			echo json_encode(array('status' => '400', 'message' => 'Missing order ID.'));
+			return;
+		}
+		if ($addr_line === '' || $addr_city === '' || $addr_state === '' || $addr_pincode === '') {
+			echo json_encode(array('status' => '400', 'message' => 'Please enter Address, Pincode, City, and State.'));
+			return;
+		}
+
+		$vendor_id = isset($this->current_vendor['id']) ? (int)$this->current_vendor['id'] : 0;
+		$this->db->where('order_unique_id', $order_unique_id);
+		if ($vendor_id > 0 && $this->db->field_exists('vendor_id', 'tbl_order_details')) {
+			$this->db->where('vendor_id', $vendor_id);
+		}
+		$order = $this->db->limit(1)->get('tbl_order_details')->row_array();
+		if (empty($order)) {
+			echo json_encode(array('status' => '404', 'message' => 'Order not found.'));
+			return;
+		}
+
+		$order_id = (int)$order['id'];
+
+		if (!$this->db->table_exists('tbl_order_address')) {
+			echo json_encode(array('status' => '500', 'message' => 'Order address table not found.'));
+			return;
+		}
+
+		// Load existing address for before/after diff
+		$existing_addr = null;
+		$existing_addr_id = !empty($order['order_address']) ? (int)$order['order_address'] : 0;
+		if ($existing_addr_id > 0) {
+			$existing_addr = $this->db->where('id', $existing_addr_id)->limit(1)->get('tbl_order_address')->row_array();
+		}
+		if (empty($existing_addr)) {
+			$existing_addr = $this->db->where('order_id', $order_id)->order_by('id', 'DESC')->limit(1)->get('tbl_order_address')->row_array();
+			if (!empty($existing_addr['id'])) {
+				$existing_addr_id = (int)$existing_addr['id'];
+			}
+		}
+
+		$new_values = array(
+			'name' => $addr_name !== '' ? $addr_name : (isset($order['user_name']) ? (string)$order['user_name'] : ''),
+			'mobile_no' => $addr_phone !== '' ? $addr_phone : (isset($order['user_phone']) ? (string)$order['user_phone'] : ''),
+			'address' => $addr_line,
+			'pincode' => $addr_pincode,
+			'city' => $addr_city,
+			'state' => $addr_state,
+			'landmark' => $addr_landmark,
+		);
+
+		$field_labels = array(
+			'name' => 'Name',
+			'mobile_no' => 'Phone',
+			'address' => 'Address',
+			'pincode' => 'Pincode',
+			'city' => 'City',
+			'state' => 'State',
+			'landmark' => 'Landmark',
+		);
+
+		$changes = array();
+		foreach ($field_labels as $col => $label) {
+			$old_val = (!empty($existing_addr) && isset($existing_addr[$col])) ? trim((string)$existing_addr[$col]) : '';
+			$new_val = trim((string)$new_values[$col]);
+			if ($old_val !== $new_val) {
+				$changes[] = $label . ': "' . ($old_val !== '' ? $old_val : '—') . '" → "' . ($new_val !== '' ? $new_val : '—') . '"';
+			}
+		}
+
+		$addr_row = array_merge(array('order_id' => $order_id), $new_values);
+		foreach (array_keys($addr_row) as $col) {
+			if ($col !== 'order_id' && !$this->db->field_exists($col, 'tbl_order_address')) {
+				unset($addr_row[$col]);
+			}
+		}
+
+		if ($existing_addr_id > 0) {
+			$this->db->where('id', $existing_addr_id)->update('tbl_order_address', $addr_row);
+			if ($this->db->field_exists('order_address', 'tbl_order_details') && (int)$order['order_address'] !== $existing_addr_id) {
+				$this->db->where('id', $order_id)->update('tbl_order_details', array('order_address' => $existing_addr_id));
+			}
+		} else {
+			if ($this->db->field_exists('created_at', 'tbl_order_address')) {
+				$addr_row['created_at'] = date('Y-m-d H:i:s');
+			}
+			if ($this->db->field_exists('user_id', 'tbl_order_address') && !empty($order['user_id'])) {
+				$addr_row['user_id'] = (int)$order['user_id'];
+			}
+			$this->db->insert('tbl_order_address', $addr_row);
+			$new_addr_id = (int)$this->db->insert_id();
+			if ($new_addr_id > 0 && $this->db->field_exists('order_address', 'tbl_order_details')) {
+				$this->db->where('id', $order_id)->update('tbl_order_details', array('order_address' => $new_addr_id));
+			}
+		}
+
+		// Log who, when, and what in tbl_order_status for Order Timeline
+		if ($this->db->table_exists('tbl_order_status')) {
+			$actor_name = trim((string)($this->session->userdata('name') ?: $this->session->userdata('username') ?: $this->session->userdata('email') ?: 'Admin'));
+			$now = date('Y-m-d H:i:s');
+			$what = !empty($changes) ? implode('; ', $changes) : 'Address saved (no field changes)';
+			$desc = 'Shipping address updated by ' . $actor_name . ' on ' . $now . ' · ' . $what;
+			$this->db->insert('tbl_order_status', array(
+				'order_id' => $order_id,
+				'user_id' => !empty($order['user_id']) ? (int)$order['user_id'] : 0,
+				'product_id' => 0,
+				'status_title' => 'Shipping Address Updated',
+				'status_desc' => $desc,
+				'created_at' => $now,
+			));
+		}
+
+		echo json_encode(array(
+			'status' => '200',
+			'message' => 'Shipping address updated successfully.',
+		));
 	}
 
 	/**
@@ -804,6 +1484,9 @@ class Orders extends Vendor_base
 		$filter_data['grade'] = $this->input->get('grade');
 		$filter_data['payment_method'] = $this->input->get('payment_method');
 		$filter_data['delivery_type'] = $this->input->get('delivery_type');
+		if (strtolower(trim((string)$filter_data['delivery_type'])) === 'stall') {
+			$filter_data['staff_warehouse_ids'] = $this->getStaffWarehouseIds();
+		}
 		$filter_data['order_status'] = $this->input->get('order_status') ?: 'all';
 		if ($order_type_scope !== '')
 		{
@@ -2092,10 +2775,6 @@ class Orders extends Vendor_base
 		$data['order_type'] = $order_type;
 		$data['order_type_scope'] = $this->normalize_order_type_scope($order_type);
 		$data['orders_base_path'] = $this->orders_list_base_path($data['order_type_scope']);
-		$data['orders_back_url'] = $this->orders_back_url_for_order(
-			$order_type,
-			isset($order_data[0]->order_status) ? $order_data[0]->order_status : ''
-		);
 		$back_delivery_type = trim((string) $this->input->get('delivery_type'));
 		if ($back_delivery_type === '' && !empty($_SERVER['HTTP_REFERER'])) {
 			$ref_query = parse_url($_SERVER['HTTP_REFERER'], PHP_URL_QUERY);
@@ -2106,6 +2785,11 @@ class Orders extends Vendor_base
 				}
 			}
 		}
+		$data['orders_back_url'] = $this->orders_back_url_for_order(
+			$order_type,
+			isset($order_data[0]->order_status) ? $order_data[0]->order_status : '',
+			$back_delivery_type
+		);
 		if ($back_delivery_type !== '') {
 			$sep = (strpos($data['orders_back_url'], '?') !== false) ? '&' : '?';
 			$data['orders_back_url'] .= $sep . 'delivery_type=' . urlencode($back_delivery_type);
@@ -2158,6 +2842,88 @@ class Orders extends Vendor_base
 				$data['app_school_name'] = $school ? $school->school_name : 'Unknown School';
 			}
 		}
+
+		// Warehouse stock lookup for Order View (stall staff see only their assigned warehouses)
+		$ov_stock_warehouses = array();
+		$ov_selected_stock_wh_id = 0;
+		$ov_stock_by_wh_key = array(); // [wh_id => ["type:legacy_id" => qty]]
+		if ($this->db->table_exists('erp_purchase_warehouses') && $this->db->table_exists('inventory_locations') && $this->db->table_exists('inventory_stock_snapshot')) {
+			$is_staff_user = (function_exists('vendor_is_staff') && vendor_is_staff());
+			$staff_wh_ids = $is_staff_user ? $this->getStaffWarehouseIds() : array();
+			$this->db->select('w.id, w.warehouse_name, w.is_stall, il.id AS location_id')
+				->from('erp_purchase_warehouses w')
+				->join('inventory_locations il', "il.location_type = 'warehouse' AND il.location_ref_id = w.id", 'left')
+				->where('w.status', 1)
+				->order_by('w.warehouse_name', 'ASC');
+			if ($is_staff_user) {
+				if (!empty($staff_wh_ids)) {
+					$this->db->where_in('w.id', $staff_wh_ids);
+				} else {
+					$this->db->where('1 = 0', null, false);
+				}
+			}
+			$wh_rows = $this->db->get()->result_array();
+			$loc_to_wh = array();
+			foreach ($wh_rows as $wr) {
+				$wid = (int) $wr['id'];
+				$lid = !empty($wr['location_id']) ? (int) $wr['location_id'] : 0;
+				$ov_stock_warehouses[] = array(
+					'id' => $wid,
+					'name' => (string) $wr['warehouse_name'],
+					'is_stall' => !empty($wr['is_stall']) ? 1 : 0,
+					'location_id' => $lid,
+				);
+				if ($lid > 0) {
+					$loc_to_wh[$lid] = $wid;
+				}
+				$ov_stock_by_wh_key[$wid] = array();
+			}
+			if (!empty($ov_stock_warehouses)) {
+				$req_wh = (int) $this->input->get('stock_wh');
+				$ord_loc = isset($order_data[0]->pos_location_id) ? (int) $order_data[0]->pos_location_id : 0;
+				foreach ($ov_stock_warehouses as $sw) {
+					if ($req_wh > 0 && $sw['id'] === $req_wh) {
+						$ov_selected_stock_wh_id = $sw['id'];
+						break;
+					}
+				}
+				if ($ov_selected_stock_wh_id <= 0 && $ord_loc > 0) {
+					foreach ($ov_stock_warehouses as $sw) {
+						if ($sw['id'] === $ord_loc || $sw['location_id'] === $ord_loc) {
+							$ov_selected_stock_wh_id = $sw['id'];
+							break;
+						}
+					}
+				}
+				if ($ov_selected_stock_wh_id <= 0) {
+					$ov_selected_stock_wh_id = $ov_stock_warehouses[0]['id'];
+				}
+				if (!empty($loc_to_wh) && $this->db->table_exists('erp_products')) {
+					$loc_ids = array_keys($loc_to_wh);
+					$snap_rows = $this->db->select('s.location_id, s.qty_available, p.type, p.legacy_id')
+						->from('inventory_stock_snapshot s')
+						->join('erp_products p', 'p.id = s.item_ref_id', 'inner')
+						->where('s.item_type', 'book')
+						->where_in('s.location_id', $loc_ids)
+						->get()->result_array();
+					foreach ($snap_rows as $sr) {
+						$lid = (int) $sr['location_id'];
+						$wid = isset($loc_to_wh[$lid]) ? $loc_to_wh[$lid] : 0;
+						if ($wid <= 0) continue;
+						$ptype = strtolower(trim((string) $sr['type']));
+						$lid_legacy = (int) $sr['legacy_id'];
+						if ($lid_legacy > 0) {
+							$k = $ptype . ':' . $lid_legacy;
+							$ov_stock_by_wh_key[$wid][$k] = (float) $sr['qty_available'];
+						}
+					}
+				}
+			}
+		}
+		$data['ov_stock_warehouses'] = $ov_stock_warehouses;
+		$data['ov_selected_stock_wh_id'] = $ov_selected_stock_wh_id;
+		$data['ov_stock_by_wh_key'] = $ov_stock_by_wh_key;
+		$data['ov_is_vendor_staff'] = (function_exists('vendor_is_staff') && vendor_is_staff());
 
 		// Content view is rendered before index_template loads $enabled_features —
 		// resolve POS Books here so the Edit button gate works.
@@ -2397,6 +3163,13 @@ class Orders extends Vendor_base
 				$title_key = isset($status->status_title) ? (string)$status->status_title : '';
 				$display_status = isset($status_title_map[$title_key]) ? $status_title_map[$title_key] : $title_key;
 				$notes = isset($status->status_desc) ? (string)$status->status_desc : '';
+				if ($display_status === 'New Order / Pending' || is_numeric($title_key)) {
+					if (stripos($notes, 'Delivery type changed') === 0) {
+						$display_status = 'Delivery Type Changed';
+					} elseif (stripos($notes, 'Shipping address updated') === 0) {
+						$display_status = 'Shipping Address Updated';
+					}
+				}
 				$parsed = $this->_timeline_parse_who_when_from($notes);
 				$timeline_items[] = array(
 					'status' => $display_status,
@@ -2686,8 +3459,27 @@ class Orders extends Vendor_base
 			unset($item);
 		}
 
+		// Avoid showing both synthetic "Order Placed" and the initial "New Order / Pending" ("Your Order has been placed.") row
+		$has_order_placed = false;
+		foreach ($timeline_items as $_ti_chk) {
+			if (isset($_ti_chk['status']) && stripos((string)$_ti_chk['status'], 'Order Placed') !== false) {
+				$has_order_placed = true;
+				break;
+			}
+		}
+		if ($has_order_placed) {
+			$timeline_items = array_values(array_filter($timeline_items, function ($item) {
+				$st = isset($item['status']) ? trim((string)$item['status']) : '';
+				$nt = isset($item['notes']) ? strtolower(trim((string)$item['notes'])) : '';
+				if ($st === 'New Order / Pending' && ($nt === '' || strpos($nt, 'order has been placed') !== false)) {
+					return false;
+				}
+				return true;
+			}));
+		}
+
 		usort($timeline_items, function ($a, $b) {
-			return strtotime($a['date']) - strtotime($b['date']);
+			return strtotime($b['date']) - strtotime($a['date']);
 		});
 
 		return $timeline_items;
@@ -2954,6 +3746,8 @@ class Orders extends Vendor_base
 				));
 
 				if ($this->db->affected_rows() > 0) {
+					$wh_for_deduct = (int)$this->input->post('warehouse_id');
+					$this->applyOrderStockDeduction((int)$order_id, $wh_for_deduct);
 					$updated_count++;
 				}
 			}
@@ -3037,6 +3831,13 @@ class Orders extends Vendor_base
 							'status_desc' => 'Order delivered',
 							'created_at' => $delivery_date
 						));
+						if ($is_pickup_order) {
+							$wh_for_deduct = (int)$this->input->post('warehouse_id');
+							if ($wh_for_deduct <= 0 && !empty($order_check->pos_location_id)) {
+								$wh_for_deduct = (int)$order_check->pos_location_id;
+							}
+							$this->applyOrderStockDeduction((int)$order_id, $wh_for_deduct);
+						}
 						$updated_count++;
 					}
 				}
@@ -4433,6 +5234,12 @@ class Orders extends Vendor_base
 				'created_at' => $shipment_date
 			));
 
+			$wh_for_deduct = (int)$this->input->post('warehouse_id');
+			if ($wh_for_deduct <= 0 && !empty($order_data->pos_location_id)) {
+				$wh_for_deduct = (int)$order_data->pos_location_id;
+			}
+			$this->applyOrderStockDeduction((int)$order_id, $wh_for_deduct);
+
 			$this->sendOrderEventNotifications('out_for_delivery', [$order_id]);
 
 			echo json_encode([
@@ -4734,6 +5541,14 @@ class Orders extends Vendor_base
 				'status_desc' => 'Order delivered',
 				'created_at' => $delivery_date
 			));
+
+			if ($is_pickup_order) {
+				$wh_for_deduct = (int)$this->input->post('warehouse_id');
+				if ($wh_for_deduct <= 0 && !empty($order_data->pos_location_id)) {
+					$wh_for_deduct = (int)$order_data->pos_location_id;
+				}
+				$this->applyOrderStockDeduction((int)$order_id, $wh_for_deduct);
+			}
 
 			$this->sendOrderEventNotifications('order_delivered', [$order_id]);
 
@@ -6176,6 +6991,73 @@ class Orders extends Vendor_base
 	 * Get bookset products for invoice.
 	 * Prefer order snapshots, then catalog fallback (same order as order view).
 	 */
+	private function _get_invoice_unselected_bookset_info($order_id, $order_row, $items_arr)
+	{
+		$items = array();
+		$seen = array();
+		if (!empty($items_arr) && is_array($items_arr)) {
+			foreach ($items_arr as $it) {
+				$raw_json = is_object($it) ? (isset($it->bookset_packages_json) ? $it->bookset_packages_json : '') : (isset($it['bookset_packages_json']) ? $it['bookset_packages_json'] : '');
+				if (empty($raw_json)) continue;
+				$decoded = is_string($raw_json) ? json_decode($raw_json, true) : (is_array($raw_json) ? $raw_json : null);
+				if (!is_array($decoded) || empty($decoded['packages']) || !is_array($decoded['packages'])) continue;
+				foreach ($decoded['packages'] as $pkg) {
+					$pkg_name = !empty($pkg['package_name']) ? (string) $pkg['package_name'] : '';
+					if (!empty($pkg['removed_products']) && is_array($pkg['removed_products'])) {
+						foreach ($pkg['removed_products'] as $rm) {
+							$rn = !empty($rm['display_name']) ? (string) $rm['display_name'] : (!empty($rm['product_name']) ? (string) $rm['product_name'] : '');
+							if ($rn === '') continue;
+							$key = strtolower(trim($rn . '|' . $pkg_name));
+							if (isset($seen[$key])) continue;
+							$seen[$key] = true;
+							$items[] = array(
+								'name' => $rn,
+								'pkg' => $pkg_name,
+							);
+						}
+					}
+				}
+			}
+		}
+
+		$note = '';
+		$note_sources = array();
+		if (is_array($order_row)) {
+			if (!empty($order_row['remark'])) {
+				$note_sources[] = (string) $order_row['remark'];
+			}
+			if (!empty($order_row['payment_response'])) {
+				$pr = json_decode((string) $order_row['payment_response'], true);
+				if (is_array($pr) && !empty($pr['notes'])) {
+					$note_sources[] = (string) $pr['notes'];
+				}
+			}
+		}
+		if ($order_id > 0 && $this->db->table_exists('erp_pos_activity_log')) {
+			$this->db->select('meta_json')->from('erp_pos_activity_log')->group_start()->where('entity_id', (int) $order_id);
+			if (!empty($order_row['order_unique_id'])) {
+				$this->db->or_where('entity_label', (string) $order_row['order_unique_id']);
+			}
+			$logs = $this->db->group_end()->order_by('id', 'DESC')->limit(10)->get()->result_array();
+			foreach ($logs as $lg) {
+				if (!empty($lg['meta_json'])) {
+					$pm = json_decode((string) $lg['meta_json'], true);
+					if (is_array($pm) && !empty($pm['notes'])) {
+						$note_sources[] = (string) $pm['notes'];
+					}
+				}
+			}
+		}
+		foreach ($note_sources as $nsrc) {
+			if (preg_match('/Unselected note:\s*([^|·\n]+)/i', $nsrc, $unm)) {
+				$note = trim($unm[1]);
+				break;
+			}
+		}
+
+		return array('items' => $items, 'note' => $note);
+	}
+
 	private function _get_invoice_bookset_products($order_id, $order_type_label)
 	{
 		if ($order_type_label != 'Bookset') {
@@ -7043,6 +7925,9 @@ class Orders extends Vendor_base
 		$order_details['items_arr'] = $this->_get_invoice_items_arr($order_id);
 		$order_details['cloth_product_ids'] = $this->_get_cloth_product_id_map($order_details['items_arr']);
 		$order_details['bookset_products'] = $this->_get_invoice_bookset_products($order_id, $order_details['order_type_label']);
+		$unselected_info = $this->_get_invoice_unselected_bookset_info($order_id, $order_row, $order_details['items_arr']);
+		$order_details['unselected_bookset_items'] = $unselected_info['items'];
+		$order_details['unselected_bookset_note'] = $unselected_info['note'];
 		$bs_meta = $this->_get_invoice_bookset_meta_from_items($order_details['items_arr']);
 		$order_school = $this->_get_order_school_name($order_id, $order_row, $order_details['cloth_product_ids']);
 		if ($order_school === '' && !empty($bs_meta['school_name'])) {
@@ -7359,6 +8244,9 @@ class Orders extends Vendor_base
 		$order_details['items_arr'] = $this->_get_invoice_items_arr($order_id);
 		$order_details['cloth_product_ids'] = $this->_get_cloth_product_id_map($order_details['items_arr']);
 		$order_details['bookset_products'] = $this->_get_invoice_bookset_products($order_id, $order_details['order_type_label']);
+		$unselected_info = $this->_get_invoice_unselected_bookset_info($order_id, $order_row, $order_details['items_arr']);
+		$order_details['unselected_bookset_items'] = $unselected_info['items'];
+		$order_details['unselected_bookset_note'] = $unselected_info['note'];
 		$bs_meta = $this->_get_invoice_bookset_meta_from_items($order_details['items_arr']);
 		$order_school = $this->_get_order_school_name($order_id, $order_row, $order_details['cloth_product_ids']);
 		if ($order_school === '' && !empty($bs_meta['school_name'])) {

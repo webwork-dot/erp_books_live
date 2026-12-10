@@ -434,6 +434,8 @@ class Purchase_in extends Vendor_base
 			$staff_ids
 		);
 		if ($id) {
+			$school_ids_post = !empty($payload['is_stall']) ? $this->input->post('school_ids') : array();
+			$this->Purchase_in_model->sync_stall_schools((int)$id, is_array($school_ids_post) ? $school_ids_post : array());
 			$this->piLog('warehouse', (int)$id, $payload['warehouse_name'], 'create', !empty($payload['is_stall']) ? 'Stall created' : 'Warehouse created', array(
 				'company_ids' => $company_ids,
 				'is_stall' => !empty($payload['is_stall']) ? 1 : 0,
@@ -456,6 +458,7 @@ class Purchase_in extends Vendor_base
 		$data = $this->warehouseFormBaseData();
 		$data['title'] = 'Edit Warehouse - ' . $this->current_vendor['name'];
 		$data['item'] = $item;
+		$data['selected_schools'] = $this->Purchase_in_model->get_stall_school_ids((int)$id);
 		$data['cities'] = !empty($item['state_id']) ? $this->Location_model->getCitiesByState((int)$item['state_id']) : array();
 		$data['breadcrumb'] = array(
 			array('label' => 'Purchase In', 'url' => '#'),
@@ -496,6 +499,8 @@ class Purchase_in extends Vendor_base
 			$staff_ids
 		);
 		if ($ok) {
+			$school_ids_post = !empty($payload['is_stall']) ? $this->input->post('school_ids') : array();
+			$this->Purchase_in_model->sync_stall_schools((int)$id, is_array($school_ids_post) ? $school_ids_post : array());
 			$this->piLog('warehouse', (int)$id, $payload['warehouse_name'], 'update', !empty($payload['is_stall']) ? 'Stall updated' : 'Warehouse updated', array(
 				'company_ids' => $company_ids,
 				'is_stall' => !empty($payload['is_stall']) ? 1 : 0,

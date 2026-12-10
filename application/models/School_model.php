@@ -570,6 +570,14 @@ class School_model extends CI_Model
 			{
 				$this->db->query("ALTER TABLE `erp_schools` ADD COLUMN `deliver_at_stall` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Collect from stall exclusive (1=Yes)' AFTER `deliver_at_store`");
 			}
+			if (!$this->db->field_exists('stall_note', 'erp_schools'))
+			{
+				$this->db->query("ALTER TABLE `erp_schools` ADD COLUMN `stall_note` TEXT NULL COMMENT 'Note shown at storefront checkout when Collect from stall is enabled' AFTER `deliver_at_stall`");
+			}
+			if (!$this->db->field_exists('default_stall_id', 'erp_schools'))
+			{
+				$this->db->query("ALTER TABLE `erp_schools` ADD COLUMN `default_stall_id` INT(10) UNSIGNED NULL DEFAULT NULL COMMENT 'Selected stall warehouse for website stall orders' AFTER `stall_note`");
+			}
 		}
 		if ($this->db->table_exists('erp_school_branches'))
 		{
@@ -658,12 +666,22 @@ class School_model extends CI_Model
 			);
 		}
 
+		$stall_note = array_key_exists('stall_note', $flags) ? trim((string) $flags['stall_note']) : NULL;
+		$default_stall_id = array_key_exists('default_stall_id', $flags) ? (int) $flags['default_stall_id'] : NULL;
 		$update_data = array(
 			'deliver_at_school' => $deliver_at_school,
 			'deliver_at_home' => $deliver_at_home,
 			'deliver_at_store' => $deliver_at_store,
 			'deliver_at_stall' => $deliver_at_stall
 		);
+		if ($stall_note !== NULL && $this->db->field_exists('stall_note', 'erp_schools'))
+		{
+			$update_data['stall_note'] = $stall_note !== '' ? $stall_note : NULL;
+		}
+		if ($default_stall_id !== NULL && $this->db->field_exists('default_stall_id', 'erp_schools'))
+		{
+			$update_data['default_stall_id'] = ($deliver_at_stall && $default_stall_id > 0) ? $default_stall_id : NULL;
+		}
 
 		$this->db->where('id', (int) $school_id);
 		$ok = $this->db->update('erp_schools', $update_data);
@@ -678,7 +696,8 @@ class School_model extends CI_Model
 					'deliver_at_school' => $deliver_at_school,
 					'deliver_at_home' => $deliver_at_home,
 					'deliver_at_store' => $deliver_at_store,
-					'deliver_at_stall' => $deliver_at_stall
+					'deliver_at_stall' => $deliver_at_stall,
+					'stall_note' => $stall_note !== NULL ? $stall_note : ''
 				)
 			);
 		}

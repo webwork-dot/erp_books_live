@@ -60,7 +60,19 @@ class Pos_books extends Vendor_base
 	public function index()
 	{
 		$data['title'] = 'POS for Books - ' . $this->current_vendor['name'];
-		$data['locations'] = $this->Pos_books_model->get_locations();
+		$all_locations = $this->Pos_books_model->get_locations();
+		$staff_wh_ids = $this->getStaffWarehouseIds();
+		if (!empty($staff_wh_ids)) {
+			$filtered_locs = array();
+			foreach ($all_locations as $loc) {
+				if (isset($loc['location_type']) && $loc['location_type'] === 'warehouse' && in_array((int)$loc['location_ref_id'], $staff_wh_ids, true)) {
+					$filtered_locs[] = $loc;
+				}
+			}
+			$data['locations'] = $filtered_locs;
+		} else {
+			$data['locations'] = $all_locations;
+		}
 		$data['schools'] = $this->Pos_books_model->get_schools();
 		$data['default_product_image'] = $this->Pos_books_model->get_default_product_image_url();
 
@@ -153,7 +165,7 @@ class Pos_books extends Vendor_base
 		if (!in_array($filters['delivery_status'], $allowed_delivery_status, TRUE)) {
 			$filters['delivery_status'] = '';
 		}
-		$allowed_delivery_where = array('school', 'store', 'home');
+		$allowed_delivery_where = array('school', 'store', 'stall', 'home');
 		if (!in_array($filters['delivery_where'], $allowed_delivery_where, TRUE)) {
 			$filters['delivery_where'] = '';
 		}

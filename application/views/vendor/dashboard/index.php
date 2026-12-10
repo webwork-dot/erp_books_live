@@ -371,12 +371,23 @@ $delivery_empty = array(
 	'total' => 0, 'pending' => 0, 'paid' => 0,
 	'total_amt' => 0, 'pending_amt' => 0, 'paid_amt' => 0
 );
-$delivery_card_defs = array(
-	array('key' => 'store', 'label' => 'At Store', 'theme' => 'theme-store', 'icon' => 'isax-shop'),
-	array('key' => 'stall', 'label' => 'At Stall', 'theme' => 'theme-stall', 'icon' => 'isax-courthouse'),
-	array('key' => 'home', 'label' => 'At Home', 'theme' => 'theme-home', 'icon' => 'isax-home-2'),
-	array('key' => 'school', 'label' => 'At School', 'theme' => 'theme-school', 'icon' => 'isax-building'),
-);
+$dash_pos_books_enabled = false;
+if (isset($enabled_features) && is_array($enabled_features)) {
+	foreach ($enabled_features as $_df) {
+		$_df_slug = isset($_df['slug']) ? strtolower(trim((string) $_df['slug'])) : '';
+		if ($_df_slug === 'pos-books' || $_df_slug === 'pos_books') {
+			$dash_pos_books_enabled = true;
+			break;
+		}
+	}
+}
+$delivery_card_defs = array();
+if ($dash_pos_books_enabled) {
+	$delivery_card_defs[] = array('key' => 'store', 'label' => 'At Store', 'theme' => 'theme-store', 'icon' => 'isax-shop');
+	$delivery_card_defs[] = array('key' => 'stall', 'label' => 'At Stall', 'theme' => 'theme-stall', 'icon' => 'isax-courthouse');
+}
+$delivery_card_defs[] = array('key' => 'home', 'label' => 'At Home', 'theme' => 'theme-home', 'icon' => 'isax-home-2');
+$delivery_card_defs[] = array('key' => 'school', 'label' => 'At School', 'theme' => 'theme-school', 'icon' => 'isax-building');
 
 // Fallback: single combined Orders row if type sections are unavailable
 if (empty($order_type_sections)) {

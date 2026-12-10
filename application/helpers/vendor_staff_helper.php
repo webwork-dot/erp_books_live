@@ -26,5 +26,17 @@ function vendor_has_module($module_key)
 		return FALSE;
 	}
 
+	if ($module_key === 'orders') {
+		return in_array('orders', $modules, TRUE)
+			|| in_array('orders_store', $modules, TRUE)
+			|| in_array('orders_home', $modules, TRUE)
+			|| in_array('orders_stall', $modules, TRUE)
+			|| in_array('orders_school', $modules, TRUE);
+	}
+
+	if (in_array($module_key, array('orders_store', 'orders_home', 'orders_stall', 'orders_school'), TRUE)) {
+		return in_array($module_key, $modules, TRUE) || in_array('orders', $modules, TRUE);
+	}
+
 	return in_array($module_key, $modules, TRUE);
 }

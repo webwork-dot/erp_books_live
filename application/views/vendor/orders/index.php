@@ -289,6 +289,9 @@
 
    $active_dt_val = isset($filter_data['delivery_type']) ? strtolower(trim((string)$filter_data['delivery_type'])) : '';
    $is_pickup_flow = !empty($is_pickup_flow) || in_array($active_dt_val, array('store', 'stall', 'school'), true);
+   $hide_pickup_pay_pending_cols = $is_pickup_flow;
+   $show_pickup_invoice_col = ($is_pickup_flow && in_array($order_status, array('all', '', 'paid_pending_delivery', 'delivered'), true));
+   $is_stall_view = (strtolower(trim((string)($filter_data['delivery_type'] ?? ''))) === 'stall');
    $pickup_dt_qs = $active_dt_val !== '' ? ('?delivery_type=' . urlencode($active_dt_val)) : '';
    $pc = isset($pickup_counts) && is_array($pickup_counts) ? $pickup_counts : array();
 
@@ -320,11 +323,29 @@
    <script src="<?php echo base_url(); ?>assets/dist/js/bootstrap-select.js"></script>
 
    <?php
+   $topbar_actions_html = '';
+   if ($is_stall_view && !empty($stall_warehouses) && is_array($stall_warehouses)) {
+      $sel_sid = isset($selected_stall_id) ? (int)$selected_stall_id : 0;
+      $topbar_actions_html = '<div class="d-flex align-items-center gap-2" style="flex-shrink:0;">'
+         . '<label for="topbarStallSelect" class="small fw-semibold text-muted mb-0 text-nowrap"><i class="fa fa-store me-1"></i>Stall:</label>'
+         . '<div style="width:260px;min-width:260px;max-width:260px;">'
+         . '<select id="topbarStallSelect" class="form-select form-select-sm" style="width:100%;">';
+      if (count($stall_warehouses) > 1 || $sel_sid === 0) {
+         $topbar_actions_html .= '<option value="0"' . ($sel_sid === 0 ? ' selected' : '') . '>All Stalls</option>';
+      }
+      foreach ($stall_warehouses as $_sw) {
+         $_sw_id = (int)$_sw['id'];
+         $_sw_nm = htmlspecialchars((string)$_sw['warehouse_name']);
+         $topbar_actions_html .= '<option value="' . $_sw_id . '"' . ($sel_sid === $_sw_id ? ' selected' : '') . '>' . $_sw_nm . '</option>';
+      }
+      $topbar_actions_html .= '</select></div></div>'
+         . '<script>(function(){var initStallSelect=function(){var s=document.getElementById("topbarStallSelect");if(!s)return;var onChg=function(val){var u=new URL(window.location.href);if(val&&val!=="0"){u.searchParams.set("stall_id",val);}else{u.searchParams.delete("stall_id");}u.searchParams.set("delivery_type","stall");window.location.href=u.toString();};if(window.jQuery&&jQuery.fn&&jQuery.fn.select2){if(jQuery(s).hasClass("select2-hidden-accessible")){jQuery(s).select2("destroy");}jQuery(s).select2({width:"100%",dropdownAutoWidth:false,minimumResultsForSearch:4,placeholder:"Select Stall"}).on("change",function(){onChg(this.value);});}else{s.addEventListener("change",function(){onChg(this.value);});}};if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",initStallSelect);}else{initStallSelect();}})();</script>';
+   }
    $this->load->view('vendor/layouts/partials/page_topbar', array(
       'title' => $orders_page_title,
       'subtitle' => 'Home · ' . $type_scope_label . ' · ' . preg_replace('/^.*·\s*/', '', $orders_page_title),
       'back_url' => base_url('dashboard'),
-      'actions_html' => ''
+      'actions_html' => $topbar_actions_html
    ));
    ?>
 
@@ -503,16 +524,12 @@
                <option value="payment_at_school" <?php echo (isset($filter_data['payment_method']) && $filter_data['payment_method'] == 'payment_at_school') ? 'selected' : ''; ?>>Pay Later</option>
             </select>
          </div>
-         <div class="erp-filter-field is-delivery">
-            <label class="erp-filter-label">Delivery</label>
-            <select name="delivery_type" class="form-select">
-               <option value="">All Types</option>
-               <option value="school" <?php echo (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] == 'school') ? 'selected' : ''; ?>>Deliver at School</option>
-               <option value="address" <?php echo (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] == 'address') ? 'selected' : ''; ?>>Deliver at Home</option>
-               <option value="store" <?php echo (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] == 'store') ? 'selected' : ''; ?>>Collect at Store</option>
-               <option value="stall" <?php echo (isset($filter_data['delivery_type']) && $filter_data['delivery_type'] == 'stall') ? 'selected' : ''; ?>>At Stall</option>
-            </select>
-         </div>
+         <?php if (!empty($filter_data['delivery_type'])): ?>
+            <input type="hidden" name="delivery_type" value="<?php echo htmlspecialchars($filter_data['delivery_type']); ?>">
+         <?php endif; ?>
+         <?php if (!empty($selected_stall_id)): ?>
+            <input type="hidden" name="stall_id" value="<?php echo (int)$selected_stall_id; ?>">
+         <?php endif; ?>
          <div class="erp-filter-actions">
             <a href="<?php echo htmlspecialchars($orders_reset_url); ?>" class="erp-filter-reset" title="Reset filters">
                <i class="isax isax-refresh"></i> Reset
@@ -676,6 +693,18 @@
                               <em class="total_orders">0</em>
                            </button>
                         <?php endif; ?>
+                        <?php
+                        $show_bulk_change_delivery = $is_pickup_flow
+                           ? !in_array($order_status, array('delivered', 'cancelled_refunded', 'return'), true)
+                           : ($order_status == 'pending' || $order_status == 'all' || $order_status == '');
+                        ?>
+                        <?php if ($show_bulk_change_delivery): ?>
+                           <button type="button" id="btn_bulk_change_delivery" class="erp-action-btn" disabled title="Bulk change delivery type (School, Store, or Stall)">
+                              <i class="fa fa-exchange-alt"></i>
+                              <span>Change Delivery</span>
+                              <em class="total_orders">0</em>
+                           </button>
+                        <?php endif; ?>
                         </div>
                      </div>
                   </div>
@@ -686,8 +715,8 @@
                            <tr>
                               <?php
                               $has_checkbox_col = $is_pickup_flow
-                                 ? ($order_status == 'paid_pending_delivery')
-                                 : ($order_status == 'all' || $order_status == 'pending' || $order_status == '' || $order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery');
+                                 ? ($order_status == 'paid_pending_delivery' || $order_status == 'payment_pending' || $order_status == 'all' || $order_status == '')
+                                 : ($order_status == 'all' || $order_status == 'payment_pending' || $order_status == 'pending' || $order_status == '' || $order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery');
                               ?>
                               <?php if ($has_checkbox_col): ?>
                                  <th class="erp-select-cell text-center" style="width:44px;">
@@ -698,20 +727,30 @@
                                  <th class="cat_action_list">Action</th>
                               <?php endif; ?>
                               <th>Order ID</th>
+                              <?php if ($is_stall_view): ?>
+                                 <th>Stall Name</th>
+                              <?php endif; ?>
                               <?php if (!$has_checkbox_col): ?>
                                  <th class="cat_action_list">Action</th>
                               <?php endif; ?>
                               <?php if ($order_status == 'all' || $order_status == ''): ?>
                                  <th>Status</th>
                               <?php endif; ?>
+                              <?php if (!$hide_pickup_pay_pending_cols): ?>
                               <th>Source</th>
                               <th>Delivery</th>
+                              <?php endif; ?>
                               <th>Payment Method</th>
                               <th>User Details</th>
                               <th>Product Name</th>
+                              <?php if (!$hide_pickup_pay_pending_cols): ?>
                               <th>Address</th>
+                              <?php endif; ?>
                               <th>School</th>
                               <th>Grade</th>
+                              <?php if (isset($order_type_scope) && $order_type_scope === 'bookset'): ?>
+                                 <th>Board</th>
+                              <?php endif; ?>
                               <th nowrap="">
                                  <?php
                                  if ($order_status == 'all' || $order_status == '') {
@@ -725,7 +764,7 @@
                                  } elseif ($order_status == 'out_for_delivery') {
                                     echo 'Shipment Date';
                                  } elseif ($order_status == 'delivered') {
-                                    echo 'Delivery Date';
+                                    echo $is_pickup_flow ? 'Order Date' : 'Delivery Date';
                                  } elseif ($order_status == 'return') {
                                     echo 'Return Date';
                                  } else {
@@ -733,9 +772,16 @@
                                  }
                                  ?>
                               </th>
-                              <?php if ($is_pickup_flow): ?>
+                              <?php if ($is_pickup_flow && $order_status === 'paid_pending_delivery'): ?>
+                                 <th nowrap="">Payment Date</th>
+                              <?php elseif ($is_pickup_flow && $order_status === 'delivered'): ?>
+                                 <th nowrap="">Delivered Date</th>
+                              <?php elseif ($is_pickup_flow && $order_status === 'cancelled_refunded'): ?>
+                                 <th nowrap="">Cancelled Date</th>
+                              <?php endif; ?>
+                              <?php if ($show_pickup_invoice_col): ?>
                               <th>Invoice Number</th>
-                              <?php elseif ($order_status !== 'pending'): ?>
+                              <?php elseif (!$is_pickup_flow && $order_status !== 'pending'): ?>
                               <th>Shipping Company</th>
                               <th>AWB Number</th>
                               <th>Invoice Number</th>
@@ -770,9 +816,13 @@
                                  $row_is_cancelled = ((string)($item['status'] ?? '') === '5');
                                  $is_actionable = false;
                                  if ($is_pickup_flow) {
-                                    $is_actionable = ($order_status == 'paid_pending_delivery' && $row_is_paid && !$row_is_delivered && !$row_is_cancelled);
-                                 } elseif ($order_status == 'all' || $order_status == '') {
-                                    $is_actionable = ($item['status'] == '1' || $item['status'] == '2' || $item['status'] == '6' || $item['status'] == '3');
+                                    if ($order_status == 'paid_pending_delivery') {
+                                       $is_actionable = ($row_is_paid && !$row_is_delivered && !$row_is_cancelled);
+                                    } elseif ($order_status == 'payment_pending' || $order_status == 'all' || $order_status == '') {
+                                       $is_actionable = (!$row_is_delivered && !$row_is_cancelled);
+                                    }
+                                 } elseif ($order_status == 'all' || $order_status == '' || $order_status == 'payment_pending') {
+                                    $is_actionable = (!$row_is_delivered && !$row_is_cancelled && ($item['status'] == '1' || $item['status'] == '2' || $item['status'] == '6' || $item['status'] == '3' || $item['status'] == '0' || $item['status'] == ''));
                                  } else {
                                     $is_actionable = ($order_status == 'pending' || $order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery');
                                  }
@@ -883,6 +933,30 @@
                                                    <button type="button" class="erp-action-item btn-timeline" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
                                                       <i class="fa fa-history"></i> Order Timeline
                                                    </button>
+                                                   <?php
+                                                      $cdt_cur_dm = strtolower(trim((string)(isset($item['delivery_mode']) ? $item['delivery_mode'] : ($is_deliver_at_school ? 'school' : 'home'))));
+                                                      if ($cdt_cur_dm === 'at_stall' || $cdt_cur_dm === 'at-stall') $cdt_cur_dm = 'stall';
+                                                      $can_change_delivery = !$row_is_cancelled && !$row_is_delivered && !($row_is_paid && $cdt_cur_dm === 'home') && ($cdt_cur_dm !== 'home' || (string)($item['status'] ?? '') === '1');
+                                                   ?>
+                                                   <?php if ($can_change_delivery): ?>
+                                                   <button type="button" class="erp-action-item btn-change-delivery"
+                                                      data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>"
+                                                      data-user-id="<?php echo (int)(isset($item['user_id']) ? $item['user_id'] : 0); ?>"
+                                                      data-current-delivery="<?php echo htmlspecialchars($cdt_cur_dm); ?>"
+                                                      data-customer-name="<?php echo htmlspecialchars(isset($item['user_name']) ? $item['user_name'] : ''); ?>"
+                                                      data-customer-phone="<?php echo htmlspecialchars(isset($item['user_phone']) ? $item['user_phone'] : ''); ?>">
+                                                      <i class="fa fa-exchange-alt"></i> Change Delivery Type
+                                                   </button>
+                                                   <?php endif; ?>
+                                                   <?php if (!$row_is_cancelled && !$row_is_delivered && $cdt_cur_dm === 'home'): ?>
+                                                   <button type="button" class="erp-action-item btn-edit-order-address"
+                                                      data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>"
+                                                      data-user-id="<?php echo (int)(isset($item['user_id']) ? $item['user_id'] : 0); ?>"
+                                                      data-customer-name="<?php echo htmlspecialchars(isset($item['user_name']) ? $item['user_name'] : ''); ?>"
+                                                      data-customer-phone="<?php echo htmlspecialchars(isset($item['user_phone']) ? $item['user_phone'] : ''); ?>">
+                                                      <i class="fa fa-map-marker-alt"></i> Edit Address
+                                                   </button>
+                                                   <?php endif; ?>
                                                 <?php else: ?>
                                                 <a href="<?php echo erp_orders_view_href($orders_base, $item); ?>" class="erp-action-item btn_edit">
                                                    <i class="fa fa-eye"></i> View Details
@@ -890,6 +964,30 @@
                                                 <button type="button" class="erp-action-item btn-timeline" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
                                                    <i class="fa fa-history"></i> Order Timeline
                                                 </button>
+                                                <?php
+                                                   $cdt_cur_dm = strtolower(trim((string)(isset($item['delivery_mode']) ? $item['delivery_mode'] : ($is_deliver_at_school ? 'school' : 'home'))));
+                                                   if ($cdt_cur_dm === 'at_stall' || $cdt_cur_dm === 'at-stall') $cdt_cur_dm = 'stall';
+                                                   $can_change_delivery = !$row_is_cancelled && !$row_is_delivered && !($row_is_paid && $cdt_cur_dm === 'home') && ($cdt_cur_dm !== 'home' || (string)($item['status'] ?? '') === '1');
+                                                ?>
+                                                <?php if ($can_change_delivery): ?>
+                                                <button type="button" class="erp-action-item btn-change-delivery"
+                                                   data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>"
+                                                   data-user-id="<?php echo (int)(isset($item['user_id']) ? $item['user_id'] : 0); ?>"
+                                                   data-current-delivery="<?php echo htmlspecialchars($cdt_cur_dm); ?>"
+                                                   data-customer-name="<?php echo htmlspecialchars(isset($item['user_name']) ? $item['user_name'] : ''); ?>"
+                                                   data-customer-phone="<?php echo htmlspecialchars(isset($item['user_phone']) ? $item['user_phone'] : ''); ?>">
+                                                   <i class="fa fa-exchange-alt"></i> Change Delivery Type
+                                                </button>
+                                                <?php endif; ?>
+                                                <?php if (!$row_is_cancelled && !$row_is_delivered && $cdt_cur_dm === 'home'): ?>
+                                                <button type="button" class="erp-action-item btn-edit-order-address"
+                                                   data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>"
+                                                   data-user-id="<?php echo (int)(isset($item['user_id']) ? $item['user_id'] : 0); ?>"
+                                                   data-customer-name="<?php echo htmlspecialchars(isset($item['user_name']) ? $item['user_name'] : ''); ?>"
+                                                   data-customer-phone="<?php echo htmlspecialchars(isset($item['user_phone']) ? $item['user_phone'] : ''); ?>">
+                                                   <i class="fa fa-map-marker-alt"></i> Edit Address
+                                                </button>
+                                                <?php endif; ?>
                                                 <?php if ($order_status == 'processing'): ?>
                                                 <button type="button" class="erp-action-item btn-print" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
                                                    <i class="fa fa-print"></i> Print Label
@@ -906,6 +1004,9 @@
                                        <i class="fa fa-print text-success ms-1" data-toggle="tooltip" title="Label Printed"></i>
                                        <?php endif; ?>
                                     </td>
+                                    <?php if ($is_stall_view): ?>
+                                       <td class="text-nowrap"><?php echo !empty($item['stall_name']) ? htmlspecialchars($item['stall_name']) : '<span class="text-muted">—</span>'; ?></td>
+                                    <?php endif; ?>
                                     <?php if (!$has_checkbox_col): ?>
                                        <td class="text-nowrap text-center">
                                           <div class="erp-action-dropdown">
@@ -946,6 +1047,30 @@
                                                    <button type="button" class="erp-action-item btn-timeline" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
                                                       <i class="fa fa-history"></i> Order Timeline
                                                    </button>
+                                                   <?php
+                                                      $cdt_cur_dm = strtolower(trim((string)(isset($item['delivery_mode']) ? $item['delivery_mode'] : ($is_deliver_at_school ? 'school' : 'home'))));
+                                                      if ($cdt_cur_dm === 'at_stall' || $cdt_cur_dm === 'at-stall') $cdt_cur_dm = 'stall';
+                                                      $can_change_delivery = !$row_is_cancelled && !$row_is_delivered && !($row_is_paid && $cdt_cur_dm === 'home') && ($cdt_cur_dm !== 'home' || (string)($item['status'] ?? '') === '1');
+                                                   ?>
+                                                   <?php if ($can_change_delivery): ?>
+                                                   <button type="button" class="erp-action-item btn-change-delivery"
+                                                      data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>"
+                                                      data-user-id="<?php echo (int)(isset($item['user_id']) ? $item['user_id'] : 0); ?>"
+                                                      data-current-delivery="<?php echo htmlspecialchars($cdt_cur_dm); ?>"
+                                                      data-customer-name="<?php echo htmlspecialchars(isset($item['user_name']) ? $item['user_name'] : ''); ?>"
+                                                      data-customer-phone="<?php echo htmlspecialchars(isset($item['user_phone']) ? $item['user_phone'] : ''); ?>">
+                                                      <i class="fa fa-exchange-alt"></i> Change Delivery Type
+                                                   </button>
+                                                   <?php endif; ?>
+                                                   <?php if (!$row_is_cancelled && !$row_is_delivered && $cdt_cur_dm === 'home'): ?>
+                                                   <button type="button" class="erp-action-item btn-edit-order-address"
+                                                      data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>"
+                                                      data-user-id="<?php echo (int)(isset($item['user_id']) ? $item['user_id'] : 0); ?>"
+                                                      data-customer-name="<?php echo htmlspecialchars(isset($item['user_name']) ? $item['user_name'] : ''); ?>"
+                                                      data-customer-phone="<?php echo htmlspecialchars(isset($item['user_phone']) ? $item['user_phone'] : ''); ?>">
+                                                      <i class="fa fa-map-marker-alt"></i> Edit Address
+                                                   </button>
+                                                   <?php endif; ?>
                                                 <?php else: ?>
                                                 <a href="<?php echo erp_orders_view_href($orders_base, $item); ?>" class="erp-action-item btn_edit">
                                                    <i class="fa fa-eye"></i> View Details
@@ -953,6 +1078,30 @@
                                                 <button type="button" class="erp-action-item btn-timeline" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
                                                    <i class="fa fa-history"></i> Order Timeline
                                                 </button>
+                                                <?php
+                                                   $cdt_cur_dm = strtolower(trim((string)(isset($item['delivery_mode']) ? $item['delivery_mode'] : ($is_deliver_at_school ? 'school' : 'home'))));
+                                                   if ($cdt_cur_dm === 'at_stall' || $cdt_cur_dm === 'at-stall') $cdt_cur_dm = 'stall';
+                                                   $can_change_delivery = !$row_is_cancelled && !$row_is_delivered && !($row_is_paid && $cdt_cur_dm === 'home') && ($cdt_cur_dm !== 'home' || (string)($item['status'] ?? '') === '1');
+                                                ?>
+                                                <?php if ($can_change_delivery): ?>
+                                                <button type="button" class="erp-action-item btn-change-delivery"
+                                                   data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>"
+                                                   data-user-id="<?php echo (int)(isset($item['user_id']) ? $item['user_id'] : 0); ?>"
+                                                   data-current-delivery="<?php echo htmlspecialchars($cdt_cur_dm); ?>"
+                                                   data-customer-name="<?php echo htmlspecialchars(isset($item['user_name']) ? $item['user_name'] : ''); ?>"
+                                                   data-customer-phone="<?php echo htmlspecialchars(isset($item['user_phone']) ? $item['user_phone'] : ''); ?>">
+                                                   <i class="fa fa-exchange-alt"></i> Change Delivery Type
+                                                </button>
+                                                <?php endif; ?>
+                                                <?php if (!$row_is_cancelled && !$row_is_delivered && $cdt_cur_dm === 'home'): ?>
+                                                <button type="button" class="erp-action-item btn-edit-order-address"
+                                                   data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>"
+                                                   data-user-id="<?php echo (int)(isset($item['user_id']) ? $item['user_id'] : 0); ?>"
+                                                   data-customer-name="<?php echo htmlspecialchars(isset($item['user_name']) ? $item['user_name'] : ''); ?>"
+                                                   data-customer-phone="<?php echo htmlspecialchars(isset($item['user_phone']) ? $item['user_phone'] : ''); ?>">
+                                                   <i class="fa fa-map-marker-alt"></i> Edit Address
+                                                </button>
+                                                <?php endif; ?>
                                                 <?php if ($order_status == 'processing'): ?>
                                                 <button type="button" class="erp-action-item btn-print" data-order-id="<?php echo htmlspecialchars($item['order_unique_id']); ?>">
                                                    <i class="fa fa-print"></i> Print Label
@@ -966,6 +1115,13 @@
                                     <?php if ($order_status == 'all' || $order_status == ''): ?>
                                        <td class="text-nowrap"><span class="label <?php echo $status_class; ?>"><?php echo $status_label; ?></span></td>
                                     <?php endif; ?>
+                                    <?php
+                                        $dm = isset($item['delivery_mode']) ? $item['delivery_mode'] : ($is_deliver_at_school ? 'school' : 'home');
+                                        if ($dm === 'at_stall' || $dm === 'at-stall') {
+                                            $dm = 'stall';
+                                        }
+                                    ?>
+                                    <?php if (!$hide_pickup_pay_pending_cols): ?>
                                     <td class="text-nowrap">
                                        <?php
                                           $src = strtolower(trim((string)($item['source'] ?? 'web')));
@@ -984,10 +1140,6 @@
                                        ?>
                                     </td>
                                     <td class="text-nowrap"><?php
-                                        $dm = isset($item['delivery_mode']) ? $item['delivery_mode'] : ($is_deliver_at_school ? 'school' : 'home');
-                                        if ($dm === 'at_stall' || $dm === 'at-stall') {
-                                            $dm = 'stall';
-                                        }
                                         if ($dm === 'store') {
                                             echo '<span class="badge badge-pill badge-deliver-store">Collect at Store</span>';
                                         } elseif ($dm === 'stall') {
@@ -1000,6 +1152,7 @@
                                             echo '<span class="badge badge-pill badge-address">Deliver at Home</span>';
                                         }
                                     ?></td>
+                                    <?php endif; ?>
                                     <td class="text-nowrap"><?php 
                                         $payment_method_raw = strtolower(trim((string)($item['payment_method'] ?? '')));
                                         $payment_status_raw = strtolower(trim((string)($item['payment_status'] ?? '')));
@@ -1032,6 +1185,21 @@
                                     </td>
                                     <?php
                                        $product_name = isset($item['product_name']) ? trim(preg_replace('/\s+/', ' ', (string)$item['product_name'])) : '';
+                                       if ($product_name !== '' && ((isset($order_type_scope) && $order_type_scope === 'bookset') || strpos($product_name, ' — ') !== false)) {
+                                          $_pn_parts = array_map('trim', explode(',', $product_name));
+                                          $_bs_names = array();
+                                          foreach ($_pn_parts as $_pnp) {
+                                             if ($_pnp === '') continue;
+                                             $_base = preg_split('/\s+[—–]\s+/u', $_pnp, 2);
+                                             $_bn = trim($_base[0]);
+                                             if ($_bn !== '' && !in_array($_bn, $_bs_names, true)) {
+                                                $_bs_names[] = $_bn;
+                                             }
+                                          }
+                                          if (!empty($_bs_names)) {
+                                             $product_name = implode(', ', $_bs_names);
+                                          }
+                                       }
                                        $address_text = isset($item['address']) ? trim(preg_replace('/\s+/', ' ', (string)$item['address'])) : '';
                                        $school_name = isset($item['school_name']) ? trim(preg_replace('/\s+/', ' ', (string)$item['school_name'])) : '';
                                        $addr_l = strtolower($address_text);
@@ -1039,14 +1207,26 @@
                                           $address_text = '';
                                        }
                                     ?>
-                                    <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($product_name !== '' ? $product_name : '-'); ?>"><?php echo $product_name !== '' ? htmlspecialchars($product_name) : '-'; ?></span></td>
+                                    <td><span class="<?php echo (isset($order_type_scope) && $order_type_scope === 'bookset') ? '' : 'erp-cell-clamp'; ?>" title="<?php echo htmlspecialchars($product_name !== '' ? $product_name : '-'); ?>"><?php echo $product_name !== '' ? htmlspecialchars($product_name) : '-'; ?></span></td>
+                                    <?php if (!$hide_pickup_pay_pending_cols): ?>
                                     <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($address_text !== '' ? $address_text : '-'); ?>"><?php echo $address_text !== '' ? htmlspecialchars($address_text) : '-'; ?></span></td>
+                                    <?php endif; ?>
                                     <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($school_name !== '' ? $school_name : '-'); ?>"><?php echo $school_name !== '' ? htmlspecialchars($school_name) : '-'; ?></span></td>
                                     <td class="text-nowrap"><?php echo isset($item['grade_name']) ? $item['grade_name'] : '-'; ?></td>
+                                    <?php if (isset($order_type_scope) && $order_type_scope === 'bookset'): ?>
+                                       <td class="text-nowrap"><?php echo isset($item['board_name']) && $item['board_name'] !== '' ? htmlspecialchars($item['board_name']) : '-'; ?></td>
+                                    <?php endif; ?>
                                     <td class="text-nowrap"><?php echo $item['date']; ?></td>
-                                    <?php if ($is_pickup_flow): ?>
+                                    <?php if ($is_pickup_flow && $order_status === 'paid_pending_delivery'): ?>
+                                       <td class="text-nowrap"><?php echo !empty($item['payment_date']) ? htmlspecialchars($item['payment_date']) : $item['date']; ?></td>
+                                    <?php elseif ($is_pickup_flow && $order_status === 'delivered'): ?>
+                                       <td class="text-nowrap"><?php echo !empty($item['delivery_date']) && strpos($item['delivery_date'], '1970') === false ? htmlspecialchars($item['delivery_date']) : $item['date']; ?></td>
+                                    <?php elseif ($is_pickup_flow && $order_status === 'cancelled_refunded'): ?>
+                                       <td class="text-nowrap"><?php echo !empty($item['cancelled_date']) && strpos($item['cancelled_date'], '1970') === false ? htmlspecialchars($item['cancelled_date']) : $item['date']; ?></td>
+                                    <?php endif; ?>
+                                    <?php if ($show_pickup_invoice_col): ?>
                                     <td class="text-nowrap"><?php echo $item['invoice_no']; ?></td>
-                                    <?php elseif ($order_status !== 'pending'): ?>
+                                    <?php elseif (!$is_pickup_flow && $order_status !== 'pending'): ?>
                                     <td class="text-nowrap">
                                        <?php
                                        $display_courier = '-';
@@ -1575,6 +1755,541 @@
          });
       });
 
+      // Change Delivery Type modal + handler
+      var cdtDefaultShipping = <?php echo json_encode(isset($default_shipping_charge) ? (float)$default_shipping_charge : 60.0); ?>;
+      var cdtStatesList = <?php echo json_encode(isset($cdt_states) && is_array($cdt_states) ? $cdt_states : array()); ?>;
+      var cdtCitiesUrl = <?php echo json_encode(base_url('orders/cdt_cities')); ?>;
+      var cdtAddressesUrl = <?php echo json_encode(base_url('orders/cdt_customer_addresses')); ?>;
+      var cdtSavedAddresses = [];
+
+      if (!$('#changeDeliveryTypeModal').length) {
+         var stateOptsHtml = '<option value="">Select state</option>';
+         for (var si = 0; si < cdtStatesList.length; si++) {
+            var st = cdtStatesList[si];
+            var stId = st.id || st.state_id || '';
+            var stName = st.name || st.state_name || '';
+            if (!stName) continue;
+            stateOptsHtml += '<option value="' + $('<div>').text(stName).html() + '" data-state-id="' + $('<div>').text(stId).html() + '">' + $('<div>').text(stName).html() + '</option>';
+         }
+         $('body').append(
+            '<div class="modal fade" id="changeDeliveryTypeModal" tabindex="-1" aria-hidden="true">' +
+               '<div class="modal-dialog modal-dialog-centered">' +
+                  '<div class="modal-content">' +
+                     '<div class="modal-header py-2">' +
+                        '<h6 class="modal-title mb-0"><i class="fa fa-exchange-alt me-1"></i> Change Delivery Type — <span id="cdtOrderIdLabel"></span></h6>' +
+                        '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>' +
+                     '</div>' +
+                     '<div class="modal-body">' +
+                        '<input type="hidden" id="cdtOrderId">' +
+                        '<input type="hidden" id="cdtUserId">' +
+                        '<div class="mb-3">' +
+                           '<label class="form-label fw-semibold small">Delivery Type <span class="text-danger">*</span></label>' +
+                           '<select id="cdtDeliveryMode" class="form-select form-select-sm">' +
+                              '<option value="home">Deliver at Home</option>' +
+                              '<option value="school">Deliver at School</option>' +
+                              '<option value="store">Collect at Store</option>' +
+                              '<option value="stall">Collect at Stall</option>' +
+                           '</select>' +
+                        '</div>' +
+                        '<div id="cdtHomeFields" style="display:none;">' +
+                           '<div id="cdtSavedAddressesWrap" class="mb-2" style="display:none;">' +
+                              '<label class="form-label fw-semibold small mb-1">Load Saved Address</label>' +
+                              '<select id="cdtSavedAddressSelect" class="form-select form-select-sm"></select>' +
+                           '</div>' +
+                           '<div class="mb-2">' +
+                              '<label class="form-label fw-semibold small">Delivery Charge (₹) <span class="text-danger">*</span></label>' +
+                              '<input type="number" id="cdtDeliveryCharge" class="form-control form-control-sm" min="0" step="1" value="' + cdtDefaultShipping + '">' +
+                           '</div>' +
+                           '<div class="row g-2 mb-2">' +
+                              '<div class="col-6"><label class="form-label small mb-1">Recipient Name</label><input type="text" id="cdtName" class="form-control form-control-sm"></div>' +
+                              '<div class="col-6"><label class="form-label small mb-1">Phone</label><input type="text" id="cdtPhone" class="form-control form-control-sm"></div>' +
+                           '</div>' +
+                           '<div class="mb-2"><label class="form-label small mb-1">Address <span class="text-danger">*</span></label><textarea id="cdtAddress" class="form-control form-control-sm" rows="2" placeholder="House / Flat / Street"></textarea></div>' +
+                           '<div class="row g-2 mb-2">' +
+                              '<div class="col-4"><label class="form-label small mb-1">Pincode <span class="text-danger">*</span></label><input type="text" id="cdtPincode" class="form-control form-control-sm" maxlength="10"></div>' +
+                              '<div class="col-4"><label class="form-label small mb-1">State <span class="text-danger">*</span></label><select id="cdtState" class="form-select form-select-sm">' + stateOptsHtml + '</select></div>' +
+                              '<div class="col-4"><label class="form-label small mb-1">City <span class="text-danger">*</span></label><select id="cdtCity" class="form-select form-select-sm"><option value="">Select city</option></select></div>' +
+                           '</div>' +
+                           '<div class="mb-1"><label class="form-label small mb-1">Landmark (optional)</label><input type="text" id="cdtLandmark" class="form-control form-control-sm"></div>' +
+                        '</div>' +
+                     '</div>' +
+                     '<div class="modal-footer py-2">' +
+                        '<button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>' +
+                        '<button type="button" class="btn btn-sm btn-primary" id="cdtSaveBtn">Save Delivery Type</button>' +
+                     '</div>' +
+                  '</div>' +
+               '</div>' +
+            '</div>'
+         );
+      }
+
+      function cdtLoadCities(preferCity) {
+         var $state = $('#cdtState');
+         var $city = $('#cdtCity');
+         var stateId = $state.find('option:selected').attr('data-state-id') || '';
+         if (!stateId) {
+            $city.html('<option value="">Select city</option>');
+            return;
+         }
+         $city.html('<option value="">Loading cities...</option>');
+         $.getJSON(cdtCitiesUrl, { state_id: stateId })
+            .done(function(res) {
+               var items = (res && Array.isArray(res.items)) ? res.items : [];
+               var html = '<option value="">Select city</option>';
+               var matched = false;
+               var preferNorm = String(preferCity || '').trim().toLowerCase();
+               for (var i = 0; i < items.length; i++) {
+                  var cname = items[i].name || items[i].city_name || '';
+                  if (!cname) continue;
+                  var sel = (preferNorm && cname.toLowerCase() === preferNorm) ? ' selected' : '';
+                  if (sel) matched = true;
+                  html += '<option value="' + $('<div>').text(cname).html() + '"' + sel + '>' + $('<div>').text(cname).html() + '</option>';
+               }
+               if (preferCity && !matched) {
+                  html += '<option value="' + $('<div>').text(preferCity).html() + '" selected>' + $('<div>').text(preferCity).html() + '</option>';
+               }
+               $city.html(html);
+            })
+            .fail(function() {
+               $city.html('<option value="">Select city</option>');
+            });
+      }
+
+      function cdtSelectStateByName(stateName, preferCity) {
+         var $state = $('#cdtState');
+         var target = String(stateName || '').trim().toLowerCase();
+         var found = false;
+         $state.find('option').each(function() {
+            if ($(this).val().toLowerCase() === target && target !== '') {
+               $state.val($(this).val());
+               found = true;
+               return false;
+            }
+         });
+         if (!found) $state.val('');
+         cdtLoadCities(preferCity || '');
+      }
+
+      function cdtLoadSavedAddresses(userId, orderUniqueId, phone) {
+         cdtSavedAddresses = [];
+         $('#cdtSavedAddressesWrap').hide();
+         $('#cdtSavedAddressSelect').html('');
+         var uid = parseInt(userId, 10) || 0;
+         var oid = String(orderUniqueId || '').trim();
+         var ph = String(phone || '').trim();
+         if (uid <= 0 && !oid && !ph) return;
+         $.getJSON(cdtAddressesUrl, { user_id: uid, order_unique_id: oid, phone: ph })
+            .done(function(res) {
+               var items = (res && Array.isArray(res.items)) ? res.items : [];
+               if (!items.length) return;
+               cdtSavedAddresses = items;
+               var html = '<option value="">-- Select an existing address --</option>';
+               for (var i = 0; i < items.length; i++) {
+                  var a = items[i];
+                  var parts = [a.name, a.address, a.city, a.state, a.pincode].filter(Boolean);
+                  html += '<option value="' + i + '">' + $('<div>').text(parts.join(', ')).html() + '</option>';
+               }
+               $('#cdtSavedAddressSelect').html(html);
+               $('#cdtSavedAddressesWrap').show();
+            });
+      }
+
+      function toggleCdtHomeFields() {
+         var isHome = $('#cdtDeliveryMode').val() === 'home';
+         $('#cdtHomeFields').toggle(isHome);
+         if (isHome) {
+            cdtLoadSavedAddresses($('#cdtUserId').val(), $('#cdtOrderId').val(), $('#cdtPhone').val());
+         }
+      }
+      $(document).on('change', '#cdtDeliveryMode', toggleCdtHomeFields);
+      $(document).on('change', '#cdtState', function() { cdtLoadCities(''); });
+      $(document).on('change', '#cdtSavedAddressSelect', function() {
+         var idx = parseInt($(this).val(), 10);
+         if (isNaN(idx) || !cdtSavedAddresses[idx]) return;
+         var a = cdtSavedAddresses[idx];
+         if (a.name) $('#cdtName').val(a.name);
+         if (a.mobile_no) $('#cdtPhone').val(a.mobile_no);
+         $('#cdtAddress').val(a.address || '');
+         $('#cdtPincode').val(a.pincode || '');
+         $('#cdtLandmark').val(a.landmark || '');
+         cdtSelectStateByName(a.state || '', a.city || '');
+      });
+
+      $(document).on('click', '.btn-change-delivery', function() {
+         var $btn = $(this);
+         var oid = $btn.data('order-id') || '';
+         var uid = parseInt($btn.data('user-id'), 10) || 0;
+         var cur = String($btn.data('current-delivery') || 'home').toLowerCase();
+         if (cur === 'at_stall' || cur === 'at-stall') cur = 'stall';
+         if (['home', 'school', 'store', 'stall'].indexOf(cur) === -1) cur = 'home';
+         $('#cdtOrderId').val(oid);
+         $('#cdtUserId').val(uid);
+         $('#cdtOrderIdLabel').text(oid);
+         $('#cdtDeliveryMode').val(cur);
+         $('#cdtDeliveryCharge').val(cdtDefaultShipping);
+         $('#cdtName').val($btn.data('customer-name') || '');
+         $('#cdtPhone').val($btn.data('customer-phone') || '');
+         $('#cdtAddress').val('');
+         $('#cdtPincode').val('');
+         $('#cdtLandmark').val('');
+         cdtSelectStateByName('Maharashtra', '');
+         toggleCdtHomeFields();
+         var modalEl = document.getElementById('changeDeliveryTypeModal');
+         if (window.bootstrap && window.bootstrap.Modal) {
+            window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+         } else {
+            $('#changeDeliveryTypeModal').modal('show');
+         }
+      });
+
+      $(document).on('click', '#cdtSaveBtn', function() {
+         var $btn = $(this);
+         var mode = $('#cdtDeliveryMode').val();
+         if (mode === 'home') {
+            if (!$('#cdtAddress').val().trim() || !$('#cdtCity').val().trim() || !$('#cdtState').val().trim() || !$('#cdtPincode').val().trim()) {
+               Swal.fire('Missing Address', 'Please enter Address, Pincode, City, and State for Home delivery.', 'warning');
+               return;
+            }
+         }
+         $btn.prop('disabled', true).text('Saving...');
+         $.ajax({
+            url: '<?php echo base_url("orders/change_delivery_type"); ?>',
+            type: 'POST',
+            dataType: 'json',
+            data: {
+               order_unique_id: $('#cdtOrderId').val(),
+               delivery_mode: mode,
+               delivery_charge: $('#cdtDeliveryCharge').val(),
+               name: $('#cdtName').val(),
+               mobile_no: $('#cdtPhone').val(),
+               address: $('#cdtAddress').val(),
+               pincode: $('#cdtPincode').val(),
+               city: $('#cdtCity').val(),
+               state: $('#cdtState').val(),
+               landmark: $('#cdtLandmark').val()
+            },
+            success: function(res) {
+               $btn.prop('disabled', false).text('Save Delivery Type');
+               if (res && String(res.status) === '200') {
+                  Swal.fire({ icon: 'success', title: 'Updated', text: res.message || 'Delivery type updated.', timer: 1400, showConfirmButton: false }).then(function() { window.location.reload(); });
+               } else {
+                  Swal.fire('Error', (res && res.message) ? res.message : 'Failed to update delivery type.', 'error');
+               }
+            },
+            error: function() {
+               $btn.prop('disabled', false).text('Save Delivery Type');
+               Swal.fire('Error', 'Request failed while updating delivery type.', 'error');
+            }
+         });
+      });
+
+      // Edit Order Address modal (for Home delivery orders, including paid orders)
+      var eoaGetAddressUrl = <?php echo json_encode(base_url('orders/get_order_address')); ?>;
+      var eoaUpdateAddressUrl = <?php echo json_encode(base_url('orders/update_order_address')); ?>;
+      var eoaSavedAddresses = [];
+
+      if (!$('#editOrderAddressModal').length) {
+         var eoaStateOptsHtml = '<option value="">Select state</option>';
+         for (var esi = 0; esi < cdtStatesList.length; esi++) {
+            var est = cdtStatesList[esi];
+            var estId = est.id || est.state_id || '';
+            var estName = est.name || est.state_name || '';
+            if (!estName) continue;
+            eoaStateOptsHtml += '<option value="' + $('<div>').text(estName).html() + '" data-state-id="' + $('<div>').text(estId).html() + '">' + $('<div>').text(estName).html() + '</option>';
+         }
+         $('body').append(
+            '<div class="modal fade" id="editOrderAddressModal" tabindex="-1" aria-hidden="true">' +
+               '<div class="modal-dialog modal-dialog-centered">' +
+                  '<div class="modal-content">' +
+                     '<div class="modal-header py-2">' +
+                        '<h6 class="modal-title mb-0"><i class="fa fa-map-marker-alt me-1"></i> Edit Shipping Address — <span id="eoaOrderIdLabel"></span></h6>' +
+                        '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>' +
+                     '</div>' +
+                     '<div class="modal-body">' +
+                        '<input type="hidden" id="eoaOrderId">' +
+                        '<input type="hidden" id="eoaUserId">' +
+                        '<div id="eoaSavedAddressesWrap" class="mb-2" style="display:none;">' +
+                           '<label class="form-label fw-semibold small mb-1">Load Saved Address</label>' +
+                           '<select id="eoaSavedAddressSelect" class="form-select form-select-sm"></select>' +
+                        '</div>' +
+                        '<div class="row g-2 mb-2">' +
+                           '<div class="col-6"><label class="form-label small mb-1">Recipient Name</label><input type="text" id="eoaName" class="form-control form-control-sm"></div>' +
+                           '<div class="col-6"><label class="form-label small mb-1">Phone</label><input type="text" id="eoaPhone" class="form-control form-control-sm"></div>' +
+                        '</div>' +
+                        '<div class="mb-2"><label class="form-label small mb-1">Address <span class="text-danger">*</span></label><textarea id="eoaAddress" class="form-control form-control-sm" rows="2" placeholder="House / Flat / Street"></textarea></div>' +
+                        '<div class="row g-2 mb-2">' +
+                           '<div class="col-4"><label class="form-label small mb-1">Pincode <span class="text-danger">*</span></label><input type="text" id="eoaPincode" class="form-control form-control-sm" maxlength="10"></div>' +
+                           '<div class="col-4"><label class="form-label small mb-1">State <span class="text-danger">*</span></label><select id="eoaState" class="form-select form-select-sm">' + eoaStateOptsHtml + '</select></div>' +
+                           '<div class="col-4"><label class="form-label small mb-1">City <span class="text-danger">*</span></label><select id="eoaCity" class="form-select form-select-sm"><option value="">Select city</option></select></div>' +
+                        '</div>' +
+                        '<div class="mb-1"><label class="form-label small mb-1">Landmark (optional)</label><input type="text" id="eoaLandmark" class="form-control form-control-sm"></div>' +
+                     '</div>' +
+                     '<div class="modal-footer py-2">' +
+                        '<button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>' +
+                        '<button type="button" class="btn btn-sm btn-primary" id="eoaSaveBtn">Save Address</button>' +
+                     '</div>' +
+                  '</div>' +
+               '</div>' +
+            '</div>'
+         );
+      }
+
+      function eoaLoadCities(stateId, preselectCity) {
+         var $city = $('#eoaCity');
+         if (!stateId) {
+            $city.html('<option value="">Select city</option>');
+            if (preselectCity) {
+               $city.append($('<option>').val(preselectCity).text(preselectCity)).val(preselectCity);
+            }
+            return;
+         }
+         $city.html('<option value="">Loading cities...</option>');
+         $.getJSON(cdtCitiesUrl, { state_id: stateId }).done(function(res) {
+            var items = (res && res.items) ? res.items : [];
+            $city.html('<option value="">Select city</option>');
+            var matched = '';
+            var target = String(preselectCity || '').trim().toLowerCase();
+            for (var i = 0; i < items.length; i++) {
+               var cname = items[i].name || items[i].city_name || '';
+               if (!cname) continue;
+               $city.append($('<option>').val(cname).text(cname));
+               if (target && cname.toLowerCase() === target) matched = cname;
+            }
+            if (matched) {
+               $city.val(matched);
+            } else if (preselectCity) {
+               $city.append($('<option>').val(preselectCity).text(preselectCity)).val(preselectCity);
+            }
+         }).fail(function() {
+            $city.html('<option value="">Select city</option>');
+            if (preselectCity) {
+               $city.append($('<option>').val(preselectCity).text(preselectCity)).val(preselectCity);
+            }
+         });
+      }
+
+      function eoaSelectStateByName(stateName, preselectCity) {
+         var $state = $('#eoaState');
+         var target = String(stateName || '').trim().toLowerCase();
+         var foundVal = '';
+         var foundId = '';
+         $state.find('option').each(function() {
+            var v = String($(this).val() || '');
+            if (target && v.toLowerCase() === target) {
+               foundVal = v;
+               foundId = $(this).data('state-id') || '';
+               return false;
+            }
+         });
+         if (!foundVal && stateName) {
+            $state.append($('<option>').val(stateName).text(stateName));
+            foundVal = stateName;
+         }
+         $state.val(foundVal);
+         eoaLoadCities(foundId, preselectCity);
+      }
+
+      $(document).on('change', '#eoaState', function() {
+         var stId = $(this).find('option:selected').data('state-id') || '';
+         eoaLoadCities(stId, '');
+      });
+
+      $(document).on('change', '#eoaSavedAddressSelect', function() {
+         var idx = parseInt($(this).val(), 10);
+         if (isNaN(idx) || !eoaSavedAddresses[idx]) return;
+         var a = eoaSavedAddresses[idx];
+         if (a.name) $('#eoaName').val(a.name);
+         if (a.mobile_no) $('#eoaPhone').val(a.mobile_no);
+         $('#eoaAddress').val(a.address || '');
+         $('#eoaPincode').val(a.pincode || '');
+         $('#eoaLandmark').val(a.landmark || '');
+         eoaSelectStateByName(a.state || '', a.city || '');
+      });
+
+      $(document).on('click', '.btn-edit-order-address', function() {
+         var $btn = $(this);
+         var oid = $btn.data('order-id') || '';
+         var uid = parseInt($btn.data('user-id'), 10) || 0;
+         var phone = $btn.data('customer-phone') || '';
+
+         $('#eoaOrderId').val(oid);
+         $('#eoaUserId').val(uid);
+         $('#eoaOrderIdLabel').text(oid);
+         $('#eoaName').val($btn.data('customer-name') || '');
+         $('#eoaPhone').val(phone);
+         $('#eoaAddress').val('');
+         $('#eoaPincode').val('');
+         $('#eoaLandmark').val('');
+         $('#eoaSavedAddressesWrap').hide();
+         eoaSavedAddresses = [];
+
+         var modalEl = document.getElementById('editOrderAddressModal');
+         if (window.bootstrap && window.bootstrap.Modal) {
+            window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+         } else {
+            $('#editOrderAddressModal').modal('show');
+         }
+
+         // Fetch current order shipping address
+         $.getJSON(eoaGetAddressUrl, { order_unique_id: oid }).done(function(res) {
+            if (res && String(res.status) === '200' && res.address) {
+               var a = res.address;
+               if (a.name) $('#eoaName').val(a.name);
+               if (a.mobile_no) $('#eoaPhone').val(a.mobile_no);
+               $('#eoaAddress').val(a.address || '');
+               $('#eoaPincode').val(a.pincode || '');
+               $('#eoaLandmark').val(a.landmark || '');
+               eoaSelectStateByName(a.state || 'Maharashtra', a.city || '');
+            } else {
+               eoaSelectStateByName('Maharashtra', '');
+            }
+         }).fail(function() {
+            eoaSelectStateByName('Maharashtra', '');
+         });
+
+         // Load saved customer addresses
+         $.getJSON(cdtAddressesUrl, { user_id: uid, order_unique_id: oid, phone: phone }).done(function(res) {
+            eoaSavedAddresses = (res && res.items) ? res.items : [];
+            if (eoaSavedAddresses.length > 0) {
+               var $sel = $('#eoaSavedAddressSelect').html('<option value="">— Select a saved address —</option>');
+               for (var i = 0; i < eoaSavedAddresses.length; i++) {
+                  var sa = eoaSavedAddresses[i];
+                  var lbl = [sa.address, sa.city, sa.state, sa.pincode].filter(Boolean).join(', ');
+                  $sel.append($('<option>').val(i).text(lbl));
+               }
+               $('#eoaSavedAddressesWrap').show();
+            }
+         });
+      });
+
+      $(document).on('click', '#eoaSaveBtn', function() {
+         var $btn = $(this);
+         if (!$('#eoaAddress').val().trim() || !$('#eoaCity').val().trim() || !$('#eoaState').val().trim() || !$('#eoaPincode').val().trim()) {
+            Swal.fire('Missing Address', 'Please enter Address, Pincode, City, and State.', 'warning');
+            return;
+         }
+         $btn.prop('disabled', true).text('Saving...');
+         $.ajax({
+            url: eoaUpdateAddressUrl,
+            type: 'POST',
+            dataType: 'json',
+            data: {
+               order_unique_id: $('#eoaOrderId').val(),
+               name: $('#eoaName').val(),
+               mobile_no: $('#eoaPhone').val(),
+               address: $('#eoaAddress').val(),
+               pincode: $('#eoaPincode').val(),
+               city: $('#eoaCity').val(),
+               state: $('#eoaState').val(),
+               landmark: $('#eoaLandmark').val()
+            },
+            success: function(res) {
+               $btn.prop('disabled', false).text('Save Address');
+               if (res && String(res.status) === '200') {
+                  Swal.fire({ icon: 'success', title: 'Updated', text: res.message || 'Shipping address updated.', timer: 1400, showConfirmButton: false }).then(function() { window.location.reload(); });
+               } else {
+                  Swal.fire('Error', (res && res.message) ? res.message : 'Failed to update address.', 'error');
+               }
+            },
+            error: function() {
+               $btn.prop('disabled', false).text('Save Address');
+               Swal.fire('Error', 'Request failed while updating address.', 'error');
+            }
+         });
+      });
+
+      // Bulk Change Delivery Type modal (School, Store, Stall only — cannot bulk switch to Home)
+      var bcdUrl = <?php echo json_encode(base_url('orders/bulk_change_delivery_type')); ?>;
+      if (!$('#bulkChangeDeliveryModal').length) {
+         $('body').append(
+            '<div class="modal fade" id="bulkChangeDeliveryModal" tabindex="-1" aria-hidden="true">' +
+               '<div class="modal-dialog modal-dialog-centered modal-sm">' +
+                  '<div class="modal-content">' +
+                     '<div class="modal-header py-2">' +
+                        '<h6 class="modal-title mb-0"><i class="fa fa-exchange-alt me-1"></i> Bulk Change Delivery Type</h6>' +
+                        '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>' +
+                     '</div>' +
+                     '<div class="modal-body">' +
+                        '<p class="small text-muted mb-2">Update delivery type for <strong id="bcdCountLabel">0</strong> selected order(s):</p>' +
+                        '<div class="mb-2">' +
+                           '<label class="form-label fw-semibold small">New Delivery Type <span class="text-danger">*</span></label>' +
+                           '<select id="bcdDeliveryMode" class="form-select form-select-sm">' +
+                              '<option value="">— Select delivery type —</option>' +
+                              '<option value="school">Deliver at School</option>' +
+                              '<option value="store">Collect at Store</option>' +
+                              '<option value="stall">Collect at Stall</option>' +
+                           '</select>' +
+                        '</div>' +
+                        '<p class="small text-muted mb-0" style="font-size:11px;">Note: Bulk switching to Home delivery is disabled because each Home order requires a shipping address.</p>' +
+                     '</div>' +
+                     '<div class="modal-footer py-2">' +
+                        '<button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>' +
+                        '<button type="button" class="btn btn-sm btn-primary" id="bcdSaveBtn">Update Orders</button>' +
+                     '</div>' +
+                  '</div>' +
+               '</div>' +
+            '</div>'
+         );
+      }
+
+      $(document).on('click', '#btn_bulk_change_delivery', function() {
+         var ids = [];
+         $('tr.item_holder:visible input[name="order_id[]"]:not(:disabled):checked').each(function() {
+            ids.push($(this).val());
+         });
+         if (!ids.length) {
+            Swal.fire('No Orders Selected', 'Please select at least one order.', 'warning');
+            return;
+         }
+         $('#bcdCountLabel').text(ids.length);
+         $('#bcdDeliveryMode').val('');
+         var modalEl = document.getElementById('bulkChangeDeliveryModal');
+         if (window.bootstrap && window.bootstrap.Modal) {
+            window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+         } else {
+            $('#bulkChangeDeliveryModal').modal('show');
+         }
+      });
+
+      $(document).on('click', '#bcdSaveBtn', function() {
+         var $btn = $(this);
+         var mode = $('#bcdDeliveryMode').val();
+         if (!mode || ['school', 'store', 'stall'].indexOf(mode) === -1) {
+            Swal.fire('Select Delivery Type', 'Please choose School, Store, or Stall.', 'warning');
+            return;
+         }
+         var ids = [];
+         $('tr.item_holder:visible input[name="order_id[]"]:not(:disabled):checked').each(function() {
+            ids.push($(this).val());
+         });
+         if (!ids.length) {
+            Swal.fire('No Orders Selected', 'Please select at least one order.', 'warning');
+            return;
+         }
+         $btn.prop('disabled', true).text('Updating...');
+         $.ajax({
+            url: bcdUrl,
+            type: 'POST',
+            dataType: 'json',
+            data: {
+               order_ids: ids,
+               delivery_mode: mode
+            },
+            success: function(res) {
+               $btn.prop('disabled', false).text('Update Orders');
+               if (res && String(res.status) === '200') {
+                  Swal.fire({ icon: 'success', title: 'Updated', text: res.message || 'Delivery types updated.', timer: 1600, showConfirmButton: false }).then(function() { window.location.reload(); });
+               } else {
+                  Swal.fire('Error', (res && res.message) ? res.message : 'Failed to update delivery types.', 'error');
+               }
+            },
+            error: function() {
+               $btn.prop('disabled', false).text('Update Orders');
+               Swal.fire('Error', 'Request failed while updating delivery types.', 'error');
+            }
+         });
+      });
+
       // Order Timeline button - load timeline via AJAX and show modal
       $('.btn-timeline').on('click', function() {
          var orderId = $(this).data('order-id');
@@ -1839,6 +2554,7 @@ $(document).ready(function(){
         $("#btn_delivered").prop('disabled', !enable);
         $("#btn_bulk_download_labels").prop('disabled', !enable);
         $("#btn_bulk_print_labels").prop('disabled', !enable);
+        $("#btn_bulk_change_delivery").prop('disabled', !enable);
 
         if (totalVisible > 0 && count === totalVisible) {
             $("#checkAll_order").prop('checked', true);
@@ -2424,7 +3140,7 @@ function applyCourierFilter(courierFilter) {
         updateSelectedCount();
     } else {
         $(".total_orders").html(0);
-        $("#btn_process, #btn_bulk_self_delivery, #btn_bulk_3rd_party, #btn_bulk_cancel, #btn_out_for_delivery, #btn_delivered, #btn_bulk_download_labels, #btn_bulk_print_labels").prop('disabled', true);
+        $("#btn_process, #btn_bulk_self_delivery, #btn_bulk_3rd_party, #btn_bulk_cancel, #btn_out_for_delivery, #btn_delivered, #btn_bulk_download_labels, #btn_bulk_print_labels, #btn_bulk_change_delivery").prop('disabled', true);
     }
 }
 

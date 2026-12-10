@@ -116,16 +116,22 @@
 				</div>
 
 				<div id="stallFields" style="display:none;">
+					<?php
+						$selected_schools = isset($selected_schools) && is_array($selected_schools) ? array_map('intval', $selected_schools) : array();
+						if (empty($selected_schools) && !empty($v('school_id'))) {
+							$selected_schools = array((int)$v('school_id'));
+						}
+					?>
 					<div class="mb-2">
-						<label class="form-label">School <span class="text-muted">(optional)</span></label>
-						<select name="school_id" id="school_id" class="form-select form-select-sm">
-							<option value="">Select School</option>
+						<label class="form-label">Schools <span class="text-muted">(optional)</span></label>
+						<select name="school_ids[]" id="school_ids" class="form-select form-select-sm" multiple>
 							<?php foreach ($schools as $school): ?>
-								<option value="<?php echo (int)$school['id']; ?>" <?php echo ((string)$v('school_id') === (string)$school['id']) ? 'selected' : ''; ?>>
+								<option value="<?php echo (int)$school['id']; ?>" <?php echo in_array((int)$school['id'], $selected_schools, TRUE) ? 'selected' : ''; ?>>
 									<?php echo htmlspecialchars((string)$school['school_name']); ?>
 								</option>
 							<?php endforeach; ?>
 						</select>
+						<small class="text-muted">Select one or more schools for this stall</small>
 					</div>
 					<div class="mb-0">
 						<label class="form-label">Assign Staff <span class="text-danger">*</span></label>
@@ -236,6 +242,12 @@ $(document).ready(function() {
 			allowClear: true,
 			closeOnSelect: false
 		});
+		$('#school_ids').select2({
+			width: '100%',
+			placeholder: 'Select schools...',
+			allowClear: true,
+			closeOnSelect: false
+		});
 	}
 
 	var schoolAddressMap = <?php
@@ -252,14 +264,22 @@ $(document).ready(function() {
 	?>;
 
 	function updateSchoolAddressPreview() {
-		var schoolId = String($('#school_id').val() || '');
+		var schoolIds = $('#school_ids').val() || [];
+		if (!Array.isArray(schoolIds)) schoolIds = schoolIds ? [schoolIds] : [];
 		var $preview = $('#stallSchoolAddressPreview');
-		if (schoolId && schoolAddressMap[schoolId]) {
-			$preview.html('<strong>School address:</strong> ' + $('<div>').text(schoolAddressMap[schoolId]).html()).show();
+		var addrs = [];
+		for (var i = 0; i < schoolIds.length; i++) {
+			var sid = String(schoolIds[i] || '');
+			if (sid && schoolAddressMap[sid]) addrs.push(schoolAddressMap[sid]);
+		}
+		if (addrs.length) {
+			$preview.html('<strong>School address:</strong> ' + $('<div>').text(addrs.join(' | ')).html()).show();
 		} else {
 			$preview.hide().empty();
 		}
 	}
+
+	$('#school_ids').on('change', updateSchoolAddressPreview);
 
 	$('#is_stall').on('change', toggleStallMode);
 	$('#school_id').on('change', updateSchoolAddressPreview);

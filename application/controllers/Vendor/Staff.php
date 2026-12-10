@@ -67,7 +67,11 @@ class Staff extends Vendor_base
 		if ($this->form_validation->run() == FALSE) {
 			$data['warehouses'] = $warehouses;
 			$data['stock_enabled'] = $stock_enabled;
-			$data['module_definitions'] = $this->Vendor_staff_model->get_module_definitions();
+			$module_defs = $this->Vendor_staff_model->get_module_definitions();
+			if (!$this->checkFeatureAccess('pos-books') && !$this->checkFeatureAccess('pos_books')) {
+				unset($module_defs['orders_store'], $module_defs['orders_stall']);
+			}
+			$data['module_definitions'] = $module_defs;
 			$data['selected_modules'] = (array) $this->input->post('modules');
 			$data['selected_warehouses'] = array_map('intval', (array) $this->input->post('warehouse_ids'));
 			$data['title'] = 'Add Staff';
@@ -145,7 +149,11 @@ class Staff extends Vendor_base
 			$data['staff'] = $staff;
 			$data['warehouses'] = $warehouses;
 			$data['stock_enabled'] = $stock_enabled;
-			$data['module_definitions'] = $this->Vendor_staff_model->get_module_definitions();
+			$module_defs = $this->Vendor_staff_model->get_module_definitions();
+			if (!$this->checkFeatureAccess('pos-books') && !$this->checkFeatureAccess('pos_books')) {
+				unset($module_defs['orders_store'], $module_defs['orders_stall']);
+			}
+			$data['module_definitions'] = $module_defs;
 			$data['selected_modules'] = $this->input->post('modules') !== null
 				? (array) $this->input->post('modules')
 				: $this->Vendor_staff_model->get_permission_keys($staff_id);

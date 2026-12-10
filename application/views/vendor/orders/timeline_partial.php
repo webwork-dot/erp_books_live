@@ -272,24 +272,25 @@ if (!empty($timeline_items) && is_array($timeline_items)) {
 }
 </style>
 
+<?php
+  $summary_phone = ($od && !empty($od->user_phone)) ? trim((string)$od->user_phone) : '';
+  $summary_email = ($od && !empty($od->user_email)) ? trim((string)$od->user_email) : (($od && !empty($od->email)) ? trim((string)$od->email) : '');
+?>
 <div class="tl-wrap">
   <div class="tl-header">
-    <div>
-      <div class="tl-order-id"><?= htmlspecialchars($order_no) ?></div>
-      <?php if ($summary_customer !== ''): ?>
-        <div class="text-muted" style="font-size:12px;">Customer: <strong class="text-dark"><?= htmlspecialchars($summary_customer) ?></strong></div>
-      <?php endif; ?>
-    </div>
-    <div class="tl-pills">
-      <?php if ($summary_source !== ''): ?>
-        <span class="tl-pill"><i class="fa fa-globe"></i> <?= htmlspecialchars($summary_source) ?></span>
-      <?php endif; ?>
-      <?php if ($summary_delivery !== ''): ?>
-        <span class="tl-pill"><i class="fa fa-truck"></i> <?= htmlspecialchars($summary_delivery) ?></span>
-      <?php endif; ?>
-      <?php if ($summary_payment !== ''): ?>
-        <span class="tl-pill <?= $summary_payment_paid ? 'paid' : 'pending' ?>"><i class="fa fa-credit-card"></i> <?= htmlspecialchars($summary_payment) ?></span>
-      <?php endif; ?>
+    <div style="width:100%;">
+      <div class="tl-order-id">Order Number:- <?= htmlspecialchars($order_no) ?></div>
+      <div class="d-flex flex-wrap align-items-center gap-3 mt-1 text-muted" style="font-size:12.5px;">
+        <?php if ($summary_customer !== ''): ?>
+          <span>Customer: <strong class="text-dark"><?= htmlspecialchars($summary_customer) ?></strong></span>
+        <?php endif; ?>
+        <?php if ($summary_phone !== ''): ?>
+          <span>Phone: <strong class="text-dark"><?= htmlspecialchars($summary_phone) ?></strong></span>
+        <?php endif; ?>
+        <?php if ($summary_email !== ''): ?>
+          <span>Email: <strong class="text-dark"><?= htmlspecialchars($summary_email) ?></strong></span>
+        <?php endif; ?>
+      </div>
     </div>
   </div>
 

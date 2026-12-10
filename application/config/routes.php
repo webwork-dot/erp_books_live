@@ -220,6 +220,12 @@ $route['orders/delivered'] = 'Vendor/orders/index/delivered';
 $route['orders/undelivered'] = 'Vendor/orders/index/undelivered';
 $route['orders/return'] = 'Vendor/orders/index/return';
 $route['orders/export'] = 'Vendor/orders/export_orders';
+$route['orders/cdt_cities'] = 'Vendor/orders/cdt_cities';
+$route['orders/cdt_customer_addresses'] = 'Vendor/orders/cdt_customer_addresses';
+$route['orders/change_delivery_type'] = 'Vendor/orders/change_delivery_type';
+$route['orders/bulk_change_delivery_type'] = 'Vendor/orders/bulk_change_delivery_type';
+$route['orders/get_order_address'] = 'Vendor/orders/get_order_address';
+$route['orders/update_order_address'] = 'Vendor/orders/update_order_address';
 $route['orders/failed-payment'] = 'Vendor/orders/pending_orders';
 // Typed order lists (bookset|uniform|individual|shoe) — keep after specific untyped status routes
 $route['orders/bookset/cancelled-orders'] = 'Vendor/orders/cancelled_orders/bookset';

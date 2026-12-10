@@ -269,7 +269,9 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 													data-deliver-school="<?php echo (!empty($school['deliver_at_school'])) ? '1' : '0'; ?>"
 													data-deliver-home="<?php echo (!isset($school['deliver_at_home']) || (int)$school['deliver_at_home'] === 1) ? '1' : '0'; ?>"
 													data-deliver-store="<?php echo (!empty($school['deliver_at_store'])) ? '1' : '0'; ?>"
-													data-deliver-stall="<?php echo (!empty($school['deliver_at_stall'])) ? '1' : '0'; ?>">
+													data-deliver-stall="<?php echo (!empty($school['deliver_at_stall'])) ? '1' : '0'; ?>"
+													data-stall-note="<?php echo htmlspecialchars((string)(isset($school['stall_note']) ? $school['stall_note'] : ''), ENT_QUOTES, 'UTF-8'); ?>"
+													data-default-stall-id="<?php echo (int)(isset($school['default_stall_id']) ? $school['default_stall_id'] : 0); ?>">
 													<i class="isax isax-truck me-2"></i>Delivery Options
 												</button>
 											</li>
@@ -433,6 +435,49 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 	</div>
 </div>
 
+<?php
+$_all_active_stalls = array();
+$_school_stalls_map = array();
+if (isset($this) && isset($this->db) && $this->db->table_exists('erp_purchase_warehouses')) {
+	$_st_rows = $this->db->select('id, warehouse_name, school_id')
+		->from('erp_purchase_warehouses')
+		->where('is_stall', 1)
+		->where('status', 1)
+		->order_by('warehouse_name', 'ASC')
+		->get()->result_array();
+	$_stall_by_id = array();
+	foreach ($_st_rows as $_sr) {
+		$_sid = (int)$_sr['id'];
+		$_snm = (string)$_sr['warehouse_name'];
+		$_entry = array('id' => $_sid, 'name' => $_snm);
+		$_all_active_stalls[] = $_entry;
+		$_stall_by_id[$_sid] = $_entry;
+		if (!empty($_sr['school_id'])) {
+			$_sc_k = (string)(int)$_sr['school_id'];
+			if (!isset($_school_stalls_map[$_sc_k])) $_school_stalls_map[$_sc_k] = array();
+			$_school_stalls_map[$_sc_k][$_sid] = $_entry;
+		}
+	}
+	if ($this->db->table_exists('erp_stall_schools')) {
+		$_map_rows = $this->db->select('stall_id, school_id')->from('erp_stall_schools')->get()->result_array();
+		foreach ($_map_rows as $_mr) {
+			$_sid = (int)$_mr['stall_id'];
+			$_sc_k = (string)(int)$_mr['school_id'];
+			if (isset($_stall_by_id[$_sid])) {
+				if (!isset($_school_stalls_map[$_sc_k])) $_school_stalls_map[$_sc_k] = array();
+				$_school_stalls_map[$_sc_k][$_sid] = $_stall_by_id[$_sid];
+			}
+		}
+	}
+	foreach ($_school_stalls_map as $_sc_k => $_arr) {
+		$_school_stalls_map[$_sc_k] = array_values($_arr);
+	}
+}
+?>
+<script>
+window.__allActiveStalls = <?php echo json_encode($_all_active_stalls); ?>;
+window.__schoolStallsMap = <?php echo json_encode($_school_stalls_map); ?>;
+</script>
 <div class="modal fade" id="deliveryOptionsModal" tabindex="-1" aria-labelledby="deliveryOptionsModalLabel" aria-hidden="true">
 	<div class="modal-dialog modal-dialog-centered">
 		<div class="modal-content">
@@ -475,6 +520,18 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 				<div class="form-check form-switch mb-0" id="do_wrap_stall">
 					<input class="form-check-input border-primary" type="checkbox" id="do_deliver_stall">
 					<label class="form-check-label" for="do_deliver_stall"><strong>Collect from stall</strong><br><span class="text-muted small">Exclusive · turns off school, home, and store above</span></label>
+				</div>
+				<div id="do_stall_note_wrap" class="mt-2 p-2 rounded border bg-light" style="display:none;">
+					<div class="mb-2">
+						<label for="do_default_stall_select" class="form-label mb-1" style="font-size:0.78rem;font-weight:600;">Send Stall Orders To</label>
+						<select id="do_default_stall_select" class="form-select form-select-sm">
+							<option value="">— Select Stall —</option>
+						</select>
+						<div class="text-muted mt-1" style="font-size:0.72rem;">Choose which stall receives website orders for this school.</div>
+					</div>
+					<label for="do_stall_note_input" class="form-label mb-1" style="font-size:0.78rem;font-weight:600;">Stall Note (optional)</label>
+					<textarea id="do_stall_note_input" class="form-control form-control-sm" rows="2" placeholder="e.g. Stall near Gate 2, open 9 AM – 5 PM…"></textarea>
+					<div class="text-muted mt-1" style="font-size:0.74rem;">Shown to customers in the stall pickup notice at storefront checkout.</div>
 				</div>
 			</div>
 			<div class="modal-footer py-2">
@@ -1219,6 +1276,8 @@ document.addEventListener('DOMContentLoaded', function() {
 			if (homeEl) homeEl.disabled = false;
 			if (storeEl) storeEl.disabled = false;
 		}
+		var stallNoteWrap = document.getElementById('do_stall_note_wrap');
+		if (stallNoteWrap) stallNoteWrap.style.display = stallOn ? '' : 'none';
 		updateStorePreviewVisibility();
 	}
 
@@ -1260,6 +1319,33 @@ document.addEventListener('DOMContentLoaded', function() {
 			document.getElementById('do_deliver_school').checked = schoolOn;
 			document.getElementById('do_deliver_home').checked = homeOn;
 			document.getElementById('do_deliver_store').checked = storeOn;
+			var stallNoteEl = document.getElementById('do_stall_note_input');
+			var defaultStallNote = 'You have to pickup your order from the stall. Please keep your order confirmation ready when you visit.';
+			if (stallNoteEl) {
+				var existingStallNote = (this.getAttribute('data-stall-note') || '').trim();
+				var existingDefaultStallId = parseInt(this.getAttribute('data-default-stall-id') || '0', 10) || 0;
+				var modalSchoolId = String(this.getAttribute('data-school-id') || '');
+				var stallSel = document.getElementById('do_default_stall_select');
+				if (stallSel && typeof window.__schoolStallsMap === 'object') {
+					var list = (window.__schoolStallsMap[modalSchoolId] && window.__schoolStallsMap[modalSchoolId].length)
+						? window.__schoolStallsMap[modalSchoolId]
+						: (window.__allActiveStalls || []);
+					stallSel.innerHTML = '<option value="">— Select Stall —</option>';
+					for (var si = 0; si < list.length; si++) {
+						var opt = document.createElement('option');
+						opt.value = String(list[si].id);
+						opt.textContent = list[si].name;
+						if (existingDefaultStallId > 0 && Number(list[si].id) === existingDefaultStallId) {
+							opt.selected = true;
+						}
+						stallSel.appendChild(opt);
+					}
+					if (existingDefaultStallId <= 0 && list.length === 1) {
+						stallSel.value = String(list[0].id);
+					}
+				}
+				stallNoteEl.value = existingStallNote !== '' ? existingStallNote : defaultStallNote;
+			}
 			applyStallExclusiveUi();
 			var addrInput = document.getElementById('do_store_address_input');
 			var pinInput = document.getElementById('do_store_pincode_input');
@@ -1356,6 +1442,8 @@ document.addEventListener('DOMContentLoaded', function() {
 			var schoolId = document.getElementById('do_school_id').value;
 			var storeAddrVal = document.getElementById('do_store_address_input') ? document.getElementById('do_store_address_input').value.trim() : '';
 			var storePinVal = document.getElementById('do_store_pincode_input') ? document.getElementById('do_store_pincode_input').value.trim() : '';
+			var stallNoteVal = document.getElementById('do_stall_note_input') ? document.getElementById('do_stall_note_input').value.trim() : '';
+			var defaultStallIdVal = document.getElementById('do_default_stall_select') ? (document.getElementById('do_default_stall_select').value || '0') : '0';
 			saveBtn.disabled = true;
 			fetch('<?php echo base_url('schools/save_delivery_options'); ?>', {
 				method: 'POST',
@@ -1365,6 +1453,8 @@ document.addEventListener('DOMContentLoaded', function() {
 					+ '&deliver_at_home=' + home
 					+ '&deliver_at_store=' + store
 					+ '&deliver_at_stall=' + stall
+					+ '&default_stall_id=' + encodeURIComponent(defaultStallIdVal)
+					+ '&stall_note=' + encodeURIComponent(stallNoteVal)
 					+ '&store_pickup_address=' + encodeURIComponent(storeAddrVal)
 					+ '&store_pickup_pincode=' + encodeURIComponent(storePinVal)
 			})
@@ -1389,6 +1479,8 @@ document.addEventListener('DOMContentLoaded', function() {
 						currentDeliveryBtn.setAttribute('data-deliver-home', String(h));
 						currentDeliveryBtn.setAttribute('data-deliver-store', String(st));
 						currentDeliveryBtn.setAttribute('data-deliver-stall', String(sl));
+						currentDeliveryBtn.setAttribute('data-stall-note', (typeof d.stall_note !== 'undefined') ? String(d.stall_note) : stallNoteVal);
+						currentDeliveryBtn.setAttribute('data-default-stall-id', stall ? String(defaultStallIdVal || '0') : '0');
 					}
 					function setDeliveryMark(key, on, labelOn, labelOff) {
 						var cell = document.querySelector('.school-delivery-cell[data-school-id="' + schoolId + '"][data-deliver-key="' + key + '"]');

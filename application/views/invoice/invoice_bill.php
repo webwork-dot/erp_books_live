@@ -12,6 +12,8 @@ $order_type_label = isset($d['order_type_label']) ? $d['order_type_label'] : 'In
 $items_arr = isset($d['items_arr']) ? $d['items_arr'] : array();
 $cloth_product_ids = isset($d['cloth_product_ids']) && is_array($d['cloth_product_ids']) ? $d['cloth_product_ids'] : array();
 $bookset_products = isset($d['bookset_products']) ? $d['bookset_products'] : array();
+$inv_unselected_items = isset($d['unselected_bookset_items']) && is_array($d['unselected_bookset_items']) ? $d['unselected_bookset_items'] : array();
+$inv_unselected_note = isset($d['unselected_bookset_note']) ? trim((string) $d['unselected_bookset_note']) : '';
 $order = isset($d['order_obj']) ? $d['order_obj'] : (object) array();
 $products = isset($d['products']) ? $d['products'] : array();
 $page_size = !empty($d['page_size']) ? strtolower(trim((string) $d['page_size'])) : 'a4';
@@ -1638,6 +1640,41 @@ if (!empty($order->razorpay_order_id)) {
                   }
                 }
               }
+            }
+            if (!empty($inv_unselected_items) || $inv_unselected_note !== '') {
+              ?>
+              <tr class="pkg-row" style="background: #fff7ed;">
+                <td class="text-left" colspan="<?= $colspan_all ?>" style="border: 1px solid #333; padding: 6px; color: #9a3412; font-weight: 700;">
+                  Package: Removed / Unselected from Bookset
+                </td>
+              </tr>
+              <?php foreach ($inv_unselected_items as $_inv_ui): ?>
+                <tr class="prod-row" style="background: #fffaf5;">
+                  <td style="border: 1px solid #333; padding: 6px; color: #9a3412;">—</td>
+                  <td class="text-left" style="border: 1px solid #333; padding: 6px; color: #9a3412;">
+                    <span class="prod-indent" style="text-decoration: line-through;"><?= htmlspecialchars($_inv_ui['name']) ?></span>
+                    <?php if (!empty($_inv_ui['pkg'])): ?>
+                      <span style="color: #6b7280; font-size: 9px;"> (from <?= htmlspecialchars($_inv_ui['pkg']) ?>)</span>
+                    <?php endif; ?>
+                  </td>
+                  <?php if ($is_thermal): ?>
+                    <td style="border: 1px solid #333; padding: 6px; color: #9a3412;">0</td>
+                    <td class="text-right" style="border: 1px solid #333; padding: 6px; color: #9a3412; font-weight: 600;">Removed</td>
+                  <?php else: ?>
+                    <td colspan="<?= $is_igst ? 7 : 9 ?>" style="border: 1px solid #333; padding: 6px; text-align: right; color: #9a3412; font-weight: 600;">Removed</td>
+                  <?php endif; ?>
+                </tr>
+              <?php endforeach; ?>
+              <?php if ($inv_unselected_note !== ''): ?>
+                <tr class="prod-row" style="background: #fffaf5;">
+                  <td colspan="<?= $colspan_all ?>" class="text-left" style="border: 1px solid #333; padding: 6px; color: #7c2d12; font-size: 10px;">
+                    <strong>Note:</strong> <?= htmlspecialchars($inv_unselected_note) ?>
+                  </td>
+                </tr>
+              <?php endif; ?>
+              <?php
+              $inv_unselected_items = array();
+              $inv_unselected_note = '';
             }
           }
         } else {

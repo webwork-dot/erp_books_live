@@ -52,6 +52,12 @@ class Pos_books_model extends CI_Model
 		}
 
 		if ($this->db->table_exists('tbl_order_details')) {
+			if (!$this->db->field_exists('pos_location_id', 'tbl_order_details')) {
+				$this->db->query("ALTER TABLE `tbl_order_details` ADD COLUMN `pos_location_id` INT(11) NULL DEFAULT NULL");
+			}
+			if (!$this->db->field_exists('stall_name', 'tbl_order_details')) {
+				$this->db->query("ALTER TABLE `tbl_order_details` ADD COLUMN `stall_name` VARCHAR(160) NULL DEFAULT NULL");
+			}
 			if (!$this->db->field_exists('pos_sale_ref', 'tbl_order_details')) {
 				$this->db->query("ALTER TABLE `tbl_order_details` ADD COLUMN `pos_sale_ref` VARCHAR(80) NULL DEFAULT NULL AFTER `order_unique_id`");
 				// Unique only for non-null values in MySQL/MariaDB (multiple NULLs allowed).
@@ -1168,6 +1174,16 @@ class Pos_books_model extends CI_Model
 		$this->db->reset_query();
 
 		$bs = $this->db->where('id', $bookset_id)->where('status', 'active')->get('erp_booksets')->row_array();
+		if (empty($bs) && $this->db->table_exists('erp_bookset_packages')) {
+			$pkg_lookup = $this->db->select('bookset_id')->where('id', $bookset_id)->get('erp_bookset_packages')->row_array();
+			if (!empty($pkg_lookup['bookset_id'])) {
+				$bookset_id = (int)$pkg_lookup['bookset_id'];
+				$bs = $this->db->where('id', $bookset_id)->where('status', 'active')->get('erp_booksets')->row_array();
+			}
+		}
+		if (empty($bs)) {
+			$bs = $this->db->where('id', $bookset_id)->get('erp_booksets')->row_array();
+		}
 		if (empty($bs)) {
 			return NULL;
 		}
@@ -1402,6 +1418,14 @@ class Pos_books_model extends CI_Model
 					$parts[] = "delivery_type = 'pickup'";
 				}
 				$parts[] = "remark LIKE '%delivery=store%'";
+			} elseif ($delivery_where === 'stall') {
+				if ($this->db->field_exists('delivery_type', 'tbl_order_details')) {
+					$parts[] = "delivery_type IN ('stall','at_stall','at-stall')";
+				}
+				if ($this->db->field_exists('delivery_mode', 'tbl_order_details')) {
+					$parts[] = "delivery_mode IN ('stall','at_stall','at-stall')";
+				}
+				$parts[] = "remark LIKE '%delivery=stall%'";
 			} elseif ($delivery_where === 'home') {
 				if ($this->db->field_exists('delivery_type', 'tbl_order_details')) {
 					$parts[] = "delivery_type = 'delivery'";
@@ -1818,8 +1842,8 @@ class Pos_books_model extends CI_Model
 			}
 			if ($sale_mode === 'order_deliver_pay') {
 				$delivery_mode = 'store';
-			} elseif (!in_array($delivery_mode, array('school', 'store', 'home'), TRUE)) {
-				return array('status' => 'error', 'message' => 'Select delivery: at school, at store, or at home.');
+			} elseif (!in_array($delivery_mode, array('school', 'store', 'stall', 'home'), TRUE)) {
+				return array('status' => 'error', 'message' => 'Select delivery: at school, at store, at stall, or at home.');
 			}
 			if ($delivery_mode === 'home') {
 				$need = array('name', 'mobile_no', 'pincode', 'state', 'city', 'address');
@@ -2190,9 +2214,9 @@ class Pos_books_model extends CI_Model
 			if ($pay_ref !== '') {
 				$remark_base .= ' · ref=' . $pay_ref;
 			}
-			if ($pay_notes !== '') {
-				$remark_base .= ' · ' . $pay_notes;
-			}
+		}
+		if ($pay_notes !== '') {
+			$remark_base .= ' · ' . $pay_notes;
 		}
 		$delivered_at = $mark_delivered ? date('Y-m-d H:i:s') : '';
 		$delivered_by_name = $actor_name !== '' ? $actor_name : 'Vendor';
@@ -2271,6 +2295,8 @@ class Pos_books_model extends CI_Model
 				$order_row['delivery_type'] = 'delivery';
 			} elseif ($delivery_mode === 'school') {
 				$order_row['delivery_type'] = 'school';
+			} elseif ($delivery_mode === 'stall') {
+				$order_row['delivery_type'] = 'stall';
 			}
 		}
 		if ($this->db->field_exists('delivery_mode', 'tbl_order_details') && $needs_student_delivery && $delivery_mode !== '') {
@@ -2278,6 +2304,15 @@ class Pos_books_model extends CI_Model
 		}
 		if ($this->db->field_exists('pos_sale_ref', 'tbl_order_details')) {
 			$order_row['pos_sale_ref'] = $sale_ref;
+		}
+		if ($location_id > 0 && $this->db->field_exists('pos_location_id', 'tbl_order_details')) {
+			$order_row['pos_location_id'] = $location_id;
+		}
+		if ($location_id > 0 && $this->db->field_exists('stall_name', 'tbl_order_details') && $this->db->table_exists('inventory_locations')) {
+			$loc_row = $this->db->select('name')->where('id', $location_id)->limit(1)->get('inventory_locations')->row_array();
+			if (!empty($loc_row['name'])) {
+				$order_row['stall_name'] = trim((string)$loc_row['name']);
+			}
 		}
 		if ($payment_response_json !== '' && $this->db->field_exists('payment_response', 'tbl_order_details')) {
 			$order_row['payment_response'] = $payment_response_json;
@@ -2358,6 +2393,10 @@ class Pos_books_model extends CI_Model
 					// Keep address empty for store pickup — list UI shows "-" (not "Store Pickup").
 					$addr_line = '';
 					$addr_type = 'pickup';
+				} elseif ($delivery_mode === 'stall') {
+					// Keep address empty for stall pickup — list UI shows "-".
+					$addr_line = '';
+					$addr_type = 'stall';
 				}
 			}
 
@@ -2559,7 +2598,7 @@ class Pos_books_model extends CI_Model
 			$status_title = isset($status_title_map[$sale_mode]) ? $status_title_map[$sale_mode] : 'Pending';
 			$checkout_when = date('Y-m-d H:i:s');
 			$checkout_ip = isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '';
-			$deliver_human = ($delivery_mode === 'school') ? 'At school' : (($delivery_mode === 'home') ? 'At home' : (($delivery_mode === 'store') ? 'At store' : '—'));
+			$deliver_human = ($delivery_mode === 'school') ? 'At school' : (($delivery_mode === 'home') ? 'At home' : (($delivery_mode === 'stall') ? 'At stall' : (($delivery_mode === 'store') ? 'At store' : '—')));
 			$status_desc = (isset($remark_map[$sale_mode]) ? $remark_map[$sale_mode] : 'POS for Books sale')
 				. ' · Who: ' . ($actor_name !== '' ? $actor_name : ('user#' . $actor_id))
 				. ' · When: ' . $checkout_when
@@ -3015,7 +3054,7 @@ class Pos_books_model extends CI_Model
 		if ($delivery_mode === '' && !empty($order['is_deliver_at_school'])) {
 			$delivery_mode = 'school';
 		}
-		if ($delivery_mode === '' && !empty($order['remark']) && preg_match('/delivery=(school|store|home)/i', (string)$order['remark'], $m)) {
+		if ($delivery_mode === '' && !empty($order['remark']) && preg_match('/delivery=(school|store|stall|home)/i', (string)$order['remark'], $m)) {
 			$delivery_mode = strtolower($m[1]);
 		}
 		if ($delivery_mode === '') {
@@ -3080,9 +3119,10 @@ class Pos_books_model extends CI_Model
 		$pay_notes = isset($payment_info['notes']) ? trim((string)$payment_info['notes']) : '';
 		$pay_amt_received = isset($payment_info['amount_received']) ? (float)$payment_info['amount_received'] : 0;
 
-		$delivery_mode = isset($payload['delivery_mode']) ? strtolower(trim((string)$payload['delivery_mode'])) : $old_delivery;
-		if (!in_array($delivery_mode, array('school', 'store', 'home'), TRUE)) {
-			$delivery_mode = $old_delivery !== '' ? $old_delivery : 'store';
+		// Delivery mode is immutable during mark payment — only address may be updated for home delivery.
+		$delivery_mode = $old_delivery !== '' ? $old_delivery : 'store';
+		if (!in_array($delivery_mode, array('school', 'store', 'stall', 'home'), TRUE)) {
+			$delivery_mode = 'store';
 		}
 		$shipping = (isset($payload['shipping']) && is_array($payload['shipping'])) ? $payload['shipping'] : array();
 
@@ -3162,6 +3202,10 @@ class Pos_books_model extends CI_Model
 			if ($delivery_mode === 'store') $update['delivery_type'] = 'pickup';
 			elseif ($delivery_mode === 'home') $update['delivery_type'] = 'delivery';
 			elseif ($delivery_mode === 'school') $update['delivery_type'] = 'school';
+			elseif ($delivery_mode === 'stall') $update['delivery_type'] = 'stall';
+		}
+		if ($this->db->field_exists('delivery_mode', 'tbl_order_details')) {
+			$update['delivery_mode'] = $delivery_mode;
 		}
 		if ($this->db->field_exists('payment_response', 'tbl_order_details')) {
 			$update['payment_response'] = $payment_response_json;
@@ -3171,8 +3215,8 @@ class Pos_books_model extends CI_Model
 		}
 		$remark = isset($order['remark']) ? (string)$order['remark'] : '';
 		// Keep a single current delivery= token in remark for UI fallbacks
-		if (preg_match('/delivery=(school|store|home)/i', $remark)) {
-			$remark = preg_replace('/delivery=(school|store|home)/i', 'delivery=' . $delivery_mode, $remark, 1);
+		if (preg_match('/delivery=(school|store|stall|home)/i', $remark)) {
+			$remark = preg_replace('/delivery=(school|store|stall|home)/i', 'delivery=' . $delivery_mode, $remark, 1);
 		} else {
 			$remark .= ' · delivery=' . $delivery_mode;
 		}
@@ -3233,6 +3277,7 @@ class Pos_books_model extends CI_Model
 			$mode = strtolower(trim((string)$mode));
 			if ($mode === 'school') return 'At school';
 			if ($mode === 'home') return 'At home';
+			if ($mode === 'stall') return 'At stall';
 			if ($mode === 'store') return 'At store';
 			return $mode !== '' ? $mode : '—';
 		};
@@ -3395,7 +3440,7 @@ class Pos_books_model extends CI_Model
 		if ($delivery_mode === '' && !empty($order['is_deliver_at_school'])) {
 			$delivery_mode = 'school';
 		}
-		if ($delivery_mode === '' && !empty($order['remark']) && preg_match('/delivery=(school|store|home)/i', (string)$order['remark'], $m)) {
+		if ($delivery_mode === '' && !empty($order['remark']) && preg_match('/delivery=(school|store|stall|home)/i', (string)$order['remark'], $m)) {
 			$delivery_mode = strtolower($m[1]);
 		}
 		if ($delivery_mode === '') {
@@ -3472,8 +3517,9 @@ class Pos_books_model extends CI_Model
 		$customer_phone = $this->normalize_phone(isset($order['user_phone']) ? (string)$order['user_phone'] : '');
 		$student = (isset($payload['student']) && is_array($payload['student'])) ? $payload['student'] : array();
 		$shipping = (isset($payload['shipping']) && is_array($payload['shipping'])) ? $payload['shipping'] : array();
-		$delivery_mode = isset($payload['delivery_mode']) ? strtolower(trim((string)$payload['delivery_mode'])) : (isset($loaded['delivery_mode']) ? $loaded['delivery_mode'] : 'store');
-		if (!in_array($delivery_mode, array('school', 'store', 'home'), TRUE)) {
+		// Delivery mode is immutable during POS edit — only address may be edited for home delivery.
+		$delivery_mode = isset($loaded['delivery_mode']) ? strtolower(trim((string)$loaded['delivery_mode'])) : 'store';
+		if (!in_array($delivery_mode, array('school', 'store', 'stall', 'home'), TRUE)) {
 			$delivery_mode = 'store';
 		}
 		$stu_first = isset($student['f_name']) ? trim((string)$student['f_name']) : '';
@@ -3613,8 +3659,10 @@ class Pos_books_model extends CI_Model
 				'channel' => 'edit',
 				'refund_due' => $refund_amt,
 				'mark_refunded' => $is_refund ? 1 : 0,
+				'refunded_by' => $is_refund ? ($actor_name !== '' ? $actor_name : 'Staff') : '',
 				'already_paid_before' => $already_paid,
 				'new_payable' => $payable,
+				'notes' => $pay_notes,
 				'recorded_at' => date('Y-m-d H:i:s')
 			));
 		} else {
@@ -3677,6 +3725,15 @@ class Pos_books_model extends CI_Model
 			if ($delivery_mode === 'store') $update['delivery_type'] = 'pickup';
 			elseif ($delivery_mode === 'home') $update['delivery_type'] = 'delivery';
 			elseif ($delivery_mode === 'school') $update['delivery_type'] = 'school';
+			elseif ($delivery_mode === 'stall') $update['delivery_type'] = 'stall';
+		}
+		if ($this->db->field_exists('delivery_mode', 'tbl_order_details')) {
+			$update['delivery_mode'] = $delivery_mode;
+		}
+		if ($pay_notes !== '' && $this->db->field_exists('remark', 'tbl_order_details')) {
+			$cur_rem = isset($update['remark']) ? trim((string)$update['remark']) : trim((string)(isset($order['remark']) ? $order['remark'] : ''));
+			$cur_rem = trim(preg_replace('/\s*·\s*Unselected note:\s*[^|·\n]+/i', '', $cur_rem));
+			$update['remark'] = ($cur_rem !== '' ? ($cur_rem . ' · ') : '') . $pay_notes;
 		}
 		if ($payment_response_json !== '' && $this->db->field_exists('payment_response', 'tbl_order_details')) {
 			$update['payment_response'] = $payment_response_json;
@@ -3698,33 +3755,17 @@ class Pos_books_model extends CI_Model
 			return array('status' => 'error', 'message' => 'Order is no longer editable.');
 		}
 
-		// Address refresh
-		if ($this->db->table_exists('tbl_order_address')) {
+		// Address refresh (only for home delivery; delivery mode is immutable on edit)
+		if ($delivery_mode === 'home' && $this->db->table_exists('tbl_order_address')) {
 			$addr_id = isset($order['order_address']) ? (int)$order['order_address'] : 0;
-			$addr_line = 'Counter Sale';
-			$addr_city = '';
-			$addr_state = '';
-			$addr_pin = '';
-			$addr_landmark = '';
-			$addr_name = $customer_name;
-			$addr_mobile = $customer_phone !== '' ? $customer_phone : NULL;
-			$addr_type = 'billing';
-			if ($delivery_mode === 'home') {
-				$addr_name = !empty($shipping['name']) ? trim((string)$shipping['name']) : $customer_name;
-				$addr_mobile = !empty($shipping['mobile_no']) ? trim((string)$shipping['mobile_no']) : $customer_phone;
-				$addr_line = isset($shipping['address']) ? trim((string)$shipping['address']) : '';
-				$addr_city = isset($shipping['city']) ? trim((string)$shipping['city']) : '';
-				$addr_state = isset($shipping['state']) ? trim((string)$shipping['state']) : '';
-				$addr_pin = isset($shipping['pincode']) ? trim((string)$shipping['pincode']) : '';
-				$addr_landmark = isset($shipping['landmark']) ? trim((string)$shipping['landmark']) : '';
-				$addr_type = 'shipping';
-			} elseif ($delivery_mode === 'school') {
-				$addr_line = '';
-				$addr_type = 'school';
-			} elseif ($delivery_mode === 'store') {
-				$addr_line = '';
-				$addr_type = 'pickup';
-			}
+			$addr_name = !empty($shipping['name']) ? trim((string)$shipping['name']) : $customer_name;
+			$addr_mobile = !empty($shipping['mobile_no']) ? trim((string)$shipping['mobile_no']) : $customer_phone;
+			$addr_line = isset($shipping['address']) ? trim((string)$shipping['address']) : '';
+			$addr_city = isset($shipping['city']) ? trim((string)$shipping['city']) : '';
+			$addr_state = isset($shipping['state']) ? trim((string)$shipping['state']) : '';
+			$addr_pin = isset($shipping['pincode']) ? trim((string)$shipping['pincode']) : '';
+			$addr_landmark = isset($shipping['landmark']) ? trim((string)$shipping['landmark']) : '';
+			$addr_type = 'shipping';
 			$addr = array(
 				'name' => $addr_name,
 				'mobile_no' => $addr_mobile,
@@ -3911,10 +3952,13 @@ class Pos_books_model extends CI_Model
 			'payable' => $payable,
 			'already_paid' => $already_paid,
 			'delta' => $delta,
+			'amount_received' => ($delta > 0.009 && $collect_remaining) ? $collect_amt : 0,
+			'payment_method' => $payment_method,
 			'refund_amt' => $refund_amt,
 			'is_refund' => $is_refund,
 			'payment_status' => $payment_status,
-			'payment_amount' => $payment_amount
+			'payment_amount' => $payment_amount,
+			'notes' => $pay_notes
 		), array('type' => 'pos_sale', 'id' => $order_id, 'label' => $order_unique_id));
 
 		return array(

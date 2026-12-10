@@ -1038,9 +1038,13 @@ class Purchase_in_model extends CI_Model
 
 	public function get_warehouses($owner_vendor_id, $filters = array(), $limit = 0, $offset = 0)
 	{
-		$this->db->select('pw.*, s.name AS state_name, c.name AS city_name, sch.school_name');
+		$this->ensureTables();
+		$has_school_col = $this->db->field_exists('school_id', 'erp_purchase_warehouses');
+		$this->db->select('pw.*, s.name AS state_name, c.name AS city_name' . ($has_school_col ? ', sch.school_name' : ', NULL AS school_name'), false);
 		$this->apply_warehouse_filters($owner_vendor_id, $filters);
-		$this->db->join('erp_schools sch', 'sch.id = pw.school_id', 'left');
+		if ($has_school_col) {
+			$this->db->join('erp_schools sch', 'sch.id = pw.school_id', 'left');
+		}
 		$this->db->order_by('pw.id', 'DESC');
 		if ((int)$limit > 0) {
 			$this->db->limit((int)$limit, (int)$offset);
@@ -1058,9 +1062,13 @@ class Purchase_in_model extends CI_Model
 
 	public function get_warehouse($id, $owner_vendor_id)
 	{
-		$this->db->select('pw.*, sch.school_name');
+		$this->ensureTables();
+		$has_school_col = $this->db->field_exists('school_id', 'erp_purchase_warehouses');
+		$this->db->select('pw.*' . ($has_school_col ? ', sch.school_name' : ', NULL AS school_name'), false);
 		$this->db->from('erp_purchase_warehouses pw');
-		$this->db->join('erp_schools sch', 'sch.id = pw.school_id', 'left');
+		if ($has_school_col) {
+			$this->db->join('erp_schools sch', 'sch.id = pw.school_id', 'left');
+		}
 		$this->db->where('pw.id', (int)$id);
 		$this->db->where('pw.vendor_id', (int)$owner_vendor_id);
 		$row = $this->db->get()->row_array();
@@ -1103,6 +1111,71 @@ class Purchase_in_model extends CI_Model
 	 * @param array $staff_ids
 	 * @return void
 	 */
+	public function ensure_stall_schools_table()
+	{
+		if (!$this->db->table_exists('erp_stall_schools')) {
+			$this->db->query("CREATE TABLE IF NOT EXISTS `erp_stall_schools` (
+				`id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+				`stall_id` int(10) unsigned NOT NULL,
+				`school_id` int(11) unsigned NOT NULL,
+				`created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+				PRIMARY KEY (`id`),
+				UNIQUE KEY `uq_stall_school` (`stall_id`,`school_id`),
+				KEY `idx_stall_id` (`stall_id`),
+				KEY `idx_school_id` (`school_id`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+		}
+	}
+
+	public function get_stall_school_ids($warehouse_id)
+	{
+		$warehouse_id = (int) $warehouse_id;
+		if ($warehouse_id <= 0) return array();
+		$this->ensure_stall_schools_table();
+		$rows = $this->db->select('school_id')
+			->from('erp_stall_schools')
+			->where('stall_id', $warehouse_id)
+			->get()
+			->result_array();
+		$ids = array();
+		foreach ($rows as $r) {
+			if (!empty($r['school_id'])) $ids[] = (int)$r['school_id'];
+		}
+		if (empty($ids) && $this->db->table_exists('erp_purchase_warehouses')) {
+			$w = $this->db->select('school_id')->where('id', $warehouse_id)->limit(1)->get('erp_purchase_warehouses')->row_array();
+			if (!empty($w['school_id'])) {
+				$ids[] = (int)$w['school_id'];
+			}
+		}
+		return array_values(array_unique($ids));
+	}
+
+	public function sync_stall_schools($warehouse_id, $school_ids = array())
+	{
+		$warehouse_id = (int) $warehouse_id;
+		if ($warehouse_id <= 0) return;
+		$this->ensure_stall_schools_table();
+		$this->db->where('stall_id', $warehouse_id)->delete('erp_stall_schools');
+		$clean = array();
+		if (is_array($school_ids)) {
+			foreach ($school_ids as $sid) {
+				$sid = (int)$sid;
+				if ($sid > 0 && !in_array($sid, $clean, true)) {
+					$clean[] = $sid;
+					$this->db->insert('erp_stall_schools', array(
+						'stall_id' => $warehouse_id,
+						'school_id' => $sid,
+					));
+				}
+			}
+		}
+		if ($this->db->table_exists('erp_purchase_warehouses') && $this->db->field_exists('school_id', 'erp_purchase_warehouses')) {
+			$this->db->where('id', $warehouse_id)->update('erp_purchase_warehouses', array(
+				'school_id' => !empty($clean) ? $clean[0] : NULL
+			));
+		}
+	}
+
 	public function sync_warehouse_staff($warehouse_id, $staff_ids = array())
 	{
 		$warehouse_id = (int) $warehouse_id;
