@@ -19,6 +19,25 @@
 				<h2 class="border-bottom pb-3 mb-3">Upload Excel File</h2>
 				<?php echo form_open_multipart(base_url('products/notebooks/import')); ?>
 					<div class="mb-3">
+						<label class="form-label fw-semibold">Import For <span class="text-danger">*</span></label>
+						<div class="d-flex flex-wrap gap-3">
+							<label class="border rounded p-2 px-3 d-flex align-items-start gap-2 cursor-pointer flex-grow-1" style="min-width: 220px;">
+								<input type="radio" name="import_target" value="website" class="form-check-input mt-1" checked>
+								<span>
+									<strong class="d-block">Website (Visible on Storefront)</strong>
+									<small class="text-muted">All existing required fields apply. Products show on website.</small>
+								</span>
+							</label>
+							<label class="border rounded p-2 px-3 d-flex align-items-start gap-2 cursor-pointer flex-grow-1" style="min-width: 220px;">
+								<input type="radio" name="import_target" value="system" class="form-check-input mt-1">
+								<span>
+									<strong class="d-block">System Only (POS / Internal)</strong>
+									<small class="text-muted">Only <strong>Product Name, ISBN, MRP, Selling Price</strong> required. Hidden from website.</small>
+								</span>
+							</label>
+						</div>
+					</div>
+					<div class="mb-3">
 						<label class="form-label">Excel file (.xlsx) <span class="text-danger">*</span></label>
 						<input type="file" name="import_file" class="form-control" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
 						<small class="text-muted fs-13">Use the downloaded template. Row 1 must contain column headers. Images are not imported in this version.</small>
@@ -40,7 +59,7 @@
 					<li class="mb-2">Reference sheets list valid brand and type names.</li>
 					<li class="mb-2">Provide at least <strong>ISBN</strong> or <strong>SKU</strong> for duplicate detection.</li>
 					<li class="mb-2">Binding types: <code>center_binding</code>, <code>perfect_binding</code>, <code>spiral_binding</code>.</li>
-					<li>If ISBN/SKU already exists, the row will <strong>update</strong> that product.</li>
+					<li>If <strong>Product Name</strong> or <strong>ISBN</strong> (or SKU) already exists, the row will <strong>update</strong> that product; otherwise a new product is created.</li>
 				</ul>
 			</div>
 		</div>

@@ -508,6 +508,7 @@
                <?php endforeach; endif; ?>
             </select>
          </div>
+         <?php if (!$is_pickup_flow): ?>
          <div class="erp-filter-field is-pin">
             <label class="erp-filter-label">Pincode</label>
             <div class="erp-filter-search">
@@ -515,6 +516,7 @@
                <input type="text" name="pincode" class="form-control" inputmode="numeric" maxlength="10" value="<?php echo isset($filter_data['pincode']) ? htmlspecialchars($filter_data['pincode']) : ''; ?>" placeholder="Pincode" autocomplete="off">
             </div>
          </div>
+         <?php endif; ?>
          <div class="erp-filter-field is-pay">
             <label class="erp-filter-label">Payment</label>
             <select name="payment_method" class="form-select">
@@ -745,6 +747,9 @@
                               <th>Product Name</th>
                               <?php if (!$hide_pickup_pay_pending_cols): ?>
                               <th>Address</th>
+                              <?php if (!$is_pickup_flow): ?>
+                              <th>Pincode</th>
+                              <?php endif; ?>
                               <?php endif; ?>
                               <th>School</th>
                               <th>Grade</th>
@@ -1210,6 +1215,9 @@
                                     <td><span class="<?php echo (isset($order_type_scope) && $order_type_scope === 'bookset') ? '' : 'erp-cell-clamp'; ?>" title="<?php echo htmlspecialchars($product_name !== '' ? $product_name : '-'); ?>"><?php echo $product_name !== '' ? htmlspecialchars($product_name) : '-'; ?></span></td>
                                     <?php if (!$hide_pickup_pay_pending_cols): ?>
                                     <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($address_text !== '' ? $address_text : '-'); ?>"><?php echo $address_text !== '' ? htmlspecialchars($address_text) : '-'; ?></span></td>
+                                    <?php if (!$is_pickup_flow): ?>
+                                    <td class="text-nowrap"><?php echo !empty($item['pincode']) && $item['pincode'] !== '-' ? htmlspecialchars($item['pincode']) : '-'; ?></td>
+                                    <?php endif; ?>
                                     <?php endif; ?>
                                     <td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($school_name !== '' ? $school_name : '-'); ?>"><?php echo $school_name !== '' ? htmlspecialchars($school_name) : '-'; ?></span></td>
                                     <td class="text-nowrap"><?php echo isset($item['grade_name']) ? $item['grade_name'] : '-'; ?></td>
@@ -2463,15 +2471,43 @@
             success: function(res) {
             if (res.status == '200') {
                  $(".loader").fadeOut("slow");
-				 Swal.fire({
-            		title: "Success!",
-            		text:  res.message,
-            		icon: "success",
-            		customClass: {
-            			confirmButton: "btn btn-primary"
-            		},
-            		buttonsStyling: !1
-            	  }).then(() => { location.reload()});
+                 if (res.challan_url) {
+                    var dlLink = document.createElement('a');
+                    dlLink.href = res.challan_url;
+                    dlLink.target = '_blank';
+                    dlLink.download = '';
+                    document.body.appendChild(dlLink);
+                    dlLink.click();
+                    document.body.removeChild(dlLink);
+                    Swal.fire({
+                       title: "Success!",
+                       text: res.message,
+                       icon: "success",
+                       showCancelButton: true,
+                       confirmButtonText: '<i class="fa fa-file-pdf-o me-1"></i> Download Delivery Challan',
+                       cancelButtonText: 'Done',
+                       customClass: {
+                          confirmButton: "btn btn-primary",
+                          cancelButton: "btn btn-outline-secondary ms-2"
+                       },
+                       buttonsStyling: !1
+                    }).then(function(r) {
+                       if (r.isConfirmed) {
+                          window.open(res.challan_url, '_blank');
+                       }
+                       location.reload();
+                    });
+                 } else {
+                    Swal.fire({
+                       title: "Success!",
+                       text:  res.message,
+                       icon: "success",
+                       customClass: {
+                          confirmButton: "btn btn-primary"
+                       },
+                       buttonsStyling: !1
+                    }).then(() => { location.reload()});
+                 }
             }
             else{
 				if (res.errors && typeof res.errors === 'object') {

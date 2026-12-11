@@ -189,7 +189,9 @@ CREATE TABLE `ci_sessions` (
   `id` varchar(100) NOT NULL,
   `ip_address` varchar(45) NOT NULL,
   `timestamp` int(10) unsigned NOT NULL DEFAULT 0,
-  `data` blob NOT NULL
+  `data` blob NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `ci_sessions_timestamp` (`timestamp`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -1006,6 +1008,7 @@ CREATE TABLE `erp_notebooks` (
   `status` enum('active','inactive') NOT NULL DEFAULT 'active',
   `is_individual` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Is Individual Product',
   `is_set` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Is Set Product',
+  `show_on_website` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1=Visible on website, 0=System/POS only',
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
@@ -1348,6 +1351,7 @@ CREATE TABLE `erp_products` (
   `min_quantity` int(11) NOT NULL DEFAULT 0,
   `is_set` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Is Set Product',
   `is_individual` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Is Individual Product',
+  `show_on_website` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1=Visible on website, 0=System/POS only',
   `legacy_table` varchar(50) DEFAULT NULL,
   `legacy_id` int(11) DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT current_timestamp(),
@@ -2006,6 +2010,7 @@ CREATE TABLE `erp_stationery` (
   `status` enum('active','inactive') NOT NULL DEFAULT 'active',
   `is_individual` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Is Individual Product',
   `is_set` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Is Set Product',
+  `show_on_website` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1=Visible on website, 0=System/POS only',
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
@@ -2399,6 +2404,7 @@ CREATE TABLE `erp_textbooks` (
   `status` enum('active','inactive') NOT NULL DEFAULT 'active',
   `is_individual` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Is Individual Product',
   `is_set` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Is Set Product',
+  `show_on_website` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1=Visible on website, 0=System/POS only',
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
@@ -3651,7 +3657,12 @@ CREATE TABLE `tbl_order_details` (
   `calculation_snapshot` text DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_pos_sale_ref` (`pos_sale_ref`),
-  KEY `idx_ready_to_ship` (`ready_to_ship`)
+  KEY `idx_ready_to_ship` (`ready_to_ship`),
+  KEY `idx_order_unique_id` (`order_unique_id`),
+  KEY `idx_order_status_date` (`order_status`,`order_date`),
+  KEY `idx_payment_status` (`payment_status`),
+  KEY `idx_user_id` (`user_id`),
+  KEY `idx_source` (`source`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1645 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -3719,6 +3730,7 @@ CREATE TABLE `tbl_order_items` (
   `class_id` int(11) DEFAULT NULL,
   `size_id` int(11) DEFAULT NULL,
   PRIMARY KEY (`id`),
+  KEY `idx_order_id` (`order_id`),
   KEY `id` (`id`,`inv_type`,`order_id`,`user_id`,`category_id`,`product_id`),
   KEY `inv_type` (`inv_type`,`order_id`,`user_id`,`category_id`,`product_id`),
   KEY `idx_order_type` (`order_type`),

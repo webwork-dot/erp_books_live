@@ -3758,10 +3758,12 @@ class Orders extends Vendor_base
 
 			$this->session->set_flashdata('success', $updated_count . ' order(s) moved to out for delivery successfully.');
 
+			$challan_ids = array_values(array_unique(array_filter(array_map('intval', $order_ids))));
 			echo json_encode([
 				'status' => '200',
 				'message' => $updated_count . ' order(s) moved to out for delivery successfully.',
-				'url' => $this->orders_redirect_url('out_for_delivery')
+				'url' => $this->orders_redirect_url('out_for_delivery'),
+				'challan_url' => !empty($challan_ids) ? base_url('orders/download_delivery_challan?order_ids=' . implode(',', $challan_ids)) : ''
 			]);
 		} else {
 			$this->session->set_flashdata('error', 'No orders were updated. Please ensure orders are in ready for shipment status.');
@@ -7799,6 +7801,77 @@ class Orders extends Vendor_base
 		}
 
 		return !empty($lines) ? $lines : $items_arr;
+	}
+
+	public function download_delivery_challan()
+	{
+		$raw_ids = trim((string) $this->input->get('order_ids'));
+		$ids = array_values(array_unique(array_filter(array_map('intval', explode(',', $raw_ids)))));
+		if (empty($ids)) {
+			show_error('No orders selected for Delivery Challan.', 400);
+			return;
+		}
+
+		$this->db->select('d.id, d.order_unique_id, d.user_name, d.user_phone, a.name AS addr_name, a.phone AS addr_phone, a.address, a.address_line_2, a.landmark, a.city, a.state, a.pincode')
+			->from('tbl_order_details d')
+			->join('tbl_order_address a', 'a.order_id = d.id', 'left')
+			->where_in('d.id', $ids)
+			->order_by('d.id', 'ASC');
+		$rows = $this->db->get()->result_array();
+
+		$orders_out = array();
+		$seen = array();
+		foreach ($rows as $r) {
+			$oid = (int) $r['id'];
+			if (isset($seen[$oid])) continue;
+			$seen[$oid] = true;
+			$addr_parts = array_filter(array(
+				trim((string) ($r['address'] ?? '')),
+				trim((string) ($r['address_line_2'] ?? '')),
+				trim((string) ($r['landmark'] ?? '')),
+				trim((string) ($r['city'] ?? '')),
+				trim((string) ($r['state'] ?? '')),
+			));
+			$orders_out[] = array(
+				'order_unique_id' => !empty($r['order_unique_id']) ? (string) $r['order_unique_id'] : ('#' . $oid),
+				'customer_name' => !empty($r['addr_name']) ? (string) $r['addr_name'] : (!empty($r['user_name']) ? (string) $r['user_name'] : '-'),
+				'customer_phone' => !empty($r['addr_phone']) ? (string) $r['addr_phone'] : (!empty($r['user_phone']) ? (string) $r['user_phone'] : '-'),
+				'address' => !empty($addr_parts) ? implode(', ', $addr_parts) : '-',
+				'pincode' => !empty($r['pincode']) ? trim((string) $r['pincode']) : '-',
+			);
+		}
+
+		$company = $this->_get_invoice_company_from_erp_clients();
+		$company_address = !empty($company['address']) ? $company['address'] : (!empty($this->current_vendor['address']) ? $this->current_vendor['address'] : '');
+		if (!empty($company['pincode'])) {
+			$company_address = trim($company_address . ', ' . $company['pincode']);
+		}
+
+		$view_data = array(
+			'logo_src' => $this->_get_invoice_logo_base64(),
+			'company_name' => !empty($company['name']) ? $company['name'] : (!empty($this->current_vendor['name']) ? $this->current_vendor['name'] : '-'),
+			'company_address' => $company_address,
+			'company_phone' => isset($company['contact_number']) ? $company['contact_number'] : '',
+			'company_gstin' => !empty($company['gstin']) ? $company['gstin'] : (!empty($this->current_vendor['gstin']) ? $this->current_vendor['gstin'] : '-'),
+			'challan_no' => 'DC-' . date('Ymd-His'),
+			'challan_date' => date('d M Y, h:i A'),
+			'generated_by' => $this->session->userdata('vendor_name') ?: (!empty($this->current_vendor['name']) ? $this->current_vendor['name'] : 'Admin'),
+			'orders' => $orders_out,
+		);
+
+		@ini_set('memory_limit', '256M');
+		$this->load->library('pdf');
+		error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
+
+		$html_content = $this->load->view('invoice/delivery_challan', $view_data, TRUE);
+		$this->pdf->set_paper('A4', 'portrait');
+		$this->pdf->set_option('isHtml5ParserEnabled', TRUE);
+		$this->pdf->set_option('isRemoteEnabled', TRUE);
+		$this->pdf->load_html($html_content);
+		$this->pdf->render();
+		$pdfname = 'delivery_challan_' . date('Ymd_His') . '.pdf';
+		$this->pdf->stream($pdfname, array('Attachment' => 1));
+		exit();
 	}
 
 	public function download_invoice($order_no)

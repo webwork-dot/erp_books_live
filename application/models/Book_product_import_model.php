@@ -158,9 +158,10 @@ class Book_product_import_model extends CI_Model
 	 * @param	int		$vendor_id
 	 * @return	array
 	 */
-	public function importTextbooks($file_path, $vendor_id)
+	public function importTextbooks($file_path, $vendor_id, $import_target = 'website')
 	{
 		$this->bootstrapSpreadsheet();
+		$is_system = (strtolower(trim((string) $import_target)) === 'system');
 		$rows = $this->parseImportFile($file_path, self::TEXTBOOK_HEADERS);
 		$lookups = $this->loadTextbookLookups($vendor_id);
 		$results = array('total' => 0, 'created' => 0, 'updated' => 0, 'failed' => 0, 'rows' => array());
@@ -173,7 +174,7 @@ class Book_product_import_model extends CI_Model
 
 			try
 			{
-				$parsed = $this->validateAndParseTextbookRow($row, $lookups);
+				$parsed = $this->validateAndParseTextbookRow($row, $lookups, $is_system);
 				$status = $this->upsertTextbook($vendor_id, $parsed);
 				$results[$status]++;
 				$results['rows'][] = array('line' => $line, 'status' => $status, 'message' => ucfirst($status) . ': ' . $parsed['product_name']);
@@ -191,11 +192,13 @@ class Book_product_import_model extends CI_Model
 	/**
 	 * @param	string	$file_path
 	 * @param	int		$vendor_id
+	 * @param	string	$import_target	'website' or 'system'
 	 * @return	array
 	 */
-	public function importNotebooks($file_path, $vendor_id)
+	public function importNotebooks($file_path, $vendor_id, $import_target = 'website')
 	{
 		$this->bootstrapSpreadsheet();
+		$is_system = (strtolower(trim((string) $import_target)) === 'system');
 		$rows = $this->parseImportFile($file_path, self::NOTEBOOK_HEADERS);
 		$lookups = $this->loadNotebookLookups($vendor_id);
 		$results = array('total' => 0, 'created' => 0, 'updated' => 0, 'failed' => 0, 'rows' => array());
@@ -208,7 +211,7 @@ class Book_product_import_model extends CI_Model
 
 			try
 			{
-				$parsed = $this->validateAndParseNotebookRow($row, $lookups);
+				$parsed = $this->validateAndParseNotebookRow($row, $lookups, $is_system);
 				$status = $this->upsertNotebook($vendor_id, $parsed);
 				$results[$status]++;
 				$results['rows'][] = array('line' => $line, 'status' => $status, 'message' => ucfirst($status) . ': ' . $parsed['product_name']);
@@ -226,11 +229,13 @@ class Book_product_import_model extends CI_Model
 	/**
 	 * @param	string	$file_path
 	 * @param	int		$vendor_id
+	 * @param	string	$import_target	'website' or 'system'
 	 * @return	array
 	 */
-	public function importStationery($file_path, $vendor_id)
+	public function importStationery($file_path, $vendor_id, $import_target = 'website')
 	{
 		$this->bootstrapSpreadsheet();
+		$is_system = (strtolower(trim((string) $import_target)) === 'system');
 		$rows = $this->parseImportFile($file_path, self::STATIONERY_HEADERS);
 		$lookups = $this->loadStationeryLookups($vendor_id);
 		$results = array('total' => 0, 'created' => 0, 'updated' => 0, 'failed' => 0, 'rows' => array());
@@ -243,7 +248,7 @@ class Book_product_import_model extends CI_Model
 
 			try
 			{
-				$parsed = $this->validateAndParseStationeryRow($row, $lookups);
+				$parsed = $this->validateAndParseStationeryRow($row, $lookups, $is_system);
 				$status = $this->upsertStationery($vendor_id, $parsed);
 				$results[$status]++;
 				$results['rows'][] = array('line' => $line, 'status' => $status, 'message' => ucfirst($status) . ': ' . $parsed['product_name']);
@@ -741,29 +746,40 @@ class Book_product_import_model extends CI_Model
 		throw new RuntimeException('status must be active or inactive.');
 	}
 
-	protected function validateAndParseTextbookRow(array $row, array $lookups)
+	protected function validateAndParseTextbookRow(array $row, array $lookups, $is_system = FALSE)
 	{
 		$product_name = $this->requireField($row, 'product_name', 'product_name');
 		$isbn = $this->requireField($row, 'isbn', 'isbn');
-		$publisher_name = $this->requireField($row, 'publisher', 'publisher');
-		$board_name = $this->requireField($row, 'board', 'board');
-		$grade_age_type = strtolower($this->requireField($row, 'grade_age_type', 'grade_age_type'));
 
-		if (!in_array($grade_age_type, array('grade', 'age'), TRUE))
+		$publisher_id = 0;
+		$publisher_name = $is_system ? $this->optionalField($row, 'publisher') : $this->requireField($row, 'publisher', 'publisher');
+		if ($publisher_name !== '')
+		{
+			$publisher_key = $this->normalizeLookupName($publisher_name);
+			if (!isset($lookups['publishers'][$publisher_key]))
+			{
+				throw new RuntimeException('Publisher "' . $publisher_name . '" not found.');
+			}
+			$publisher_id = $lookups['publishers'][$publisher_key];
+		}
+
+		$board_id = 0;
+		$board_name = $is_system ? $this->optionalField($row, 'board') : $this->requireField($row, 'board', 'board');
+		if ($board_name !== '')
+		{
+			$board_key = $this->normalizeLookupName($board_name);
+			if (!isset($lookups['boards'][$board_key]))
+			{
+				throw new RuntimeException('Board "' . $board_name . '" not found.');
+			}
+			$board_id = $lookups['boards'][$board_key];
+		}
+
+		$grade_age_raw = $is_system ? $this->optionalField($row, 'grade_age_type') : $this->requireField($row, 'grade_age_type', 'grade_age_type');
+		$grade_age_type = $grade_age_raw !== '' ? strtolower($grade_age_raw) : NULL;
+		if ($grade_age_type !== NULL && !in_array($grade_age_type, array('grade', 'age'), TRUE))
 		{
 			throw new RuntimeException('grade_age_type must be grade or age.');
-		}
-
-		$publisher_key = $this->normalizeLookupName($publisher_name);
-		if (!isset($lookups['publishers'][$publisher_key]))
-		{
-			throw new RuntimeException('Publisher "' . $publisher_name . '" not found.');
-		}
-
-		$board_key = $this->normalizeLookupName($board_name);
-		if (!isset($lookups['boards'][$board_key]))
-		{
-			throw new RuntimeException('Board "' . $board_name . '" not found.');
 		}
 
 		$grade_ids = array();
@@ -771,31 +787,34 @@ class Book_product_import_model extends CI_Model
 		if ($grade_age_type === 'grade')
 		{
 			$grade_ids = $this->resolveNames($this->splitList($this->optionalField($row, 'grades')), $lookups['grades'], 'Grade');
-			if (empty($grade_ids))
+			if (!$is_system && empty($grade_ids))
 			{
 				throw new RuntimeException('grades is required when grade_age_type is grade.');
 			}
 		}
-		else
+		elseif ($grade_age_type === 'age')
 		{
 			$age_ids = $this->resolveNames($this->splitList($this->optionalField($row, 'ages')), $lookups['ages'], 'Age');
-			if (empty($age_ids))
+			if (!$is_system && empty($age_ids))
 			{
 				throw new RuntimeException('ages is required when grade_age_type is age.');
 			}
 		}
 
-		$subject_ids = $this->resolveNames($this->splitList($this->requireField($row, 'subjects', 'subjects')), $lookups['subjects'], 'Subject');
+		$subjects_raw = $is_system ? $this->optionalField($row, 'subjects') : $this->requireField($row, 'subjects', 'subjects');
+		$subject_ids = $subjects_raw !== '' ? $this->resolveNames($this->splitList($subjects_raw), $lookups['subjects'], 'Subject') : array();
 		$type_ids = $this->resolveNames($this->splitList($this->optionalField($row, 'types')), $lookups['types'], 'Type');
 
-		$min_quantity = (int) $this->requireField($row, 'min_quantity', 'min_quantity');
+		$min_qty_raw = $is_system ? $this->optionalField($row, 'min_quantity') : $this->requireField($row, 'min_quantity', 'min_quantity');
+		$min_quantity = ($min_qty_raw !== '') ? (int) $min_qty_raw : 1;
 		if ($min_quantity < 1)
 		{
 			throw new RuntimeException('min_quantity must be at least 1.');
 		}
 
-		$product_description = $this->requireField($row, 'product_description', 'product_description');
-		$gst_percentage = (float) $this->requireField($row, 'gst_percentage', 'gst_percentage');
+		$product_description = $is_system ? $this->optionalField($row, 'product_description') : $this->requireField($row, 'product_description', 'product_description');
+		$gst_raw = $is_system ? $this->optionalField($row, 'gst_percentage') : $this->requireField($row, 'gst_percentage', 'gst_percentage');
+		$gst_percentage = ($gst_raw !== '') ? (float) $gst_raw : 0.0;
 		$mrp = (float) $this->requireField($row, 'mrp', 'mrp');
 		$selling_price = (float) $this->requireField($row, 'selling_price', 'selling_price');
 
@@ -810,8 +829,8 @@ class Book_product_import_model extends CI_Model
 			'product_name' => $product_name,
 			'isbn' => $isbn,
 			'sku' => $this->nullable($this->optionalField($row, 'sku')),
-			'publisher_id' => $lookups['publishers'][$publisher_key],
-			'board_id' => $lookups['boards'][$board_key],
+			'publisher_id' => $publisher_id,
+			'board_id' => $board_id,
 			'grade_age_type' => $grade_age_type,
 			'grade_ids' => $grade_ids,
 			'age_ids' => $age_ids,
@@ -836,27 +855,36 @@ class Book_product_import_model extends CI_Model
 			'is_individual' => $this->parseBool01($this->optionalField($row, 'is_individual'), 0),
 			'is_set' => $this->parseBool01($this->optionalField($row, 'is_set'), 0),
 			'status' => $status,
+			'show_on_website' => $is_system ? 0 : 1,
 		);
 	}
 
-	protected function validateAndParseNotebookRow(array $row, array $lookups)
+	protected function validateAndParseNotebookRow(array $row, array $lookups, $is_system = FALSE)
 	{
 		$product_name = $this->requireField($row, 'product_name', 'product_name');
-		$brand_name = $this->requireField($row, 'brand', 'brand');
-		$brand_key = $this->normalizeLookupName($brand_name);
-		if (!isset($lookups['brands'][$brand_key]))
+
+		$brand_id = 0;
+		$brand_name = $is_system ? $this->optionalField($row, 'brand') : $this->requireField($row, 'brand', 'brand');
+		if ($brand_name !== '')
 		{
-			throw new RuntimeException('Brand "' . $brand_name . '" not found.');
+			$brand_key = $this->normalizeLookupName($brand_name);
+			if (!isset($lookups['brands'][$brand_key]))
+			{
+				throw new RuntimeException('Brand "' . $brand_name . '" not found.');
+			}
+			$brand_id = $lookups['brands'][$brand_key];
 		}
 
-		$min_quantity = (int) $this->requireField($row, 'min_quantity', 'min_quantity');
+		$min_qty_raw = $is_system ? $this->optionalField($row, 'min_quantity') : $this->requireField($row, 'min_quantity', 'min_quantity');
+		$min_quantity = ($min_qty_raw !== '') ? (int) $min_qty_raw : 1;
 		if ($min_quantity < 1)
 		{
 			throw new RuntimeException('min_quantity must be at least 1.');
 		}
 
-		$product_description = $this->requireField($row, 'product_description', 'product_description');
-		$gst_percentage = (float) $this->requireField($row, 'gst_percentage', 'gst_percentage');
+		$product_description = $is_system ? $this->optionalField($row, 'product_description') : $this->requireField($row, 'product_description', 'product_description');
+		$gst_raw = $is_system ? $this->optionalField($row, 'gst_percentage') : $this->requireField($row, 'gst_percentage', 'gst_percentage');
+		$gst_percentage = ($gst_raw !== '') ? (float) $gst_raw : 0.0;
 		$mrp = (float) $this->requireField($row, 'mrp', 'mrp');
 		$selling_price = (float) $this->requireField($row, 'selling_price', 'selling_price');
 
@@ -872,17 +900,17 @@ class Book_product_import_model extends CI_Model
 		}
 
 		$type_ids = $this->resolveNames($this->splitList($this->optionalField($row, 'types')), $lookups['types'], 'Type');
-		$isbn = $this->nullable($this->optionalField($row, 'isbn'));
+		$isbn = $is_system ? $this->requireField($row, 'isbn', 'isbn') : $this->nullable($this->optionalField($row, 'isbn'));
 		$sku = $this->nullable($this->optionalField($row, 'sku'));
 
-		if ($isbn === NULL && $sku === NULL)
+		if (!$is_system && $isbn === NULL && $sku === NULL)
 		{
 			throw new RuntimeException('At least one of isbn or sku is required for duplicate detection.');
 		}
 
 		return array(
 			'product_name' => $product_name,
-			'brand_id' => $lookups['brands'][$brand_key],
+			'brand_id' => $brand_id,
 			'min_quantity' => $min_quantity,
 			'product_description' => $product_description,
 			'gst_percentage' => $gst_percentage,
@@ -908,47 +936,62 @@ class Book_product_import_model extends CI_Model
 			'is_individual' => $this->parseBool01($this->optionalField($row, 'is_individual'), 0),
 			'is_set' => $this->parseBool01($this->optionalField($row, 'is_set'), 0),
 			'status' => $this->parseStatus($this->optionalField($row, 'status')),
+			'show_on_website' => $is_system ? 0 : 1,
 		);
 	}
 
-	protected function validateAndParseStationeryRow(array $row, array &$lookups)
+	protected function validateAndParseStationeryRow(array $row, array &$lookups, $is_system = FALSE)
 	{
 		$vendor_id = $lookups['vendor_id'];
 
-		$category_name = $this->requireField($row, 'category', 'category');
-		$category_id = $this->resolveOrCreateStationeryLookup(
-			'erp_stationery_categories',
-			$vendor_id,
-			$category_name,
-			$lookups['categories']
-		);
+		$category_id = 0;
+		$category_name = $is_system ? $this->optionalField($row, 'category') : $this->requireField($row, 'category', 'category');
+		if ($category_name !== '')
+		{
+			$category_id = $this->resolveOrCreateStationeryLookup(
+				'erp_stationery_categories',
+				$vendor_id,
+				$category_name,
+				$lookups['categories']
+			);
+		}
 
 		$product_name = $this->requireField($row, 'product_name', 'product_name');
 
-		$brand_name = $this->requireField($row, 'brand', 'brand');
-		$brand_id = $this->resolveOrCreateStationeryLookup(
-			'erp_stationery_brands',
-			$vendor_id,
-			$brand_name,
-			$lookups['brands']
-		);
+		$brand_id = NULL;
+		$brand_name = $is_system ? $this->optionalField($row, 'brand') : $this->requireField($row, 'brand', 'brand');
+		if ($brand_name !== '')
+		{
+			$brand_id = $this->resolveOrCreateStationeryLookup(
+				'erp_stationery_brands',
+				$vendor_id,
+				$brand_name,
+				$lookups['brands']
+			);
+		}
 
-		$colour_name = $this->requireField($row, 'colour', 'colour');
-		$colour_id = $this->resolveOrCreateStationeryLookup(
-			'erp_stationery_colours',
-			$vendor_id,
-			$colour_name,
-			$lookups['colours']
-		);
+		$colour_id = NULL;
+		$colour_name = $is_system ? $this->optionalField($row, 'colour') : $this->requireField($row, 'colour', 'colour');
+		if ($colour_name !== '')
+		{
+			$colour_id = $this->resolveOrCreateStationeryLookup(
+				'erp_stationery_colours',
+				$vendor_id,
+				$colour_name,
+				$lookups['colours']
+			);
+		}
 
-		$min_quantity = (int) $this->requireField($row, 'min_quantity', 'min_quantity');
+		$min_qty_raw = $is_system ? $this->optionalField($row, 'min_quantity') : $this->requireField($row, 'min_quantity', 'min_quantity');
+		$min_quantity = ($min_qty_raw !== '') ? (int) $min_qty_raw : 1;
 		if ($min_quantity < 1)
 		{
 			throw new RuntimeException('min_quantity must be at least 1.');
 		}
 
-		$product_description = $this->requireField($row, 'product_description', 'product_description');
-		$gst_percentage = (float) $this->requireField($row, 'gst_percentage', 'gst_percentage');
+		$product_description = $is_system ? $this->optionalField($row, 'product_description') : $this->requireField($row, 'product_description', 'product_description');
+		$gst_raw = $is_system ? $this->optionalField($row, 'gst_percentage') : $this->requireField($row, 'gst_percentage', 'gst_percentage');
+		$gst_percentage = ($gst_raw !== '') ? (float) $gst_raw : 0.0;
 		$mrp = (float) $this->requireField($row, 'mrp', 'mrp');
 		$selling_price = (float) $this->requireField($row, 'selling_price', 'selling_price');
 
@@ -956,6 +999,8 @@ class Book_product_import_model extends CI_Model
 		{
 			throw new RuntimeException('MRP must be greater than or equal to selling_price.');
 		}
+
+		$isbn = $is_system ? $this->requireField($row, 'isbn', 'isbn') : $this->nullable($this->optionalField($row, 'isbn'));
 
 		$gst_type = $this->nullable($this->optionalField($row, 'gst_type'));
 		if ($gst_type !== NULL && !in_array($gst_type, self::STATIONERY_GST_TYPES, TRUE))
@@ -974,7 +1019,7 @@ class Book_product_import_model extends CI_Model
 			'gst_type' => $gst_type,
 			'mrp' => $mrp,
 			'selling_price' => $selling_price,
-			'isbn' => $this->nullable($this->optionalField($row, 'isbn')),
+			'isbn' => $isbn,
 			'sku' => $this->nullable($this->optionalField($row, 'sku')),
 			'product_code' => $this->nullable($this->optionalField($row, 'product_code')),
 			'days_to_exchange' => $this->nullableInt($this->optionalField($row, 'days_to_exchange')),
@@ -990,6 +1035,7 @@ class Book_product_import_model extends CI_Model
 			'is_individual' => $this->parseBool01($this->optionalField($row, 'is_individual'), 0),
 			'is_set' => $this->parseBool01($this->optionalField($row, 'is_set'), 0),
 			'status' => $this->parseStatus($this->optionalField($row, 'status')),
+			'show_on_website' => $is_system ? 0 : 1,
 		);
 	}
 
@@ -1019,7 +1065,7 @@ class Book_product_import_model extends CI_Model
 		return (float) $value;
 	}
 
-	protected function findExistingLegacyRow($table, $vendor_id, $isbn, $sku)
+	protected function findExistingLegacyRow($table, $vendor_id, $isbn, $sku, $product_name = NULL)
 	{
 		if ($isbn !== NULL && $isbn !== '')
 		{
@@ -1030,6 +1076,23 @@ class Book_product_import_model extends CI_Model
 			if (count($matches) > 1)
 			{
 				throw new RuntimeException('Multiple products found with ISBN "' . $isbn . '".');
+			}
+			if (count($matches) === 1)
+			{
+				return $matches[0];
+			}
+		}
+
+		if ($product_name !== NULL && trim((string) $product_name) !== '')
+		{
+			$clean_name = trim((string) $product_name);
+			$this->db->from($table);
+			$this->db->where('vendor_id', (int) $vendor_id);
+			$this->db->where('LOWER(TRIM(product_name))', strtolower($clean_name));
+			$matches = $this->db->get()->result_array();
+			if (count($matches) > 1)
+			{
+				throw new RuntimeException('Multiple products found with product_name "' . $clean_name . '".');
 			}
 			if (count($matches) === 1)
 			{
@@ -1060,7 +1123,7 @@ class Book_product_import_model extends CI_Model
 	{
 		$this->db->trans_start();
 
-		$existing = $this->findExistingLegacyRow('erp_textbooks', $vendor_id, $parsed['isbn'], $parsed['sku']);
+		$existing = $this->findExistingLegacyRow('erp_textbooks', $vendor_id, $parsed['isbn'], $parsed['sku'], $parsed['product_name']);
 		$is_update = !empty($existing);
 		$now = date('Y-m-d H:i:s');
 
@@ -1092,6 +1155,10 @@ class Book_product_import_model extends CI_Model
 			'status' => $parsed['status'],
 			'updated_at' => $now,
 		);
+		if ($this->db->field_exists('show_on_website', 'erp_textbooks'))
+		{
+			$legacy_data['show_on_website'] = isset($parsed['show_on_website']) ? (int) $parsed['show_on_website'] : 1;
+		}
 
 		if ($is_update)
 		{
@@ -1218,7 +1285,7 @@ class Book_product_import_model extends CI_Model
 	{
 		$this->db->trans_start();
 
-		$existing = $this->findExistingLegacyRow('erp_notebooks', $vendor_id, $parsed['isbn'], $parsed['sku']);
+		$existing = $this->findExistingLegacyRow('erp_notebooks', $vendor_id, $parsed['isbn'], $parsed['sku'], $parsed['product_name']);
 		$is_update = !empty($existing);
 		$now = date('Y-m-d H:i:s');
 
@@ -1251,6 +1318,10 @@ class Book_product_import_model extends CI_Model
 			'status' => $parsed['status'],
 			'updated_at' => $now,
 		);
+		if ($this->db->field_exists('show_on_website', 'erp_notebooks'))
+		{
+			$legacy_data['show_on_website'] = isset($parsed['show_on_website']) ? (int) $parsed['show_on_website'] : 1;
+		}
 
 		if ($is_update)
 		{
@@ -1350,7 +1421,7 @@ class Book_product_import_model extends CI_Model
 	{
 		$this->db->trans_start();
 
-		$existing = $this->findExistingLegacyRow('erp_stationery', $vendor_id, $parsed['isbn'], $parsed['sku']);
+		$existing = $this->findExistingLegacyRow('erp_stationery', $vendor_id, $parsed['isbn'], $parsed['sku'], $parsed['product_name']);
 		$is_update = !empty($existing);
 		$now = date('Y-m-d H:i:s');
 
@@ -1383,6 +1454,10 @@ class Book_product_import_model extends CI_Model
 			'status' => $parsed['status'],
 			'updated_at' => $now,
 		);
+		if ($this->db->field_exists('show_on_website', 'erp_stationery'))
+		{
+			$legacy_data['show_on_website'] = isset($parsed['show_on_website']) ? (int) $parsed['show_on_website'] : 1;
+		}
 
 		if ($is_update)
 		{

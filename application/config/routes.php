@@ -282,6 +282,7 @@ $route['orders/get_order_timeline/(:any)'] = 'Vendor/orders/get_order_timeline/$
 $route['orders/get_order_details/(:num)'] = 'Vendor/orders/get_order_details/$1';
 $route['orders/view/(:any)'] = 'Vendor/orders/view/$1';
 $route['orders/download_invoice/(:any)'] = 'Vendor/orders/download_invoice/$1';
+$route['orders/download_delivery_challan'] = 'Vendor/orders/download_delivery_challan';
 $route['orders/test_invoice/(:any)'] = 'Vendor/orders/test_invoice/$1';
 $route['orders/generate_shipping_label/(:any)'] = 'Vendor/orders/generate_shipping_label/$1';
 $route['orders/download_shipping_label/(:any)'] = 'Vendor/orders/download_shipping_label/$1';

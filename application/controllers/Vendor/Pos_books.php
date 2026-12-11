@@ -19,7 +19,15 @@ class Pos_books extends Vendor_base
 			return;
 		}
 
-		$this->Pos_books_model->ensureSchema();
+		// Run schema guard at most once per session per tenant DB, and never on AJAX/POST counter calls
+		$db_key = !empty($this->db->database) ? (string)$this->db->database : 'default';
+		$schema_flag = 'pos_books_schema_checked_' . $db_key;
+		if (!$this->input->is_ajax_request()
+			&& strtoupper((string)$this->input->method(TRUE)) === 'GET'
+			&& !$this->session->userdata($schema_flag)) {
+			$this->Pos_books_model->ensureSchema();
+			$this->session->set_userdata($schema_flag, TRUE);
+		}
 	}
 
 	private function ownerId()

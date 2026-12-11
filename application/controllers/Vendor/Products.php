@@ -8568,6 +8568,11 @@ class Products extends Vendor_base
 
 		if ($this->input->method() === 'post')
 		{
+			$import_target = strtolower(trim((string) $this->input->post('import_target')));
+			if (!in_array($import_target, array('website', 'system'), TRUE))
+			{
+				$import_target = 'website';
+			}
 			$upload = $this->processBookImportUpload();
 			if ($upload['error'])
 			{
@@ -8579,7 +8584,8 @@ class Products extends Vendor_base
 				{
 					$data['import_results'] = $this->Book_product_import_model->importTextbooks(
 						$upload['path'],
-						$this->current_vendor['id']
+						$this->current_vendor['id'],
+						$import_target
 					);
 					$summary = $data['import_results'];
 					$this->session->set_flashdata(
@@ -12379,6 +12385,11 @@ class Products extends Vendor_base
 
 		if ($this->input->method() === 'post')
 		{
+			$import_target = strtolower(trim((string) $this->input->post('import_target')));
+			if (!in_array($import_target, array('website', 'system'), TRUE))
+			{
+				$import_target = 'website';
+			}
 			$upload = $this->processBookImportUpload();
 			if ($upload['error'])
 			{
@@ -12390,7 +12401,8 @@ class Products extends Vendor_base
 				{
 					$data['import_results'] = $this->Book_product_import_model->importStationery(
 						$upload['path'],
-						$this->current_vendor['id']
+						$this->current_vendor['id'],
+						$import_target
 					);
 					$summary = $data['import_results'];
 					$this->session->set_flashdata(
@@ -12451,6 +12463,11 @@ class Products extends Vendor_base
 
 		if ($this->input->method() === 'post')
 		{
+			$import_target = strtolower(trim((string) $this->input->post('import_target')));
+			if (!in_array($import_target, array('website', 'system'), TRUE))
+			{
+				$import_target = 'website';
+			}
 			$upload = $this->processBookImportUpload();
 			if ($upload['error'])
 			{
@@ -12462,7 +12479,8 @@ class Products extends Vendor_base
 				{
 					$data['import_results'] = $this->Book_product_import_model->importNotebooks(
 						$upload['path'],
-						$this->current_vendor['id']
+						$this->current_vendor['id'],
+						$import_target
 					);
 					$summary = $data['import_results'];
 					$this->session->set_flashdata(

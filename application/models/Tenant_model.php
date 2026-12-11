@@ -269,22 +269,21 @@ class Tenant_model extends CI_Model
 				continue;
 			}
 
-			// Check if this is the start of a CREATE TRIGGER statement
-			if (preg_match('/^\s*CREATE\s+TRIGGER\s+/i', $trimmed_line))
+			// Check if this is the start of a CREATE TRIGGER / FUNCTION / PROCEDURE / EVENT statement
+			if (preg_match('/^\s*(?:\/\*!\d+\s+)?CREATE\s+(?:DEFINER\s*=\s*[^\s]+\s+)?(TRIGGER|FUNCTION|PROCEDURE|EVENT)\s+/i', $trimmed_line))
 			{
 				$in_trigger = TRUE;
-				continue; // Skip trigger definition lines
+				continue; // Skip routine/trigger definition lines (handled separately; DELIMITER ;; breaks multi_query)
 			}
 
-			// If we're inside a trigger definition, skip until END statement
+			// If we're inside a routine/trigger definition, skip until END statement
 			if ($in_trigger)
 			{
-				if (preg_match('/^\s*END\s*;/i', $trimmed_line) ||
-					preg_match('/^\s*END\s*\$\$/i', $trimmed_line))
+				if (preg_match('/^\s*END\s*(?:;;|;|\$\$|\*\/)/i', $trimmed_line))
 				{
 					$in_trigger = FALSE;
 				}
-				continue; // Skip all trigger lines
+				continue; // Skip all routine/trigger lines
 			}
 
 			// Check if this is the start of an INSERT statement
@@ -554,7 +553,7 @@ class Tenant_model extends CI_Model
 				continue;
 			}
 
-			if (preg_match('/^\s*CREATE\s+TRIGGER\s+/i', $trimmed_line))
+			if (preg_match('/^\s*(?:\/\*!\d+\s+)?CREATE\s+(?:DEFINER\s*=\s*[^\s]+\s+)?(TRIGGER|FUNCTION|PROCEDURE|EVENT)\s+/i', $trimmed_line))
 			{
 				$in_trigger = TRUE;
 				continue;
@@ -562,7 +561,7 @@ class Tenant_model extends CI_Model
 
 			if ($in_trigger)
 			{
-				if (preg_match('/^\s*END\s*;/i', $trimmed_line) || preg_match('/^\s*END\s*\$\$/i', $trimmed_line))
+				if (preg_match('/^\s*END\s*(?:;;|;|\$\$|\*\/)/i', $trimmed_line))
 				{
 					$in_trigger = FALSE;
 				}

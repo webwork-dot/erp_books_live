@@ -32,6 +32,25 @@ class Pos_books_model extends CI_Model
 		return $name;
 	}
 
+	/**
+	 * Per-request cache of table column names (flipped map) to avoid repeated
+	 * field_exists() / SHOW COLUMNS calls inside checkout/update loops.
+	 *
+	 * @param	string	$table
+	 * @return	array	column_name => true
+	 */
+	private function get_field_map($table)
+	{
+		static $cache = array();
+		$db_name = (isset($this->db->database) && $this->db->database !== '') ? (string)$this->db->database : 'default';
+		$key = $db_name . '.' . $table;
+		if (!isset($cache[$key])) {
+			$fields = $this->db->list_fields($table);
+			$cache[$key] = is_array($fields) ? array_fill_keys($fields, TRUE) : array();
+		}
+		return $cache[$key];
+	}
+
 	public function ensureSchema()
 	{
 		$this->load->model('Tenant_model');
@@ -39,16 +58,6 @@ class Pos_books_model extends CI_Model
 		if (method_exists($this->Tenant_model, 'ensureStockManagementTablesForDatabase')
 			&& !empty($this->db->database)) {
 			$this->Tenant_model->ensureStockManagementTablesForDatabase($this->db->database);
-		}
-
-		// Purchase receipts used to post into Main Admin Stock; move those onto the PR warehouse.
-		$this->load->model('Purchase_in_model');
-		if (method_exists($this->Purchase_in_model, 'reassignPurchaseReceiptStockToWarehouses')) {
-			try {
-				$this->Purchase_in_model->reassignPurchaseReceiptStockToWarehouses();
-			} catch (Exception $e) {
-				log_message('error', 'POS reassignPurchaseReceiptStockToWarehouses: ' . $e->getMessage());
-			}
 		}
 
 		if ($this->db->table_exists('tbl_order_details')) {
@@ -2479,6 +2488,11 @@ class Pos_books_model extends CI_Model
 			}
 		}
 
+		$order_item_fields = $this->get_field_map('tbl_order_items');
+		$has_bp_table = $this->db->table_exists('tbl_order_bookset_products');
+		$bp_fields = $has_bp_table ? $this->get_field_map('tbl_order_bookset_products') : array();
+		$now_ts = date('Y-m-d H:i:s');
+
 		$line_no = 0;
 		foreach ($normalized as $line) {
 			$line_no++;
@@ -2519,16 +2533,16 @@ class Pos_books_model extends CI_Model
 			if ($is_bookset) {
 				$item_row['category'] = 'Bookset';
 				$item_row['category_id'] = 0;
-				if ($this->db->field_exists('package_id', 'tbl_order_items')) {
+				if (isset($order_item_fields['package_id'])) {
 					$item_row['package_id'] = (string)$line['package_id'];
 				}
-				if ($this->db->field_exists('grade_id', 'tbl_order_items') && !empty($line['grade_id'])) {
+				if (isset($order_item_fields['grade_id']) && !empty($line['grade_id'])) {
 					$item_row['grade_id'] = (int)$line['grade_id'];
 				}
-				if ($this->db->field_exists('board_id', 'tbl_order_items') && !empty($line['board_id'])) {
+				if (isset($order_item_fields['board_id']) && !empty($line['board_id'])) {
 					$item_row['board_id'] = (int)$line['board_id'];
 				}
-				if ($this->db->field_exists('bookset_packages_json', 'tbl_order_items') && !empty($line['bookset_packages_json'])) {
+				if (isset($order_item_fields['bookset_packages_json']) && !empty($line['bookset_packages_json'])) {
 					$item_row['bookset_packages_json'] = $line['bookset_packages_json'];
 				}
 				if (empty($item_row['product_sku'])) {
@@ -2538,30 +2552,27 @@ class Pos_books_model extends CI_Model
 				$item_row['category'] = ucfirst((string)$line['product_type']);
 			}
 			if ($needs_student_delivery) {
-				if ($this->db->field_exists('f_name', 'tbl_order_items')) {
+				if (isset($order_item_fields['f_name'])) {
 					$item_row['f_name'] = $stu_first;
 				}
-				if ($this->db->field_exists('s_name', 'tbl_order_items')) {
+				if (isset($order_item_fields['s_name'])) {
 					$item_row['s_name'] = $stu_last;
 				}
-				if ($this->db->field_exists('dob', 'tbl_order_items') && $stu_dob !== '') {
+				if (isset($order_item_fields['dob']) && $stu_dob !== '') {
 					$item_row['dob'] = $stu_dob;
 				}
-				if ($this->db->field_exists('roll_number', 'tbl_order_items')) {
+				if (isset($order_item_fields['roll_number'])) {
 					$item_row['roll_number'] = $stu_roll;
-				} elseif ($this->db->field_exists('roll_no', 'tbl_order_items')) {
+				} elseif (isset($order_item_fields['roll_no'])) {
 					$item_row['roll_no'] = $stu_roll;
 				}
 			}
-			foreach (array_keys($item_row) as $col) {
-				if (!$this->db->field_exists($col, 'tbl_order_items')) {
-					unset($item_row[$col]);
-				}
-			}
+			$item_row = array_intersect_key($item_row, $order_item_fields);
 			$this->db->insert('tbl_order_items', $item_row);
 			$order_item_id = (int)$this->db->insert_id();
 
-			if ($is_bookset && $this->db->table_exists('tbl_order_bookset_products') && !empty($line['components'])) {
+			if ($is_bookset && $has_bp_table && !empty($line['components'])) {
+				$bp_batch = array();
 				foreach ($line['components'] as $c) {
 					$bp_row = array(
 						'order_id' => $order_id,
@@ -2578,14 +2589,12 @@ class Pos_books_model extends CI_Model
 						'product_sku' => isset($c['sku']) ? (string)$c['sku'] : NULL,
 						'product_isbn' => isset($c['isbn']) ? (string)$c['isbn'] : NULL,
 						'weight' => isset($c['weight']) ? (float)$c['weight'] : 0,
-						'created_at' => date('Y-m-d H:i:s')
+						'created_at' => $now_ts
 					);
-					foreach (array_keys($bp_row) as $col) {
-						if (!$this->db->field_exists($col, 'tbl_order_bookset_products')) {
-							unset($bp_row[$col]);
-						}
-					}
-					$this->db->insert('tbl_order_bookset_products', $bp_row);
+					$bp_batch[] = array_intersect_key($bp_row, $bp_fields);
+				}
+				if (!empty($bp_batch)) {
+					$this->db->insert_batch('tbl_order_bookset_products', $bp_batch);
 				}
 			}
 
@@ -3823,12 +3832,17 @@ class Pos_books_model extends CI_Model
 			}
 		}
 
-		if ($this->db->table_exists('tbl_order_bookset_products')) {
+		$has_bp_table = $this->db->table_exists('tbl_order_bookset_products');
+		if ($has_bp_table) {
 			$this->db->where('order_id', $order_id)->delete('tbl_order_bookset_products');
 		}
 		if ($this->db->table_exists('tbl_order_items')) {
 			$this->db->where('order_id', $order_id)->delete('tbl_order_items');
 		}
+
+		$order_item_fields = $this->get_field_map('tbl_order_items');
+		$bp_fields = $has_bp_table ? $this->get_field_map('tbl_order_bookset_products') : array();
+		$now_ts = date('Y-m-d H:i:s');
 
 		foreach ($normalized as $line) {
 			$is_bookset = ($line['line_type'] === 'bookset_package');
@@ -3868,16 +3882,16 @@ class Pos_books_model extends CI_Model
 			if ($is_bookset) {
 				$item_row['category'] = 'Bookset';
 				$item_row['category_id'] = 0;
-				if ($this->db->field_exists('package_id', 'tbl_order_items')) {
+				if (isset($order_item_fields['package_id'])) {
 					$item_row['package_id'] = (string)$line['package_id'];
 				}
-				if ($this->db->field_exists('grade_id', 'tbl_order_items') && !empty($line['grade_id'])) {
+				if (isset($order_item_fields['grade_id']) && !empty($line['grade_id'])) {
 					$item_row['grade_id'] = (int)$line['grade_id'];
 				}
-				if ($this->db->field_exists('board_id', 'tbl_order_items') && !empty($line['board_id'])) {
+				if (isset($order_item_fields['board_id']) && !empty($line['board_id'])) {
 					$item_row['board_id'] = (int)$line['board_id'];
 				}
-				if ($this->db->field_exists('bookset_packages_json', 'tbl_order_items') && !empty($line['bookset_packages_json'])) {
+				if (isset($order_item_fields['bookset_packages_json']) && !empty($line['bookset_packages_json'])) {
 					$item_row['bookset_packages_json'] = $line['bookset_packages_json'];
 				}
 				if (empty($item_row['product_sku'])) {
@@ -3886,29 +3900,26 @@ class Pos_books_model extends CI_Model
 			} else {
 				$item_row['category'] = ucfirst((string)$line['product_type']);
 			}
-			if ($this->db->field_exists('f_name', 'tbl_order_items')) {
+			if (isset($order_item_fields['f_name'])) {
 				$item_row['f_name'] = $stu_first;
 			}
-			if ($this->db->field_exists('s_name', 'tbl_order_items')) {
+			if (isset($order_item_fields['s_name'])) {
 				$item_row['s_name'] = $stu_last;
 			}
-			if ($this->db->field_exists('dob', 'tbl_order_items') && $stu_dob !== '') {
+			if (isset($order_item_fields['dob']) && $stu_dob !== '') {
 				$item_row['dob'] = $stu_dob;
 			}
-			if ($this->db->field_exists('roll_number', 'tbl_order_items')) {
+			if (isset($order_item_fields['roll_number'])) {
 				$item_row['roll_number'] = $stu_roll;
-			} elseif ($this->db->field_exists('roll_no', 'tbl_order_items')) {
+			} elseif (isset($order_item_fields['roll_no'])) {
 				$item_row['roll_no'] = $stu_roll;
 			}
-			foreach (array_keys($item_row) as $col) {
-				if (!$this->db->field_exists($col, 'tbl_order_items')) {
-					unset($item_row[$col]);
-				}
-			}
+			$item_row = array_intersect_key($item_row, $order_item_fields);
 			$this->db->insert('tbl_order_items', $item_row);
 			$order_item_id = (int)$this->db->insert_id();
 
-			if ($is_bookset && $this->db->table_exists('tbl_order_bookset_products') && !empty($line['components'])) {
+			if ($is_bookset && $has_bp_table && !empty($line['components'])) {
+				$bp_batch = array();
 				foreach ($line['components'] as $c) {
 					$bp_row = array(
 						'order_id' => $order_id,
@@ -3925,14 +3936,12 @@ class Pos_books_model extends CI_Model
 						'product_sku' => isset($c['sku']) ? (string)$c['sku'] : NULL,
 						'product_isbn' => isset($c['isbn']) ? (string)$c['isbn'] : NULL,
 						'weight' => isset($c['weight']) ? (float)$c['weight'] : 0,
-						'created_at' => date('Y-m-d H:i:s')
+						'created_at' => $now_ts
 					);
-					foreach (array_keys($bp_row) as $col) {
-						if (!$this->db->field_exists($col, 'tbl_order_bookset_products')) {
-							unset($bp_row[$col]);
-						}
-					}
-					$this->db->insert('tbl_order_bookset_products', $bp_row);
+					$bp_batch[] = array_intersect_key($bp_row, $bp_fields);
+				}
+				if (!empty($bp_batch)) {
+					$this->db->insert_batch('tbl_order_bookset_products', $bp_batch);
 				}
 			}
 		}

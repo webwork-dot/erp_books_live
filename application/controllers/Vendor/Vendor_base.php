@@ -96,13 +96,32 @@ class Vendor_base extends CI_Controller
 			$this->current_period = $this->Vendor_site_settings_model->build_period_info($reset_month);
 			$this->current_period['is_current'] = true;
 
-			$this->Vendor_site_settings_model->ensure_year_rollover_schema($this->db, $this->current_period['period_key']);
+			$db_key = !empty($this->db->database) ? (string)$this->db->database : 'default';
+			$schema_sess_key = 'year_rollover_schema_checked_' . $db_key;
+			if (!$this->input->is_ajax_request() && !$this->session->userdata($schema_sess_key)) {
+				$this->Vendor_site_settings_model->ensure_year_rollover_schema($this->db, $this->current_period['period_key']);
+				$this->session->set_userdata($schema_sess_key, TRUE);
+			}
 
-			$this->available_periods = $this->Vendor_site_settings_model->get_available_periods(
-				$this->db,
-				$reset_month,
-				$start_period_key
-			);
+			// Cache available_periods & rollover_prompt in session (10 min TTL) to avoid full-table scans on every request/AJAX call
+			$period_cache_key = 'vendor_period_meta_' . $vendor_id . '_' . $db_key . '_' . $reset_month . '_' . (string)$start_period_key;
+			$cached_meta = $this->session->userdata($period_cache_key);
+			if (is_array($cached_meta) && !empty($cached_meta['ts']) && (time() - (int)$cached_meta['ts']) < 600 && isset($cached_meta['available_periods'])) {
+				$this->available_periods = $cached_meta['available_periods'];
+				$this->rollover_prompt = isset($cached_meta['rollover_prompt']) ? $cached_meta['rollover_prompt'] : null;
+			} else {
+				$this->available_periods = $this->Vendor_site_settings_model->get_available_periods(
+					$this->db,
+					$reset_month,
+					$start_period_key
+				);
+				$this->rollover_prompt = $this->input->is_ajax_request() ? null : $this->checkRolloverPrompt();
+				$this->session->set_userdata($period_cache_key, array(
+					'ts' => time(),
+					'available_periods' => $this->available_periods,
+					'rollover_prompt' => $this->rollover_prompt,
+				));
+			}
 
 			$session_key = 'vendor_active_period_' . $vendor_id;
 			$selected_key = $this->session->userdata($session_key);
@@ -116,9 +135,6 @@ class Vendor_base extends CI_Controller
 				}
 			}
 			$this->active_period = $matched ? $matched : $this->current_period;
-
-			// Check if first-day-of-new-year carry-forward prompt should be shown
-			$this->rollover_prompt = $this->checkRolloverPrompt();
 
 			$this->load->vars(array(
 				'active_period' => $this->active_period,

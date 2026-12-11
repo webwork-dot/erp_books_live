@@ -290,21 +290,8 @@
 					$search_url = base_url('search');
 					?>
 					<div class="nav user-menu nav-list d-flex align-items-center w-100 header-toolbar">
-						<div class="header-welcome me-auto d-none d-lg-flex" id="header-welcome">
-							<span class="header-welcome-label">Welcome,</span>
-							<span class="header-welcome-name"><?php echo htmlspecialchars($header_vendor_name); ?></span>
-							<span class="header-welcome-sep" aria-hidden="true"></span>
-							<span class="header-welcome-datetime" title="India Standard Time">
-								<i class="isax isax-calendar-1" aria-hidden="true"></i>
-								<span class="header-welcome-date"><?php echo htmlspecialchars($header_welcome_date); ?></span>
-								<span class="header-welcome-dot" aria-hidden="true">·</span>
-								<span class="header-welcome-time" id="header-ist-clock"><?php echo htmlspecialchars($header_welcome_time); ?></span>
-								<span class="header-welcome-tz">IST</span>
-							</span>
-						</div>
-
 						<!-- Search -->
-						<div class="header-search-wrap d-flex align-items-center justify-content-center flex-grow-1 px-2 px-lg-3">
+						<div class="header-search-wrap d-flex align-items-center flex-grow-1 pe-2 pe-lg-3">
 							<form method="get" action="<?php echo $search_url; ?>" class="header-search-form" role="search" id="headerSearchForm" data-suggest-url="<?php echo base_url('search/suggest'); ?>" autocomplete="off">
 								<span class="header-search-icon" aria-hidden="true">
 									<i class="isax isax-search-normal-1"></i>
@@ -413,7 +400,10 @@
 								}
 							}
 							?>
-							<?php if ($header_pos_books_enabled): ?>
+							<?php
+							$is_pos_books_page = (strpos((string)uri_string(), 'pos-books') !== false);
+							?>
+							<?php if ($header_pos_books_enabled && !$is_pos_books_page): ?>
 								<a href="<?php echo base_url('pos-books'); ?>" class="header-action-btn header-action-pos" title="Open POS Counter">
 									<span class="header-action-btn-icon"><i class="isax isax-shop"></i></span>
 									<span class="header-action-btn-label d-none d-sm-inline">POS Counter</span>
