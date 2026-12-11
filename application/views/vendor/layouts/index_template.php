@@ -20,7 +20,18 @@ foreach ($vars as $key => $value) {
 }
 
 // Load enabled features and subcategories for sidebar FIRST (before loading sidebar)
-// This must happen before sidebar is loaded
+// Cached in session for 5 minutes to avoid switching DBs (vendor -> master -> vendor) on every page load
+if (!isset($data['enabled_features']) && isset($current_vendor['id'])) {
+	$CI =& get_instance();
+	$feat_cache_key = 'vendor_sidebar_features_' . (int)$current_vendor['id'] . '_' . (isset($current_vendor['database_name']) ? (string)$current_vendor['database_name'] : '');
+	$cached_feats = isset($CI->session) ? $CI->session->userdata($feat_cache_key) : NULL;
+	if (is_array($cached_feats) && !empty($cached_feats['ts']) && (time() - (int)$cached_feats['ts']) < 300 && isset($cached_feats['enabled_features'])) {
+		$data['enabled_features'] = $cached_feats['enabled_features'];
+		$data['enabled_subcategories'] = isset($cached_feats['enabled_subcategories']) ? $cached_feats['enabled_subcategories'] : array();
+		$enabled_features = $data['enabled_features'];
+		$enabled_subcategories = $data['enabled_subcategories'];
+	}
+}
 if (!isset($data['enabled_features']) && isset($current_vendor['id'])) {
 	$CI =& get_instance();
 	$enabled_features = array();
@@ -221,6 +232,14 @@ if (!isset($data['enabled_features']) && isset($current_vendor['id'])) {
 	$data['enabled_features'] = $enabled_features;
 	$data['enabled_subcategories'] = $enabled_subcategories;
 
+	if (isset($CI->session) && isset($feat_cache_key)) {
+		$CI->session->set_userdata($feat_cache_key, array(
+			'ts' => time(),
+			'enabled_features' => $enabled_features,
+			'enabled_subcategories' => $enabled_subcategories
+		));
+	}
+
 	// Also set as variables for direct access in views
 	$enabled_features = $enabled_features;
 	$enabled_subcategories = $enabled_subcategories;
@@ -228,71 +247,16 @@ if (!isset($data['enabled_features']) && isset($current_vendor['id'])) {
 	log_message('debug', 'Final enabled_features count: ' . count($enabled_features) . ' for vendor: ' . (isset($current_vendor['name']) ? $current_vendor['name'] : 'unknown'));
 }
 
-// Calculate total product count for vendor (if not already set)
-if (!isset($data['total_products_count']) && isset($current_vendor['database_name'])) {
-	$CI =& get_instance();
-	$total_products = 0;
-
-	try {
-		// Get database connection details
-		$hostname = $CI->db->hostname;
-		$username = $CI->db->username;
-		$password = $CI->db->password;
-		$database_name = $current_vendor['database_name'];
-
-		// Connect directly to vendor database
-		$connection = @new mysqli($hostname, $username, $password, $database_name);
-
-		if (!$connection->connect_error) {
-			// Count booksets
-			$result = $connection->query("SELECT COUNT(*) as count FROM `erp_booksets`");
-			if ($result) {
-				$row = $result->fetch_assoc();
-				$total_products += (int) $row['count'];
-			}
-
-			// Count uniforms
-			$result = $connection->query("SHOW TABLES LIKE 'erp_uniforms'");
-			if ($result && $result->num_rows > 0) {
-				$result = $connection->query("SELECT COUNT(*) as count FROM `erp_uniforms`");
-				if ($result) {
-					$row = $result->fetch_assoc();
-					$total_products += (int) $row['count'];
-				}
-			}
-
-			// Count stationery
-			$result = $connection->query("SHOW TABLES LIKE 'erp_stationery'");
-			if ($result && $result->num_rows > 0) {
-				$result = $connection->query("SELECT COUNT(*) as count FROM `erp_stationery`");
-				if ($result) {
-					$row = $result->fetch_assoc();
-					$total_products += (int) $row['count'];
-				}
-			}
-
-			// Count bookset package products
-			$result = $connection->query("SHOW TABLES LIKE 'erp_bookset_package_products'");
-			if ($result && $result->num_rows > 0) {
-				$result = $connection->query("SELECT COUNT(*) as count FROM `erp_bookset_package_products` WHERE `status` = 'active'");
-				if ($result) {
-					$row = $result->fetch_assoc();
-					$total_products += (int) $row['count'];
-				}
-			}
-
-			$connection->close();
-		}
-	} catch (Exception $e) {
-		// If database connection fails, set count to 0
-		$total_products = 0;
-		log_message('error', 'Failed to count products for vendor: ' . $e->getMessage());
+// Calculate total product count for vendor only when features are empty (otherwise sidebar already shows Products)
+if (!isset($data['total_products_count'])) {
+	if (!empty($data['enabled_features'])) {
+		$data['total_products_count'] = 1;
+	} else {
+		$data['total_products_count'] = 0;
 	}
-
-	$data['total_products_count'] = $total_products;
 }
 
-// Sidebar badges: New Order (pending) counts by product type
+// Sidebar badges: New Order (pending) counts by product type (cached 45s in session)
 if (!isset($data['sidebar_new_order_counts'])) {
 	$sidebar_new_order_counts = array(
 		'bookset' => 0,
@@ -302,9 +266,18 @@ if (!isset($data['sidebar_new_order_counts'])) {
 	);
 	try {
 		$CI =& get_instance();
-		$CI->load->model('Order_model');
 		$vendor_id_for_counts = isset($current_vendor['id']) ? (int) $current_vendor['id'] : 0;
-		$sidebar_new_order_counts = $CI->Order_model->get_sidebar_new_order_counts_by_type($vendor_id_for_counts);
+		$badge_cache_key = 'sidebar_new_order_counts_' . $vendor_id_for_counts . '_' . (isset($current_vendor['database_name']) ? (string)$current_vendor['database_name'] : '');
+		$cached_badges = isset($CI->session) ? $CI->session->userdata($badge_cache_key) : NULL;
+		if (is_array($cached_badges) && !empty($cached_badges['ts']) && (time() - (int)$cached_badges['ts']) < 45 && isset($cached_badges['counts'])) {
+			$sidebar_new_order_counts = $cached_badges['counts'];
+		} else {
+			$CI->load->model('Order_model');
+			$sidebar_new_order_counts = $CI->Order_model->get_sidebar_new_order_counts_by_type($vendor_id_for_counts);
+			if (isset($CI->session)) {
+				$CI->session->set_userdata($badge_cache_key, array('ts' => time(), 'counts' => $sidebar_new_order_counts));
+			}
+		}
 	} catch (Exception $e) {
 		log_message('error', 'Failed to load sidebar new order counts: ' . $e->getMessage());
 	}

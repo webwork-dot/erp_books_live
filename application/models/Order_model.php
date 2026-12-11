@@ -1743,10 +1743,13 @@ class Order_model extends CI_Model
 			'individual' => 0,
 			'shoe' => 0
 		);
+		$pay_ok = "(d.payment_status='success' OR d.payment_status='cod' OR d.payment_status='payment_at_school' OR d.payment_status='payment_at_scho' OR d.payment_method='cod' OR d.payment_method='payment_at_school' OR d.payment_method='payment_at_scho' OR (d.source='pos' AND (d.payment_status='pending' OR d.payment_method='pending')))";
 		foreach (array_keys($out) as $scope)
 		{
-			$counts = $this->get_order_status_counts($vendor_id, $scope);
-			$out[$scope] = isset($counts['pending']) ? (int) $counts['pending'] : 0;
+			$type_scope_filter = $this->build_order_type_scope_sql($scope, 'd');
+			$query = $this->db->query("SELECT COUNT(DISTINCT d.id) as count FROM tbl_order_details d WHERE {$pay_ok} AND d.order_status='1' {$type_scope_filter}");
+			$result = $query ? $query->row() : NULL;
+			$out[$scope] = isset($result->count) ? (int) $result->count : 0;
 		}
 		return $out;
 	}

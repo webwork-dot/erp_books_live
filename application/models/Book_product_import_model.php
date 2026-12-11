@@ -86,6 +86,27 @@ class Book_product_import_model extends CI_Model
 	}
 
 	/**
+	 * Expected headers for parsing an uploaded file.
+	 * In system mode, only product_name*, isbn*, mrp*, selling_price* are required,
+	 * while all other columns from the full template remain accepted if present.
+	 */
+	protected function expectedHeadersForParse(array $full_headers, $is_system)
+	{
+		if (!$is_system)
+		{
+			return $full_headers;
+		}
+		$system_required = array('product_name', 'isbn', 'mrp', 'selling_price');
+		$out = array();
+		foreach ($full_headers as $h)
+		{
+			$base = $this->stripRequiredMarker($h);
+			$out[] = in_array($base, $system_required, TRUE) ? ($base . '*') : $base;
+		}
+		return $out;
+	}
+
+	/**
 	 * @param	int		$vendor_id
 	 * @param	string	$import_target	'website' or 'system'
 	 * @return	Spreadsheet
@@ -194,7 +215,7 @@ class Book_product_import_model extends CI_Model
 	{
 		$this->bootstrapSpreadsheet();
 		$is_system = (strtolower(trim((string) $import_target)) === 'system');
-		$rows = $this->parseImportFile($file_path, self::TEXTBOOK_HEADERS);
+		$rows = $this->parseImportFile($file_path, $this->expectedHeadersForParse(self::TEXTBOOK_HEADERS, $is_system));
 		$lookups = $this->loadTextbookLookups($vendor_id);
 		$results = array('total' => 0, 'created' => 0, 'updated' => 0, 'failed' => 0, 'rows' => array());
 
@@ -231,7 +252,7 @@ class Book_product_import_model extends CI_Model
 	{
 		$this->bootstrapSpreadsheet();
 		$is_system = (strtolower(trim((string) $import_target)) === 'system');
-		$rows = $this->parseImportFile($file_path, self::NOTEBOOK_HEADERS);
+		$rows = $this->parseImportFile($file_path, $this->expectedHeadersForParse(self::NOTEBOOK_HEADERS, $is_system));
 		$lookups = $this->loadNotebookLookups($vendor_id);
 		$results = array('total' => 0, 'created' => 0, 'updated' => 0, 'failed' => 0, 'rows' => array());
 
@@ -268,7 +289,7 @@ class Book_product_import_model extends CI_Model
 	{
 		$this->bootstrapSpreadsheet();
 		$is_system = (strtolower(trim((string) $import_target)) === 'system');
-		$rows = $this->parseImportFile($file_path, self::STATIONERY_HEADERS);
+		$rows = $this->parseImportFile($file_path, $this->expectedHeadersForParse(self::STATIONERY_HEADERS, $is_system));
 		$lookups = $this->loadStationeryLookups($vendor_id);
 		$results = array('total' => 0, 'created' => 0, 'updated' => 0, 'failed' => 0, 'rows' => array());
 
@@ -329,7 +350,7 @@ class Book_product_import_model extends CI_Model
 			$lookups = $this->loadStationeryLookups($vendor_id);
 		}
 
-		$rows = $this->parseImportFile($file_path, $headers);
+		$rows = $this->parseImportFile($file_path, $this->expectedHeadersForParse($headers, $is_system));
 		$preview = array(
 			'type' => $type,
 			'import_target' => $is_system ? 'system' : 'website',

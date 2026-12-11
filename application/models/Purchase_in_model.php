@@ -250,11 +250,8 @@ class Purchase_in_model extends CI_Model
 		$this->ensurePurchaseSettingsColumns();
 		$this->ensureProductCostPriceColumns();
 		// Older PRs posted stock to Main Admin; move those qty onto the PR warehouse.
-		try {
-			$this->reassignPurchaseReceiptStockToWarehouses();
-		} catch (Exception $e) {
-			log_message('error', 'reassignPurchaseReceiptStockToWarehouses: ' . $e->getMessage());
-		}
+		// NOTE: reassignPurchaseReceiptStockToWarehouses() was removed from ensureTables()
+		// because running it on live page loads scans & locks inventory_stock_movements.
 		return TRUE;
 	}
 

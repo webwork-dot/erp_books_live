@@ -9365,6 +9365,7 @@ class Products extends Vendor_base
 			
 			if ($category == 'textbook')
 			{
+				$has_show_col = $this->db->field_exists('show_on_website', 'erp_textbooks');
 				$this->db->select('t.id, t.product_name, t.sku, t.isbn, t.packaging_weight, t.selling_price, t.gst_percentage, p.name as publisher_name, b.board_name, ti.image_path as main_image, GROUP_CONCAT(DISTINCT tt.name ORDER BY tt.name SEPARATOR ", ") as type_names');
 				$this->db->from('erp_textbooks t');
 				$this->db->join('erp_textbook_publishers p', 'p.id = t.publisher_id', 'left');
@@ -9372,21 +9373,42 @@ class Products extends Vendor_base
 				$this->db->join('erp_textbook_images ti', 'ti.textbook_id = t.id AND ti.is_main = 1', 'left');
 				$this->db->join('erp_textbook_type_mapping ttm', 'ttm.textbook_id = t.id', 'left');
 				$this->db->join('erp_textbook_types tt', 'tt.id = ttm.type_id', 'left');
-				$this->db->where('t.vendor_id', $this->current_vendor['id']);
-				$this->db->where('t.is_set', 1);
-				$this->db->where('t.status', 'active');
-
-				// Filter by board_id if provided
-				if (!empty($board_id))
-				{
-					$this->db->where('t.board_id', $board_id);
-				}
-
-				// Filter by grade_id if provided (using grade mapping table)
 				if (!empty($grade_id))
 				{
-					$this->db->join('erp_textbook_grade_mapping tgm', 'tgm.textbook_id = t.id', 'inner');
-					$this->db->where('tgm.grade_id', $grade_id);
+					$this->db->join('erp_textbook_grade_mapping tgm', 'tgm.textbook_id = t.id', $has_show_col ? 'left' : 'inner');
+				}
+				$this->db->where('t.vendor_id', $this->current_vendor['id']);
+				$this->db->where('t.status', 'active');
+
+				if ($has_show_col)
+				{
+					// Include matching website set textbooks OR all system-only textbooks (which have no board/grade)
+					$this->db->group_start();
+					$this->db->group_start();
+					$this->db->where('t.is_set', 1);
+					if (!empty($board_id))
+					{
+						$this->db->where('t.board_id', $board_id);
+					}
+					if (!empty($grade_id))
+					{
+						$this->db->where('tgm.grade_id', $grade_id);
+					}
+					$this->db->group_end();
+					$this->db->or_where('t.show_on_website', 0);
+					$this->db->group_end();
+				}
+				else
+				{
+					$this->db->where('t.is_set', 1);
+					if (!empty($board_id))
+					{
+						$this->db->where('t.board_id', $board_id);
+					}
+					if (!empty($grade_id))
+					{
+						$this->db->where('tgm.grade_id', $grade_id);
+					}
 				}
 
 				$this->db->group_by('t.id');
@@ -9434,7 +9456,17 @@ class Products extends Vendor_base
 				$this->db->join('erp_notebook_type_mapping ntm', 'ntm.notebook_id = n.id', 'left');
 				$this->db->join('erp_textbook_types tt', 'tt.id = ntm.type_id', 'left');
 				$this->db->where('n.vendor_id', $this->current_vendor['id']);
-				$this->db->where('n.is_set', 1);
+				if ($this->db->field_exists('show_on_website', 'erp_notebooks'))
+				{
+					$this->db->group_start();
+					$this->db->where('n.is_set', 1);
+					$this->db->or_where('n.show_on_website', 0);
+					$this->db->group_end();
+				}
+				else
+				{
+					$this->db->where('n.is_set', 1);
+				}
 				$this->db->where('n.status', 'active');
 				$this->db->group_by('n.id');
 				$this->db->order_by('n.product_name', 'ASC');
@@ -9479,7 +9511,17 @@ class Products extends Vendor_base
 				$this->db->join('erp_stationery_images si', 'si.stationery_id = s.id AND si.is_main = 1', 'left');
 				$this->db->join('erp_stationery_categories c', 'c.id = s.category_id', 'left');
 				$this->db->where('s.vendor_id', $this->current_vendor['id']);
-				$this->db->where('s.is_set', 1);
+				if ($this->db->field_exists('show_on_website', 'erp_stationery'))
+				{
+					$this->db->group_start();
+					$this->db->where('s.is_set', 1);
+					$this->db->or_where('s.show_on_website', 0);
+					$this->db->group_end();
+				}
+				else
+				{
+					$this->db->where('s.is_set', 1);
+				}
 				$this->db->where('s.status', 'active');
 				$this->db->group_by('s.id');
 				$this->db->order_by('s.product_name', 'ASC');

@@ -52,30 +52,13 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 				<thead>
 					<tr>
 						<th>SR No.</th>
-						<th>School Image</th>
+						<th class="text-center">Actions</th>
+						<th>Image</th>
 						<th>School Name</th>
 						<th>Board</th>
 						<th>
-							Order Block?
-							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="When ON, new online orders for this school are blocked.">
-								<i class="isax isax-info-circle"></i>
-							</span>
-						</th>
-						<th>
-							National Delivery Block?
-							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="When ON, national / courier delivery is blocked for this school. Local or school delivery may still apply.">
-								<i class="isax isax-info-circle"></i>
-							</span>
-						</th>
-						<th>
 							Payment options
 							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="Pay online only, pay later only, or allow customers to choose either at checkout.">
-								<i class="isax isax-info-circle"></i>
-							</span>
-						</th>
-						<th>
-							Private Bookset
-							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="When ON, this school's booksets are hidden from public listings. They remain reachable only via the school's unique / short URL.">
 								<i class="isax isax-info-circle"></i>
 							</span>
 						</th>
@@ -104,13 +87,30 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 							</span>
 						</th>
 						<th>
+							Order Block?
+							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="When ON, new online orders for this school are blocked.">
+								<i class="isax isax-info-circle"></i>
+							</span>
+						</th>
+						<th>
+							National Delivery Block?
+							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="When ON, national / courier delivery is blocked for this school. Local or school delivery may still apply.">
+								<i class="isax isax-info-circle"></i>
+							</span>
+						</th>
+						<th>
+							Private Bookset
+							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="When ON, this school's booksets are hidden from public listings. They remain reachable only via the school's unique / short URL.">
+								<i class="isax isax-info-circle"></i>
+							</span>
+						</th>
+						<th>
 							Status
 							<span class="erp-th-info" data-bs-toggle="tooltip" data-bs-placement="top" title="Active schools appear in the system and can be used for orders. Inactive schools are disabled.">
 								<i class="isax isax-info-circle"></i>
 							</span>
 						</th>
 						<th>Created</th>
-						<th class="text-end">Actions</th>
 					</tr>
 				</thead>
 				<tbody>

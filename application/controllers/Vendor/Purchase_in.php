@@ -22,7 +22,13 @@ class Purchase_in extends Vendor_base
 			return;
 		}
 
-		$this->Purchase_in_model->ensureTables();
+		// Run schema check at most once per session per DB, and only on non-AJAX GET requests
+		$db_key = !empty($this->db->database) ? (string)$this->db->database : 'default';
+		$schema_sess_key = 'purchase_in_schema_checked_' . $db_key;
+		if (!$this->input->is_ajax_request() && strtoupper((string)$this->input->method()) === 'GET' && !$this->session->userdata($schema_sess_key)) {
+			$this->Purchase_in_model->ensureTables();
+			$this->session->set_userdata($schema_sess_key, TRUE);
+		}
 	}
 
 	private function ownerId()
