@@ -7450,7 +7450,8 @@
 		}
 	}
 
-	function promptAfterSaveOrder(ouid, viewUrl, invoiceUrl, payOk) {
+	function promptAfterSaveOrder(ouid, viewUrl, invoiceUrl, payOk, actionLabel, alreadyDelivered) {
+		var verb = actionLabel || 'updated';
 		var printUrl = invoiceUrl + (invoiceUrl.indexOf('?') >= 0 ? '&print=1' : '?print=1');
 		var runDeliver = function () {
 			var fd = new FormData();
@@ -7460,25 +7461,25 @@
 				.then(function (r) { return r.json(); })
 				.then(function (dRes) {
 					if (dRes && String(dRes.status) === '200') {
-						setMsg('Order <strong>' + escapeHtml(ouid) + '</strong> updated &amp; marked as <strong>Delivered</strong> · <a href="' + viewUrl + '">View order</a> ' + (payOk ? invoiceDownloadBtn(invoiceUrl) : ''), true);
+						setMsg('Order <strong>' + escapeHtml(ouid) + '</strong> ' + verb + ' &amp; marked as <strong>Delivered</strong> · <a href="' + viewUrl + '">View order</a> ' + (payOk ? invoiceDownloadBtn(invoiceUrl) : ''), true);
 					} else {
-						setMsg('Order <strong>' + escapeHtml(ouid) + '</strong> updated, but delivery could not be marked: ' + escapeHtml((dRes && dRes.message) ? dRes.message : 'Please mark delivery from order page.') + ' · <a href="' + viewUrl + '">View order</a> ' + (payOk ? invoiceDownloadBtn(invoiceUrl) : ''), false);
+						setMsg('Order <strong>' + escapeHtml(ouid) + '</strong> ' + verb + ', but delivery could not be marked: ' + escapeHtml((dRes && dRes.message) ? dRes.message : 'Please mark delivery from order page.') + ' · <a href="' + viewUrl + '">View order</a> ' + (payOk ? invoiceDownloadBtn(invoiceUrl) : ''), false);
 					}
 				})
 				.catch(function () {
-					setMsg('Order <strong>' + escapeHtml(ouid) + '</strong> updated, but network error occurred while marking delivery. · <a href="' + viewUrl + '">View order</a> ' + (payOk ? invoiceDownloadBtn(invoiceUrl) : ''), false);
+					setMsg('Order <strong>' + escapeHtml(ouid) + '</strong> ' + verb + ', but network error occurred while marking delivery. · <a href="' + viewUrl + '">View order</a> ' + (payOk ? invoiceDownloadBtn(invoiceUrl) : ''), false);
 				});
 		};
 
 		if (window.Swal && typeof window.Swal.fire === 'function') {
 			window.Swal.fire({
-				title: 'Order Saved!',
-				html: 'Order <strong>' + escapeHtml(ouid) + '</strong> has been updated.<br>What would you like to do next?',
+				title: verb === 'placed' ? 'Order Placed!' : 'Order Saved!',
+				html: 'Order <strong>' + escapeHtml(ouid) + '</strong> has been ' + verb + '.<br>What would you like to do next?',
 				icon: 'success',
 				showConfirmButton: !!payOk,
 				confirmButtonText: 'Print Invoice',
 				confirmButtonColor: '#2563eb',
-				showDenyButton: true,
+				showDenyButton: !alreadyDelivered,
 				denyButtonText: 'Mark Delivery',
 				denyButtonColor: '#059669',
 				showCancelButton: true,
@@ -7811,10 +7812,13 @@
 						: ' · Linked to existing customer';
 				}
 				// Invoice download only when payment was recorded (not order_only).
+				var payOk = (mode !== 'order_only');
+				var alreadyDelivered = (mode === 'deliver_pay');
 				setMsg(doneLabel + ': <strong>' + escapeHtml(ouid) + '</strong>' +
 					' · <a href="' + viewUrl + '">View</a>' +
 					custNote +
-					(mode !== 'order_only' ? (' ' + invoiceDownloadBtn(invoiceUrl)) : ''), true);
+					(payOk ? (' ' + invoiceDownloadBtn(invoiceUrl)) : ''), true);
+				promptAfterSaveOrder(ouid, viewUrl, invoiceUrl, payOk, 'placed', alreadyDelivered);
 				cart = [];
 				saleRef = 'POSB' + Date.now() + Math.floor(Math.random() * 900 + 100);
 				document.getElementById('posDiscount').value = '';

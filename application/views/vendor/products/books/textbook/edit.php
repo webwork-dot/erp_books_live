@@ -480,6 +480,12 @@ $grade_age_type = isset($textbook['grade_age_type']) ? $textbook['grade_age_type
 							<input type="checkbox" name="is_set" id="is_set" value="1" <?php echo set_checkbox('is_set', '1', isset($textbook['is_set']) && $textbook['is_set'] == 1); ?>>
 							<span><i class="isax isax-element-3"></i> Set</span>
 						</label>
+						<?php $show_web_tb = !isset($textbook['show_on_website']) || (int) $textbook['show_on_website'] === 1; ?>
+						<input type="hidden" name="show_on_website" value="0">
+						<label class="tbx-type-pill" title="Check to show this product on the website; uncheck for System / POS only">
+							<input type="checkbox" name="show_on_website" id="show_on_website" value="1" <?php echo set_checkbox('show_on_website', '1', $show_web_tb); ?>>
+							<span><i class="isax isax-global"></i> Show on Website</span>
+						</label>
 					</div>
 				</div>
 			</div>

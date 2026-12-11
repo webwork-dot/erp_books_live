@@ -183,11 +183,19 @@
 					$is_active = ((string) set_value('status', $stationery['status']) === 'active');
 					?>
 					<input type="hidden" name="status" value="inactive">
-					<label class="stn-status-toggle" for="stn_status" title="Product status">
-						<input type="checkbox" name="status" id="stn_status" value="active" <?php echo $is_active ? 'checked' : ''; ?>>
-						<span class="stn-status-track" aria-hidden="true"></span>
-						<span class="stn-status-text"></span>
-					</label>
+					<div class="d-flex align-items-center gap-3 flex-wrap">
+						<?php $show_web_st = !isset($stationery['show_on_website']) || (int) $stationery['show_on_website'] === 1; ?>
+						<input type="hidden" name="show_on_website" value="0">
+						<label class="form-check form-switch mb-0 d-inline-flex align-items-center gap-2" title="Enable to show this product on the website; disable for System / POS only">
+							<input type="checkbox" class="form-check-input m-0" name="show_on_website" id="stn_show_on_website" value="1" <?php echo $show_web_st ? 'checked' : ''; ?>>
+							<span class="small fw-semibold">Show on Website</span>
+						</label>
+						<label class="stn-status-toggle" for="stn_status" title="Product status">
+							<input type="checkbox" name="status" id="stn_status" value="active" <?php echo $is_active ? 'checked' : ''; ?>>
+							<span class="stn-status-track" aria-hidden="true"></span>
+							<span class="stn-status-text"></span>
+						</label>
+					</div>
 				</div>
 
 				<div class="stn-subhead">Identity</div>

@@ -6,6 +6,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
 /**
  * Bulk import for textbooks, notebooks, and stationery (legacy + erp_products dual-write).
@@ -71,15 +72,33 @@ class Book_product_import_model extends CI_Model
 		$bootstrapped = TRUE;
 	}
 
+	const SYSTEM_HEADERS = array(
+		'product_name*', 'isbn*', 'mrp*', 'selling_price*',
+	);
+
+	protected function isSystemTarget($import_target)
+	{
+		return (strtolower(trim((string) $import_target)) === 'system');
+	}
+
 	/**
+	 * @param	int		$vendor_id
+	 * @param	string	$import_target	'website' or 'system'
 	 * @return	Spreadsheet
 	 */
-	public function buildTextbookTemplate($vendor_id)
+	public function buildTextbookTemplate($vendor_id, $import_target = 'website')
 	{
 		$this->bootstrapSpreadsheet();
 		$spreadsheet = new Spreadsheet();
 		$sheet = $spreadsheet->getActiveSheet();
 		$sheet->setTitle('Textbooks');
+
+		if ($this->isSystemTarget($import_target))
+		{
+			$this->writeHeaderRow($sheet, self::SYSTEM_HEADERS);
+			$sheet->fromArray(array('Sample Mathematics Book', '9780000000001', '500', '450'), NULL, 'A2');
+			return $spreadsheet;
+		}
 
 		$this->writeHeaderRow($sheet, self::TEXTBOOK_HEADERS);
 		$sheet->fromArray(array(
@@ -99,14 +118,23 @@ class Book_product_import_model extends CI_Model
 	}
 
 	/**
+	 * @param	int		$vendor_id
+	 * @param	string	$import_target	'website' or 'system'
 	 * @return	Spreadsheet
 	 */
-	public function buildNotebookTemplate($vendor_id)
+	public function buildNotebookTemplate($vendor_id, $import_target = 'website')
 	{
 		$this->bootstrapSpreadsheet();
 		$spreadsheet = new Spreadsheet();
 		$sheet = $spreadsheet->getActiveSheet();
 		$sheet->setTitle('Notebooks');
+
+		if ($this->isSystemTarget($import_target))
+		{
+			$this->writeHeaderRow($sheet, self::SYSTEM_HEADERS);
+			$sheet->fromArray(array('Sample Ruled Notebook', '9780000000002', '120', '100'), NULL, 'A2');
+			return $spreadsheet;
+		}
 
 		$this->writeHeaderRow($sheet, self::NOTEBOOK_HEADERS);
 		$sheet->fromArray(array(
@@ -127,14 +155,23 @@ class Book_product_import_model extends CI_Model
 	}
 
 	/**
+	 * @param	int		$vendor_id
+	 * @param	string	$import_target	'website' or 'system'
 	 * @return	Spreadsheet
 	 */
-	public function buildStationeryTemplate($vendor_id)
+	public function buildStationeryTemplate($vendor_id, $import_target = 'website')
 	{
 		$this->bootstrapSpreadsheet();
 		$spreadsheet = new Spreadsheet();
 		$sheet = $spreadsheet->getActiveSheet();
 		$sheet->setTitle('Stationery');
+
+		if ($this->isSystemTarget($import_target))
+		{
+			$this->writeHeaderRow($sheet, self::SYSTEM_HEADERS);
+			$sheet->fromArray(array('Sample Ballpoint Pen', '9780000000003', '50', '45'), NULL, 'A2');
+			return $spreadsheet;
+		}
 
 		$this->writeHeaderRow($sheet, self::STATIONERY_HEADERS);
 		$sheet->fromArray(array(
@@ -263,12 +300,279 @@ class Book_product_import_model extends CI_Model
 		return $results;
 	}
 
+	/**
+	 * Dry-run preview of a bulk import file against the vendor's current database.
+	 * Returns counts (to_create, to_update, errors) and editable row payloads.
+	 *
+	 * @param	string	$type			'textbook'|'notebook'|'stationery'
+	 * @param	string	$file_path
+	 * @param	int		$vendor_id
+	 * @param	string	$import_target	'website'|'system'
+	 * @return	array
+	 */
+	public function previewImport($type, $file_path, $vendor_id, $import_target = 'website')
+	{
+		$this->bootstrapSpreadsheet();
+		$is_system = (strtolower(trim((string) $import_target)) === 'system');
+
+		if ($type === 'textbook')
+		{
+			$headers = self::TEXTBOOK_HEADERS;
+			$table = 'erp_textbooks';
+			$lookups = $this->loadTextbookLookups($vendor_id);
+		}
+		elseif ($type === 'notebook')
+		{
+			$headers = self::NOTEBOOK_HEADERS;
+			$table = 'erp_notebooks';
+			$lookups = $this->loadNotebookLookups($vendor_id);
+		}
+		else
+		{
+			$headers = self::STATIONERY_HEADERS;
+			$table = 'erp_stationery';
+			$lookups = $this->loadStationeryLookups($vendor_id);
+		}
+
+		$rows = $this->parseImportFile($file_path, $headers);
+		$preview = array(
+			'type' => $type,
+			'import_target' => $is_system ? 'system' : 'website',
+			'total' => 0,
+			'to_create' => 0,
+			'to_update' => 0,
+			'errors' => 0,
+			'rows' => array(),
+		);
+
+		foreach ($rows as $item)
+		{
+			$line = $item['line'];
+			$raw = $item['data'];
+			$preview['total']++;
+
+			$entry = array(
+				'line' => $line,
+				'action' => 'create',
+				'existing_id' => 0,
+				'existing_name' => '',
+				'matched_by' => '',
+				'error' => '',
+				'raw' => $raw,
+				'product_name' => isset($raw['product_name']) ? (string) $raw['product_name'] : '',
+				'isbn' => isset($raw['isbn']) ? (string) $raw['isbn'] : '',
+				'sku' => isset($raw['sku']) ? (string) $raw['sku'] : '',
+				'mrp' => isset($raw['mrp']) ? (string) $raw['mrp'] : '',
+				'selling_price' => isset($raw['selling_price']) ? (string) $raw['selling_price'] : '',
+				'gst_percentage' => isset($raw['gst_percentage']) ? (string) $raw['gst_percentage'] : '',
+				'status' => isset($raw['status']) && trim((string) $raw['status']) !== '' ? strtolower(trim((string) $raw['status'])) : 'active',
+				'show_on_website' => $is_system ? 0 : 1,
+			);
+
+			try
+			{
+				if ($type === 'textbook')
+				{
+					$parsed = $this->validateAndParseTextbookRow($raw, $lookups, $is_system);
+				}
+				elseif ($type === 'notebook')
+				{
+					$parsed = $this->validateAndParseNotebookRow($raw, $lookups, $is_system);
+				}
+				else
+				{
+					$parsed = $this->validateAndParseStationeryRow($raw, $lookups, $is_system);
+				}
+
+				$existing = $this->findExistingLegacyRow($table, $vendor_id, $parsed['isbn'], $parsed['sku'], $parsed['product_name']);
+				if (!empty($existing))
+				{
+					$entry['action'] = 'update';
+					$entry['existing_id'] = (int) $existing['id'];
+					$entry['existing_name'] = isset($existing['product_name']) ? (string) $existing['product_name'] : '';
+					if (!empty($parsed['isbn']) && isset($existing['isbn']) && (string) $existing['isbn'] === (string) $parsed['isbn'])
+					{
+						$entry['matched_by'] = 'ISBN';
+					}
+					elseif (isset($existing['product_name']) && strtolower(trim((string) $existing['product_name'])) === strtolower(trim((string) $parsed['product_name'])))
+					{
+						$entry['matched_by'] = 'Product Name';
+					}
+					else
+					{
+						$entry['matched_by'] = 'SKU';
+					}
+					$preview['to_update']++;
+				}
+				else
+				{
+					$entry['action'] = 'create';
+					$preview['to_create']++;
+				}
+
+				$entry['product_name'] = $parsed['product_name'];
+				$entry['isbn'] = (string) ($parsed['isbn'] !== NULL ? $parsed['isbn'] : '');
+				$entry['sku'] = (string) ($parsed['sku'] !== NULL ? $parsed['sku'] : '');
+				$entry['mrp'] = (string) $parsed['mrp'];
+				$entry['selling_price'] = (string) $parsed['selling_price'];
+				$entry['gst_percentage'] = (string) $parsed['gst_percentage'];
+				$entry['status'] = $parsed['status'];
+				$entry['show_on_website'] = isset($parsed['show_on_website']) ? (int) $parsed['show_on_website'] : ($is_system ? 0 : 1);
+			}
+			catch (Exception $e)
+			{
+				$entry['action'] = 'error';
+				$entry['error'] = $e->getMessage();
+				$preview['errors']++;
+			}
+
+			$preview['rows'][] = $entry;
+		}
+
+		return $preview;
+	}
+
+	/**
+	 * Commit edited rows submitted from the preview screen.
+	 *
+	 * @param	string	$type			'textbook'|'notebook'|'stationery'
+	 * @param	int		$vendor_id
+	 * @param	array	$submitted_rows
+	 * @param	string	$import_target	'website'|'system'
+	 * @return	array
+	 */
+	public function commitPreviewRows($type, $vendor_id, array $submitted_rows, $import_target = 'website')
+	{
+		$is_system = (strtolower(trim((string) $import_target)) === 'system');
+		if ($type === 'textbook')
+		{
+			$lookups = $this->loadTextbookLookups($vendor_id);
+		}
+		elseif ($type === 'notebook')
+		{
+			$lookups = $this->loadNotebookLookups($vendor_id);
+		}
+		else
+		{
+			$lookups = $this->loadStationeryLookups($vendor_id);
+		}
+
+		$results = array('total' => 0, 'created' => 0, 'updated' => 0, 'failed' => 0, 'rows' => array());
+
+		foreach ($submitted_rows as $sub)
+		{
+			if (empty($sub['include']))
+			{
+				continue;
+			}
+			$results['total']++;
+			$line = isset($sub['line']) ? (int) $sub['line'] : 0;
+
+			$raw = array();
+			if (!empty($sub['raw_json']))
+			{
+				$decoded = json_decode((string) $sub['raw_json'], TRUE);
+				if (is_array($decoded))
+				{
+					$raw = $decoded;
+				}
+			}
+
+			// Apply inline edits from preview screen
+			foreach (array('product_name', 'isbn', 'sku', 'mrp', 'selling_price', 'gst_percentage', 'status') as $field)
+			{
+				if (isset($sub[$field]))
+				{
+					$raw[$field] = trim((string) $sub[$field]);
+				}
+			}
+
+			try
+			{
+				if ($type === 'textbook')
+				{
+					$parsed = $this->validateAndParseTextbookRow($raw, $lookups, $is_system);
+				}
+				elseif ($type === 'notebook')
+				{
+					$parsed = $this->validateAndParseNotebookRow($raw, $lookups, $is_system);
+				}
+				else
+				{
+					$parsed = $this->validateAndParseStationeryRow($raw, $lookups, $is_system);
+				}
+
+				if (isset($sub['show_on_website']) && ($sub['show_on_website'] === '0' || $sub['show_on_website'] === '1'))
+				{
+					$parsed['show_on_website'] = (int) $sub['show_on_website'];
+				}
+
+				if ($type === 'textbook')
+				{
+					$status = $this->upsertTextbook($vendor_id, $parsed);
+				}
+				elseif ($type === 'notebook')
+				{
+					$status = $this->upsertNotebook($vendor_id, $parsed);
+				}
+				else
+				{
+					$status = $this->upsertStationery($vendor_id, $parsed);
+				}
+
+				$results[$status]++;
+				$results['rows'][] = array(
+					'line' => $line,
+					'status' => $status,
+					'message' => ucfirst($status) . ': ' . $parsed['product_name'],
+				);
+			}
+			catch (Exception $e)
+			{
+				$results['failed']++;
+				$results['rows'][] = array(
+					'line' => $line,
+					'status' => 'failed',
+					'message' => $e->getMessage(),
+				);
+			}
+		}
+
+		return $results;
+	}
+
+	/**
+	 * Writes the header row. Code-like columns (ISBN, SKU, product code, HSN) are
+	 * formatted as Text for the data rows so Excel shows 13-digit ISBNs in full
+	 * instead of scientific notation (e.g. 9.78E+12).
+	 */
 	protected function writeHeaderRow($sheet, array $headers)
 	{
+		$text_cols = array('isbn', 'sku', 'product_code', 'hsn');
 		foreach ($headers as $i => $header)
 		{
 			$sheet->setCellValueByColumnAndRow($i + 1, 1, $header);
+			if (in_array($this->stripRequiredMarker($header), $text_cols, TRUE))
+			{
+				$letter = Coordinate::stringFromColumnIndex($i + 1);
+				$sheet->getStyle($letter . '2:' . $letter . (self::TEMPLATE_DATA_ROWS + 1))
+					->getNumberFormat()
+					->setFormatCode(NumberFormat::FORMAT_TEXT);
+			}
 		}
+	}
+
+	/**
+	 * Converts a raw spreadsheet cell value to a clean string. Whole-number floats
+	 * (ISBNs saved by Excel as numbers) are written without decimals or exponent.
+	 */
+	protected function cellValueToString($value)
+	{
+		if (is_float($value) && floor($value) == $value && abs($value) < 1e15)
+		{
+			return sprintf('%.0f', $value);
+		}
+		return trim((string) $value);
 	}
 
 	protected function addReferenceSheets(Spreadsheet $spreadsheet, $vendor_id, $include_boards)
@@ -496,7 +800,7 @@ class Book_product_import_model extends CI_Model
 			$hasValue = FALSE;
 			foreach ($headerMap as $key => $colIndex)
 			{
-				$value = isset($lineValues[$colIndex]) ? trim((string) $lineValues[$colIndex]) : '';
+				$value = isset($lineValues[$colIndex]) ? $this->cellValueToString($lineValues[$colIndex]) : '';
 				$data[$key] = $value;
 				if ($value !== '')
 				{

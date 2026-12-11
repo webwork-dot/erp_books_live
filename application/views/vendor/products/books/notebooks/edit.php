@@ -453,6 +453,12 @@
 							<input type="checkbox" name="is_set" id="is_set" value="1" <?php echo set_checkbox('is_set', '1', isset($notebook['is_set']) && $notebook['is_set'] == 1); ?>>
 							<span><i class="isax isax-element-3"></i> Set</span>
 						</label>
+						<?php $show_web_nb = !isset($notebook['show_on_website']) || (int) $notebook['show_on_website'] === 1; ?>
+						<input type="hidden" name="show_on_website" value="0">
+						<label class="nb-type-pill" title="Check to show this product on the website; uncheck for System / POS only">
+							<input type="checkbox" name="show_on_website" id="show_on_website" value="1" <?php echo set_checkbox('show_on_website', '1', $show_web_nb); ?>>
+							<span><i class="isax isax-global"></i> Show on Website</span>
+						</label>
 					</div>
 				</div>
 			</div>

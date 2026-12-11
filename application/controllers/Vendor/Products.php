@@ -7544,6 +7544,10 @@ class Products extends Vendor_base
 					'is_set' => $this->input->post('is_set') ? 1 : 0,
 					'updated_at' => date('Y-m-d H:i:s')
 				);
+				if ($this->db->field_exists('show_on_website', 'erp_textbooks') && $this->input->post('show_on_website') !== NULL)
+				{
+					$update_data['show_on_website'] = ((string) $this->input->post('show_on_website') === '1') ? 1 : 0;
+				}
 				
 				// Update textbook
 				$this->Product_model->ensure_cost_price_columns();
@@ -8553,11 +8557,15 @@ class Products extends Vendor_base
 	public function textbook_import()
 	{
 		$this->load->model('Book_product_import_model');
+		$has_pos_books = ($this->checkFeatureAccess('pos-books') || $this->checkFeatureAccess('pos_books'));
 		$data = array(
 			'title' => 'Bulk Import Textbooks - ' . $this->current_vendor['name'],
 			'current_vendor' => $this->current_vendor,
 			'vendor_domain' => $this->getVendorDomainForUrl(),
+			'has_pos_books' => $has_pos_books,
+			'import_preview' => NULL,
 			'import_results' => NULL,
+			'preview_submit_url' => base_url('products/textbook/import'),
 			'breadcrumb' => array(
 				array('label' => 'Dashboard', 'url' => base_url($this->config->item('base_url') . '/dashboard')),
 				array('label' => 'Products', 'url' => '#'),
@@ -8568,38 +8576,68 @@ class Products extends Vendor_base
 
 		if ($this->input->method() === 'post')
 		{
-			$import_target = strtolower(trim((string) $this->input->post('import_target')));
+			$import_target = $has_pos_books ? strtolower(trim((string) $this->input->post('import_target'))) : 'website';
 			if (!in_array($import_target, array('website', 'system'), TRUE))
 			{
 				$import_target = 'website';
 			}
-			$upload = $this->processBookImportUpload();
-			if ($upload['error'])
+			$import_action = strtolower(trim((string) $this->input->post('import_action')));
+
+			if ($import_action === 'confirm')
 			{
-				$this->session->set_flashdata('error', $upload['error']);
+				$submitted_rows = $this->input->post('rows');
+				if (!is_array($submitted_rows) || empty($submitted_rows))
+				{
+					$this->session->set_flashdata('error', 'No rows selected for import.');
+				}
+				else
+				{
+					try
+					{
+						$data['import_results'] = $this->Book_product_import_model->commitPreviewRows(
+							'textbook',
+							$this->current_vendor['id'],
+							$submitted_rows,
+							$import_target
+						);
+						$summary = $data['import_results'];
+						$this->session->set_flashdata(
+							'success',
+							'Import finished: ' . (int) $summary['created'] . ' created, '
+							. (int) $summary['updated'] . ' updated, '
+							. (int) $summary['failed'] . ' failed.'
+						);
+					}
+					catch (Exception $e)
+					{
+						$this->session->set_flashdata('error', $e->getMessage());
+					}
+				}
 			}
 			else
 			{
-				try
+				$upload = $this->processBookImportUpload();
+				if ($upload['error'])
 				{
-					$data['import_results'] = $this->Book_product_import_model->importTextbooks(
-						$upload['path'],
-						$this->current_vendor['id'],
-						$import_target
-					);
-					$summary = $data['import_results'];
-					$this->session->set_flashdata(
-						'success',
-						'Import finished: ' . (int) $summary['created'] . ' created, '
-						. (int) $summary['updated'] . ' updated, '
-						. (int) $summary['failed'] . ' failed.'
-					);
+					$this->session->set_flashdata('error', $upload['error']);
 				}
-				catch (Exception $e)
+				else
 				{
-					$this->session->set_flashdata('error', $e->getMessage());
+					try
+					{
+						$data['import_preview'] = $this->Book_product_import_model->previewImport(
+							'textbook',
+							$upload['path'],
+							$this->current_vendor['id'],
+							$import_target
+						);
+					}
+					catch (Exception $e)
+					{
+						$this->session->set_flashdata('error', $e->getMessage());
+					}
+					@unlink($upload['path']);
 				}
-				@unlink($upload['path']);
 			}
 		}
 
@@ -8614,10 +8652,16 @@ class Products extends Vendor_base
 	{
 		$this->output->enable_profiler(FALSE);
 		$this->load->model('Book_product_import_model');
+		$has_pos_books = ($this->checkFeatureAccess('pos-books') || $this->checkFeatureAccess('pos_books'));
+		$target = $has_pos_books ? strtolower(trim((string) $this->input->get('target'))) : 'website';
+		if (!in_array($target, array('website', 'system'), TRUE))
+		{
+			$target = 'website';
+		}
 		try
 		{
-			$spreadsheet = $this->Book_product_import_model->buildTextbookTemplate($this->current_vendor['id']);
-			$this->Book_product_import_model->streamSpreadsheet($spreadsheet, 'textbook_import_template.xlsx');
+			$spreadsheet = $this->Book_product_import_model->buildTextbookTemplate($this->current_vendor['id'], $target);
+			$this->Book_product_import_model->streamSpreadsheet($spreadsheet, 'textbook_import_template_' . $target . '.xlsx');
 		}
 		catch (Exception $e)
 		{
@@ -11225,6 +11269,10 @@ class Products extends Vendor_base
 					'status' => $this->input->post('status') ? $this->input->post('status') : 'active',
 					'updated_at' => date('Y-m-d H:i:s')
 				);
+				if ($this->db->field_exists('show_on_website', 'erp_notebooks') && $this->input->post('show_on_website') !== NULL)
+				{
+					$update_data['show_on_website'] = ((string) $this->input->post('show_on_website') === '1') ? 1 : 0;
+				}
 				
 				// Update notebook in legacy table
 				$this->Product_model->ensure_cost_price_columns();
@@ -11865,6 +11913,10 @@ class Products extends Vendor_base
 			'status' => ($status === 'inactive') ? 'inactive' : 'active',
 			'updated_at' => $now,
 		);
+		if ($this->db->field_exists('show_on_website', 'erp_stationery') && $this->input->post('show_on_website') !== NULL)
+		{
+			$data['show_on_website'] = ((string) $this->input->post('show_on_website') === '1') ? 1 : 0;
+		}
 		
 		if ($is_create)
 		{
@@ -12370,11 +12422,15 @@ class Products extends Vendor_base
 	public function stationery_import()
 	{
 		$this->load->model('Book_product_import_model');
+		$has_pos_books = ($this->checkFeatureAccess('pos-books') || $this->checkFeatureAccess('pos_books'));
 		$data = array(
 			'title' => 'Bulk Import Stationery - ' . $this->current_vendor['name'],
 			'current_vendor' => $this->current_vendor,
 			'vendor_domain' => $this->getVendorDomainForUrl(),
+			'has_pos_books' => $has_pos_books,
+			'import_preview' => NULL,
 			'import_results' => NULL,
+			'preview_submit_url' => base_url('products/stationery/import'),
 			'breadcrumb' => array(
 				array('label' => 'Dashboard', 'url' => base_url($this->config->item('base_url') . '/dashboard')),
 				array('label' => 'Products', 'url' => '#'),
@@ -12385,38 +12441,68 @@ class Products extends Vendor_base
 
 		if ($this->input->method() === 'post')
 		{
-			$import_target = strtolower(trim((string) $this->input->post('import_target')));
+			$import_target = $has_pos_books ? strtolower(trim((string) $this->input->post('import_target'))) : 'website';
 			if (!in_array($import_target, array('website', 'system'), TRUE))
 			{
 				$import_target = 'website';
 			}
-			$upload = $this->processBookImportUpload();
-			if ($upload['error'])
+			$import_action = strtolower(trim((string) $this->input->post('import_action')));
+
+			if ($import_action === 'confirm')
 			{
-				$this->session->set_flashdata('error', $upload['error']);
+				$submitted_rows = $this->input->post('rows');
+				if (!is_array($submitted_rows) || empty($submitted_rows))
+				{
+					$this->session->set_flashdata('error', 'No rows selected for import.');
+				}
+				else
+				{
+					try
+					{
+						$data['import_results'] = $this->Book_product_import_model->commitPreviewRows(
+							'stationery',
+							$this->current_vendor['id'],
+							$submitted_rows,
+							$import_target
+						);
+						$summary = $data['import_results'];
+						$this->session->set_flashdata(
+							'success',
+							'Import finished: ' . (int) $summary['created'] . ' created, '
+							. (int) $summary['updated'] . ' updated, '
+							. (int) $summary['failed'] . ' failed.'
+						);
+					}
+					catch (Exception $e)
+					{
+						$this->session->set_flashdata('error', $e->getMessage());
+					}
+				}
 			}
 			else
 			{
-				try
+				$upload = $this->processBookImportUpload();
+				if ($upload['error'])
 				{
-					$data['import_results'] = $this->Book_product_import_model->importStationery(
-						$upload['path'],
-						$this->current_vendor['id'],
-						$import_target
-					);
-					$summary = $data['import_results'];
-					$this->session->set_flashdata(
-						'success',
-						'Import finished: ' . (int) $summary['created'] . ' created, '
-						. (int) $summary['updated'] . ' updated, '
-						. (int) $summary['failed'] . ' failed.'
-					);
+					$this->session->set_flashdata('error', $upload['error']);
 				}
-				catch (Exception $e)
+				else
 				{
-					$this->session->set_flashdata('error', $e->getMessage());
+					try
+					{
+						$data['import_preview'] = $this->Book_product_import_model->previewImport(
+							'stationery',
+							$upload['path'],
+							$this->current_vendor['id'],
+							$import_target
+						);
+					}
+					catch (Exception $e)
+					{
+						$this->session->set_flashdata('error', $e->getMessage());
+					}
+					@unlink($upload['path']);
 				}
-				@unlink($upload['path']);
 			}
 		}
 
@@ -12431,10 +12517,16 @@ class Products extends Vendor_base
 	{
 		$this->output->enable_profiler(FALSE);
 		$this->load->model('Book_product_import_model');
+		$has_pos_books = ($this->checkFeatureAccess('pos-books') || $this->checkFeatureAccess('pos_books'));
+		$target = $has_pos_books ? strtolower(trim((string) $this->input->get('target'))) : 'website';
+		if (!in_array($target, array('website', 'system'), TRUE))
+		{
+			$target = 'website';
+		}
 		try
 		{
-			$spreadsheet = $this->Book_product_import_model->buildStationeryTemplate($this->current_vendor['id']);
-			$this->Book_product_import_model->streamSpreadsheet($spreadsheet, 'stationery_import_template.xlsx');
+			$spreadsheet = $this->Book_product_import_model->buildStationeryTemplate($this->current_vendor['id'], $target);
+			$this->Book_product_import_model->streamSpreadsheet($spreadsheet, 'stationery_import_template_' . $target . '.xlsx');
 		}
 		catch (Exception $e)
 		{
@@ -12449,11 +12541,15 @@ class Products extends Vendor_base
 	public function notebook_import()
 	{
 		$this->load->model('Book_product_import_model');
+		$has_pos_books = ($this->checkFeatureAccess('pos-books') || $this->checkFeatureAccess('pos_books'));
 		$data = array(
 			'title' => 'Bulk Import Notebooks - ' . $this->current_vendor['name'],
 			'current_vendor' => $this->current_vendor,
 			'vendor_domain' => $this->getVendorDomainForUrl(),
+			'has_pos_books' => $has_pos_books,
+			'import_preview' => NULL,
 			'import_results' => NULL,
+			'preview_submit_url' => base_url('products/notebooks/import'),
 			'breadcrumb' => array(
 				array('label' => 'Dashboard', 'url' => base_url($this->config->item('base_url') . '/dashboard')),
 				array('label' => 'Notebooks', 'url' => base_url($this->config->item('base_url') . '/products/notebooks')),
@@ -12463,38 +12559,68 @@ class Products extends Vendor_base
 
 		if ($this->input->method() === 'post')
 		{
-			$import_target = strtolower(trim((string) $this->input->post('import_target')));
+			$import_target = $has_pos_books ? strtolower(trim((string) $this->input->post('import_target'))) : 'website';
 			if (!in_array($import_target, array('website', 'system'), TRUE))
 			{
 				$import_target = 'website';
 			}
-			$upload = $this->processBookImportUpload();
-			if ($upload['error'])
+			$import_action = strtolower(trim((string) $this->input->post('import_action')));
+
+			if ($import_action === 'confirm')
 			{
-				$this->session->set_flashdata('error', $upload['error']);
+				$submitted_rows = $this->input->post('rows');
+				if (!is_array($submitted_rows) || empty($submitted_rows))
+				{
+					$this->session->set_flashdata('error', 'No rows selected for import.');
+				}
+				else
+				{
+					try
+					{
+						$data['import_results'] = $this->Book_product_import_model->commitPreviewRows(
+							'notebook',
+							$this->current_vendor['id'],
+							$submitted_rows,
+							$import_target
+						);
+						$summary = $data['import_results'];
+						$this->session->set_flashdata(
+							'success',
+							'Import finished: ' . (int) $summary['created'] . ' created, '
+							. (int) $summary['updated'] . ' updated, '
+							. (int) $summary['failed'] . ' failed.'
+						);
+					}
+					catch (Exception $e)
+					{
+						$this->session->set_flashdata('error', $e->getMessage());
+					}
+				}
 			}
 			else
 			{
-				try
+				$upload = $this->processBookImportUpload();
+				if ($upload['error'])
 				{
-					$data['import_results'] = $this->Book_product_import_model->importNotebooks(
-						$upload['path'],
-						$this->current_vendor['id'],
-						$import_target
-					);
-					$summary = $data['import_results'];
-					$this->session->set_flashdata(
-						'success',
-						'Import finished: ' . (int) $summary['created'] . ' created, '
-						. (int) $summary['updated'] . ' updated, '
-						. (int) $summary['failed'] . ' failed.'
-					);
+					$this->session->set_flashdata('error', $upload['error']);
 				}
-				catch (Exception $e)
+				else
 				{
-					$this->session->set_flashdata('error', $e->getMessage());
+					try
+					{
+						$data['import_preview'] = $this->Book_product_import_model->previewImport(
+							'notebook',
+							$upload['path'],
+							$this->current_vendor['id'],
+							$import_target
+						);
+					}
+					catch (Exception $e)
+					{
+						$this->session->set_flashdata('error', $e->getMessage());
+					}
+					@unlink($upload['path']);
 				}
-				@unlink($upload['path']);
 			}
 		}
 
@@ -12509,10 +12635,16 @@ class Products extends Vendor_base
 	{
 		$this->output->enable_profiler(FALSE);
 		$this->load->model('Book_product_import_model');
+		$has_pos_books = ($this->checkFeatureAccess('pos-books') || $this->checkFeatureAccess('pos_books'));
+		$target = $has_pos_books ? strtolower(trim((string) $this->input->get('target'))) : 'website';
+		if (!in_array($target, array('website', 'system'), TRUE))
+		{
+			$target = 'website';
+		}
 		try
 		{
-			$spreadsheet = $this->Book_product_import_model->buildNotebookTemplate($this->current_vendor['id']);
-			$this->Book_product_import_model->streamSpreadsheet($spreadsheet, 'notebook_import_template.xlsx');
+			$spreadsheet = $this->Book_product_import_model->buildNotebookTemplate($this->current_vendor['id'], $target);
+			$this->Book_product_import_model->streamSpreadsheet($spreadsheet, 'notebook_import_template_' . $target . '.xlsx');
 		}
 		catch (Exception $e)
 		{
