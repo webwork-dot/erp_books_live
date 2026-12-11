@@ -389,7 +389,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		}
 		
 		// Bind school change event (moved inside initScript to ensure jQuery is available)
-		$('#school_id').off('change').on('change', function() {
+		$('#school_id').off('change.booksetForm').on('change.booksetForm', function() {
 			var schoolId = $(this).val();
 			if (schoolId) {
 				loadBoards(schoolId);
@@ -405,13 +405,13 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		});
 
 		// Bind board change event to reload products
-		$('#board_id').off('change').on('change', function() {
+		$('#board_id').off('change.booksetForm').on('change.booksetForm', function() {
 			reloadAllPackageProducts();
 			autofillBooksetName(false);
 		});
 
 		// Bind grade change event to reload products
-		$('#grade_id').off('change').on('change', function() {
+		$('#grade_id').off('change.booksetForm').on('change.booksetForm', function() {
 			reloadAllPackageProducts();
 			autofillBooksetName(false);
 		});

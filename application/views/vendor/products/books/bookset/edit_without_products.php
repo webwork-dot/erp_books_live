@@ -421,7 +421,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		}
 		
 		// Bind school change event
-		$('#school_id').off('change').on('change', function() {
+		$('#school_id').off('change.booksetForm').on('change.booksetForm', function() {
 			var schoolId = $(this).val();
 			if (schoolId) {
 				loadBoards(schoolId);

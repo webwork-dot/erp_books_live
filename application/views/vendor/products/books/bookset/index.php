@@ -375,10 +375,10 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 						<div class="bookset-actions">
 							<span class="bookset-toggle" id="icon_<?php echo $bookset_id; ?>"><i class="isax isax-arrow-down-1"></i></span>
 							<?php if ($is_bookset): ?>
-								<a href="<?php echo base_url('products/bookset/edit/' . $bookset_id); ?>" class="btn btn-sm btn-outline-primary bookset-action-btn" data-bs-toggle="tooltip" title="Edit" onclick="event.stopPropagation();">
+								<a href="<?php echo base_url('products/bookset/edit/' . $bookset_id); ?>" class="btn btn-sm btn-outline-primary bookset-action-btn" data-bs-toggle="tooltip" title="Edit" onclick="event.stopPropagation(); window.location.href = this.href; return false;">
 									<i class="isax isax-edit"></i>
 								</a>
-								<a href="<?php echo base_url('products/bookset/duplicate/' . $bookset_id); ?>" class="btn btn-sm btn-outline-secondary bookset-action-btn" data-bs-toggle="tooltip" title="Duplicate" onclick="event.stopPropagation();">
+								<a href="<?php echo base_url('products/bookset/duplicate/' . $bookset_id); ?>" class="btn btn-sm btn-outline-secondary bookset-action-btn" data-bs-toggle="tooltip" title="Duplicate" onclick="event.stopPropagation(); window.location.href = this.href; return false;">
 									<i class="isax isax-copy"></i>
 								</a>
 								<a href="<?php echo base_url('products/bookset/delete/' . $bookset_id); ?>" onclick="event.stopPropagation(); return confirm('Are you sure you want to delete this bookset? This will also delete all associated packages and products.');" class="btn btn-sm btn-outline-danger bookset-action-btn" data-bs-toggle="tooltip" title="Delete">

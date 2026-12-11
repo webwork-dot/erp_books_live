@@ -2014,10 +2014,18 @@ class Pos_books_model extends CI_Model
 						if ($sid_str !== '') $selected_ids_map[$sid_str] = TRUE;
 					}
 				}
+				$deliver_later_ids_map = array();
+				if (isset($raw['deliver_later_component_ids']) && is_array($raw['deliver_later_component_ids'])) {
+					foreach ($raw['deliver_later_component_ids'] as $dlid) {
+						$dlid_str = trim((string)$dlid);
+						if ($dlid_str !== '') $deliver_later_ids_map[$dlid_str] = TRUE;
+					}
+				}
 				$pkg_is_it = isset($pkg['is_it']) ? strtolower(trim((string)$pkg['is_it'])) : 'mandatory';
 				$comp_rows = array();
 				$comp_products_json = array();
 				$removed_products_json = array();
+				$deliver_later_products_json = array();
 				foreach ($pkg['components'] as $c) {
 					$cid = isset($c['id']) ? (int)$c['id'] : 0;
 					$lpid = isset($c['legacy_product_id']) ? (int)$c['legacy_product_id'] : 0;
@@ -2039,6 +2047,22 @@ class Pos_books_model extends CI_Model
 								);
 							}
 							continue;
+						}
+					}
+					if (!empty($deliver_later_ids_map)) {
+						$is_dl = ($cid > 0 && isset($deliver_later_ids_map[(string)$cid]))
+							|| ($lpid > 0 && isset($deliver_later_ids_map['lp:' . $lpid]))
+							|| ($erp_id > 0 && isset($deliver_later_ids_map['ep:' . $erp_id]));
+						if ($is_dl) {
+							$deliver_later_products_json[] = array(
+								'product_type' => $c['product_type'],
+								'product_id' => $lpid,
+								'erp_product_id' => $erp_id,
+								'product_name' => $c['display_name'],
+								'display_name' => $c['display_name'],
+								'quantity' => (int)$c['quantity'] * $qty,
+								'unit_price' => (float)$c['unit_price']
+							);
 						}
 					}
 					$need_qty = (int)$c['quantity'] * $qty;
@@ -2108,7 +2132,8 @@ class Pos_books_model extends CI_Model
 						'gst' => $gst_rate,
 						'hsn' => isset($pkg['hsn']) ? $pkg['hsn'] : '',
 						'products' => $comp_products_json,
-						'removed_products' => $removed_products_json
+						'removed_products' => $removed_products_json,
+						'deliver_later_products' => $deliver_later_products_json
 					))
 				));
 				$incl_total = max(0, $unit_price * $qty);
@@ -4077,10 +4102,18 @@ class Pos_books_model extends CI_Model
 						if ($sid_str !== '') $selected_ids_map[$sid_str] = TRUE;
 					}
 				}
+				$deliver_later_ids_map = array();
+				if (isset($raw['deliver_later_component_ids']) && is_array($raw['deliver_later_component_ids'])) {
+					foreach ($raw['deliver_later_component_ids'] as $dlid) {
+						$dlid_str = trim((string)$dlid);
+						if ($dlid_str !== '') $deliver_later_ids_map[$dlid_str] = TRUE;
+					}
+				}
 				$pkg_is_it = isset($pkg['is_it']) ? strtolower(trim((string)$pkg['is_it'])) : 'mandatory';
 				$comp_rows = array();
 				$comp_products_json = array();
 				$removed_products_json = array();
+				$deliver_later_products_json = array();
 				foreach ($pkg['components'] as $c) {
 					$cid = isset($c['id']) ? (int)$c['id'] : 0;
 					$lpid = isset($c['legacy_product_id']) ? (int)$c['legacy_product_id'] : 0;
@@ -4102,6 +4135,22 @@ class Pos_books_model extends CI_Model
 								);
 							}
 							continue;
+						}
+					}
+					if (!empty($deliver_later_ids_map)) {
+						$is_dl = ($cid > 0 && isset($deliver_later_ids_map[(string)$cid]))
+							|| ($lpid > 0 && isset($deliver_later_ids_map['lp:' . $lpid]))
+							|| ($erp_id > 0 && isset($deliver_later_ids_map['ep:' . $erp_id]));
+						if ($is_dl) {
+							$deliver_later_products_json[] = array(
+								'product_type' => $c['product_type'],
+								'product_id' => $lpid,
+								'erp_product_id' => $erp_id,
+								'product_name' => $c['display_name'],
+								'display_name' => $c['display_name'],
+								'quantity' => (int)$c['quantity'] * $qty,
+								'unit_price' => (float)$c['unit_price']
+							);
 						}
 					}
 					$need_qty = (int)$c['quantity'] * $qty;
@@ -4166,7 +4215,8 @@ class Pos_books_model extends CI_Model
 						'gst' => $gst_rate,
 						'hsn' => isset($pkg['hsn']) ? $pkg['hsn'] : '',
 						'products' => $comp_products_json,
-						'removed_products' => $removed_products_json
+						'removed_products' => $removed_products_json,
+						'deliver_later_products' => $deliver_later_products_json
 					))
 				));
 				$incl_total = max(0, $unit_price * $qty);

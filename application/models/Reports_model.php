@@ -681,7 +681,7 @@ class Reports_model extends CI_Model
                     DATE_FORMAT(d.order_date, '%Y-%m') AS ym,
                     COALESCE(s.school_name, 'Unassigned School') AS school_name,
                     COUNT(DISTINCT d.id) AS orders_count,
-                    COALESCE(SUM(oi.quantity), 0) AS units_sold,
+                    COALESCE(SUM(oi.product_qty), 0) AS units_sold,
                     COALESCE(SUM(oi.total_price), 0) AS revenue
                 FROM tbl_order_details d
                 INNER JOIN tbl_order_items oi ON oi.order_id = d.id

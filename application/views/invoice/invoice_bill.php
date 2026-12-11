@@ -14,6 +14,8 @@ $cloth_product_ids = isset($d['cloth_product_ids']) && is_array($d['cloth_produc
 $bookset_products = isset($d['bookset_products']) ? $d['bookset_products'] : array();
 $inv_unselected_items = isset($d['unselected_bookset_items']) && is_array($d['unselected_bookset_items']) ? $d['unselected_bookset_items'] : array();
 $inv_unselected_note = isset($d['unselected_bookset_note']) ? trim((string) $d['unselected_bookset_note']) : '';
+$inv_deliver_later_items = isset($d['deliver_later_bookset_items']) && is_array($d['deliver_later_bookset_items']) ? $d['deliver_later_bookset_items'] : array();
+$inv_deliver_later_note = isset($d['deliver_later_bookset_note']) ? trim((string) $d['deliver_later_bookset_note']) : '';
 $order = isset($d['order_obj']) ? $d['order_obj'] : (object) array();
 $products = isset($d['products']) ? $d['products'] : array();
 $page_size = !empty($d['page_size']) ? strtolower(trim((string) $d['page_size'])) : 'a4';
@@ -1640,6 +1642,45 @@ if (!empty($order->razorpay_order_id)) {
                   }
                 }
               }
+            }
+            if (!empty($inv_deliver_later_items) || $inv_deliver_later_note !== '') {
+              ?>
+              <tr class="pkg-row" style="background: #f8fafc;">
+                <td class="text-left" colspan="<?= $colspan_all ?>" style="border: 1px solid #333; padding: 6px; color: #0f172a; font-weight: 700;">
+                  Package: Deliver Later (Paid — Pending Delivery)
+                </td>
+              </tr>
+              <?php foreach ($inv_deliver_later_items as $_inv_dl):
+                $_dl_price = isset($_inv_dl['price']) ? (float) $_inv_dl['price'] : 0.0;
+                $_dl_qty = isset($_inv_dl['qty']) ? max(1, (int) $_inv_dl['qty']) : 1;
+              ?>
+                <tr class="prod-row" style="background: #ffffff;">
+                  <td style="border: 1px solid #333; padding: 6px;">—</td>
+                  <td class="text-left" style="border: 1px solid #333; padding: 6px;">
+                    <span class="prod-indent"><?= htmlspecialchars($_inv_dl['name']) ?></span>
+                    <?php if (!empty($_inv_dl['pkg'])): ?>
+                      <span style="color: #6b7280; font-size: 9px;"> (from <?= htmlspecialchars($_inv_dl['pkg']) ?>)</span>
+                    <?php endif; ?>
+                  </td>
+                  <?php if ($is_thermal): ?>
+                    <td style="border: 1px solid #333; padding: 6px;"><?= $_dl_qty ?></td>
+                    <td class="text-right" style="border: 1px solid #333; padding: 6px; font-weight: 600;"><?= $currency ?> <?= price_format_decimal($_dl_price) ?></td>
+                  <?php else: ?>
+                    <td colspan="<?= $is_igst ? 6 : 8 ?>" style="border: 1px solid #333; padding: 6px; text-align: right; color: #475569; font-weight: 600;">Deliver Later (Included in Total)</td>
+                    <td class="text-right" style="border: 1px solid #333; padding: 6px; font-weight: 600;"><?= $currency ?> <?= price_format_decimal($_dl_price) ?></td>
+                  <?php endif; ?>
+                </tr>
+              <?php endforeach; ?>
+              <?php if ($inv_deliver_later_note !== ''): ?>
+                <tr class="prod-row" style="background: #ffffff;">
+                  <td colspan="<?= $colspan_all ?>" class="text-left" style="border: 1px solid #333; padding: 6px; color: #334155; font-size: 10px;">
+                    <strong>Note:</strong> <?= htmlspecialchars($inv_deliver_later_note) ?>
+                  </td>
+                </tr>
+              <?php endif; ?>
+              <?php
+              $inv_deliver_later_items = array();
+              $inv_deliver_later_note = '';
             }
             if (!empty($inv_unselected_items) || $inv_unselected_note !== '') {
               ?>

@@ -1675,9 +1675,9 @@
 	overflow: hidden;
 }
 .posb-pkg-item {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
+	display: flex;
 	align-items: center;
+	flex-wrap: nowrap;
 	gap: 0.65rem;
 	padding: 0.4rem 0.55rem;
 	font-size: 0.72rem;
@@ -1685,6 +1685,11 @@
 	color: #475569;
 	border-bottom: 1px solid #eef2f7;
 	background: transparent;
+}
+.posb-pkg-item .posb-dl-btn,
+.posb-pkg-item .posb-pkg-item-price {
+	flex: 0 0 auto;
+	white-space: nowrap;
 }
 .posb-pkg-item:last-child { border-bottom: 0; }
 .posb-pkg-item-main {
@@ -1772,6 +1777,9 @@
 .posb-pkg-item.is-unchecked .posb-pkg-item-name {
 	text-decoration: line-through;
 	color: #64748b;
+}
+.posb-pkg-item.is-unchecked .posb-dl-btn {
+	display: none !important;
 }
 .posb-bs-removed-note {
 	display: none;
@@ -3601,20 +3609,81 @@
 			var v = String(unselectedBooksetNotes[k] || '').trim();
 			if (v) parts.push('Unselected note: ' + v);
 		});
+		var dlParts = [];
+		Object.keys(deliverLaterBooksetNotes).forEach(function (k) {
+			var v = String(deliverLaterBooksetNotes[k] || '').trim();
+			if (!v) return;
+			var el = document.querySelector('[data-deliver-later-note-bs="' + k + '"]');
+			var nm = el ? (el.getAttribute('data-deliver-later-item-name') || '') : '';
+			dlParts.push(nm ? (nm + ': ' + v) : v);
+		});
+		if (dlParts.length) parts.push('Deliver later note: ' + dlParts.join('; '));
 		return parts.join(' | ');
 	}
 	var removedBooksetPackages = {};
 	var unselectedBooksetNotes = {};
+	var deliverLaterBooksetNotes = {};
+	var deliverLaterItemsMap = {};
 	document.addEventListener('input', function (e) {
 		var inp = e.target && e.target.closest ? e.target.closest('[data-unselected-note-bs]') : null;
-		if (!inp) return;
-		var key = inp.getAttribute('data-unselected-note-bs') || '';
-		unselectedBooksetNotes[key] = inp.value || '';
-		document.querySelectorAll('[data-unselected-note-bs]').forEach(function (other) {
-			if (other !== inp && (other.getAttribute('data-unselected-note-bs') || '') === key) {
-				other.value = inp.value || '';
-			}
-		});
+		if (inp) {
+			var key = inp.getAttribute('data-unselected-note-bs') || '';
+			unselectedBooksetNotes[key] = inp.value || '';
+			document.querySelectorAll('[data-unselected-note-bs]').forEach(function (other) {
+				if (other !== inp && (other.getAttribute('data-unselected-note-bs') || '') === key) {
+					other.value = inp.value || '';
+				}
+			});
+			return;
+		}
+		var dlInp = e.target && e.target.closest ? e.target.closest('[data-deliver-later-note-bs]') : null;
+		if (dlInp) {
+			var dlKey = dlInp.getAttribute('data-deliver-later-note-bs') || '';
+			deliverLaterBooksetNotes[dlKey] = dlInp.value || '';
+			document.querySelectorAll('[data-deliver-later-note-bs]').forEach(function (other) {
+				if (other !== dlInp && (other.getAttribute('data-deliver-later-note-bs') || '') === dlKey) {
+					other.value = dlInp.value || '';
+				}
+			});
+		}
+	});
+	document.addEventListener('click', function (e) {
+		var btn = e.target && e.target.closest ? e.target.closest('.posb-dl-btn') : null;
+		if (!btn) return;
+		e.preventDefault();
+		e.stopPropagation();
+		var pkgId = btn.getAttribute('data-pkg-id') || '';
+		var compIdx = btn.getAttribute('data-comp-idx') || '';
+		var key = pkgId + ':' + compIdx;
+		var li = btn.closest('.posb-pkg-item');
+		var cb = li ? li.querySelector('.posb-pkg-item-check') : null;
+		if (cb && !cb.checked) {
+			cb.checked = true;
+			cb.dispatchEvent(new Event('change', { bubbles: true }));
+		}
+		if (deliverLaterItemsMap[key]) {
+			delete deliverLaterItemsMap[key];
+			btn.classList.remove('is-active');
+			btn.textContent = 'Deliver Later';
+			btn.style.borderColor = '#cbd5e1';
+			btn.style.background = '#fff';
+			btn.style.color = '#475569';
+			if (li) li.classList.remove('is-deliver-later');
+		} else {
+			deliverLaterItemsMap[key] = true;
+			btn.classList.add('is-active');
+			btn.textContent = 'Deliver Later ✓';
+			btn.style.borderColor = '#2563eb';
+			btn.style.background = '#eff6ff';
+			btn.style.color = '#1d4ed8';
+			if (li) li.classList.add('is-deliver-later');
+		}
+		if (typeof syncBooksetSelectionUI === 'function') {
+			syncBooksetSelectionUI();
+		}
+		if (typeof renderCart === 'function') {
+			renderCart();
+		}
 	});
 
 	function isCollectMode() {
@@ -4080,6 +4149,8 @@
 			var groupTotal = 0;
 			var pkgCount = 0;
 			var groupMakeable = null;
+			var deliverLaterComps = [];
+			var deliverLaterTotal = 0;
 			var unselectedComps = [];
 			var unselectedTotal = 0;
 			cart.forEach(function (pkgLine, pkgIdx) {
@@ -4092,9 +4163,18 @@
 					? pkgLine.makeable_qty
 					: computeMakeableQty(pkgLine.components || []);
 				if (mq !== null && (groupMakeable === null || mq < groupMakeable)) groupMakeable = mq;
+				var fromPkgName = pkgLine.package_name || pkgLine.name || '';
+				(pkgLine.components || []).forEach(function (cc, ccIdx) {
+					var dlKey = String(pkgLine.package_id || '') + ':' + String(cc._orig_idx !== undefined ? cc._orig_idx : ccIdx);
+					if (deliverLaterItemsMap[dlKey]) {
+						var cQty = Math.max(1, Number(cc.quantity) || 1);
+						var cUnit = Number(cc.unit_price) || 0;
+						deliverLaterTotal += cUnit * cQty;
+						deliverLaterComps.push(Object.assign({}, cc, { _from_package: fromPkgName, _dl_key: dlKey }));
+					}
+				});
 				var pkgTypeNorm = String(pkgLine.pkg_is_it || 'mandatory').toLowerCase();
 				if (pkgTypeNorm === 'mandatory' && Array.isArray(pkgLine.removed_components) && pkgLine.removed_components.length) {
-					var fromPkgName = pkgLine.package_name || pkgLine.name || '';
 					pkgLine.removed_components.forEach(function (rc) {
 						unselectedComps.push(Object.assign({}, rc, { _from_package: fromPkgName }));
 						unselectedTotal += (Number(rc.unit_price) || 0) * Math.max(1, Number(rc.quantity) || 1);
@@ -4113,6 +4193,40 @@
 				unselectedComps.push({ display_name: rp.name + rpSuffix, quantity: 1, unit_price: rpPrice });
 				unselectedTotal += rpPrice;
 			});
+			var deliverLaterPkgHtml = '';
+			if (deliverLaterComps.length) {
+				var dlRowsHtml = '<ul class="posb-cart-comp-list" style="list-style:none;padding:4px 10px 8px 22px;margin:0;">';
+				deliverLaterComps.forEach(function (dlc) {
+					var dnm = dlc.display_name || dlc.product_name || dlc.name || 'Item';
+					var dNote = deliverLaterBooksetNotes[dlc._dl_key] || '';
+					var dAmt = (Number(dlc.unit_price) || 0) * Math.max(1, Number(dlc.quantity) || 1);
+					dlRowsHtml += '<li style="padding:5px 0;border-bottom:1px solid #eef2f7;">' +
+						'<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;">' +
+							'<span style="color:#334155;font-weight:500;">' + escapeHtml(dnm) + (dlc._from_package ? ' <span style="color:#64748b;font-weight:400;font-size:11px;">(from ' + escapeHtml(dlc._from_package) + ')</span>' : '') + '</span>' +
+							'<span style="color:#0f172a;font-weight:600;white-space:nowrap;">' + money(dAmt) + '</span>' +
+						'</div>' +
+						'<div style="margin-top:4px;">' +
+							'<input type="text" class="form-control form-control-sm" data-deliver-later-note-bs="' + escapeHtml(dlc._dl_key) + '" data-deliver-later-item-name="' + escapeHtml(dnm) + '" value="' + escapeHtml(dNote) + '" placeholder="Note for ' + escapeHtml(dnm) + ' (optional)...">' +
+						'</div>' +
+					'</li>';
+				});
+				dlRowsHtml += '</ul>';
+				deliverLaterPkgHtml = '<div class="posb-cart-line is-bookset">' +
+					'<div class="posb-cart-pkg-head">' +
+						'<div class="posb-cart-pkg-head-main">' +
+							'<div class="posb-cart-pkg-name">Deliver Later</div>' +
+							'<div class="posb-cart-pkg-meta">' +
+								'<span class="posb-cart-pkg-tag">DELIVER LATER · INCLUDED IN TOTAL</span>' +
+								'<span>' + deliverLaterComps.length + ' item' + (deliverLaterComps.length === 1 ? '' : 's') + '</span>' +
+							'</div>' +
+						'</div>' +
+						'<div class="posb-cart-pkg-head-right">' +
+							'<div class="posb-cart-amt">' + money(deliverLaterTotal) + '</div>' +
+						'</div>' +
+					'</div>' +
+					dlRowsHtml +
+				'</div>';
+			}
 			var unselectedPkgHtml = '';
 			if (unselectedComps.length) {
 				var bsNoteKey = String(booksetId || '');
@@ -4147,8 +4261,9 @@
 						pkgCount + ' pkg · ' + money(groupTotal) +
 					'</div>' +
 				'</div>' +
-				groupHtml +
-				unselectedPkgHtml +
+					groupHtml +
+					deliverLaterPkgHtml +
+					unselectedPkgHtml +
 			'</div>';
 		});
 		return html;
@@ -6097,7 +6212,9 @@
 			if (qty > 1) subBits.push('<span class="posb-pkg-item-qty">Qty ' + qty + '</span>');
 			if (qty > 1 && unit > 0) subBits.push('<span>' + money(unit) + ' each</span>');
 			var itemChecked = !!pkgChecked;
-			html += '<li class="posb-pkg-item' + (itemChecked ? '' : ' is-unchecked') + '" data-comp-idx="' + idx + '">' +
+			var dlKey = String(pkg.id) + ':' + String(idx);
+			var isDl = itemChecked && !!deliverLaterItemsMap[dlKey];
+			html += '<li class="posb-pkg-item' + (itemChecked ? '' : ' is-unchecked') + (isDl ? ' is-deliver-later' : '') + '" data-comp-idx="' + idx + '">' +
 				'<label class="posb-pkg-item-main" style="cursor:pointer;margin:0;flex:1 1 auto;">' +
 					'<input type="checkbox" class="posb-pkg-item-check" data-pkg-id="' + pkg.id + '" data-comp-idx="' + idx + '"' + (itemChecked ? ' checked' : '') + '>' +
 					'<span class="posb-pkg-item-idx">' + (idx + 1) + '</span>' +
@@ -6106,6 +6223,7 @@
 						'<div class="posb-pkg-item-sub">' + subBits.join('') + '</div>' +
 					'</div>' +
 				'</label>' +
+				'<button type="button" class="posb-dl-btn' + (isDl ? ' is-active' : '') + '" data-pkg-id="' + pkg.id + '" data-comp-idx="' + idx + '" style="margin-right:8px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid ' + (isDl ? '#2563eb' : '#cbd5e1') + ';background:' + (isDl ? '#eff6ff' : '#fff') + ';color:' + (isDl ? '#1d4ed8' : '#475569') + ';cursor:pointer;white-space:nowrap;">' + (isDl ? 'Deliver Later ✓' : 'Deliver Later') + '</button>' +
 				'<span class="posb-pkg-item-price">' + money(line) + '</span>' +
 			'</li>';
 		});
@@ -6175,7 +6293,7 @@
 			var li = icb.closest('.posb-pkg-item');
 			if (li) li.classList.toggle('is-unchecked', !icb.checked);
 			if (icb.checked) {
-				selected.push(c);
+				selected.push(Object.assign({}, c, { _orig_idx: cidx }));
 				selSum += (Number(c.unit_price) || 0) * Math.max(1, Number(c.quantity) || 1);
 			} else {
 				removed.push(c);
@@ -6314,6 +6432,71 @@
 			} else {
 				remNote.style.display = 'none';
 				remNote.innerHTML = '';
+			}
+		}
+		var dlNote = box.querySelector('#posBooksetDeliverLaterNote');
+		if (dlNote) {
+			var dlItems = [];
+			var dlTotal = 0;
+			box.querySelectorAll('.posb-pkg-check').forEach(function (pkgCb) {
+				var row = pkgCb.closest('[data-pkg-row]');
+				if (!row) return;
+				var pid = String(pkgCb.getAttribute('data-pkg-id') || '');
+				var pkgNameEl = row.querySelector('.posb-pkg-name');
+				var pkgName = pkgNameEl ? pkgNameEl.textContent.trim() : '';
+				row.querySelectorAll('.posb-pkg-item-check:checked').forEach(function (icb) {
+					var cidx = String(icb.getAttribute('data-comp-idx') || '');
+					var dlKey = pid + ':' + cidx;
+					if (!deliverLaterItemsMap[dlKey]) return;
+					var li = icb.closest('.posb-pkg-item');
+					var nmEl = li ? li.querySelector('.posb-pkg-item-name') : null;
+					var prEl = li ? li.querySelector('.posb-pkg-item-price') : null;
+					var nm = nmEl ? nmEl.textContent.trim() : 'Item';
+					var prText = prEl ? prEl.textContent.trim() : '';
+					var prNum = parseFloat(prText.replace(/[^0-9.]/g, '')) || 0;
+					dlTotal += prNum;
+					dlItems.push({ key: dlKey, name: nm, pkg: pkgName, priceText: prText });
+				});
+			});
+			if (dlItems.length) {
+				dlNote.style.display = '';
+				var dlListHtml = '<ul class="posb-pkg-items">';
+				dlItems.forEach(function (di, idx) {
+					var itemNoteVal = deliverLaterBooksetNotes[di.key] || '';
+					dlListHtml += '<li class="posb-pkg-item" style="flex-wrap:wrap;row-gap:6px;">' +
+						'<div class="posb-pkg-item-main" style="flex:1 1 auto;">' +
+							'<span class="posb-pkg-item-idx">' + (idx + 1) + '</span>' +
+							'<div class="posb-pkg-item-copy">' +
+								'<span class="posb-pkg-item-name">' + escapeHtml(di.name) + '</span>' +
+								(di.pkg ? '<div class="posb-pkg-item-sub"><span>from ' + escapeHtml(di.pkg) + '</span></div>' : '') +
+							'</div>' +
+						'</div>' +
+						'<span class="posb-pkg-item-price">' + escapeHtml(di.priceText) + '</span>' +
+						'<div style="flex:0 0 100%;padding-left:28px;">' +
+							'<input type="text" class="form-control form-control-sm" data-deliver-later-note-bs="' + escapeHtml(di.key) + '" data-deliver-later-item-name="' + escapeHtml(di.name) + '" value="' + escapeHtml(itemNoteVal) + '" placeholder="Note for ' + escapeHtml(di.name) + ' (optional)...">' +
+						'</div>' +
+					'</li>';
+				});
+				dlListHtml += '</ul>';
+				dlNote.innerHTML =
+					'<div class="posb-bs-section">Deliver Later (Included in Total)</div>' +
+					'<div class="posb-pkg">' +
+						'<div class="posb-pkg-top">' +
+							'<div class="posb-pkg-main">' +
+								'<div class="min-w-0">' +
+									'<div class="posb-pkg-name">Deliver Later</div>' +
+									'<div class="posb-pkg-meta">' + dlItems.length + ' item' + (dlItems.length === 1 ? '' : 's') + ' · Paid now, deliver later</div>' +
+								'</div>' +
+							'</div>' +
+							'<div class="posb-pkg-price">' +
+								'<span class="posb-pkg-price-val">' + money(dlTotal) + '</span>' +
+							'</div>' +
+						'</div>' +
+						dlListHtml +
+					'</div>';
+			} else {
+				dlNote.style.display = 'none';
+				dlNote.innerHTML = '';
 			}
 		}
 		if (rule) {
@@ -6527,6 +6710,7 @@
 						html += renderPkgRow(pkg, { locked: false, checked: false });
 					});
 				}
+				html += '<div id="posBooksetDeliverLaterNote" style="display:none;"></div>';
 				html += '<div id="posBooksetRemovedNote" style="display:none;"></div>';
 				html += '</div>';
 
@@ -7085,10 +7269,17 @@
 			};
 			if (l.line_type === 'bookset_package' && Array.isArray(l.components) && l.components.length) {
 				row.selected_component_ids = [];
-				l.components.forEach(function (c) {
+				row.deliver_later_component_ids = [];
+				l.components.forEach(function (c, cIdx) {
 					if (c.id) row.selected_component_ids.push(String(c.id));
 					if (c.legacy_product_id || c.product_id) row.selected_component_ids.push('lp:' + (c.legacy_product_id || c.product_id));
 					if (c.erp_product_id) row.selected_component_ids.push('ep:' + c.erp_product_id);
+					var dlKey1 = String(l.package_id || '') + ':' + String(c._orig_idx !== undefined ? c._orig_idx : cIdx);
+					if (deliverLaterItemsMap[dlKey1]) {
+						if (c.id) row.deliver_later_component_ids.push(String(c.id));
+						if (c.legacy_product_id || c.product_id) row.deliver_later_component_ids.push('lp:' + (c.legacy_product_id || c.product_id));
+						if (c.erp_product_id) row.deliver_later_component_ids.push('ep:' + c.erp_product_id);
+					}
 				});
 			}
 			return row;

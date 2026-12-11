@@ -4159,6 +4159,65 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
         </div>
       <?php endif; ?>
 
+      <!-- DELIVER LATER FROM BOOKSET CARD -->
+      <?php
+        $ov_all_deliver_later = array();
+        $ov_dl_seen = array();
+        if (!empty($order_items) && is_array($order_items)) {
+          foreach ($order_items as $_oi_dl) {
+            $_raw_dl_json = isset($_oi_dl->bookset_packages_json) ? $_oi_dl->bookset_packages_json : '';
+            if (empty($_raw_dl_json)) continue;
+            $_dec_dl = is_string($_raw_dl_json) ? json_decode($_raw_dl_json, true) : (is_array($_raw_dl_json) ? $_raw_dl_json : null);
+            if (!is_array($_dec_dl) || empty($_dec_dl['packages']) || !is_array($_dec_dl['packages'])) continue;
+            foreach ($_dec_dl['packages'] as $_dl_pkg) {
+              $_dl_pname = !empty($_dl_pkg['package_name']) ? (string) $_dl_pkg['package_name'] : '';
+              if (!empty($_dl_pkg['deliver_later_products']) && is_array($_dl_pkg['deliver_later_products'])) {
+                foreach ($_dl_pkg['deliver_later_products'] as $_dlp) {
+                  $_dln = !empty($_dlp['display_name']) ? (string) $_dlp['display_name'] : (!empty($_dlp['product_name']) ? (string) $_dlp['product_name'] : '');
+                  if ($_dln === '') continue;
+                  $_dlk = strtolower(trim($_dln . '|' . $_dl_pname));
+                  if (isset($ov_dl_seen[$_dlk])) continue;
+                  $ov_dl_seen[$_dlk] = true;
+                  $ov_all_deliver_later[] = array('name' => $_dln, 'pkg' => $_dl_pname);
+                }
+              }
+            }
+          }
+        }
+        $ov_deliver_later_note = '';
+        foreach ($ov_note_sources as $_nsrc_dl) {
+          if (preg_match('/Deliver later note:\s*([^|·\n]+)/i', $_nsrc_dl, $_dlm)) {
+            $ov_deliver_later_note = trim($_dlm[1]);
+            break;
+          }
+        }
+      ?>
+      <?php if (!empty($ov_all_deliver_later) || $ov_deliver_later_note !== ''): ?>
+        <div class="card mb-3">
+          <div class="card-header ov-card-header" style="background:#eff6ff;color:#1d4ed8;border-bottom:1px solid #bfdbfe;">
+            <i class="fa fa-clock me-1"></i> Deliver Later (Paid — Pending Delivery)
+          </div>
+          <div class="card-body py-2 px-3">
+            <?php if (!empty($ov_all_deliver_later)): ?>
+              <ul class="list-unstyled mb-0" style="font-size:0.82rem;">
+                <?php foreach ($ov_all_deliver_later as $_dli): ?>
+                  <li class="py-1" style="border-bottom:1px dashed #bfdbfe;">
+                    <span class="fw-semibold" style="color:#1e3a8a;"><?= htmlspecialchars($_dli['name']) ?></span>
+                    <?php if ($_dli['pkg'] !== ''): ?>
+                      <span class="text-muted" style="font-size:0.75rem;"> (from <?= htmlspecialchars($_dli['pkg']) ?>)</span>
+                    <?php endif; ?>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            <?php endif; ?>
+            <?php if ($ov_deliver_later_note !== ''): ?>
+              <div class="mt-2 pt-2" style="border-top:1px solid #bfdbfe;font-size:0.8rem;color:#1e3a8a;">
+                <strong>Note:</strong> <?= htmlspecialchars($ov_deliver_later_note) ?>
+              </div>
+            <?php endif; ?>
+          </div>
+        </div>
+      <?php endif; ?>
 
       <!-- SOURCE INFO CARD -->
       <?php if (isset($order_data[0]->source) && $order_data[0]->source == 'app'): ?>

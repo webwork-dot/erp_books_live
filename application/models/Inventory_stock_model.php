@@ -669,4 +669,114 @@ class Inventory_stock_model extends CI_Model
 		$this->db->trans_commit();
 		return array('ok' => TRUE, 'message' => 'Stock deducted');
 	}
+
+	/**
+	 * Reverse previously deducted stock for an order when cancelled or refunded.
+	 * Idempotent: skips if no stock was deducted or if already reversed.
+	 *
+	 * @param int $order_id
+	 * @param string $reason
+	 * @param array $actor
+	 * @return array {ok:bool, reversed:int, message:string}
+	 */
+	public function reverseOrderStock($order_id, $reason = 'Order cancelled/refunded', $actor = array())
+	{
+		$order_id = (int)$order_id;
+		if ($order_id <= 0 || !$this->tablesReady()) {
+			return array('ok' => TRUE, 'reversed' => 0, 'message' => 'Stock tables not ready');
+		}
+
+		$already = $this->db->select('id')
+			->from('inventory_stock_movements')
+			->where('order_id', $order_id)
+			->where('movement_type', 'order_cancel_reverse')
+			->limit(1)
+			->get()->row_array();
+		if (!empty($already)) {
+			return array('ok' => TRUE, 'reversed' => 0, 'message' => 'Already reversed');
+		}
+
+		$deducted = $this->db->from('inventory_stock_movements')
+			->where('order_id', $order_id)
+			->where('qty_delta <', 0)
+			->order_by('id', 'ASC')
+			->get()->result_array();
+		if (empty($deducted)) {
+			return array('ok' => TRUE, 'reversed' => 0, 'message' => 'No stock was deducted for this order');
+		}
+
+		$actor_type = !empty($actor['actor_type']) ? (string)$actor['actor_type'] : 'vendor_admin';
+		$actor_id = !empty($actor['actor_id']) ? (int)$actor['actor_id'] : 0;
+		$remarks = trim((string)$reason) !== '' ? trim((string)$reason) : 'Order cancelled/refunded stock reversal';
+		$reversed = 0;
+
+		$this->db->trans_begin();
+		foreach ($deducted as $mv) {
+			$loc_id = (int)$mv['location_id'];
+			$item_type = strtolower(trim((string)$mv['item_type']));
+			$item_ref_id = (int)$mv['item_ref_id'];
+			$variation_key = !empty($mv['variation_key']) ? (string)$mv['variation_key'] : 'default';
+			$school_id = isset($mv['school_id']) ? (int)$mv['school_id'] : 0;
+			$branch_id = isset($mv['branch_id']) ? (int)$mv['branch_id'] : 0;
+			$restore_qty = abs((float)$mv['qty_delta']);
+			if ($loc_id <= 0 || $item_ref_id <= 0 || $restore_qty <= 0) {
+				continue;
+			}
+
+			$snap = $this->db->where('location_id', $loc_id)
+				->where('item_type', $item_type)
+				->where('item_ref_id', $item_ref_id)
+				->where('variation_key', $variation_key)
+				->where('school_id', $school_id)
+				->where('branch_id', $branch_id)
+				->limit(1)
+				->get('inventory_stock_snapshot')->row_array();
+
+			$before = !empty($snap) ? (float)$snap['qty_available'] : 0.0;
+			$after = $before + $restore_qty;
+
+			if (!empty($snap)) {
+				$this->db->where('id', (int)$snap['id'])->update('inventory_stock_snapshot', array(
+					'qty_available' => $after
+				));
+			} else {
+				$this->db->insert('inventory_stock_snapshot', array(
+					'location_id' => $loc_id,
+					'item_type' => $item_type,
+					'item_ref_id' => $item_ref_id,
+					'variation_key' => $variation_key,
+					'school_id' => $school_id,
+					'branch_id' => $branch_id,
+					'qty_available' => $after
+				));
+			}
+
+			$this->db->insert('inventory_stock_movements', array(
+				'movement_type' => 'order_cancel_reverse',
+				'external_ref' => 'REV_ORD_' . $order_id . '_MV_' . (int)$mv['id'],
+				'order_id' => $order_id,
+				'order_item_id' => isset($mv['order_item_id']) ? (int)$mv['order_item_id'] : 0,
+				'location_id' => $loc_id,
+				'item_type' => $item_type,
+				'item_ref_id' => $item_ref_id,
+				'variation_key' => $variation_key,
+				'school_id' => $school_id,
+				'branch_id' => $branch_id,
+				'qty_delta' => $restore_qty,
+				'qty_before' => $before,
+				'qty_after' => $after,
+				'actor_type' => $actor_type,
+				'actor_id' => $actor_id,
+				'remarks' => $remarks
+			));
+			$reversed++;
+		}
+
+		if ($this->db->trans_status() === FALSE) {
+			$this->db->trans_rollback();
+			return array('ok' => FALSE, 'reversed' => 0, 'message' => 'Stock reversal failed');
+		}
+		$this->db->trans_commit();
+		return array('ok' => TRUE, 'reversed' => $reversed, 'message' => 'Stock reversed');
+	}
 }

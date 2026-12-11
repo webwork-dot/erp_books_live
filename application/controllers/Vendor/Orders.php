@@ -5861,6 +5861,13 @@ class Orders extends Vendor_base
 
 		$this->db->where('id', (int)$order['id'])->update('tbl_order_details', $update);
 
+		// Reverse stock back to original warehouse if stock was previously deducted
+		$this->Inventory_stock_model->reverseOrderStock(
+			(int)$order['id'],
+			'Order #' . $order_unique_id . ' refunded',
+			array('actor_type' => 'vendor_admin', 'actor_id' => $actor_id)
+		);
+
 		if ($this->db->table_exists('tbl_order_status')) {
 			$desc = 'Marked as Refunded — ₹' . number_format($refund_amt, 2);
 			if ($refund_txnid !== '') $desc .= ' · Ref: ' . $refund_txnid;
@@ -6008,6 +6015,13 @@ class Orders extends Vendor_base
 			$is_bulk = (count($orders) > 1);
 
 			foreach ($orders as $order) {
+				// Reverse stock back to original warehouse if stock was previously deducted
+				$this->Inventory_stock_model->reverseOrderStock(
+					(int)$order->id,
+					'Order #' . $order->order_unique_id . ' cancelled: ' . $remark,
+					array('actor_type' => $actor_role, 'actor_id' => $actor_id ? (int)$actor_id : 0)
+				);
+
 				// Insert status history
 				$this->db->insert('tbl_order_status', array(
 					'order_id' => (int)$order->id,
@@ -6995,6 +7009,8 @@ class Orders extends Vendor_base
 	{
 		$items = array();
 		$seen = array();
+		$dl_items = array();
+		$dl_seen = array();
 		if (!empty($items_arr) && is_array($items_arr)) {
 			foreach ($items_arr as $it) {
 				$raw_json = is_object($it) ? (isset($it->bookset_packages_json) ? $it->bookset_packages_json : '') : (isset($it['bookset_packages_json']) ? $it['bookset_packages_json'] : '');
@@ -7016,11 +7032,29 @@ class Orders extends Vendor_base
 							);
 						}
 					}
+					if (!empty($pkg['deliver_later_products']) && is_array($pkg['deliver_later_products'])) {
+						foreach ($pkg['deliver_later_products'] as $dl) {
+							$dn = !empty($dl['display_name']) ? (string) $dl['display_name'] : (!empty($dl['product_name']) ? (string) $dl['product_name'] : '');
+							if ($dn === '') continue;
+							$dkey = strtolower(trim($dn . '|' . $pkg_name));
+							if (isset($dl_seen[$dkey])) continue;
+							$dl_seen[$dkey] = true;
+							$dl_qty = isset($dl['quantity']) ? max(1, (int) $dl['quantity']) : 1;
+							$dl_unit = isset($dl['unit_price']) ? (float) $dl['unit_price'] : 0.0;
+							$dl_items[] = array(
+								'name' => $dn,
+								'pkg' => $pkg_name,
+								'qty' => $dl_qty,
+								'price' => $dl_unit * $dl_qty,
+							);
+						}
+					}
 				}
 			}
 		}
 
 		$note = '';
+		$dl_note = '';
 		$note_sources = array();
 		if (is_array($order_row)) {
 			if (!empty($order_row['remark'])) {
@@ -7049,13 +7083,15 @@ class Orders extends Vendor_base
 			}
 		}
 		foreach ($note_sources as $nsrc) {
-			if (preg_match('/Unselected note:\s*([^|·\n]+)/i', $nsrc, $unm)) {
+			if ($note === '' && preg_match('/Unselected note:\s*([^|·\n]+)/i', $nsrc, $unm)) {
 				$note = trim($unm[1]);
-				break;
+			}
+			if ($dl_note === '' && preg_match('/Deliver later note:\s*([^|·\n]+)/i', $nsrc, $dlm)) {
+				$dl_note = trim($dlm[1]);
 			}
 		}
 
-		return array('items' => $items, 'note' => $note);
+		return array('items' => $items, 'note' => $note, 'deliver_later_items' => $dl_items, 'deliver_later_note' => $dl_note);
 	}
 
 	private function _get_invoice_bookset_products($order_id, $order_type_label)
@@ -7928,6 +7964,8 @@ class Orders extends Vendor_base
 		$unselected_info = $this->_get_invoice_unselected_bookset_info($order_id, $order_row, $order_details['items_arr']);
 		$order_details['unselected_bookset_items'] = $unselected_info['items'];
 		$order_details['unselected_bookset_note'] = $unselected_info['note'];
+		$order_details['deliver_later_bookset_items'] = $unselected_info['deliver_later_items'];
+		$order_details['deliver_later_bookset_note'] = $unselected_info['deliver_later_note'];
 		$bs_meta = $this->_get_invoice_bookset_meta_from_items($order_details['items_arr']);
 		$order_school = $this->_get_order_school_name($order_id, $order_row, $order_details['cloth_product_ids']);
 		if ($order_school === '' && !empty($bs_meta['school_name'])) {
@@ -8247,6 +8285,8 @@ class Orders extends Vendor_base
 		$unselected_info = $this->_get_invoice_unselected_bookset_info($order_id, $order_row, $order_details['items_arr']);
 		$order_details['unselected_bookset_items'] = $unselected_info['items'];
 		$order_details['unselected_bookset_note'] = $unselected_info['note'];
+		$order_details['deliver_later_bookset_items'] = $unselected_info['deliver_later_items'];
+		$order_details['deliver_later_bookset_note'] = $unselected_info['deliver_later_note'];
 		$bs_meta = $this->_get_invoice_bookset_meta_from_items($order_details['items_arr']);
 		$order_school = $this->_get_order_school_name($order_id, $order_row, $order_details['cloth_product_ids']);
 		if ($order_school === '' && !empty($bs_meta['school_name'])) {
