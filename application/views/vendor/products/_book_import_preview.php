@@ -57,6 +57,7 @@
 								<th style="width:95px;">MRP</th>
 								<th style="width:105px;">Selling Price</th>
 								<th style="width:80px;">GST %</th>
+								<th style="width:110px;">HSN</th>
 								<th style="width:105px;">Status</th>
 								<?php if (!empty($has_pos_books)): ?>
 									<th style="width:115px;">Website</th>
@@ -105,6 +106,9 @@
 									</td>
 									<td>
 										<input type="number" step="0.01" name="rows[<?php echo $idx; ?>][gst_percentage]" value="<?php echo htmlspecialchars($pr['gst_percentage']); ?>" class="form-control form-control-sm">
+									</td>
+									<td>
+										<input type="text" name="rows[<?php echo $idx; ?>][hsn]" value="<?php echo htmlspecialchars($pr['hsn']); ?>" class="form-control form-control-sm">
 									</td>
 									<td>
 										<select name="rows[<?php echo $idx; ?>][status]" class="form-select form-select-sm">

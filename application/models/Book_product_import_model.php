@@ -72,8 +72,12 @@ class Book_product_import_model extends CI_Model
 		$bootstrapped = TRUE;
 	}
 
+	/**
+	 * System (POS / internal) imports: name, ISBN, MRP and selling price are required.
+	 * gst_percentage and hsn are optional; blank values keep the stored value on update.
+	 */
 	const SYSTEM_HEADERS = array(
-		'product_name*', 'isbn*', 'mrp*', 'selling_price*',
+		'product_name*', 'isbn*', 'mrp*', 'selling_price*', 'gst_percentage', 'hsn',
 	);
 
 	protected function isSystemTarget($import_target)
@@ -96,7 +100,7 @@ class Book_product_import_model extends CI_Model
 		if ($this->isSystemTarget($import_target))
 		{
 			$this->writeHeaderRow($sheet, self::SYSTEM_HEADERS);
-			$sheet->fromArray(array('Sample Mathematics Book', '9780000000001', '500', '450'), NULL, 'A2');
+			$sheet->fromArray(array('Sample Mathematics Book', '9780000000001', '500', '450', '5', '4901'), NULL, 'A2');
 			return $spreadsheet;
 		}
 
@@ -132,7 +136,7 @@ class Book_product_import_model extends CI_Model
 		if ($this->isSystemTarget($import_target))
 		{
 			$this->writeHeaderRow($sheet, self::SYSTEM_HEADERS);
-			$sheet->fromArray(array('Sample Ruled Notebook', '9780000000002', '120', '100'), NULL, 'A2');
+			$sheet->fromArray(array('Sample Ruled Notebook', '9780000000002', '120', '100', '5', '4820'), NULL, 'A2');
 			return $spreadsheet;
 		}
 
@@ -169,7 +173,7 @@ class Book_product_import_model extends CI_Model
 		if ($this->isSystemTarget($import_target))
 		{
 			$this->writeHeaderRow($sheet, self::SYSTEM_HEADERS);
-			$sheet->fromArray(array('Sample Ballpoint Pen', '9780000000003', '50', '45'), NULL, 'A2');
+			$sheet->fromArray(array('Sample Ballpoint Pen', '9780000000003', '50', '45', '12', '9608'), NULL, 'A2');
 			return $spreadsheet;
 		}
 
@@ -365,6 +369,7 @@ class Book_product_import_model extends CI_Model
 				'mrp' => isset($raw['mrp']) ? (string) $raw['mrp'] : '',
 				'selling_price' => isset($raw['selling_price']) ? (string) $raw['selling_price'] : '',
 				'gst_percentage' => isset($raw['gst_percentage']) ? (string) $raw['gst_percentage'] : '',
+				'hsn' => isset($raw['hsn']) ? (string) $raw['hsn'] : '',
 				'status' => isset($raw['status']) && trim((string) $raw['status']) !== '' ? strtolower(trim((string) $raw['status'])) : 'active',
 				'show_on_website' => $is_system ? 0 : 1,
 			);
@@ -410,12 +415,15 @@ class Book_product_import_model extends CI_Model
 					$preview['to_create']++;
 				}
 
+				$parsed = $this->withKeptSystemFields($parsed, $existing);
+
 				$entry['product_name'] = $parsed['product_name'];
 				$entry['isbn'] = (string) ($parsed['isbn'] !== NULL ? $parsed['isbn'] : '');
 				$entry['sku'] = (string) ($parsed['sku'] !== NULL ? $parsed['sku'] : '');
 				$entry['mrp'] = (string) $parsed['mrp'];
 				$entry['selling_price'] = (string) $parsed['selling_price'];
 				$entry['gst_percentage'] = (string) $parsed['gst_percentage'];
+				$entry['hsn'] = (string) ($parsed['hsn'] !== NULL ? $parsed['hsn'] : '');
 				$entry['status'] = $parsed['status'];
 				$entry['show_on_website'] = isset($parsed['show_on_website']) ? (int) $parsed['show_on_website'] : ($is_system ? 0 : 1);
 			}
@@ -479,7 +487,7 @@ class Book_product_import_model extends CI_Model
 			}
 
 			// Apply inline edits from preview screen
-			foreach (array('product_name', 'isbn', 'sku', 'mrp', 'selling_price', 'gst_percentage', 'status') as $field)
+			foreach (array('product_name', 'isbn', 'sku', 'mrp', 'selling_price', 'gst_percentage', 'hsn', 'status') as $field)
 			{
 				if (isset($sub[$field]))
 				{
@@ -1130,6 +1138,9 @@ class Book_product_import_model extends CI_Model
 		$status = $this->parseStatus($this->optionalField($row, 'status'));
 
 		return array(
+			'is_system' => $is_system ? 1 : 0,
+			'gst_percentage_provided' => $gst_raw !== '',
+			'hsn_provided' => $this->optionalField($row, 'hsn') !== '',
 			'product_name' => $product_name,
 			'isbn' => $isbn,
 			'sku' => $this->nullable($this->optionalField($row, 'sku')),
@@ -1213,6 +1224,9 @@ class Book_product_import_model extends CI_Model
 		}
 
 		return array(
+			'is_system' => $is_system ? 1 : 0,
+			'gst_percentage_provided' => $gst_raw !== '',
+			'hsn_provided' => $this->optionalField($row, 'hsn') !== '',
 			'product_name' => $product_name,
 			'brand_id' => $brand_id,
 			'min_quantity' => $min_quantity,
@@ -1313,6 +1327,9 @@ class Book_product_import_model extends CI_Model
 		}
 
 		return array(
+			'is_system' => $is_system ? 1 : 0,
+			'gst_percentage_provided' => $gst_raw !== '',
+			'hsn_provided' => $this->optionalField($row, 'hsn') !== '',
 			'category_id' => $category_id,
 			'brand_id' => $brand_id,
 			'colour_id' => $colour_id,
@@ -1341,6 +1358,26 @@ class Book_product_import_model extends CI_Model
 			'status' => $this->parseStatus($this->optionalField($row, 'status')),
 			'show_on_website' => $is_system ? 0 : 1,
 		);
+	}
+
+	/**
+	 * For system imports, GST and HSN are optional. When they are blank for an
+	 * existing product, keep the stored values instead of overwriting them.
+	 */
+	protected function withKeptSystemFields(array $parsed, $existing)
+	{
+		if (empty($parsed['is_system']) || empty($existing))
+		{
+			return $parsed;
+		}
+		foreach (array('gst_percentage', 'hsn') as $field)
+		{
+			if (empty($parsed[$field . '_provided']) && array_key_exists($field, $existing))
+			{
+				$parsed[$field] = $existing[$field];
+			}
+		}
+		return $parsed;
 	}
 
 	protected function nullable($value)
@@ -1429,6 +1466,7 @@ class Book_product_import_model extends CI_Model
 
 		$existing = $this->findExistingLegacyRow('erp_textbooks', $vendor_id, $parsed['isbn'], $parsed['sku'], $parsed['product_name']);
 		$is_update = !empty($existing);
+		$parsed = $this->withKeptSystemFields($parsed, $existing);
 		$now = date('Y-m-d H:i:s');
 
 		$legacy_data = array(
@@ -1591,6 +1629,7 @@ class Book_product_import_model extends CI_Model
 
 		$existing = $this->findExistingLegacyRow('erp_notebooks', $vendor_id, $parsed['isbn'], $parsed['sku'], $parsed['product_name']);
 		$is_update = !empty($existing);
+		$parsed = $this->withKeptSystemFields($parsed, $existing);
 		$now = date('Y-m-d H:i:s');
 
 		$legacy_data = array(
@@ -1727,6 +1766,7 @@ class Book_product_import_model extends CI_Model
 
 		$existing = $this->findExistingLegacyRow('erp_stationery', $vendor_id, $parsed['isbn'], $parsed['sku'], $parsed['product_name']);
 		$is_update = !empty($existing);
+		$parsed = $this->withKeptSystemFields($parsed, $existing);
 		$now = date('Y-m-d H:i:s');
 
 		$legacy_data = array(
