@@ -1686,23 +1686,23 @@ if (!empty($order->razorpay_order_id)) {
               ?>
               <tr class="pkg-row" style="background: #fff7ed;">
                 <td class="text-left" colspan="<?= $colspan_all ?>" style="border: 1px solid #333; padding: 6px; color: #9a3412; font-weight: 700;">
-                  Package: Removed / Unselected from Bookset
+                  Unselected Items from Bookset
                 </td>
               </tr>
               <?php foreach ($inv_unselected_items as $_inv_ui): ?>
                 <tr class="prod-row" style="background: #fffaf5;">
                   <td style="border: 1px solid #333; padding: 6px; color: #9a3412;">—</td>
                   <td class="text-left" style="border: 1px solid #333; padding: 6px; color: #9a3412;">
-                    <span class="prod-indent" style="text-decoration: line-through;"><?= htmlspecialchars($_inv_ui['name']) ?></span>
+                    <span class="prod-indent"><?= htmlspecialchars($_inv_ui['name']) ?></span>
                     <?php if (!empty($_inv_ui['pkg'])): ?>
                       <span style="color: #6b7280; font-size: 9px;"> (from <?= htmlspecialchars($_inv_ui['pkg']) ?>)</span>
                     <?php endif; ?>
                   </td>
                   <?php if ($is_thermal): ?>
                     <td style="border: 1px solid #333; padding: 6px; color: #9a3412;">0</td>
-                    <td class="text-right" style="border: 1px solid #333; padding: 6px; color: #9a3412; font-weight: 600;">Removed</td>
+                    <td class="text-right" style="border: 1px solid #333; padding: 6px; color: #9a3412; font-weight: 600;">Unselected</td>
                   <?php else: ?>
-                    <td colspan="<?= $is_igst ? 7 : 9 ?>" style="border: 1px solid #333; padding: 6px; text-align: right; color: #9a3412; font-weight: 600;">Removed</td>
+                    <td colspan="<?= $is_igst ? 7 : 9 ?>" style="border: 1px solid #333; padding: 6px; text-align: right; color: #9a3412; font-weight: 600;">Unselected</td>
                   <?php endif; ?>
                 </tr>
               <?php endforeach; ?>

@@ -878,6 +878,180 @@ class Schools extends Vendor_base
 	}
 
 	/**
+	 * Grade Master list page
+	 *
+	 * @return void
+	 */
+	public function grades()
+	{
+		$vendor_id = (int) $this->current_vendor['id'];
+		$this->db->where('vendor_id', $vendor_id);
+		$this->db->order_by('name', 'ASC');
+		$data['grades'] = $this->db->get('erp_textbook_grades')->result_array();
+		$data['total_grades'] = count($data['grades']);
+
+		$data['title'] = 'Grade Master - ' . $this->current_vendor['name'];
+		$data['current_vendor'] = $this->current_vendor;
+		$data['vendor_domain'] = $this->getVendorDomainForUrl();
+		$data['breadcrumb'] = array(
+			array('label' => 'Schools', 'url' => base_url((!empty($data['vendor_domain']) ? $data['vendor_domain'] . '/' : '') . 'schools')),
+			array('label' => 'Grades', 'active' => true)
+		);
+
+		$data['content'] = $this->load->view('vendor/schools/grades', $data, TRUE);
+		$this->load->view('vendor/layouts/index_template', $data);
+	}
+
+	/**
+	 * Add grade (AJAX)
+	 *
+	 * @return void
+	 */
+	public function add_grade()
+	{
+		$this->form_validation->set_rules('name', 'Grade Name', 'required|trim|max_length[255]');
+		$this->form_validation->set_rules('description', 'Description', 'trim');
+
+		if ($this->form_validation->run() == FALSE) {
+			$response = array(
+				'status' => 'error',
+				'message' => trim(strip_tags(validation_errors()))
+			);
+		} else {
+			$vendor_id = (int) $this->current_vendor['id'];
+			$name = trim((string) $this->input->post('name'));
+			$description = trim((string) $this->input->post('description'));
+			$status = strtolower(trim((string) $this->input->post('status')));
+			if (!in_array($status, array('active', 'inactive'), TRUE)) {
+				$status = 'active';
+			}
+
+			$exists = $this->db->where('vendor_id', $vendor_id)
+				->where('LOWER(TRIM(name))', strtolower($name))
+				->count_all_results('erp_textbook_grades');
+
+			if ($exists > 0) {
+				$response = array(
+					'status' => 'error',
+					'message' => 'A grade with this name already exists.'
+				);
+			} else {
+				$now = date('Y-m-d H:i:s');
+				$inserted = $this->db->insert('erp_textbook_grades', array(
+					'vendor_id' => $vendor_id,
+					'name' => $name,
+					'description' => $description !== '' ? $description : NULL,
+					'status' => $status,
+					'created_at' => $now,
+					'updated_at' => $now
+				));
+				$response = $inserted
+					? array('status' => 'success', 'message' => 'Grade added successfully.')
+					: array('status' => 'error', 'message' => 'Failed to add grade.');
+			}
+		}
+
+		header('Content-Type: application/json');
+		echo json_encode($response);
+	}
+
+	/**
+	 * Update grade (AJAX)
+	 *
+	 * @return void
+	 */
+	public function update_grade()
+	{
+		$this->form_validation->set_rules('grade_id', 'Grade ID', 'required|integer');
+		$this->form_validation->set_rules('name', 'Grade Name', 'required|trim|max_length[255]');
+		$this->form_validation->set_rules('description', 'Description', 'trim');
+
+		if ($this->form_validation->run() == FALSE) {
+			$response = array(
+				'status' => 'error',
+				'message' => trim(strip_tags(validation_errors()))
+			);
+		} else {
+			$vendor_id = (int) $this->current_vendor['id'];
+			$grade_id = (int) $this->input->post('grade_id');
+			$name = trim((string) $this->input->post('name'));
+			$description = trim((string) $this->input->post('description'));
+			$status = strtolower(trim((string) $this->input->post('status')));
+			if (!in_array($status, array('active', 'inactive'), TRUE)) {
+				$status = 'active';
+			}
+
+			$exists = $this->db->where('vendor_id', $vendor_id)
+				->where('id !=', $grade_id)
+				->where('LOWER(TRIM(name))', strtolower($name))
+				->count_all_results('erp_textbook_grades');
+
+			if ($exists > 0) {
+				$response = array(
+					'status' => 'error',
+					'message' => 'Another grade with this name already exists.'
+				);
+			} else {
+				$this->db->where('id', $grade_id);
+				$this->db->where('vendor_id', $vendor_id);
+				$updated = $this->db->update('erp_textbook_grades', array(
+					'name' => $name,
+					'description' => $description !== '' ? $description : NULL,
+					'status' => $status,
+					'updated_at' => date('Y-m-d H:i:s')
+				));
+				$response = $updated
+					? array('status' => 'success', 'message' => 'Grade updated successfully.')
+					: array('status' => 'error', 'message' => 'Failed to update grade.');
+			}
+		}
+
+		header('Content-Type: application/json');
+		echo json_encode($response);
+	}
+
+	/**
+	 * Delete grade (AJAX)
+	 *
+	 * @return void
+	 */
+	public function delete_grade()
+	{
+		$this->form_validation->set_rules('grade_id', 'Grade ID', 'required|integer');
+
+		if ($this->form_validation->run() == FALSE) {
+			$response = array(
+				'status' => 'error',
+				'message' => trim(strip_tags(validation_errors()))
+			);
+		} else {
+			$vendor_id = (int) $this->current_vendor['id'];
+			$grade_id = (int) $this->input->post('grade_id');
+
+			$in_use = $this->db->table_exists('erp_textbook_grade_mapping')
+				? $this->db->where('grade_id', $grade_id)->count_all_results('erp_textbook_grade_mapping')
+				: 0;
+
+			if ($in_use > 0) {
+				$response = array(
+					'status' => 'error',
+					'message' => 'Cannot delete this grade because it is assigned to ' . $in_use . ' textbook(s).'
+				);
+			} else {
+				$this->db->where('id', $grade_id);
+				$this->db->where('vendor_id', $vendor_id);
+				$this->db->delete('erp_textbook_grades');
+				$response = ($this->db->affected_rows() > 0)
+					? array('status' => 'success', 'message' => 'Grade deleted successfully.')
+					: array('status' => 'error', 'message' => 'Grade not found or could not be deleted.');
+			}
+		}
+
+		header('Content-Type: application/json');
+		echo json_encode($response);
+	}
+
+	/**
 	 * Handle school image upload (single image only)
 	 *
 	 * @param int $school_id

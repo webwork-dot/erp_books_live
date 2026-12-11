@@ -190,36 +190,36 @@
   .header #toggle_btn.vendor-sidebar-toggle {
     display: inline-flex !important;
     visibility: visible !important;
-    opacity: 1 !important;
-    width: 38px !important;
-    height: 38px !important;
+    opacity: 0.78 !important;
+    width: 34px !important;
+    height: 34px !important;
     padding: 0 !important;
     margin: 0 !important;
     position: absolute !important;
-    left: -19px !important;
+    left: -17px !important;
     top: 50% !important;
     transform: translateY(-50%) !important;
     z-index: 1002 !important;
     align-items: center !important;
     justify-content: center !important;
     border-radius: 999px !important;
-    background: #ffffff !important;
-    border: 2px solid var(--vendor-primary, #4f46e5) !important;
-    box-shadow:
-      0 0 0 3px color-mix(in srgb, var(--vendor-primary, #4f46e5) 18%, transparent),
-      0 4px 14px rgba(15, 23, 42, 0.18) !important;
+    background: rgba(255, 255, 255, 0.72) !important;
+    backdrop-filter: blur(4px) !important;
+    border: 1.5px solid color-mix(in srgb, var(--vendor-primary, #4f46e5) 55%, transparent) !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12) !important;
     color: var(--vendor-primary, #4f46e5) !important;
     text-decoration: none !important;
     cursor: pointer !important;
-    transition: background .15s ease, border-color .15s ease, box-shadow .15s ease, color .15s ease, transform .15s ease !important;
+    transition: background .15s ease, border-color .15s ease, box-shadow .15s ease, color .15s ease, transform .15s ease, opacity .15s ease !important;
   }
   .header #toggle_btn.vendor-sidebar-toggle:hover {
+    opacity: 1 !important;
     background: var(--vendor-primary, #4f46e5) !important;
     border-color: var(--vendor-primary, #4f46e5) !important;
     color: #ffffff !important;
     box-shadow:
-      0 0 0 4px color-mix(in srgb, var(--vendor-primary, #4f46e5) 22%, transparent),
-      0 6px 16px rgba(15, 23, 42, 0.22) !important;
+      0 0 0 3px color-mix(in srgb, var(--vendor-primary, #4f46e5) 20%, transparent),
+      0 4px 12px rgba(15, 23, 42, 0.18) !important;
     transform: translateY(-50%) scale(1.05) !important;
   }
   .header #toggle_btn.vendor-sidebar-toggle:active {

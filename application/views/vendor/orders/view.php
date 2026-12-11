@@ -2436,7 +2436,16 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
         $ov_is_books_order = in_array($ov_type_order, $ov_books_scope, true)
           || (isset($order_type) && in_array(strtolower((string) $order_type), $ov_books_scope, true))
           || count(array_intersect($ov_item_types, $ov_books_scope)) > 0;
-        $ov_can_edit_in_pos = ($os === '1' || $os === 1) && $ov_pos_books_enabled && $ov_is_books_order;
+        $ov_pay_st = isset($order_data[0]->payment_status) ? strtolower(trim((string) $order_data[0]->payment_status)) : '';
+        $ov_is_refunded = !empty($order_data[0]->is_refund) || $ov_pay_st === 'refunded' || (string)$os === '7';
+        $ov_dm = isset($order_data[0]->delivery_mode) ? strtolower(trim((string) $order_data[0]->delivery_mode)) : '';
+        if ($ov_dm === '' && isset($order_data[0]->deliver_at_school)) {
+          $ov_dm = !empty($order_data[0]->deliver_at_school) ? 'school' : 'home';
+        }
+        $ov_is_home = ($ov_dm === '' || $ov_dm === 'home' || $ov_dm === 'delivery');
+        $ov_blocked_status = in_array((string)$os, array('4', '5', '7'), true) || $ov_is_refunded || ($ov_is_home && (string)$os === '3');
+        $ov_can_edit_in_pos = !$ov_blocked_status && $ov_pos_books_enabled && $ov_is_books_order;
+        $ov_can_cancel = ((string)$os === '1') && !$ov_blocked_status;
       ?>
       <?php if ($ov_can_edit_in_pos): ?>
         <a href="<?php echo base_url('pos-books?edit=' . rawurlencode((string) $order_data[0]->order_unique_id)); ?>"
@@ -2444,7 +2453,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           <i class="fa fa-edit"></i> Edit
         </a>
       <?php endif; ?>
-      <?php if ($os === '1'): ?>
+      <?php if ($ov_can_cancel): ?>
         <button type="button" class="btn btn-outline-danger btn-sm"
           onclick="cancelOrder('<?= $order_data[0]->order_unique_id ?>', this)">
             <i class="fa fa-times"></i> Cancel

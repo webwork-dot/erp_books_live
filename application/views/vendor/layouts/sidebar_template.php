@@ -374,6 +374,7 @@
 							$schools_branches_active = strpos($current_uri, 'branches') !== false ? 'active' : '';
 							$schools_boards_active = strpos($current_uri, 'schools/boards') !== false ? 'active' : '';
 							$schools_classes_active = (strpos($current_uri, 'schools/classes') !== false || strpos($current_uri, 'classes') !== false) ? 'active' : '';
+							$schools_grades_active = strpos($current_uri, 'schools/grades') !== false ? 'active' : '';
 
 							$sidebar_new_order_counts = isset($sidebar_new_order_counts) && is_array($sidebar_new_order_counts)
 								? $sidebar_new_order_counts
@@ -822,6 +823,7 @@
 											<li><a href="<?php echo base_url('branches'); ?>" class="<?php echo $schools_branches_active; ?>">Branches</a></li>
 											<li><a href="<?php echo base_url('schools/boards'); ?>" class="<?php echo $schools_boards_active; ?>">Boards</a></li>
 											<li><a href="<?php echo base_url('classes'); ?>" class="<?php echo $schools_classes_active; ?>">Classes</a></li>
+											<li><a href="<?php echo base_url('schools/grades'); ?>" class="<?php echo $schools_grades_active; ?>">Grades</a></li>
 										</ul>
 									</li>
 								</ul>

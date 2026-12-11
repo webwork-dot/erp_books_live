@@ -115,9 +115,6 @@ class Book_product_import_model extends CI_Model
 			'1', '1', 'active',
 		), NULL, 'A2');
 
-		$refSheets = $this->addReferenceSheets($spreadsheet, $vendor_id, TRUE);
-		$this->applyTextbookDropdowns($sheet, $refSheets);
-
 		return $spreadsheet;
 	}
 
@@ -152,9 +149,6 @@ class Book_product_import_model extends CI_Model
 			'1', '1', 'active',
 		), NULL, 'A2');
 
-		$refSheets = $this->addReferenceSheets($spreadsheet, $vendor_id, FALSE);
-		$this->applyNotebookDropdowns($sheet, $refSheets);
-
 		return $spreadsheet;
 	}
 
@@ -187,9 +181,6 @@ class Book_product_import_model extends CI_Model
 			'Meta title', 'pen, stationery', 'Meta description',
 			'1', '1', 'active',
 		), NULL, 'A2');
-
-		$refSheets = $this->addStationeryReferenceSheets($spreadsheet, $vendor_id);
-		$this->applyStationeryDropdowns($sheet, $refSheets);
 
 		return $spreadsheet;
 	}
@@ -346,8 +337,27 @@ class Book_product_import_model extends CI_Model
 			'to_create' => 0,
 			'to_update' => 0,
 			'errors' => 0,
+			'lookup_options' => $this->loadLookupOptionLists($type, $vendor_id),
+			'new_masters' => array(),
 			'rows' => array(),
 		);
+
+		$trackNewMaster = function($label, $value) use (&$preview) {
+			$clean = trim((string) $value);
+			if ($clean === '')
+			{
+				return;
+			}
+			if (!isset($preview['new_masters'][$label]))
+			{
+				$preview['new_masters'][$label] = array();
+			}
+			$k = strtolower($clean);
+			if (!isset($preview['new_masters'][$label][$k]))
+			{
+				$preview['new_masters'][$label][$k] = $clean;
+			}
+		};
 
 		foreach ($rows as $item)
 		{
@@ -372,21 +382,90 @@ class Book_product_import_model extends CI_Model
 				'hsn' => isset($raw['hsn']) ? (string) $raw['hsn'] : '',
 				'status' => isset($raw['status']) && trim((string) $raw['status']) !== '' ? strtolower(trim((string) $raw['status'])) : 'active',
 				'show_on_website' => $is_system ? 0 : 1,
+				'publisher' => isset($raw['publisher']) ? trim((string) $raw['publisher']) : '',
+				'board' => isset($raw['board']) ? trim((string) $raw['board']) : '',
+				'grades' => isset($raw['grades']) ? trim((string) $raw['grades']) : '',
+				'ages' => isset($raw['ages']) ? trim((string) $raw['ages']) : '',
+				'subjects' => isset($raw['subjects']) ? trim((string) $raw['subjects']) : '',
+				'types' => isset($raw['types']) ? trim((string) $raw['types']) : '',
+				'brand' => isset($raw['brand']) ? trim((string) $raw['brand']) : '',
+				'category' => isset($raw['category']) ? trim((string) $raw['category']) : '',
+				'colour' => isset($raw['colour']) ? trim((string) $raw['colour']) : '',
+				'new_flags' => array(),
 			);
+
+			if (!$is_system)
+			{
+				if ($type === 'textbook')
+				{
+					if ($entry['publisher'] !== '' && !isset($lookups['publishers'][$this->normalizeLookupName($entry['publisher'])]))
+					{
+						$entry['new_flags']['publisher'] = TRUE;
+						$trackNewMaster('Publishers', $entry['publisher']);
+					}
+					if ($entry['board'] !== '' && !isset($lookups['boards'][$this->normalizeLookupName($entry['board'])]))
+					{
+						$entry['new_flags']['board'] = TRUE;
+						$trackNewMaster('Boards', $entry['board']);
+					}
+					foreach ($this->splitList($entry['grades']) as $g)
+					{
+						if (!isset($lookups['grades'][$this->normalizeLookupName($g)]))
+						{
+							$entry['new_flags']['grades'][] = $g;
+							$trackNewMaster('Grades', $g);
+						}
+					}
+					foreach ($this->splitList($entry['subjects']) as $s)
+					{
+						if (!isset($lookups['subjects'][$this->normalizeLookupName($s)]))
+						{
+							$entry['new_flags']['subjects'][] = $s;
+							$trackNewMaster('Subjects', $s);
+						}
+					}
+				}
+				elseif ($type === 'notebook')
+				{
+					if ($entry['brand'] !== '' && !isset($lookups['brands'][$this->normalizeLookupName($entry['brand'])]))
+					{
+						$entry['new_flags']['brand'] = TRUE;
+						$trackNewMaster('Brands', $entry['brand']);
+					}
+				}
+				else
+				{
+					if ($entry['category'] !== '' && !isset($lookups['categories'][$this->normalizeLookupName($entry['category'])]))
+					{
+						$entry['new_flags']['category'] = TRUE;
+						$trackNewMaster('Categories', $entry['category']);
+					}
+					if ($entry['brand'] !== '' && !isset($lookups['brands'][$this->normalizeLookupName($entry['brand'])]))
+					{
+						$entry['new_flags']['brand'] = TRUE;
+						$trackNewMaster('Brands', $entry['brand']);
+					}
+					if ($entry['colour'] !== '' && !isset($lookups['colours'][$this->normalizeLookupName($entry['colour'])]))
+					{
+						$entry['new_flags']['colour'] = TRUE;
+						$trackNewMaster('Colours', $entry['colour']);
+					}
+				}
+			}
 
 			try
 			{
 				if ($type === 'textbook')
 				{
-					$parsed = $this->validateAndParseTextbookRow($raw, $lookups, $is_system);
+					$parsed = $this->validateAndParseTextbookRow($raw, $lookups, $is_system, TRUE);
 				}
 				elseif ($type === 'notebook')
 				{
-					$parsed = $this->validateAndParseNotebookRow($raw, $lookups, $is_system);
+					$parsed = $this->validateAndParseNotebookRow($raw, $lookups, $is_system, TRUE);
 				}
 				else
 				{
-					$parsed = $this->validateAndParseStationeryRow($raw, $lookups, $is_system);
+					$parsed = $this->validateAndParseStationeryRow($raw, $lookups, $is_system, TRUE);
 				}
 
 				$existing = $this->findExistingLegacyRow($table, $vendor_id, $parsed['isbn'], $parsed['sku'], $parsed['product_name']);
@@ -487,11 +566,13 @@ class Book_product_import_model extends CI_Model
 			}
 
 			// Apply inline edits from preview screen
-			foreach (array('product_name', 'isbn', 'sku', 'mrp', 'selling_price', 'gst_percentage', 'hsn', 'status') as $field)
+			foreach (array('product_name', 'isbn', 'sku', 'mrp', 'selling_price', 'gst_percentage', 'hsn', 'status', 'publisher', 'board', 'grades', 'ages', 'subjects', 'types', 'brand', 'category', 'colour') as $field)
 			{
 				if (isset($sub[$field]))
 				{
-					$raw[$field] = trim((string) $sub[$field]);
+					$raw[$field] = is_array($sub[$field])
+						? implode(', ', array_filter(array_map('trim', $sub[$field])))
+						: trim((string) $sub[$field]);
 				}
 			}
 
@@ -882,6 +963,7 @@ class Book_product_import_model extends CI_Model
 	protected function loadTextbookLookups($vendor_id)
 	{
 		return array(
+			'vendor_id' => (int) $vendor_id,
 			'publishers' => $this->nameIdMap('erp_textbook_publishers', $vendor_id),
 			'boards' => $this->boardNameIdMap($vendor_id),
 			'grades' => $this->nameIdMap('erp_textbook_grades', $vendor_id),
@@ -894,6 +976,7 @@ class Book_product_import_model extends CI_Model
 	protected function loadNotebookLookups($vendor_id)
 	{
 		return array(
+			'vendor_id' => (int) $vendor_id,
 			'brands' => $this->nameIdMap('erp_textbook_publishers', $vendor_id),
 			'types' => $this->nameIdMap('erp_textbook_types', $vendor_id),
 		);
@@ -909,7 +992,47 @@ class Book_product_import_model extends CI_Model
 		);
 	}
 
-	protected function resolveOrCreateStationeryLookup($table, $vendor_id, $name, array &$lookupMap)
+	protected function loadLookupOptionLists($type, $vendor_id)
+	{
+		if ($type === 'textbook')
+		{
+			$boards = array();
+			$this->db->select('board_name');
+			$this->db->from('erp_school_boards');
+			$this->db->where('(vendor_id IS NULL OR vendor_id = ' . (int) $vendor_id . ')', NULL, FALSE);
+			$this->db->where('status', 'active');
+			$this->db->order_by('board_name', 'ASC');
+			foreach ($this->db->get()->result_array() as $b)
+			{
+				if (trim((string) $b['board_name']) !== '')
+				{
+					$boards[] = trim((string) $b['board_name']);
+				}
+			}
+			return array(
+				'publishers' => $this->fetchNames('erp_textbook_publishers', $vendor_id),
+				'boards' => $boards,
+				'grades' => $this->fetchNames('erp_textbook_grades', $vendor_id),
+				'ages' => $this->fetchNames('erp_textbook_ages', $vendor_id),
+				'subjects' => $this->fetchNames('erp_textbook_subjects', $vendor_id),
+				'types' => $this->fetchNames('erp_textbook_types', $vendor_id),
+			);
+		}
+		if ($type === 'notebook')
+		{
+			return array(
+				'brands' => $this->fetchNames('erp_textbook_publishers', $vendor_id),
+				'types' => $this->fetchNames('erp_textbook_types', $vendor_id),
+			);
+		}
+		return array(
+			'categories' => $this->fetchNames('erp_stationery_categories', $vendor_id),
+			'brands' => $this->fetchNames('erp_stationery_brands', $vendor_id),
+			'colours' => $this->fetchNames('erp_stationery_colours', $vendor_id),
+		);
+	}
+
+	protected function resolveOrCreateLookup($table, $vendor_id, $name, array &$lookupMap, $dry_run = FALSE, $name_col = 'name')
 	{
 		$name = trim((string) $name);
 		if ($name === '')
@@ -923,10 +1046,15 @@ class Book_product_import_model extends CI_Model
 			return (int) $lookupMap[$key];
 		}
 
+		if ($dry_run)
+		{
+			return 0;
+		}
+
 		$now = date('Y-m-d H:i:s');
 		$this->db->insert($table, array(
 			'vendor_id' => (int) $vendor_id,
-			'name' => $name,
+			$name_col => $name,
 			'status' => 'active',
 			'created_at' => $now,
 			'updated_at' => $now,
@@ -939,6 +1067,26 @@ class Book_product_import_model extends CI_Model
 
 		$lookupMap[$key] = $id;
 		return $id;
+	}
+
+	protected function resolveOrCreateNames(array $names, $table, $vendor_id, array &$lookupMap, $dry_run = FALSE, $name_col = 'name')
+	{
+		$ids = array();
+		foreach ($names as $name)
+		{
+			$clean = trim((string) $name);
+			if ($clean === '')
+			{
+				continue;
+			}
+			$ids[] = $this->resolveOrCreateLookup($table, $vendor_id, $clean, $lookupMap, $dry_run, $name_col);
+		}
+		return $dry_run ? $ids : array_values(array_unique($ids));
+	}
+
+	protected function resolveOrCreateStationeryLookup($table, $vendor_id, $name, array &$lookupMap, $dry_run = FALSE)
+	{
+		return $this->resolveOrCreateLookup($table, $vendor_id, $name, $lookupMap, $dry_run, 'name');
 	}
 
 	protected function nameIdMap($table, $vendor_id)
@@ -1058,8 +1206,9 @@ class Book_product_import_model extends CI_Model
 		throw new RuntimeException('status must be active or inactive.');
 	}
 
-	protected function validateAndParseTextbookRow(array $row, array $lookups, $is_system = FALSE)
+	protected function validateAndParseTextbookRow(array $row, array &$lookups, $is_system = FALSE, $dry_run = FALSE)
 	{
+		$vendor_id = isset($lookups['vendor_id']) ? (int) $lookups['vendor_id'] : 0;
 		$product_name = $this->requireField($row, 'product_name', 'product_name');
 		$isbn = $this->requireField($row, 'isbn', 'isbn');
 
@@ -1067,24 +1216,14 @@ class Book_product_import_model extends CI_Model
 		$publisher_name = $is_system ? $this->optionalField($row, 'publisher') : $this->requireField($row, 'publisher', 'publisher');
 		if ($publisher_name !== '')
 		{
-			$publisher_key = $this->normalizeLookupName($publisher_name);
-			if (!isset($lookups['publishers'][$publisher_key]))
-			{
-				throw new RuntimeException('Publisher "' . $publisher_name . '" not found.');
-			}
-			$publisher_id = $lookups['publishers'][$publisher_key];
+			$publisher_id = $this->resolveOrCreateLookup('erp_textbook_publishers', $vendor_id, $publisher_name, $lookups['publishers'], $dry_run, 'name');
 		}
 
 		$board_id = 0;
 		$board_name = $is_system ? $this->optionalField($row, 'board') : $this->requireField($row, 'board', 'board');
 		if ($board_name !== '')
 		{
-			$board_key = $this->normalizeLookupName($board_name);
-			if (!isset($lookups['boards'][$board_key]))
-			{
-				throw new RuntimeException('Board "' . $board_name . '" not found.');
-			}
-			$board_id = $lookups['boards'][$board_key];
+			$board_id = $this->resolveOrCreateLookup('erp_school_boards', $vendor_id, $board_name, $lookups['boards'], $dry_run, 'board_name');
 		}
 
 		$grade_age_raw = $is_system ? $this->optionalField($row, 'grade_age_type') : $this->requireField($row, 'grade_age_type', 'grade_age_type');
@@ -1098,7 +1237,7 @@ class Book_product_import_model extends CI_Model
 		$age_ids = array();
 		if ($grade_age_type === 'grade')
 		{
-			$grade_ids = $this->resolveNames($this->splitList($this->optionalField($row, 'grades')), $lookups['grades'], 'Grade');
+			$grade_ids = $this->resolveOrCreateNames($this->splitList($this->optionalField($row, 'grades')), 'erp_textbook_grades', $vendor_id, $lookups['grades'], $dry_run);
 			if (!$is_system && empty($grade_ids))
 			{
 				throw new RuntimeException('grades is required when grade_age_type is grade.');
@@ -1106,7 +1245,7 @@ class Book_product_import_model extends CI_Model
 		}
 		elseif ($grade_age_type === 'age')
 		{
-			$age_ids = $this->resolveNames($this->splitList($this->optionalField($row, 'ages')), $lookups['ages'], 'Age');
+			$age_ids = $this->resolveOrCreateNames($this->splitList($this->optionalField($row, 'ages')), 'erp_textbook_ages', $vendor_id, $lookups['ages'], $dry_run);
 			if (!$is_system && empty($age_ids))
 			{
 				throw new RuntimeException('ages is required when grade_age_type is age.');
@@ -1114,8 +1253,8 @@ class Book_product_import_model extends CI_Model
 		}
 
 		$subjects_raw = $is_system ? $this->optionalField($row, 'subjects') : $this->requireField($row, 'subjects', 'subjects');
-		$subject_ids = $subjects_raw !== '' ? $this->resolveNames($this->splitList($subjects_raw), $lookups['subjects'], 'Subject') : array();
-		$type_ids = $this->resolveNames($this->splitList($this->optionalField($row, 'types')), $lookups['types'], 'Type');
+		$subject_ids = $subjects_raw !== '' ? $this->resolveOrCreateNames($this->splitList($subjects_raw), 'erp_textbook_subjects', $vendor_id, $lookups['subjects'], $dry_run) : array();
+		$type_ids = $this->resolveOrCreateNames($this->splitList($this->optionalField($row, 'types')), 'erp_textbook_types', $vendor_id, $lookups['types'], $dry_run);
 
 		$min_qty_raw = $is_system ? $this->optionalField($row, 'min_quantity') : $this->requireField($row, 'min_quantity', 'min_quantity');
 		$min_quantity = ($min_qty_raw !== '') ? (int) $min_qty_raw : 1;
@@ -1174,20 +1313,16 @@ class Book_product_import_model extends CI_Model
 		);
 	}
 
-	protected function validateAndParseNotebookRow(array $row, array $lookups, $is_system = FALSE)
+	protected function validateAndParseNotebookRow(array $row, array &$lookups, $is_system = FALSE, $dry_run = FALSE)
 	{
+		$vendor_id = isset($lookups['vendor_id']) ? (int) $lookups['vendor_id'] : 0;
 		$product_name = $this->requireField($row, 'product_name', 'product_name');
 
 		$brand_id = 0;
 		$brand_name = $is_system ? $this->optionalField($row, 'brand') : $this->requireField($row, 'brand', 'brand');
 		if ($brand_name !== '')
 		{
-			$brand_key = $this->normalizeLookupName($brand_name);
-			if (!isset($lookups['brands'][$brand_key]))
-			{
-				throw new RuntimeException('Brand "' . $brand_name . '" not found.');
-			}
-			$brand_id = $lookups['brands'][$brand_key];
+			$brand_id = $this->resolveOrCreateLookup('erp_textbook_publishers', $vendor_id, $brand_name, $lookups['brands'], $dry_run, 'name');
 		}
 
 		$min_qty_raw = $is_system ? $this->optionalField($row, 'min_quantity') : $this->requireField($row, 'min_quantity', 'min_quantity');
@@ -1214,7 +1349,7 @@ class Book_product_import_model extends CI_Model
 			throw new RuntimeException('binding_type must be one of: ' . implode(', ', self::NOTEBOOK_BINDING_TYPES));
 		}
 
-		$type_ids = $this->resolveNames($this->splitList($this->optionalField($row, 'types')), $lookups['types'], 'Type');
+		$type_ids = $this->resolveOrCreateNames($this->splitList($this->optionalField($row, 'types')), 'erp_textbook_types', $vendor_id, $lookups['types'], $dry_run);
 		$isbn = $is_system ? $this->requireField($row, 'isbn', 'isbn') : $this->nullable($this->optionalField($row, 'isbn'));
 		$sku = $this->nullable($this->optionalField($row, 'sku'));
 
@@ -1258,7 +1393,7 @@ class Book_product_import_model extends CI_Model
 		);
 	}
 
-	protected function validateAndParseStationeryRow(array $row, array &$lookups, $is_system = FALSE)
+	protected function validateAndParseStationeryRow(array $row, array &$lookups, $is_system = FALSE, $dry_run = FALSE)
 	{
 		$vendor_id = $lookups['vendor_id'];
 
@@ -1270,7 +1405,8 @@ class Book_product_import_model extends CI_Model
 				'erp_stationery_categories',
 				$vendor_id,
 				$category_name,
-				$lookups['categories']
+				$lookups['categories'],
+				$dry_run
 			);
 		}
 
@@ -1284,7 +1420,8 @@ class Book_product_import_model extends CI_Model
 				'erp_stationery_brands',
 				$vendor_id,
 				$brand_name,
-				$lookups['brands']
+				$lookups['brands'],
+				$dry_run
 			);
 		}
 
@@ -1296,7 +1433,8 @@ class Book_product_import_model extends CI_Model
 				'erp_stationery_colours',
 				$vendor_id,
 				$colour_name,
-				$lookups['colours']
+				$lookups['colours'],
+				$dry_run
 			);
 		}
 

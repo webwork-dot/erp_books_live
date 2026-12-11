@@ -262,10 +262,8 @@
 					</a>
 					<a href="javascript:void(0);" id="toggle_btn" class="vendor-sidebar-toggle" title="Collapse sidebar" aria-label="Collapse sidebar">
 						<span class="vendor-sidebar-toggle-ico" aria-hidden="true">
-							<svg viewBox="0 0 20 20" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg">
-								<rect x="2.25" y="3.25" width="15.5" height="13.5" rx="2.2" stroke="currentColor" stroke-width="1.8"/>
-								<path d="M7.75 3.25v13.5" stroke="currentColor" stroke-width="1.8"/>
-								<path class="vendor-sidebar-toggle-chev" d="M13 7L10.25 10 13 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+							<svg viewBox="0 0 20 20" width="16" height="16" fill="none" xmlns="http://www.w3.org/2000/svg">
+								<path class="vendor-sidebar-toggle-chev" d="M12.5 5L7.5 10l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 							</svg>
 						</span>
 					</a>

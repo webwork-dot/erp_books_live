@@ -335,7 +335,27 @@
 	max-width: calc(33.333% - 0.44rem) !important;
 	width: calc(33.333% - 0.44rem) !important;
 }
-@media (max-width: 1199.98px) {
+@media (max-width: 1199.98px) and (min-width: 768px) {
+	.vendor-dashboard .row.g-2 > .kpi-col-5,
+	.vendor-dashboard .row.g-2 > .kpi-col-4,
+	.vendor-dashboard .row.g-2 > .kpi-col-3,
+	.vendor-dashboard .row.g-2 > .delivery-stat-col {
+		flex: 0 0 calc(25% - 0.49rem) !important;
+		max-width: calc(25% - 0.49rem) !important;
+		width: calc(25% - 0.49rem) !important;
+	}
+}
+@media (max-width: 767.98px) {
+	.vendor-dashboard .row.g-2 > .kpi-col-5,
+	.vendor-dashboard .row.g-2 > .kpi-col-4,
+	.vendor-dashboard .row.g-2 > .kpi-col-3,
+	.vendor-dashboard .row.g-2 > .delivery-stat-col {
+		flex: 0 0 calc(50% - 0.35rem) !important;
+		max-width: calc(50% - 0.35rem) !important;
+		width: calc(50% - 0.35rem) !important;
+	}
+}
+@media (max-width: 479.98px) {
 	.vendor-dashboard .row.g-2 > .kpi-col-5,
 	.vendor-dashboard .row.g-2 > .kpi-col-4,
 	.vendor-dashboard .row.g-2 > .kpi-col-3,

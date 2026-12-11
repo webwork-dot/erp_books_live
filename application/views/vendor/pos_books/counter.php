@@ -1254,26 +1254,33 @@
 	box-shadow: 0 0 0 2px color-mix(in srgb, var(--posb-accent) 18%, transparent);
 }
 .posb-select2-dropdown {
-	border-color: #e2e8f0;
-	border-radius: 8px;
-	font-size: 0.78rem;
+	border-color: #cbd5e1;
+	border-radius: 10px;
+	font-size: 0.82rem;
+	min-width: 240px;
+	box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
 	z-index: 2000 !important;
 }
 .select2-container--open {
 	z-index: 2000 !important;
 }
-.posb-select2-dropdown .select2-search--dropdown { padding: 0.4rem; }
+.posb-select2-dropdown .select2-search--dropdown { padding: 0.45rem; }
 .posb-select2-dropdown .select2-search--dropdown .select2-search__field {
-	border: 1px solid #e2e8f0;
-	border-radius: 6px;
-	padding: 0.3rem 0.45rem;
-	font-size: 0.78rem;
+	border: 1px solid #cbd5e1;
+	border-radius: 7px;
+	padding: 0.4rem 0.55rem;
+	font-size: 0.82rem;
 }
 .posb-select2-dropdown .select2-results__option {
-	padding: 0.35rem 0.55rem;
+	padding: 0.48rem 0.65rem;
+	line-height: 1.35;
+	font-weight: 500;
+	color: #1e293b;
 }
-.posb-select2-dropdown .select2-results__option--highlighted[aria-selected] {
-	background: var(--posb-accent);
+.posb-select2-dropdown .select2-results__option--highlighted[aria-selected],
+.posb-select2-dropdown .select2-results__option--highlighted {
+	background: var(--posb-accent) !important;
+	color: #ffffff !important;
 }
 @media (max-width: 700px) {
 	.posb-filter-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1463,9 +1470,40 @@
 .posb-bs-search-row .posb-search-field {
 	flex: 1 1 auto;
 	min-width: 0;
+	height: 38px;
+	padding: 0 0.7rem;
+	border-radius: 8px;
+	background: #ffffff;
+}
+.posb-bs-search-row .posb-search-field input {
+	height: 100% !important;
+	min-height: 0 !important;
+	padding: 0 !important;
 }
 .posb-bs-search-row .posb-stock-chip {
 	flex: 0 0 auto;
+	height: 38px;
+	min-height: 38px;
+	padding: 0 1rem;
+	border-radius: 8px;
+	background: var(--posb-accent, #4f46e5);
+	border: 1px solid var(--posb-accent, #4f46e5);
+	color: #ffffff;
+	font-size: 0.85rem;
+	font-weight: 600;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.35rem;
+	white-space: nowrap;
+	transition: background .15s ease, box-shadow .15s ease, transform .1s ease;
+}
+.posb-bs-search-row .posb-stock-chip:hover {
+	filter: brightness(0.95);
+	box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
+}
+.posb-bs-search-row .posb-stock-chip:active {
+	transform: scale(0.98);
 }
 .posb-flt > span em {
 	color: #dc2626;
@@ -1474,6 +1512,94 @@
 }
 @media (max-width: 767.98px) {
 	.posb-bs-filter-panel { grid-template-columns: 1fr; }
+}
+/* Tablet polish & consistent filter panel styling */
+.posb-bs-filter-panel {
+	background: #f8fafc;
+	border: 1px solid var(--posb-border);
+	border-radius: 10px;
+	padding: 0.65rem 0.75rem;
+	gap: 0.55rem 0.65rem;
+}
+.posb-bs-filter-panel > * {
+	min-width: 0;
+}
+.posb-bs-filter-panel label {
+	display: block;
+	font-size: 0.68rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--posb-muted);
+	margin-bottom: 0.25rem;
+}
+.posb-bs-filter-panel .form-control,
+.posb-bs-filter-panel .form-select,
+.posb-bs-filter-panel .select2-container,
+.posb-bs-filter-panel .select2-selection__rendered,
+.posb-filter-panel .form-control,
+.posb-filter-panel .form-select,
+.posb-filter-panel .select2-container,
+.posb-filter-panel .select2-selection__rendered {
+	text-transform: none !important;
+	letter-spacing: 0 !important;
+	font-weight: 500 !important;
+	color: #1e293b !important;
+}
+.posb-bs-filter-panel .form-control,
+.posb-bs-filter-panel .form-select,
+.posb-filter-panel .form-control,
+.posb-filter-panel .form-select {
+	height: 38px;
+	min-height: 38px;
+	font-size: 0.85rem;
+	border-radius: 8px;
+	border-color: #cbd5e1;
+	background-color: #ffffff;
+}
+@media (max-width: 1199.98px) {
+	.posb {
+		gap: 0.65rem;
+	}
+	.posb-grid {
+		grid-template-columns: minmax(0, 1fr) minmax(290px, 340px);
+		gap: 0.7rem;
+	}
+	.posb-bs-filter-panel,
+	.posb-filter-panel {
+		padding: 0.65rem 0.7rem;
+		gap: 0.55rem;
+	}
+	.posb-bs-filter-panel .form-control,
+	.posb-bs-filter-panel .form-select,
+	.posb-filter-panel .form-control,
+	.posb-filter-panel .form-select,
+	.posb-bs-search-row .posb-search-field,
+	.posb-bs-search-row .posb-stock-chip {
+		height: 40px;
+		min-height: 40px;
+		font-size: 0.875rem;
+	}
+	.posb-bs-filter-panel .select2-container .select2-selection--single,
+	.posb-filter-panel .select2-container .select2-selection--single {
+		height: 40px !important;
+		border-radius: 8px !important;
+		border-color: #cbd5e1 !important;
+	}
+	.posb-bs-filter-panel .select2-container--default .select2-selection--single .select2-selection__rendered,
+	.posb-filter-panel .select2-container--default .select2-selection--single .select2-selection__rendered {
+		line-height: 38px !important;
+		font-size: 0.875rem !important;
+	}
+	.posb-bs-filter-panel .select2-container--default .select2-selection--single .select2-selection__arrow,
+	.posb-filter-panel .select2-container--default .select2-selection--single .select2-selection__arrow {
+		height: 38px !important;
+	}
+}
+@media (max-width: 991.98px) {
+	.posb-grid {
+		grid-template-columns: 1fr;
+	}
 }
 .posb-bs-steps {
 	display: flex;
@@ -3812,10 +3938,28 @@
 			placeholder: ($el.data('placeholder') || $el.find('option[value=""]').first().text() || 'Select'),
 			allowClear: !isLocation && !!$el.find('option[value=""]').length,
 			minimumResultsForSearch: isLocation ? 8 : 0,
-			dropdownCssClass: 'posb-select2-dropdown'
+			dropdownCssClass: 'posb-select2-dropdown',
+			templateResult: formatPosSelect2Label,
+			templateSelection: formatPosSelect2Label
 		});
 		$el.next('.select2-container').removeClass('select2-hidden-accessible').removeAttr('aria-hidden tabindex');
 		guardNativeSelect(el);
+	}
+
+	var POS_KEEP_UPPER = /^(CBSE|ICSE|IGCSE|IB|SSC|HSC|NCERT|GST|POS|KG|UKG|LKG|JR|SR|I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII)$/;
+	function formatPosSelect2Label(item) {
+		if (!item || !item.text) return item ? item.text : '';
+		var txt = String(item.text).trim();
+		if (!txt) return txt;
+		// Convert ALL-CAPS or inconsistent text to clean Title Case while preserving acronyms
+		if (txt === txt.toUpperCase() && /[A-Z]{2,}/.test(txt)) {
+			txt = txt.toLowerCase().replace(/(^|[\s,\-\/\(\)\.]+)([a-z]+)/g, function (m, sep, word) {
+				var up = word.toUpperCase();
+				if (POS_KEEP_UPPER.test(up)) return sep + up;
+				return sep + word.charAt(0).toUpperCase() + word.slice(1);
+			});
+		}
+		return txt;
 	}
 
 	function initPosSelect2(selector) {

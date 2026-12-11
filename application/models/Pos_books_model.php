@@ -3404,6 +3404,30 @@ class Pos_books_model extends CI_Model
 	/**
 	 * Load New Order (status=1) for POS edit — paid or pending.
 	 */
+	/**
+	 * Check whether an order is eligible for editing in POS:
+	 * - Cancelled (5), Refunded (7 / is_refund / payment_status=refunded), Delivered (4) cannot be edited.
+	 * - Home delivery orders that are Out for Delivery (3) cannot be edited.
+	 */
+	private function is_order_editable(array $order)
+	{
+		$os = (int)(isset($order['order_status']) ? $order['order_status'] : 0);
+		$pay_status = strtolower(trim((string)(isset($order['payment_status']) ? $order['payment_status'] : '')));
+		$is_refund = !empty($order['is_refund']) || $pay_status === 'refunded' || $os === 7;
+		if (in_array($os, array(4, 5, 7), TRUE) || $is_refund) {
+			return FALSE;
+		}
+		$dm = strtolower(trim((string)(isset($order['delivery_mode']) ? $order['delivery_mode'] : '')));
+		if ($dm === '' && isset($order['deliver_at_school'])) {
+			$dm = !empty($order['deliver_at_school']) ? 'school' : 'home';
+		}
+		$is_home = ($dm === '' || $dm === 'home' || $dm === 'delivery');
+		if ($is_home && $os === 3) {
+			return FALSE;
+		}
+		return TRUE;
+	}
+
 	public function get_order_for_edit($ref, $location_id = 0)
 	{
 		$ref = trim((string)$ref);
@@ -3421,11 +3445,10 @@ class Pos_books_model extends CI_Model
 		if (empty($order)) {
 			return NULL;
 		}
-		$os = (int)(isset($order['order_status']) ? $order['order_status'] : 0);
-		if ($os !== 1) {
+		if (!$this->is_order_editable($order)) {
 			return array(
 				'status' => 'error',
-				'message' => 'Only New orders can be edited in POS.',
+				'message' => 'This order cannot be edited (delivered, cancelled, refunded, or home delivery out for delivery).',
 				'order' => $order
 			);
 		}
@@ -3777,14 +3800,17 @@ class Pos_books_model extends CI_Model
 				unset($update[$col]);
 			}
 		}
-		$this->db->where('id', $order_id)->where('order_status', 1)->update('tbl_order_details', $update);
+		if (!$this->is_order_editable($order)) {
+			$this->db->trans_rollback();
+			return array('status' => 'error', 'message' => 'Order is no longer editable.');
+		}
+		$this->db->where('id', $order_id)->update('tbl_order_details', $update);
 		if ($this->db->affected_rows() < 0) {
 			$this->db->trans_rollback();
 			return array('status' => 'error', 'message' => 'Failed to update order.');
 		}
-		// Ensure still new
-		$check = $this->db->select('order_status, order_unique_id')->where('id', $order_id)->get('tbl_order_details')->row_array();
-		if (empty($check) || (int)$check['order_status'] !== 1) {
+		$check = $this->db->select('order_status, order_unique_id, payment_status, delivery_mode, deliver_at_school')->where('id', $order_id)->get('tbl_order_details')->row_array();
+		if (empty($check) || !$this->is_order_editable($check)) {
 			$this->db->trans_rollback();
 			return array('status' => 'error', 'message' => 'Order is no longer editable.');
 		}

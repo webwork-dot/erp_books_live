@@ -905,6 +905,22 @@
                                                 <i class="fa fa-ellipsis-v"></i>
                                              </button>
                                              <div class="erp-action-menu">
+                                                <?php
+                                                   $row_st_code = (string)(isset($item['status']) ? $item['status'] : (isset($item['order_status']) ? $item['order_status'] : ''));
+                                                   $row_pay_st = strtolower(trim((string)(isset($item['payment_status']) ? $item['payment_status'] : '')));
+                                                   $row_is_refunded = !empty($item['is_refund']) || $row_pay_st === 'refunded' || $row_st_code === '7';
+                                                   $row_dm_norm = strtolower(trim((string)(isset($item['delivery_mode']) ? $item['delivery_mode'] : ($is_deliver_at_school ? 'school' : 'home'))));
+                                                   if ($row_dm_norm === 'at_stall' || $row_dm_norm === 'at-stall') $row_dm_norm = 'stall';
+                                                   $row_is_home = ($row_dm_norm === '' || $row_dm_norm === 'home' || $row_dm_norm === 'delivery');
+                                                   $row_can_edit = !$row_is_cancelled && !$row_is_delivered && !$row_is_refunded
+                                                      && !in_array($row_st_code, array('4', '5', '7'), true)
+                                                      && !($row_is_home && $row_st_code === '3');
+                                                ?>
+                                                <?php if ($row_can_edit): ?>
+                                                <a href="<?php echo base_url('pos-books?edit=' . rawurlencode((string)$item['order_unique_id'])); ?>" class="erp-action-item">
+                                                   <i class="fa fa-edit"></i> Edit Order
+                                                </a>
+                                                <?php endif; ?>
                                                 <?php if ($is_pickup_flow): ?>
                                                    <?php if (!$row_is_paid && !$row_is_cancelled): ?>
                                                    <a href="<?php echo base_url('pos-books?collect=' . rawurlencode((string)$item['order_unique_id'])); ?>" class="erp-action-item">
@@ -1019,6 +1035,22 @@
                                                 <i class="fa fa-ellipsis-v"></i>
                                              </button>
                                              <div class="erp-action-menu">
+                                                <?php
+                                                   $row_st_code = (string)(isset($item['status']) ? $item['status'] : (isset($item['order_status']) ? $item['order_status'] : ''));
+                                                   $row_pay_st = strtolower(trim((string)(isset($item['payment_status']) ? $item['payment_status'] : '')));
+                                                   $row_is_refunded = !empty($item['is_refund']) || $row_pay_st === 'refunded' || $row_st_code === '7';
+                                                   $row_dm_norm = strtolower(trim((string)(isset($item['delivery_mode']) ? $item['delivery_mode'] : ($is_deliver_at_school ? 'school' : 'home'))));
+                                                   if ($row_dm_norm === 'at_stall' || $row_dm_norm === 'at-stall') $row_dm_norm = 'stall';
+                                                   $row_is_home = ($row_dm_norm === '' || $row_dm_norm === 'home' || $row_dm_norm === 'delivery');
+                                                   $row_can_edit = !$row_is_cancelled && !$row_is_delivered && !$row_is_refunded
+                                                      && !in_array($row_st_code, array('4', '5', '7'), true)
+                                                      && !($row_is_home && $row_st_code === '3');
+                                                ?>
+                                                <?php if ($row_can_edit): ?>
+                                                <a href="<?php echo base_url('pos-books?edit=' . rawurlencode((string)$item['order_unique_id'])); ?>" class="erp-action-item">
+                                                   <i class="fa fa-edit"></i> Edit Order
+                                                </a>
+                                                <?php endif; ?>
                                                 <?php if ($is_pickup_flow): ?>
                                                    <?php if (!$row_is_paid && !$row_is_cancelled): ?>
                                                    <a href="<?php echo base_url('pos-books?collect=' . rawurlencode((string)$item['order_unique_id'])); ?>" class="erp-action-item">
