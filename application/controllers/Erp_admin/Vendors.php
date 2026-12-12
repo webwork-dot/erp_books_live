@@ -557,6 +557,12 @@ class Vendors extends Erp_base
 			$data['whatsapp_templates'] = $whatsapp_templates;
 			$data['sms_templates'] = $sms_templates;
 			$data['notification_events'] = $notification_events;
+
+			$this->load->helper('whatsapp_support');
+			$this->load->model('Whatsapp_support_model');
+			$data['wa_support_token'] = $this->Whatsapp_support_model->get_vendor_token_meta($vendor_id);
+			$data['wa_support_api_base'] = wa_support_api_base_url($vendor);
+			$data['wa_support_endpoints'] = wa_support_endpoint_catalog($data['wa_support_api_base']);
 			
 			$shipping_records = $this->Erp_client_model->getShippingProviders($vendor_id);
 
@@ -2756,5 +2762,108 @@ class Vendors extends Erp_base
 			$this->session->set_flashdata('error', 'Failed to sync notifications to vendor database.');
 		}
 		redirect('erp-admin/vendors/edit/' . $vendor_id);
+	}
+
+	/**
+	 * Generate / rotate / revoke WhatsApp Support API token for a vendor.
+	 *
+	 * POST action=generate|revoke
+	 *
+	 * @param int $vendor_id
+	 * @return void
+	 */
+	public function whatsapp_support_token($vendor_id)
+	{
+		$this->output->set_content_type('application/json');
+
+		if (!$this->hasPermission('vendors', 'update')) {
+			return $this->output->set_output(json_encode(array(
+				'status' => 'error',
+				'message' => 'Permission denied',
+			)));
+		}
+
+		$vendor = $this->Erp_client_model->getClientById($vendor_id);
+		if (!$vendor) {
+			return $this->output->set_output(json_encode(array(
+				'status' => 'error',
+				'message' => 'Vendor not found',
+			)));
+		}
+
+		$this->load->helper('whatsapp_support');
+		$this->load->model('Whatsapp_support_model');
+		$action = strtolower(trim((string) $this->input->post('action')));
+
+		if ($action === 'revoke') {
+			$this->Whatsapp_support_model->revoke_vendor_token((int) $vendor_id);
+			return $this->output->set_output(json_encode(array(
+				'status' => 'success',
+				'message' => 'API token revoked.',
+				'token_status' => 'revoked',
+			)));
+		}
+
+		if ($action === 'generate' || $action === 'rotate') {
+			$issued = $this->Whatsapp_support_model->issue_vendor_token((int) $vendor_id);
+			return $this->output->set_output(json_encode(array(
+				'status' => 'success',
+				'message' => 'API token generated. Copy it now — it will not be shown again.',
+				'token' => $issued['plain_token'],
+				'token_prefix' => $issued['prefix'],
+				'token_status' => 'active',
+				'api_base_url' => wa_support_api_base_url($vendor),
+			)));
+		}
+
+		return $this->output->set_output(json_encode(array(
+			'status' => 'error',
+			'message' => 'Invalid action. Use generate or revoke.',
+		)));
+	}
+
+	/**
+	 * JSON catalog of WhatsApp Support endpoints for a vendor (for copy UI).
+	 *
+	 * @param int $vendor_id
+	 * @return void
+	 */
+	public function whatsapp_support_endpoints($vendor_id)
+	{
+		$this->output->set_content_type('application/json');
+
+		if (!$this->hasPermission('vendors', 'read')) {
+			return $this->output->set_output(json_encode(array(
+				'status' => 'error',
+				'message' => 'Permission denied',
+			)));
+		}
+
+		$vendor = $this->Erp_client_model->getClientById($vendor_id);
+		if (!$vendor) {
+			return $this->output->set_output(json_encode(array(
+				'status' => 'error',
+				'message' => 'Vendor not found',
+			)));
+		}
+
+		$this->load->helper('whatsapp_support');
+		$this->load->model('Whatsapp_support_model');
+		$api_base = wa_support_api_base_url($vendor);
+		$meta = $this->Whatsapp_support_model->get_vendor_token_meta($vendor_id);
+
+		return $this->output->set_output(json_encode(array(
+			'status' => 'success',
+			'vendor' => array(
+				'id' => (int) $vendor['id'],
+				'name' => $vendor['name'],
+				'domain' => $vendor['domain'],
+			),
+			'api_base_url' => $api_base,
+			'token_prefix' => !empty($meta['whatsapp_support_api_token_prefix']) ? $meta['whatsapp_support_api_token_prefix'] : null,
+			'token_status' => !empty($meta['whatsapp_support_api_token_status']) ? $meta['whatsapp_support_api_token_status'] : null,
+			'auth_header' => 'Authorization: Bearer <VENDOR_API_TOKEN>',
+			'endpoints' => wa_support_endpoint_catalog($api_base),
+		)));
 	}
 }

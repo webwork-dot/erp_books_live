@@ -346,7 +346,12 @@ class Vendor_sync_model extends CI_Model
 			'firebase_project_id' => "ALTER TABLE erp_clients ADD COLUMN firebase_project_id VARCHAR(255) NULL AFTER firebase_auth_domain",
 			'firebase_storage_bucket' => "ALTER TABLE erp_clients ADD COLUMN firebase_storage_bucket VARCHAR(255) NULL AFTER firebase_project_id",
 			'firebase_messaging_sender_id' => "ALTER TABLE erp_clients ADD COLUMN firebase_messaging_sender_id VARCHAR(255) NULL AFTER firebase_storage_bucket",
-			'firebase_app_id' => "ALTER TABLE erp_clients ADD COLUMN firebase_app_id VARCHAR(255) NULL AFTER firebase_messaging_sender_id"
+			'firebase_app_id' => "ALTER TABLE erp_clients ADD COLUMN firebase_app_id VARCHAR(255) NULL AFTER firebase_messaging_sender_id",
+			'whatsapp_support_api_token_hash' => "ALTER TABLE erp_clients ADD COLUMN whatsapp_support_api_token_hash VARCHAR(64) NULL AFTER firebase_app_id",
+			'whatsapp_support_api_token_prefix' => "ALTER TABLE erp_clients ADD COLUMN whatsapp_support_api_token_prefix VARCHAR(16) NULL AFTER whatsapp_support_api_token_hash",
+			'whatsapp_support_api_token_status' => "ALTER TABLE erp_clients ADD COLUMN whatsapp_support_api_token_status ENUM('active','revoked') NULL DEFAULT NULL AFTER whatsapp_support_api_token_prefix",
+			'whatsapp_support_api_token_created_at' => "ALTER TABLE erp_clients ADD COLUMN whatsapp_support_api_token_created_at DATETIME NULL AFTER whatsapp_support_api_token_status",
+			'whatsapp_support_api_token_last_used_at' => "ALTER TABLE erp_clients ADD COLUMN whatsapp_support_api_token_last_used_at DATETIME NULL AFTER whatsapp_support_api_token_created_at"
 		);
 		
 		foreach ($columns as $column_name => $sql)

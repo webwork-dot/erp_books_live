@@ -3093,13 +3093,14 @@ class Products extends Vendor_base
 	 * @param	int	$limit
 	 * @return	array
 	 */
-	private function getRecentStockTransfers($limit = 60)
+	private function getRecentStockTransfers($limit = 40)
 	{
 		$recent = array();
 		if (!$this->db->table_exists('inventory_stock_movements')) {
 			return $recent;
 		}
 		$limit = max(10, (int)$limit);
+		// Fetch movement lines, then group into one row per transfer batch.
 		$moves = $this->db
 			->select('m.id,m.movement_type,m.external_ref,m.item_type,m.item_ref_id,m.variation_key,m.qty_delta,m.remarks,m.created_at,m.location_id,m.actor_type,m.actor_id,l.name AS location_name')
 			->from('inventory_stock_movements m')
@@ -3109,7 +3110,7 @@ class Products extends Vendor_base
 				->or_like('m.external_ref', 'WHTR:', 'after')
 			->group_end()
 			->order_by('m.id', 'DESC')
-			->limit($limit)
+			->limit(max(80, $limit * 8))
 			->get()
 			->result_array();
 
@@ -3151,7 +3152,19 @@ class Products extends Vendor_base
 		}
 		$actor_labels = $this->buildStockActorLabelMap($actor_pairs);
 
+		$groups = array();
 		foreach ($moves as $mv) {
+			$ref = (string)$mv['external_ref'];
+			$batch_key = '';
+			if (preg_match('/^(WHTR:\d+:\d+-\d+)/', $ref, $rm)) {
+				$batch_key = $rm[1];
+			} else {
+				// Fallback: same second + actor + product pair when ref is missing.
+				$batch_key = 'LEGACY:' . (!empty($mv['created_at']) ? date('YmdHis', strtotime($mv['created_at'])) : '0')
+					. ':' . (isset($mv['actor_type']) ? $mv['actor_type'] : '')
+					. ':' . (isset($mv['actor_id']) ? (int)$mv['actor_id'] : 0);
+			}
+
 			$type = strtolower((string)$mv['item_type']);
 			$ref_id = (int)$mv['item_ref_id'];
 			$name_key = $type . '|' . $ref_id;
@@ -3161,20 +3174,106 @@ class Products extends Vendor_base
 			$actor_type = strtolower(trim((string)(isset($mv['actor_type']) ? $mv['actor_type'] : '')));
 			$actor_id = isset($mv['actor_id']) ? (int)$mv['actor_id'] : 0;
 			$actor_key = $actor_type . '|' . $actor_id;
-			$recent[] = array(
-				'created_at' => !empty($mv['created_at']) ? date('d-m-Y h:i A', strtotime($mv['created_at'])) : '-',
+			$dir = ((float)$mv['qty_delta'] >= 0) ? 'IN' : 'OUT';
+			$qty = abs((float)$mv['qty_delta']);
+			$loc = !empty($mv['location_name']) ? (string)$mv['location_name'] : '-';
+			$remarks_raw = trim((string)$mv['remarks']);
+			$note = $remarks_raw;
+			$peer = '';
+			if (preg_match('/^(.*?)\s*(→|←|->|<-)\s*(.+)$/u', $remarks_raw, $pm)) {
+				$note = trim($pm[1]);
+				$peer = trim($pm[3]);
+			}
+			if ($note === '' || strcasecmp($note, 'Warehouse stock transfer') === 0) {
+				$note = '';
+			}
+
+			if (!isset($groups[$batch_key])) {
+				$groups[$batch_key] = array(
+					'batch_key' => $batch_key,
+					'created_at_raw' => !empty($mv['created_at']) ? (string)$mv['created_at'] : '',
+					'created_at' => !empty($mv['created_at']) ? date('d-m-Y h:i A', strtotime($mv['created_at'])) : '-',
+					'from_name' => '',
+					'to_name' => '',
+					'note' => $note,
+					'actor' => isset($actor_labels[$actor_key]) ? $actor_labels[$actor_key] : $this->stockActorTypeFallback($actor_type),
+					'items' => array(),
+					'item_keys' => array(),
+					'total_qty' => 0,
+					'max_id' => (int)$mv['id']
+				);
+			}
+
+			if ($dir === 'OUT') {
+				if ($groups[$batch_key]['from_name'] === '') {
+					$groups[$batch_key]['from_name'] = $loc;
+				}
+				if ($peer !== '' && $groups[$batch_key]['to_name'] === '') {
+					$groups[$batch_key]['to_name'] = $peer;
+				}
+			} else {
+				if ($groups[$batch_key]['to_name'] === '') {
+					$groups[$batch_key]['to_name'] = $loc;
+				}
+				if ($peer !== '' && $groups[$batch_key]['from_name'] === '') {
+					$groups[$batch_key]['from_name'] = $peer;
+				}
+			}
+
+			if ($note !== '' && $groups[$batch_key]['note'] === '') {
+				$groups[$batch_key]['note'] = $note;
+			}
+			if ((int)$mv['id'] > (int)$groups[$batch_key]['max_id']) {
+				$groups[$batch_key]['max_id'] = (int)$mv['id'];
+				$groups[$batch_key]['created_at_raw'] = !empty($mv['created_at']) ? (string)$mv['created_at'] : $groups[$batch_key]['created_at_raw'];
+				$groups[$batch_key]['created_at'] = !empty($mv['created_at']) ? date('d-m-Y h:i A', strtotime($mv['created_at'])) : $groups[$batch_key]['created_at'];
+			}
+
+			// One product line per batch (prefer OUT so IN/OUT are not duplicated).
+			$item_key = $type . '|' . $ref_id . '|' . (!empty($mv['variation_key']) ? (string)$mv['variation_key'] : 'default');
+			$item_row = array(
 				'product_name' => $pname,
 				'item_type' => $type !== '' ? $type : '-',
+				'item_ref_id' => $ref_id,
 				'variation_key' => !empty($mv['variation_key']) ? (string)$mv['variation_key'] : 'default',
-				'direction' => ((float)$mv['qty_delta'] >= 0 ? 'IN' : 'OUT'),
-				'qty' => abs((float)$mv['qty_delta']),
-				'location_name' => !empty($mv['location_name']) ? (string)$mv['location_name'] : '-',
-				'remarks' => (string)$mv['remarks'],
-				'ref' => (string)$mv['external_ref'],
-				'actor' => isset($actor_labels[$actor_key]) ? $actor_labels[$actor_key] : $this->stockActorTypeFallback($actor_type)
+				'qty' => $qty,
+				'remarks' => $note,
+				'remarks_full' => $remarks_raw !== '' ? $remarks_raw : '-'
 			);
+			if (!isset($groups[$batch_key]['item_keys'][$item_key])) {
+				$groups[$batch_key]['item_keys'][$item_key] = $dir;
+				$groups[$batch_key]['items'][$item_key] = $item_row;
+			} elseif ($dir === 'OUT' && $groups[$batch_key]['item_keys'][$item_key] !== 'OUT') {
+				$groups[$batch_key]['item_keys'][$item_key] = 'OUT';
+				$groups[$batch_key]['items'][$item_key] = $item_row;
+			}
 		}
-		return $recent;
+
+		foreach ($groups as $gk => $g) {
+			$groups[$gk]['items'] = array_values($g['items']);
+		}
+
+		foreach ($groups as $gk => $g) {
+			$total = 0;
+			foreach ($g['items'] as $it) {
+				$total += (float)$it['qty'];
+			}
+			$groups[$gk]['total_qty'] = $total;
+			$groups[$gk]['item_count'] = count($g['items']);
+			unset($groups[$gk]['item_keys']);
+		}
+
+		$groups = array_values($groups);
+		usort($groups, function ($a, $b) {
+			$ai = isset($a['max_id']) ? (int)$a['max_id'] : 0;
+			$bi = isset($b['max_id']) ? (int)$b['max_id'] : 0;
+			if ($ai === $bi) {
+				return 0;
+			}
+			return ($ai < $bi) ? 1 : -1;
+		});
+
+		return array_slice($groups, 0, $limit);
 	}
 
 	public function stock_transfer_search()

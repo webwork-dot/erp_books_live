@@ -474,6 +474,13 @@
         <span>Notifications</span>
       </a>
     </li>
+    <li class="nav-item" role="presentation">
+      <a class="nav-link" id="wa-support-tab" data-bs-toggle="tab" href="#wa-support" role="tab" aria-controls="wa-support"
+        aria-selected="false">
+        <i class="isax isax-message-text"></i>
+        <span>WhatsApp Support API</span>
+      </a>
+    </li>
   </ul>
 </div>
 
@@ -2182,6 +2189,95 @@ document.addEventListener('DOMContentLoaded', function () {
       </div>
     </div>
   </div>
+
+  <!-- WhatsApp Support API Tab -->
+  <div class="tab-pane fade" id="wa-support" role="tabpanel" aria-labelledby="wa-support-tab">
+    <?php
+      $wa_meta = isset($wa_support_token) && is_array($wa_support_token) ? $wa_support_token : array();
+      $wa_api_base = isset($wa_support_api_base) ? $wa_support_api_base : '';
+      $wa_endpoints = isset($wa_support_endpoints) && is_array($wa_support_endpoints) ? $wa_support_endpoints : array();
+      $wa_token_status = !empty($wa_meta['whatsapp_support_api_token_status']) ? $wa_meta['whatsapp_support_api_token_status'] : 'none';
+      $wa_token_prefix = !empty($wa_meta['whatsapp_support_api_token_prefix']) ? $wa_meta['whatsapp_support_api_token_prefix'] : '';
+    ?>
+    <div class="row">
+      <div class="col-12">
+        <div class="card mb-3">
+          <div class="card-body">
+            <h6 class="mb-2">Convexa WhatsApp Support API</h6>
+            <p class="text-muted mb-3">Unique token per vendor. Base URL follows this vendor&rsquo;s domain (e.g. <code>https://master.kirtibook.in/v1/whatsapp-support</code>).</p>
+            <div class="mb-3">
+              <label class="form-label">API base URL</label>
+              <div class="input-group">
+                <input type="text" class="form-control" id="waSupportApiBase" readonly value="<?php echo htmlspecialchars($wa_api_base); ?>">
+                <button type="button" class="btn btn-outline-secondary" onclick="waCopyText(document.getElementById('waSupportApiBase').value)">Copy</button>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Token status</label>
+              <div>
+                <?php if ($wa_token_status === 'active'): ?>
+                  <span class="badge badge-success">Active</span>
+                  <span class="text-muted ms-2">Prefix: <code id="waTokenPrefix"><?php echo htmlspecialchars($wa_token_prefix); ?>…</code></span>
+                <?php elseif ($wa_token_status === 'revoked'): ?>
+                  <span class="badge badge-warning">Revoked</span>
+                <?php else: ?>
+                  <span class="badge badge-secondary">Not generated</span>
+                <?php endif; ?>
+              </div>
+            </div>
+            <div class="mb-3" id="waPlainTokenWrap" style="display:none;">
+              <label class="form-label text-danger">New token (copy now — shown once)</label>
+              <div class="input-group">
+                <input type="text" class="form-control" id="waPlainToken" readonly>
+                <button type="button" class="btn btn-outline-secondary" onclick="waCopyText(document.getElementById('waPlainToken').value)">Copy token</button>
+              </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-primary" id="waGenerateTokenBtn">Generate / Rotate token</button>
+              <button type="button" class="btn btn-outline-danger" id="waRevokeTokenBtn">Revoke token</button>
+            </div>
+            <div class="alert alert-info mt-3 mb-0" id="waTokenMsg" style="display:none;"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+              <h6 class="mb-0">Endpoints (Phase A–D)</h6>
+              <button type="button" class="btn btn-sm btn-outline-primary" onclick="waCopyAllEndpoints()">Copy all URLs</button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-sm align-middle" id="waEndpointsTable">
+                <thead>
+                  <tr>
+                    <th>Phase</th>
+                    <th>Method</th>
+                    <th>URL</th>
+                    <th>Use</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <?php foreach ($wa_endpoints as $ep): ?>
+                    <tr>
+                      <td><?php echo htmlspecialchars($ep['phase']); ?></td>
+                      <td><code><?php echo htmlspecialchars($ep['method']); ?></code></td>
+                      <td><code class="wa-ep-url" style="word-break:break-all;"><?php echo htmlspecialchars($ep['url']); ?></code></td>
+                      <td class="text-muted"><?php echo htmlspecialchars($ep['use']); ?></td>
+                      <td class="text-end">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="waCopyText(<?php echo htmlspecialchars(json_encode($ep['url']), ENT_QUOTES, 'UTF-8'); ?>)">Copy</button>
+                      </td>
+                    </tr>
+                  <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+            <p class="text-muted small mb-0">Auth header: <code>Authorization: Bearer &lt;VENDOR_API_TOKEN&gt;</code> or <code>X-Vendor-Token</code>. OpenAPI: <code>docs/whatsapp-support-erp-api.openapi.yaml</code></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- Form Actions -->
@@ -2195,6 +2291,85 @@ document.addEventListener('DOMContentLoaded', function () {
 </div>
 
 <?php echo form_close(); ?>
+
+<script>
+(function () {
+  var vendorId = <?php echo (int) $vendor['id']; ?>;
+  var tokenUrl = <?php echo json_encode(base_url('erp-admin/vendors/whatsapp_support_token/' . (int) $vendor['id'])); ?>;
+
+  window.waCopyText = function (text) {
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        if (window.showToast) { showToast('Copied', 'success'); }
+      });
+      return;
+    }
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+  };
+
+  window.waCopyAllEndpoints = function () {
+    var urls = [];
+    document.querySelectorAll('#waEndpointsTable .wa-ep-url').forEach(function (el) {
+      urls.push(el.textContent.trim());
+    });
+    waCopyText(urls.join('\n'));
+  };
+
+  function postToken(action) {
+    var msg = document.getElementById('waTokenMsg');
+    msg.style.display = 'block';
+    msg.className = 'alert alert-info mt-3 mb-0';
+    msg.textContent = 'Working…';
+    var body = new FormData();
+    body.append('action', action);
+    fetch(tokenUrl, { method: 'POST', body: body, credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.status !== 'success') {
+          msg.className = 'alert alert-danger mt-3 mb-0';
+          msg.textContent = data.message || 'Failed';
+          return;
+        }
+        msg.className = 'alert alert-success mt-3 mb-0';
+        msg.textContent = data.message || 'Done';
+        if (data.token) {
+          document.getElementById('waPlainTokenWrap').style.display = 'block';
+          document.getElementById('waPlainToken').value = data.token;
+          var p = document.getElementById('waTokenPrefix');
+          if (p && data.token_prefix) p.textContent = data.token_prefix + '…';
+        }
+        if (action === 'revoke') {
+          document.getElementById('waPlainTokenWrap').style.display = 'none';
+        }
+      })
+      .catch(function () {
+        msg.className = 'alert alert-danger mt-3 mb-0';
+        msg.textContent = 'Request failed';
+      });
+  }
+
+  var genBtn = document.getElementById('waGenerateTokenBtn');
+  var revBtn = document.getElementById('waRevokeTokenBtn');
+  if (genBtn) {
+    genBtn.addEventListener('click', function () {
+      if (!confirm('Generate a new WhatsApp Support API token? The previous token will stop working.')) return;
+      postToken('generate');
+    });
+  }
+  if (revBtn) {
+    revBtn.addEventListener('click', function () {
+      if (!confirm('Revoke this vendor API token? Convexa will lose access until a new token is generated.')) return;
+      postToken('revoke');
+    });
+  }
+})();
+</script>
 </div>
 
 <script>

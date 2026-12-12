@@ -80,6 +80,9 @@
                                 <button type="button" class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#featuresModal" data-vendor-id="<?php echo $vendor['id']; ?>" data-vendor-name="<?php echo htmlspecialchars($vendor['name']); ?>" title="Features">
                                     <i class="isax isax-shapes5"></i>
                                 </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#waSupportEndpointsModal" data-vendor-id="<?php echo $vendor['id']; ?>" data-vendor-name="<?php echo htmlspecialchars($vendor['name']); ?>" title="WhatsApp Support API endpoints">
+                                    <i class="isax isax-message-text"></i>
+                                </button>
                                 <a href="<?php echo base_url('erp-admin/vendors/delete/' . $vendor['id']); ?>" onclick="return confirm('Are you sure you want to delete this vendor?');" class="btn btn-sm btn-outline-danger" data-bs-toggle="tooltip" title="Delete">
                                     <i class="isax isax-trash"></i>
                                 </a>
@@ -136,6 +139,29 @@
                 <?php endif; ?>
             </div>
         <?php endif; ?>
+    </div>
+</div>
+
+<!-- WhatsApp Support API Endpoints Modal -->
+<div class="modal fade" id="waSupportEndpointsModal" tabindex="-1" aria-labelledby="waSupportEndpointsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="waSupportEndpointsModalLabel">WhatsApp Support API</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="waSupportEndpointsBody">
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p class="mt-2">Loading endpoints…</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-primary" id="waCopyAllEndpointsBtn">Copy all URLs</button>
+                <a href="#" class="btn btn-primary" id="waOpenVendorEditBtn">Manage token</a>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -433,6 +459,74 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
     });
+
+    var waModal = document.getElementById('waSupportEndpointsModal');
+    var waLastUrls = [];
+    if (waModal) {
+        waModal.addEventListener('show.bs.modal', function (event) {
+            var button = event.relatedTarget;
+            var vendorId = button.getAttribute('data-vendor-id');
+            var vendorName = button.getAttribute('data-vendor-name') || '';
+            document.getElementById('waSupportEndpointsModalLabel').textContent = 'WhatsApp Support API — ' + vendorName;
+            document.getElementById('waOpenVendorEditBtn').href = '<?php echo base_url('erp-admin/vendors/edit/'); ?>' + vendorId + '#wa-support';
+            var body = document.getElementById('waSupportEndpointsBody');
+            body.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary"></div><p class="mt-2">Loading endpoints…</p></div>';
+            fetch('<?php echo base_url('erp-admin/vendors/whatsapp_support_endpoints/'); ?>' + vendorId)
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (data.status !== 'success') {
+                        body.innerHTML = '<div class="alert alert-danger">' + (data.message || 'Failed to load') + '</div>';
+                        return;
+                    }
+                    waLastUrls = (data.endpoints || []).map(function (e) { return e.url; });
+                    var html = '';
+                    html += '<div class="mb-3"><label class="form-label">API base URL</label><div class="input-group"><input class="form-control" id="waModalApiBase" readonly value="' + escapeHtml(data.api_base_url || '') + '"><button type="button" class="btn btn-outline-secondary" id="waCopyBaseBtn">Copy</button></div></div>';
+                    html += '<p class="small text-muted">Token status: <strong>' + escapeHtml(data.token_status || 'none') + '</strong>';
+                    if (data.token_prefix) {
+                        html += ' · prefix <code>' + escapeHtml(data.token_prefix) + '…</code>';
+                    }
+                    html += '<br>Auth: <code>' + escapeHtml(data.auth_header || '') + '</code></p>';
+                    html += '<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Phase</th><th>Method</th><th>URL</th><th></th></tr></thead><tbody>';
+                    (data.endpoints || []).forEach(function (ep) {
+                        html += '<tr><td>' + escapeHtml(ep.phase) + '</td><td><code>' + escapeHtml(ep.method) + '</code></td><td><code style="word-break:break-all;">' + escapeHtml(ep.url) + '</code></td>';
+                        html += '<td class="text-end"><button type="button" class="btn btn-sm btn-outline-secondary wa-copy-one" data-url="' + escapeHtml(ep.url) + '">Copy</button></td></tr>';
+                    });
+                    html += '</tbody></table></div>';
+                    body.innerHTML = html;
+                    var copyBase = document.getElementById('waCopyBaseBtn');
+                    if (copyBase) {
+                        copyBase.addEventListener('click', function () {
+                            waCopyPlain(document.getElementById('waModalApiBase').value);
+                        });
+                    }
+                    body.querySelectorAll('.wa-copy-one').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            waCopyPlain(btn.getAttribute('data-url'));
+                        });
+                    });
+                })
+                .catch(function () {
+                    body.innerHTML = '<div class="alert alert-danger">Request failed</div>';
+                });
+        });
+        document.getElementById('waCopyAllEndpointsBtn').addEventListener('click', function () {
+            waCopyPlain(waLastUrls.join('\n'));
+        });
+    }
+
+    function waCopyPlain(text) {
+        if (!text) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text);
+            return;
+        }
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+    }
 });
 </script>
 

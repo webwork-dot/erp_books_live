@@ -29,6 +29,8 @@ $route['erp-admin/vendors/sync_vendor_data/(:num)'] = 'Erp_admin/vendors/sync_ve
 $route['erp-admin/vendors/test_email/(:num)'] = 'Erp_admin/vendors/test_email/$1';
 $route['erp-admin/vendors/test_whatsapp/(:num)'] = 'Erp_admin/vendors/test_whatsapp/$1';
 $route['erp-admin/vendors/test_sms/(:num)'] = 'Erp_admin/vendors/test_sms/$1';
+$route['erp-admin/vendors/whatsapp_support_token/(:num)'] = 'Erp_admin/vendors/whatsapp_support_token/$1';
+$route['erp-admin/vendors/whatsapp_support_endpoints/(:num)'] = 'Erp_admin/vendors/whatsapp_support_endpoints/$1';
 $route['erp-admin/notification-templates'] = 'Erp_admin/notification_templates/index';
 $route['erp-admin/notification-templates/save_event'] = 'Erp_admin/notification_templates/save_event';
 $route['erp-admin/notification-templates/delete_event/(:num)'] = 'Erp_admin/notification_templates/delete_event/$1';
@@ -87,6 +89,26 @@ $route['school-admin/orders/cancelled-orders'] = 'School_admin/orders/cancelled_
 // API Routes
 $route['api'] = 'api';
 $route['api/auth'] = 'api/auth';
+
+// WhatsApp Support ↔ ERP API (Convexa) — Phase A/B/C (+ optional D)
+$route['v1/whatsapp-support/health'] = 'Whatsapp_support_api/health';
+$route['v1/whatsapp-support/vendor/profile'] = 'Whatsapp_support_api/vendor_profile';
+$route['v1/whatsapp-support/schools/(:num)/grades'] = 'Whatsapp_support_api/school_grades/$1';
+$route['v1/whatsapp-support/schools/(:num)'] = 'Whatsapp_support_api/school_detail/$1';
+$route['v1/whatsapp-support/schools'] = 'Whatsapp_support_api/schools';
+$route['v1/whatsapp-support/booksets/resolve'] = 'Whatsapp_support_api/booksets_resolve';
+$route['v1/whatsapp-support/booksets/(:num)'] = 'Whatsapp_support_api/bookset_detail/$1';
+$route['v1/whatsapp-support/storefront-link'] = 'Whatsapp_support_api/storefront_link';
+$route['v1/whatsapp-support/customers/by-phone'] = 'Whatsapp_support_api/customers_by_phone';
+$route['v1/whatsapp-support/orders/lookup'] = 'Whatsapp_support_api/orders_lookup';
+$route['v1/whatsapp-support/orders/(:any)/payment'] = 'Whatsapp_support_api/order_payment/$1';
+$route['v1/whatsapp-support/orders/(:any)/tracking'] = 'Whatsapp_support_api/order_tracking/$1';
+$route['v1/whatsapp-support/orders'] = 'Whatsapp_support_api/orders_list';
+$route['v1/whatsapp-support/concerns/categories'] = 'Whatsapp_support_api/concern_categories';
+$route['v1/whatsapp-support/concerns/(:num)'] = 'Whatsapp_support_api/concern_detail/$1';
+$route['v1/whatsapp-support/concerns'] = 'Whatsapp_support_api/concerns';
+$route['v1/whatsapp-support/products/search'] = 'Whatsapp_support_api/products_search';
+$route['v1/whatsapp-support/policies'] = 'Whatsapp_support_api/policies';
 
 // Mobile App API Routes
 $route['app/test'] = 'App_api/test_api';
