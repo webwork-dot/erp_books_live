@@ -185,10 +185,9 @@ $individual_reset = base_url('products/individual-products');
 								<td class="text-nowrap"><?php echo $sr_no++; ?></td>
 								<td>
 									<?php if (!empty($product['image'])): ?>
-										<img class="erp-thumb" src="<?php echo base_url($product['image']); ?>" alt="" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
-										<span class="erp-thumb-placeholder" style="display:none;"><i class="isax isax-image"></i></span>
+										<img class="erp-thumb" src="<?php echo base_url($product['image']); ?>" alt="" onerror="<?php echo vendor_product_img_fallback_onerror(); ?>">
 									<?php else: ?>
-										<span class="erp-thumb-placeholder"><i class="isax isax-image"></i></span>
+										<img class="erp-thumb is-favicon-fallback" src="<?php echo htmlspecialchars(vendor_product_fallback_image_url()); ?>" alt="">
 									<?php endif; ?>
 								</td>
 								<td>

@@ -148,11 +148,11 @@ class Stock_import_model extends CI_Model
 		$info->setCellValue('A1', 'How to use');
 		$info->getStyle('A1')->getFont()->setBold(TRUE);
 		$info->setCellValue('A3', '1. Stock sheet lists all active products for this vendor.');
-		$info->setCellValue('A4', '2. system_count = current stock in the system (do not change).');
-		$info->setCellValue('A5', '3. Enter physical_count only for products you counted.');
-		$info->setCellValue('A6', '4. Leave physical_count empty to keep system stock unchanged.');
-		$info->setCellValue('A7', '5. Example: system 11, physical 18 → stock becomes 18. physical 7 → stock becomes 7.');
-		$info->setCellValue('A8', '6. physical_count 0 is valid and will set stock to 0.');
+		$info->setCellValue('A4', '2. system_count = current stock at the selected warehouse (do not change).');
+		$info->setCellValue('A5', '3. Enter physical_count only for products you counted at that warehouse.');
+		$info->setCellValue('A6', '4. Leave physical_count empty to keep that warehouse stock unchanged.');
+		$info->setCellValue('A7', '5. Example: warehouse 11, physical 18 → that warehouse becomes 18. Other warehouses are not changed.');
+		$info->setCellValue('A8', '6. physical_count 0 is valid and will set that warehouse stock to 0.');
 		$info->setCellValue('A9', '7. Do not change item_type / item_ref_id / variation_key / school_id / branch_id.');
 		$info->getColumnDimension('A')->setWidth(90);
 
@@ -242,6 +242,120 @@ class Stock_import_model extends CI_Model
 			$rows[] = $data;
 		}
 		return $rows;
+	}
+
+	/**
+	 * Dry-run preview of a stock import file against warehouse catalog + current qty.
+	 *
+	 * @param	string	$tmp_path
+	 * @param	array	$catalog_rows
+	 * @param	callable	$qtyResolver	function($matchedRow): array{before_qty:float,has_history:bool}
+	 * @param	string	$warehouse_name
+	 * @return	array
+	 */
+	public function previewImport($tmp_path, array $catalog_rows, $qtyResolver, $warehouse_name = '')
+	{
+		$import_rows = $this->parseUpload($tmp_path);
+		$preview = array(
+			'total' => 0,
+			'to_opening' => 0,
+			'to_update' => 0,
+			'to_skip' => 0,
+			'errors' => 0,
+			'warehouse_name' => (string) $warehouse_name,
+			'rows' => array(),
+		);
+
+		foreach ($import_rows as $import_row) {
+			$line = isset($import_row['_line']) ? (int) $import_row['_line'] : 0;
+			$preview['total']++;
+			$product_name = trim((string) (isset($import_row['product_name']) ? $import_row['product_name'] : ''));
+			$type_label = trim((string) (isset($import_row['type']) ? $import_row['type'] : ''));
+			$system_from_file = isset($import_row['system_count']) ? trim((string) $import_row['system_count']) : '';
+			$qty_raw = isset($import_row['physical_count']) ? trim((string) $import_row['physical_count']) : '';
+			if ($qty_raw === '' && isset($import_row['qty'])) {
+				$qty_raw = trim((string) $import_row['qty']);
+			}
+
+			$entry = array(
+				'line' => $line,
+				'product_name' => $product_name,
+				'type' => $type_label,
+				'system_count' => $system_from_file,
+				'physical_count' => $qty_raw,
+				'before_qty' => null,
+				'after_qty' => null,
+				'action' => 'skip',
+				'error' => '',
+				'matched' => null,
+				'item_type' => '',
+				'item_ref_id' => 0,
+				'variation_key' => 'default',
+				'school_id' => 0,
+				'branch_id' => 0,
+			);
+
+			if ($qty_raw === '') {
+				$entry['action'] = 'skip';
+				$entry['error'] = 'Empty physical_count — no change';
+				$preview['to_skip']++;
+				$preview['rows'][] = $entry;
+				continue;
+			}
+			if (!is_numeric($qty_raw) || (float) $qty_raw < 0) {
+				$entry['action'] = 'error';
+				$entry['error'] = 'Invalid physical_count';
+				$preview['errors']++;
+				$preview['rows'][] = $entry;
+				continue;
+			}
+
+			$match_error = '';
+			$matched = $this->matchCatalogRow($import_row, $catalog_rows, $match_error);
+			if (!$matched) {
+				$entry['action'] = 'error';
+				$entry['error'] = $match_error !== '' ? $match_error : 'No matching product';
+				$preview['errors']++;
+				$preview['rows'][] = $entry;
+				continue;
+			}
+
+			$entry['matched'] = $matched;
+			$entry['item_type'] = (string) $matched['item_type'];
+			$entry['item_ref_id'] = (int) $matched['item_ref_id'];
+			$entry['variation_key'] = !empty($matched['variation_key']) ? (string) $matched['variation_key'] : 'default';
+			$entry['school_id'] = isset($matched['school_id']) ? (int) $matched['school_id'] : 0;
+			$entry['branch_id'] = isset($matched['branch_id']) ? (int) $matched['branch_id'] : 0;
+			if ($entry['product_name'] === '' && !empty($matched['product_name'])) {
+				$entry['product_name'] = (string) $matched['product_name'];
+			}
+			if ($entry['type'] === '' && !empty($matched['product_type'])) {
+				$entry['type'] = ucfirst((string) $matched['product_type']);
+			}
+
+			$qtyInfo = is_callable($qtyResolver) ? call_user_func($qtyResolver, $matched) : array('before_qty' => 0.0, 'has_history' => FALSE);
+			$before_qty = isset($qtyInfo['before_qty']) ? (float) $qtyInfo['before_qty'] : 0.0;
+			$has_history = !empty($qtyInfo['has_history']);
+			$after_qty = (float) $qty_raw;
+			$entry['before_qty'] = $before_qty;
+			$entry['after_qty'] = $after_qty;
+			$entry['system_count'] = (string) (int) round($before_qty);
+
+			if (!$has_history && $before_qty <= 0) {
+				$entry['action'] = 'opening';
+				$preview['to_opening']++;
+			} elseif (abs($after_qty - $before_qty) < 0.00001) {
+				$entry['action'] = 'skip';
+				$entry['error'] = 'No qty change';
+				$preview['to_skip']++;
+			} else {
+				$entry['action'] = 'update';
+				$preview['to_update']++;
+			}
+			$preview['rows'][] = $entry;
+		}
+
+		return $preview;
 	}
 
 	/**

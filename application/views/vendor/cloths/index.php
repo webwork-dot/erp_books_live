@@ -144,10 +144,9 @@ $cloth_reset = base_url('products/cloths');
 											? $stored_path
 											: get_vendor_domain_url() . '/' . ltrim($stored_path, '/');
 										?>
-										<img class="erp-thumb" src="<?php echo $image_url; ?>" alt="" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
-										<span class="erp-thumb-placeholder" style="display:none;"><i class="isax isax-image"></i></span>
+										<img class="erp-thumb" src="<?php echo $image_url; ?>" alt="" onerror="<?php echo vendor_product_img_fallback_onerror(); ?>">
 									<?php else: ?>
-										<span class="erp-thumb-placeholder"><i class="isax isax-image"></i></span>
+										<img class="erp-thumb is-favicon-fallback" src="<?php echo htmlspecialchars(vendor_product_fallback_image_url()); ?>" alt="">
 									<?php endif; ?>
 								</td>
 								<td>

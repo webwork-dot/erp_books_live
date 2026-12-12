@@ -38,6 +38,20 @@ class Products extends Vendor_base
 		} else {
 			$this->requireStaffModule('products');
 		}
+
+		// One-time-per-session: ensure unified columns/maps and backfill from legacy.
+		$session_key = 'erp_products_maps_backfilled_v' . (int) $this->current_vendor['id'];
+		if (!$this->session->userdata($session_key)) {
+			try {
+				$this->Product_model->ensure_unified_product_columns();
+				$this->Product_model->ensure_product_mapping_tables();
+				$this->Product_model->backfill_product_maps_for_vendor((int) $this->current_vendor['id']);
+				$this->Product_model->backfill_product_images_from_legacy((int) $this->current_vendor['id']);
+			} catch (Exception $e) {
+				log_message('error', 'erp_products backfill: ' . $e->getMessage());
+			}
+			$this->session->set_userdata($session_key, 1);
+		}
 	}
 	
 	/**
@@ -133,12 +147,17 @@ class Products extends Vendor_base
 		$data['search_q'] = trim((string)$this->input->get('q', TRUE));
 		$data['filter_school_id'] = (int)$this->input->get('school_id', TRUE);
 		$data['filter_board_id'] = (int)$this->input->get('board_id', TRUE);
+		$data['filter_warehouse_id'] = (int)$this->input->get('warehouse_id', TRUE);
 		$data['filter_product_type'] = strtolower(trim((string)$this->input->get('product_type', TRUE)));
 		$data['stock_filter'] = strtoupper(trim((string)$this->input->get('stock_filter', TRUE))); // ALL / IN / OUT
 		if (!in_array($data['stock_filter'], array('IN', 'OUT'), TRUE)) {
 			$data['stock_filter'] = 'ALL';
 		}
-		$data['per_page'] = 20;
+		$allowed_per_page = array(10, 20, 25, 50, 100);
+		$data['per_page'] = (int)$this->input->get('per_page', TRUE);
+		if (!in_array($data['per_page'], $allowed_per_page, TRUE)) {
+			$data['per_page'] = 20;
+		}
 		$data['current_page'] = (int)$this->input->get('page');
 		if ($data['current_page'] < 1) {
 			$data['current_page'] = 1;
@@ -156,17 +175,18 @@ class Products extends Vendor_base
 		}
 		$data['boards'] = $this->db->table_exists('erp_school_boards') ? $this->db->select('id,board_name')->from('erp_school_boards')->where('vendor_id', (int)$this->current_vendor['id'])->order_by('board_name','ASC')->get()->result_array() : array();
 		$data['grades'] = $this->db->table_exists('erp_classes') ? $this->db->select('id,class_name')->from('erp_classes')->where('vendor_id', (int)$this->current_vendor['id'])->order_by('class_name','ASC')->get()->result_array() : array();
-		$data['prediction_warehouses'] = array();
-		if ($this->db->table_exists('erp_purchase_warehouses')) {
-			$this->load->model('Purchase_in_model');
-			foreach ($this->Purchase_in_model->get_warehouses((int)$this->current_vendor['id']) as $w) {
-				if ((int)$w['status'] !== 1) {
-					continue;
+		$data['warehouses'] = $this->getActiveWarehousesForVendor();
+		$data['prediction_warehouses'] = $data['warehouses'];
+		if ($data['filter_warehouse_id'] > 0) {
+			$wh_ok = false;
+			foreach ($data['warehouses'] as $w) {
+				if ((int)$w['id'] === (int)$data['filter_warehouse_id']) {
+					$wh_ok = true;
+					break;
 				}
-				$data['prediction_warehouses'][] = array(
-					'id' => (int)$w['id'],
-					'name' => (string)$w['warehouse_name']
-				);
+			}
+			if (!$wh_ok) {
+				$data['filter_warehouse_id'] = 0;
 			}
 		}
 		$data['prediction_grades'] = array();
@@ -231,9 +251,22 @@ class Products extends Vendor_base
 
 		if ($data['tables_ready'])
 		{
-			$location_id = $this->getMainAdminStockLocationId();
-			// TOTAL QTY = overall stock across all locations (admin + warehouses)
-			$all_stock_rows = $this->applyTotalStockQtyToCatalogRows($this->buildStockCatalogRows($location_id));
+			$filter_wh_id = (int)$data['filter_warehouse_id'];
+			if ($filter_wh_id > 0) {
+				$wh_loc = $this->resolveVendorWarehouseLocation($filter_wh_id);
+				$location_id = (int)$wh_loc['location_id'];
+				if ($location_id <= 0) {
+					$location_id = $this->getMainAdminStockLocationId();
+					$all_stock_rows = $this->applyWarehouseStockQtyToCatalogRows($this->buildStockCatalogRows($location_id));
+				} else {
+					// Qty for the selected warehouse only
+					$all_stock_rows = $this->buildStockCatalogRows($location_id);
+				}
+			} else {
+				$location_id = $this->getMainAdminStockLocationId();
+				// TOTAL QTY = sum across warehouse locations only (exclude admin)
+				$all_stock_rows = $this->applyWarehouseStockQtyToCatalogRows($this->buildStockCatalogRows($location_id));
+			}
 			$filtered_rows = array();
 			foreach ($all_stock_rows as $row)
 			{
@@ -346,11 +379,25 @@ class Products extends Vendor_base
 			return;
 		}
 
-		$data['title'] = 'Adjust Stock - ' . $this->current_vendor['name'];
+		$data['title'] = 'Manual Stock Adjust - ' . $this->current_vendor['name'];
 		$data['current_vendor'] = $this->current_vendor;
 		$data['vendor_domain'] = $this->getVendorDomainForUrl();
 		$data['schools'] = $this->db->table_exists('erp_schools') ? $this->db->select('id,school_name')->from('erp_schools')->where('vendor_id', (int)$this->current_vendor['id'])->order_by('school_name','ASC')->get()->result_array() : array();
 		$data['boards'] = $this->db->table_exists('erp_school_boards') ? $this->db->select('id,board_name')->from('erp_school_boards')->where('vendor_id', (int)$this->current_vendor['id'])->order_by('board_name','ASC')->get()->result_array() : array();
+		$data['warehouses'] = $this->getActiveWarehousesForVendor();
+		$data['selected_warehouse_id'] = (int)$this->input->get('warehouse_id', TRUE);
+		if ($data['selected_warehouse_id'] > 0) {
+			$wh_ok = false;
+			foreach ($data['warehouses'] as $w) {
+				if ((int)$w['id'] === (int)$data['selected_warehouse_id']) {
+					$wh_ok = true;
+					break;
+				}
+			}
+			if (!$wh_ok) {
+				$data['selected_warehouse_id'] = 0;
+			}
+		}
 
 		$data['has_textbook_feature'] = (bool)$this->checkFeatureAccess('textbook');
 		$data['has_notebook_feature'] = (bool)$this->checkFeatureAccess('notebooks');
@@ -423,7 +470,7 @@ class Products extends Vendor_base
 			array('label' => 'Dashboard', 'url' => base_url($this->config->item('base_url') . '/dashboard')),
 			array('label' => 'Products', 'url' => '#'),
 			array('label' => 'Stock Management', 'url' => base_url('products/stock_management')),
-			array('label' => 'Adjust Stock', 'active' => true)
+			array('label' => 'Manual Stock Adjust', 'active' => true)
 		);
 
 		$data['content'] = $this->load->view('vendor/products/stock_management_update', $data, TRUE);
@@ -442,8 +489,85 @@ class Products extends Vendor_base
 			return;
 		}
 
-		$location_id = $this->getMainAdminStockLocationId();
-		$rows = $this->applyTotalStockQtyToCatalogRows($this->buildStockCatalogRows($location_id));
+		$warehouse_id = (int)$this->input->get('warehouse_id', TRUE);
+		$search_q = trim((string)$this->input->get('q', TRUE));
+		$filter_school_id = (int)$this->input->get('school_id', TRUE);
+		$filter_board_id = (int)$this->input->get('board_id', TRUE);
+		$filter_product_type = strtolower(trim((string)$this->input->get('product_type', TRUE)));
+		$stock_filter = strtoupper(trim((string)$this->input->get('stock_filter', TRUE)));
+		if (!in_array($stock_filter, array('IN', 'OUT'), TRUE)) {
+			$stock_filter = 'ALL';
+		}
+		$show_uniform = (bool)($this->checkFeatureAccess('uniforms') || $this->checkFeatureAccess('uniform'));
+		$show_shoe = (bool)$this->checkFeatureAccess('shoes');
+
+		if ($warehouse_id > 0) {
+			$wh = $this->resolveVendorWarehouseLocation($warehouse_id);
+			$location_id = (int)$wh['location_id'];
+			$rows = $location_id > 0
+				? $this->buildStockCatalogRows($location_id)
+				: $this->applyWarehouseStockQtyToCatalogRows($this->buildStockCatalogRows($this->getMainAdminStockLocationId()));
+		} else {
+			$rows = $this->applyWarehouseStockQtyToCatalogRows($this->buildStockCatalogRows($this->getMainAdminStockLocationId()));
+		}
+
+		$filtered = array();
+		foreach ($rows as $row) {
+			$row_ptype = strtolower((string)(isset($row['product_type']) ? $row['product_type'] : ''));
+			if ($row_ptype === 'uniform' && !$show_uniform) {
+				continue;
+			}
+			if ($row_ptype === 'shoe' && !$show_shoe) {
+				continue;
+			}
+			if ($filter_product_type !== '' && $row_ptype !== $filter_product_type) {
+				continue;
+			}
+			if ($stock_filter === 'IN' && (float)$row['qty_available'] <= 0) {
+				continue;
+			}
+			if ($stock_filter === 'OUT' && (float)$row['qty_available'] > 0) {
+				continue;
+			}
+			if ($filter_school_id > 0 && (int)$row['school_id'] !== $filter_school_id) {
+				continue;
+			}
+			if ($filter_board_id > 0 && (int)$row['board_id'] !== $filter_board_id) {
+				continue;
+			}
+			if ($search_q !== '') {
+				$haystack = strtolower(
+					(string)$row['product_name'] . ' ' .
+					(string)$row['uniform_type_name'] . ' ' .
+					(string)$row['variation_key'] . ' ' .
+					(string)$row['gender'] . ' ' .
+					(string)$row['school_name'] . ' ' .
+					(string)$row['branch_name'] . ' ' .
+					(string)$row['board_name'] . ' ' .
+					(string)$row['grade_name'] . ' ' .
+					(string)(isset($row['publisher_name']) ? $row['publisher_name'] : '') . ' ' .
+					(string)(isset($row['category_name']) ? $row['category_name'] : '') . ' ' .
+					(string)(isset($row['brand_name']) ? $row['brand_name'] : '') . ' ' .
+					(string)(isset($row['colour_name']) ? $row['colour_name'] : '') . ' ' .
+					(string)$row['item_ref_id'] . ' ' .
+					(string)$row['item_type'] . ' ' .
+					$row_ptype
+				);
+				$terms = array_filter(explode(' ', strtolower($search_q)));
+				$matches_all = true;
+				foreach ($terms as $term) {
+					if (strpos($haystack, $term) === FALSE) {
+						$matches_all = false;
+						break;
+					}
+				}
+				if (!$matches_all) {
+					continue;
+				}
+			}
+			$filtered[] = $row;
+		}
+		$rows = $filtered;
 
 		$filename = 'stock_management_' . date('Ymd_His') . '.csv';
 		header('Content-Type: text/csv; charset=utf-8');
@@ -487,38 +611,78 @@ class Products extends Vendor_base
 			return;
 		}
 
-		$data['title'] = 'Import Stock - ' . $this->current_vendor['name'];
+		$data['title'] = 'Stock Import - ' . $this->current_vendor['name'];
 		$data['current_vendor'] = $this->current_vendor;
 		$data['vendor_domain'] = $this->getVendorDomainForUrl();
+		$data['import_preview'] = NULL;
 		$data['import_results'] = NULL;
+		$data['preview_submit_url'] = base_url('products/stock_management/import');
 		$data['tables_ready'] = ($this->db->table_exists('inventory_stock_snapshot') && $this->db->table_exists('inventory_stock_movements') && $this->db->table_exists('inventory_locations'));
 		$data['breadcrumb'] = array(
 			array('label' => 'Dashboard', 'url' => base_url($this->config->item('base_url') . '/dashboard')),
 			array('label' => 'Products', 'url' => '#'),
 			array('label' => 'Stock Management', 'url' => base_url('products/stock_management')),
-			array('label' => 'Import Stock', 'active' => true)
+			array('label' => 'Stock Import', 'active' => true)
 		);
 
 		$data['has_textbook_feature'] = (bool)$this->checkFeatureAccess('textbook');
 		$data['has_notebook_feature'] = (bool)$this->checkFeatureAccess('notebooks');
 		$data['has_stationery_feature'] = (bool)$this->checkFeatureAccess('stationery');
+		$data['warehouses'] = $this->getActiveWarehousesForVendor();
+		$data['selected_warehouse_id'] = (int)$this->input->post('warehouse_id', TRUE);
+		if ($data['selected_warehouse_id'] <= 0) {
+			$data['selected_warehouse_id'] = (int)$this->input->get('warehouse_id', TRUE);
+		}
 
 		if ($data['tables_ready'] && strtoupper((string)$this->input->method()) === 'POST') {
-			if (empty($_FILES['import_file']['name'])) {
-				$this->session->set_flashdata('error', 'Please choose an Excel file (.xlsx) to import.');
-			} else {
-				$data['import_results'] = $this->processStockImportUpload($_FILES['import_file']);
-				$summary = $data['import_results'];
-				if (!empty($summary['error'])) {
-					$this->session->set_flashdata('error', $summary['error']);
+			$wh = $this->resolveVendorWarehouseLocation((int)$this->input->post('warehouse_id', TRUE));
+			$data['selected_warehouse_id'] = (int)$wh['warehouse_id'];
+			$import_action = strtolower(trim((string)$this->input->post('import_action')));
+
+			if ((int)$wh['location_id'] <= 0) {
+				$this->session->set_flashdata('error', 'Please select a warehouse to import stock into.');
+			} elseif ($import_action === 'confirm') {
+				$submitted_rows = $this->input->post('rows');
+				if (!is_array($submitted_rows) || empty($submitted_rows)) {
+					$this->session->set_flashdata('error', 'No rows selected for stock import.');
 				} else {
-					$this->session->set_flashdata(
-						'success',
-						'Import finished. Opening: ' . (int)$summary['opening'] .
-						', Updated: ' . (int)$summary['updated'] .
-						', Skipped: ' . (int)$summary['skipped'] .
-						', Failed: ' . (int)$summary['failed']
+					$data['import_results'] = $this->commitStockImportPreviewRows(
+						$submitted_rows,
+						(int)$wh['location_id'],
+						(string)$wh['warehouse_name']
 					);
+					$summary = $data['import_results'];
+					if (!empty($summary['error'])) {
+						$this->session->set_flashdata('error', $summary['error']);
+					} else {
+						$this->session->set_flashdata(
+							'success',
+							'Stock import finished for ' . $wh['warehouse_name'] . '. Opening: ' . (int)$summary['opening'] .
+							', Updated: ' . (int)$summary['updated'] .
+							', Skipped: ' . (int)$summary['skipped'] .
+							', Failed: ' . (int)$summary['failed']
+						);
+					}
+				}
+			} elseif (empty($_FILES['import_file']['name'])) {
+				$this->session->set_flashdata('error', 'Please choose an Excel file (.xlsx) to preview.');
+			} else {
+				$file = $_FILES['import_file'];
+				$ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
+				if (empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+					$this->session->set_flashdata('error', 'Invalid upload.');
+				} elseif ($ext !== 'xlsx') {
+					$this->session->set_flashdata('error', 'Only Excel (.xlsx) files are supported. Download the template.');
+				} else {
+					try {
+						$data['import_preview'] = $this->buildStockImportPreview(
+							$file['tmp_name'],
+							(int)$wh['location_id'],
+							(string)$wh['warehouse_name']
+						);
+					} catch (Exception $e) {
+						$this->session->set_flashdata('error', $e->getMessage());
+					}
 				}
 			}
 		}
@@ -538,6 +702,13 @@ class Products extends Vendor_base
 			return;
 		}
 
+		$wh = $this->resolveVendorWarehouseLocation((int)$this->input->get('warehouse_id', TRUE));
+		if ((int)$wh['location_id'] <= 0) {
+			$this->session->set_flashdata('error', 'Select a warehouse before downloading the template.');
+			redirect('products/stock_management/import');
+			return;
+		}
+
 		$this->load->model('Stock_import_model');
 		$features = array(
 			'has_textbook' => (bool)$this->checkFeatureAccess('textbook'),
@@ -545,19 +716,86 @@ class Products extends Vendor_base
 			'has_stationery' => (bool)$this->checkFeatureAccess('stationery')
 		);
 		try {
-			$location_id = $this->getMainAdminStockLocationId();
-			$catalog_rows = $this->buildStockCatalogRows($location_id);
-			// system_count = stock across all locations (admin + warehouses)
-			$catalog_rows = $this->applyTotalStockQtyToCatalogRows($catalog_rows);
+			// system_count = stock at the selected warehouse only
+			$catalog_rows = $this->buildStockCatalogRows((int)$wh['location_id']);
 			$spreadsheet = $this->Stock_import_model->buildTemplate((int)$this->current_vendor['id'], $features, $catalog_rows);
-			$this->Stock_import_model->streamSpreadsheet($spreadsheet, 'stock_import_template.xlsx');
+			$safe_name = preg_replace('/[^a-zA-Z0-9_-]+/', '_', $wh['warehouse_name']);
+			$this->Stock_import_model->streamSpreadsheet($spreadsheet, 'stock_import_' . $safe_name . '.xlsx');
 		} catch (Exception $e) {
 			$this->session->set_flashdata('error', 'Unable to generate template: ' . $e->getMessage());
 			redirect('products/stock_management/import');
 		}
 	}
 
-	private function processStockImportUpload($file)
+	/**
+	 * Build dry-run preview for stock Excel upload.
+	 */
+	private function buildStockImportPreview($tmp_path, $location_id, $warehouse_name = '')
+	{
+		$this->load->model('Stock_import_model');
+		$location_id = (int) $location_id;
+		$catalog_rows = $this->buildStockCatalogRows($location_id);
+		$resolver = function ($matched) use ($location_id) {
+			$item_type = (string) $matched['item_type'];
+			$item_ref_id = (int) $matched['item_ref_id'];
+			$variation_key = !empty($matched['variation_key']) ? (string) $matched['variation_key'] : 'default';
+			$school_id = isset($matched['school_id']) ? (int) $matched['school_id'] : 0;
+			$branch_id = isset($matched['branch_id']) ? (int) $matched['branch_id'] : 0;
+			return array(
+				'before_qty' => $this->getSnapshotQtyAtLocation($location_id, $item_type, $item_ref_id, $variation_key, $school_id, $branch_id),
+				'has_history' => $this->stockLocationHasHistory($location_id, $item_type, $item_ref_id, $variation_key, $school_id, $branch_id),
+			);
+		};
+		$resolver = $resolver->bindTo($this, $this);
+		return $this->Stock_import_model->previewImport(
+			$tmp_path,
+			$catalog_rows,
+			$resolver,
+			(string) $warehouse_name
+		);
+	}
+
+	/**
+	 * Whether movements already exist for this stock key at a warehouse location.
+	 */
+	private function stockLocationHasHistory($location_id, $item_type, $item_ref_id, $variation_key, $school_id = 0, $branch_id = 0)
+	{
+		$location_id = (int) $location_id;
+		$item_ref_id = (int) $item_ref_id;
+		$school_id = (int) $school_id > 0 ? (int) $school_id : 0;
+		$branch_id = (int) $branch_id > 0 ? (int) $branch_id : 0;
+		if ($variation_key === '') {
+			$variation_key = 'default';
+		}
+		$qb = $this->db
+			->from('inventory_stock_movements')
+			->where('location_id', $location_id)
+			->where('item_type', $item_type)
+			->where('item_ref_id', $item_ref_id)
+			->where('variation_key', $variation_key);
+		if ($school_id > 0) {
+			$qb->where('school_id', $school_id);
+		} else {
+			$qb->group_start()
+				->where('school_id', 0)
+				->or_where('school_id IS NULL', null, FALSE)
+			->group_end();
+		}
+		if ($branch_id > 0) {
+			$qb->where('branch_id', $branch_id);
+		} else {
+			$qb->group_start()
+				->where('branch_id', 0)
+				->or_where('branch_id IS NULL', null, FALSE)
+			->group_end();
+		}
+		return $qb->limit(1)->count_all_results() > 0;
+	}
+
+	/**
+	 * Apply selected preview rows to warehouse stock.
+	 */
+	private function commitStockImportPreviewRows(array $submitted_rows, $location_id, $warehouse_name = '')
 	{
 		$result = array(
 			'total' => 0,
@@ -568,6 +806,179 @@ class Products extends Vendor_base
 			'rows' => array(),
 			'error' => ''
 		);
+
+		$location_id = (int) $location_id;
+		if ($location_id <= 0) {
+			$result['error'] = 'Warehouse location is required for import.';
+			return $result;
+		}
+
+		$wh_label = trim((string) $warehouse_name);
+		if ($wh_label === '') {
+			$wh_label = 'warehouse';
+		}
+
+		$this->db->trans_begin();
+
+		foreach ($submitted_rows as $row) {
+			if (!is_array($row)) {
+				continue;
+			}
+			if (empty($row['include'])) {
+				continue;
+			}
+
+			$line = isset($row['line']) ? (int) $row['line'] : 0;
+			$result['total']++;
+			$product_name = trim((string) (isset($row['product_name']) ? $row['product_name'] : ''));
+			$qty_raw = isset($row['physical_count']) ? trim((string) $row['physical_count']) : '';
+			$item_type = strtolower(trim((string) (isset($row['item_type']) ? $row['item_type'] : '')));
+			$item_ref_id = isset($row['item_ref_id']) ? (int) $row['item_ref_id'] : 0;
+			$variation_key = trim((string) (isset($row['variation_key']) ? $row['variation_key'] : ''));
+			if ($variation_key === '') {
+				$variation_key = 'default';
+			}
+			$school_id = isset($row['school_id']) ? (int) $row['school_id'] : 0;
+			$branch_id = isset($row['branch_id']) ? (int) $row['branch_id'] : 0;
+
+			if ($item_type === '' || $item_ref_id <= 0) {
+				$result['failed']++;
+				$result['rows'][] = array('line' => $line, 'status' => 'failed', 'message' => 'Missing product identity for ' . ($product_name !== '' ? $product_name : 'row'));
+				continue;
+			}
+			if ($qty_raw === '') {
+				$result['skipped']++;
+				continue;
+			}
+			if (!is_numeric($qty_raw) || (float) $qty_raw < 0) {
+				$result['failed']++;
+				$result['rows'][] = array('line' => $line, 'status' => 'failed', 'message' => 'Invalid physical_count for ' . ($product_name !== '' ? $product_name : 'row'));
+				continue;
+			}
+
+			$apply = $this->applyStockImportQty(
+				$location_id,
+				$wh_label,
+				$line,
+				$product_name,
+				$item_type,
+				$item_ref_id,
+				$variation_key,
+				$school_id,
+				$branch_id,
+				(float) $qty_raw
+			);
+			$result[$apply['bucket']]++;
+			$result['rows'][] = array(
+				'line' => $line,
+				'status' => $apply['status'],
+				'message' => $apply['message'],
+			);
+		}
+
+		if ($this->db->trans_status() === FALSE) {
+			$this->db->trans_rollback();
+			$result['error'] = 'Import failed while saving stock rows.';
+			$result['opening'] = 0;
+			$result['updated'] = 0;
+			$result['skipped'] = 0;
+			$result['failed'] = $result['total'];
+			return $result;
+		}
+		$this->db->trans_commit();
+		return $result;
+	}
+
+	/**
+	 * Apply one absolute physical count to a warehouse stock key.
+	 *
+	 * @return	array{bucket:string,status:string,message:string}
+	 */
+	private function applyStockImportQty($location_id, $wh_label, $line, $product_name, $item_type, $item_ref_id, $variation_key, $school_id, $branch_id, $after_qty)
+	{
+		// Keep 0 (not NULL) so snapshot lookups match bookset predictions / stock list
+		$school_id_db = $school_id > 0 ? (int)$school_id : 0;
+		$branch_id_db = $branch_id > 0 ? (int)$branch_id : 0;
+		$label = $product_name !== '' ? $product_name : ($item_type . '#' . $item_ref_id);
+		$before_qty = $this->getSnapshotQtyAtLocation($location_id, $item_type, $item_ref_id, $variation_key, $school_id, $branch_id);
+		$has_history = $this->stockLocationHasHistory($location_id, $item_type, $item_ref_id, $variation_key, $school_id, $branch_id);
+
+		if (!$has_history && $before_qty <= 0) {
+			$delta = $after_qty - 0.0;
+			$this->setSnapshotQty($location_id, $item_type, $item_ref_id, $variation_key, $school_id_db, $branch_id_db, $after_qty);
+			$this->db->insert('inventory_stock_movements', array(
+				'movement_type' => 'opening_stock',
+				'external_ref' => 'opening_stock:' . $item_type . ':' . $item_ref_id . ':' . $variation_key . ':' . microtime(TRUE) . ':' . $line,
+				'location_id' => $location_id,
+				'item_type' => $item_type,
+				'item_ref_id' => $item_ref_id,
+				'variation_key' => $variation_key,
+				'school_id' => $school_id_db,
+				'branch_id' => $branch_id_db,
+				'qty_delta' => $delta,
+				'qty_before' => 0.0,
+				'qty_after' => $after_qty,
+				'actor_type' => 'vendor_admin',
+				'actor_id' => (int) $this->current_vendor['id'],
+				'remarks' => 'Opening stock from physical count import (' . $wh_label . ')',
+			));
+			return array(
+				'bucket' => 'opening',
+				'status' => 'opening',
+				'message' => $label . ': system ' . (int) round($before_qty) . ' → physical ' . (int) round($after_qty) . ' (opening stock)',
+			);
+		}
+
+		$delta = $after_qty - $before_qty;
+		if (abs($delta) < 0.00001) {
+			return array(
+				'bucket' => 'skipped',
+				'status' => 'skipped',
+				'message' => 'No qty change for ' . $label,
+			);
+		}
+
+		$this->setSnapshotQty($location_id, $item_type, $item_ref_id, $variation_key, $school_id_db, $branch_id_db, $after_qty);
+		$this->db->insert('inventory_stock_movements', array(
+			'movement_type' => 'import_adjust',
+			'external_ref' => 'import_adjust:' . $item_type . ':' . $item_ref_id . ':' . $variation_key . ':' . microtime(TRUE) . ':' . $line,
+			'location_id' => $location_id,
+			'item_type' => $item_type,
+			'item_ref_id' => $item_ref_id,
+			'variation_key' => $variation_key,
+			'school_id' => $school_id_db,
+			'branch_id' => $branch_id_db,
+			'qty_delta' => $delta,
+			'qty_before' => $before_qty,
+			'qty_after' => $after_qty,
+			'actor_type' => 'vendor_admin',
+			'actor_id' => (int) $this->current_vendor['id'],
+			'remarks' => 'Physical count import (' . $wh_label . ')',
+		));
+		return array(
+			'bucket' => 'updated',
+			'status' => 'updated',
+			'message' => $label . ': system ' . (int) round($before_qty) . ' → physical ' . (int) round($after_qty),
+		);
+	}
+
+	private function processStockImportUpload($file, $location_id, $warehouse_name = '')
+	{
+		$result = array(
+			'total' => 0,
+			'opening' => 0,
+			'updated' => 0,
+			'skipped' => 0,
+			'failed' => 0,
+			'rows' => array(),
+			'error' => ''
+		);
+
+		$location_id = (int)$location_id;
+		if ($location_id <= 0) {
+			$result['error'] = 'Warehouse location is required for import.';
+			return $result;
+		}
 
 		if (empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
 			$result['error'] = 'Invalid upload.';
@@ -588,16 +999,17 @@ class Products extends Vendor_base
 			return $result;
 		}
 
-		$admin_location_id = $this->getMainAdminStockLocationId();
-		$catalog_rows = $this->buildStockCatalogRows($admin_location_id);
-		$catalog_rows = $this->applyTotalStockQtyToCatalogRows($catalog_rows);
+		$catalog_rows = $this->buildStockCatalogRows($location_id);
+		$wh_label = trim((string)$warehouse_name);
+		if ($wh_label === '') {
+			$wh_label = 'warehouse';
+		}
 		$this->db->trans_begin();
 
 		foreach ($import_rows as $import_row) {
 			$line = isset($import_row['_line']) ? (int)$import_row['_line'] : 0;
 			$result['total']++;
 			$product_name = trim((string)(isset($import_row['product_name']) ? $import_row['product_name'] : ''));
-			// physical_count empty = leave stock as-is (do not treat empty as 0)
 			$qty_raw = isset($import_row['physical_count']) ? trim((string)$import_row['physical_count']) : '';
 			if ($qty_raw === '' && isset($import_row['qty'])) {
 				$qty_raw = trim((string)$import_row['qty']);
@@ -605,7 +1017,6 @@ class Products extends Vendor_base
 
 			if ($qty_raw === '') {
 				$result['skipped']++;
-				// Quiet skip — empty physical count means "no change"
 				continue;
 			}
 			if (!is_numeric($qty_raw) || (float)$qty_raw < 0) {
@@ -627,131 +1038,25 @@ class Products extends Vendor_base
 			$variation_key = !empty($matched['variation_key']) ? (string)$matched['variation_key'] : 'default';
 			$school_id = isset($matched['school_id']) ? (int)$matched['school_id'] : 0;
 			$branch_id = isset($matched['branch_id']) ? (int)$matched['branch_id'] : 0;
-			$school_id_db = $school_id > 0 ? $school_id : NULL;
-			$branch_id_db = $branch_id > 0 ? $branch_id : NULL;
-			$after_qty = (float)$qty_raw; // absolute physical count → becomes system stock
-			$label = $product_name !== '' ? $product_name : ($item_type . '#' . $item_ref_id);
+			$label = $product_name !== '' ? $product_name : (isset($matched['product_name']) ? (string)$matched['product_name'] : ($item_type . '#' . $item_ref_id));
 
-			$location_qtys = $this->getSnapshotQtysByLocation($item_type, $item_ref_id, $variation_key, $school_id, $branch_id);
-			$before_qty = 0.0;
-			$primary_location_id = $admin_location_id;
-			$primary_qty = -1.0;
-			foreach ($location_qtys as $lid => $lq) {
-				$before_qty += (float)$lq;
-				if ((float)$lq > $primary_qty) {
-					$primary_qty = (float)$lq;
-					$primary_location_id = (int)$lid;
-				}
-			}
-			if ($primary_location_id <= 0) {
-				$primary_location_id = $admin_location_id;
-			}
-
-			$has_history = $this->db
-				->from('inventory_stock_movements')
-				->where('item_type', $item_type)
-				->where('item_ref_id', $item_ref_id)
-				->where('variation_key', $variation_key)
-				->group_start()
-					->where('school_id', $school_id_db)
-					->or_where('school_id', $school_id)
-				->group_end()
-				->group_start()
-					->where('branch_id', $branch_id_db)
-					->or_where('branch_id', $branch_id)
-				->group_end()
-				->limit(1)
-				->count_all_results() > 0;
-
-			if (!$has_history && $before_qty <= 0) {
-				$delta = $after_qty - 0.0;
-				$movement_type = 'opening_stock';
-				$remarks = 'Opening stock from physical count import';
-				$status = 'opening';
-				$result['opening']++;
-				$this->setSnapshotQty($primary_location_id, $item_type, $item_ref_id, $variation_key, $school_id_db, $branch_id_db, $after_qty);
-				$this->db->insert('inventory_stock_movements', array(
-					'movement_type' => $movement_type,
-					'external_ref' => $movement_type . ':' . $item_type . ':' . $item_ref_id . ':' . $variation_key . ':' . microtime(TRUE) . ':' . $line,
-					'location_id' => $primary_location_id,
-					'item_type' => $item_type,
-					'item_ref_id' => $item_ref_id,
-					'variation_key' => $variation_key,
-					'school_id' => $school_id_db,
-					'branch_id' => $branch_id_db,
-					'qty_delta' => $delta,
-					'qty_before' => 0.0,
-					'qty_after' => $after_qty,
-					'actor_type' => 'vendor_admin',
-					'actor_id' => (int)$this->current_vendor['id'],
-					'remarks' => $remarks
-				));
-			} else {
-				$delta = $after_qty - $before_qty;
-				if (abs($delta) < 0.00001) {
-					$result['skipped']++;
-					$result['rows'][] = array('line' => $line, 'status' => 'skipped', 'message' => 'No qty change for ' . $label);
-					continue;
-				}
-				$movement_type = 'import_adjust';
-				$remarks = 'Physical count import';
-				$status = 'updated';
-				$result['updated']++;
-
-				// Put physical count on primary location; clear other locations so total = physical
-				foreach ($location_qtys as $lid => $lq) {
-					$lid = (int)$lid;
-					$lq = (float)$lq;
-					if ($lid === $primary_location_id) {
-						continue;
-					}
-					if (abs($lq) < 0.00001) {
-						continue;
-					}
-					$this->setSnapshotQty($lid, $item_type, $item_ref_id, $variation_key, $school_id_db, $branch_id_db, 0.0);
-					$this->db->insert('inventory_stock_movements', array(
-						'movement_type' => 'import_adjust',
-						'external_ref' => 'import_clear:' . $item_type . ':' . $item_ref_id . ':' . $variation_key . ':' . microtime(TRUE) . ':' . $line . ':' . $lid,
-						'location_id' => $lid,
-						'item_type' => $item_type,
-						'item_ref_id' => $item_ref_id,
-						'variation_key' => $variation_key,
-						'school_id' => $school_id_db,
-						'branch_id' => $branch_id_db,
-						'qty_delta' => -1 * $lq,
-						'qty_before' => $lq,
-						'qty_after' => 0.0,
-						'actor_type' => 'vendor_admin',
-						'actor_id' => (int)$this->current_vendor['id'],
-						'remarks' => 'Physical count import (clear other location)'
-					));
-				}
-
-				$primary_before = isset($location_qtys[$primary_location_id]) ? (float)$location_qtys[$primary_location_id] : 0.0;
-				$this->setSnapshotQty($primary_location_id, $item_type, $item_ref_id, $variation_key, $school_id_db, $branch_id_db, $after_qty);
-				$this->db->insert('inventory_stock_movements', array(
-					'movement_type' => $movement_type,
-					'external_ref' => $movement_type . ':' . $item_type . ':' . $item_ref_id . ':' . $variation_key . ':' . microtime(TRUE) . ':' . $line,
-					'location_id' => $primary_location_id,
-					'item_type' => $item_type,
-					'item_ref_id' => $item_ref_id,
-					'variation_key' => $variation_key,
-					'school_id' => $school_id_db,
-					'branch_id' => $branch_id_db,
-					'qty_delta' => $after_qty - $primary_before,
-					'qty_before' => $primary_before,
-					'qty_after' => $after_qty,
-					'actor_type' => 'vendor_admin',
-					'actor_id' => (int)$this->current_vendor['id'],
-					'remarks' => $remarks
-				));
-			}
-
+			$apply = $this->applyStockImportQty(
+				$location_id,
+				$wh_label,
+				$line,
+				$label,
+				$item_type,
+				$item_ref_id,
+				$variation_key,
+				$school_id,
+				$branch_id,
+				(float)$qty_raw
+			);
+			$result[$apply['bucket']]++;
 			$result['rows'][] = array(
 				'line' => $line,
-				'status' => $status,
-				'message' => $label . ': system ' . (int)round($before_qty) . ' → physical ' . (int)round($after_qty)
-					. ($status === 'opening' ? ' (opening stock)' : '')
+				'status' => $apply['status'],
+				'message' => $apply['message'],
 			);
 		}
 
@@ -1148,6 +1453,7 @@ class Products extends Vendor_base
 		}
 
 		$search_q = trim((string)$this->input->get('q', TRUE));
+		$warehouse_id = (int)$this->input->get('warehouse_id', TRUE);
 		$date_from = trim((string)$this->input->get('date_from', TRUE));
 		$date_to = trim((string)$this->input->get('date_to', TRUE));
 		if ($date_from !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_from)) {
@@ -1167,15 +1473,37 @@ class Products extends Vendor_base
 		if ($page < 1) {
 			$page = 1;
 		}
-		$per_page = 40;
+		$allowed_per_page = array(10, 20, 25, 40, 50, 100);
+		$per_page = (int)$this->input->get('per_page', TRUE);
+		if (!in_array($per_page, $allowed_per_page, TRUE)) {
+			$per_page = 40;
+		}
+
+		$warehouses = $this->getActiveWarehousesForVendor();
+		if ($warehouse_id > 0) {
+			$wh_ok = false;
+			foreach ($warehouses as $w) {
+				if ((int)$w['id'] === $warehouse_id) {
+					$wh_ok = true;
+					break;
+				}
+			}
+			if (!$wh_ok) {
+				$warehouse_id = 0;
+			}
+		}
+		$location_ids = $this->resolveLedgerLocationIds($warehouse_id);
 
 		$ledger_items = array();
 		$total_rows = 0;
 		$total_pages = 1;
 
-		if ($dates_applied) {
-			$location_id = $this->getMainAdminStockLocationId();
-			$catalog = $this->buildStockCatalogRows($location_id);
+		if ($dates_applied && !empty($location_ids)) {
+			$primary_lid = (int)$location_ids[0];
+			$catalog = $this->buildStockCatalogRows($primary_lid);
+			if (count($location_ids) > 1) {
+				$catalog = $this->applyWarehouseStockQtyToCatalogRows($catalog);
+			}
 			$filtered = array();
 			foreach ($catalog as $row) {
 				if ($search_q !== '') {
@@ -1211,8 +1539,8 @@ class Products extends Vendor_base
 			$slice = array_slice($filtered, ($page - 1) * $per_page, $per_page);
 
 			foreach ($slice as $row) {
-				$bal = $this->computeStockPeriodBalance(
-					$location_id,
+				$bal = $this->computeStockPeriodBalanceMulti(
+					$location_ids,
 					(string)$row['item_type'],
 					(int)$row['item_ref_id'],
 					(string)$row['variation_key'],
@@ -1258,12 +1586,15 @@ class Products extends Vendor_base
 		$data['title'] = 'Stock Ledger - ' . $this->current_vendor['name'];
 		$data['current_vendor'] = $this->current_vendor;
 		$data['vendor_domain'] = $this->getVendorDomainForUrl();
+		$data['warehouses'] = $warehouses;
+		$data['filter_warehouse_id'] = $warehouse_id;
 		$data['ledger_items'] = $ledger_items;
 		$data['search_q'] = $search_q;
 		$data['date_from'] = $date_from;
 		$data['date_to'] = $date_to;
 		$data['dates_applied'] = $dates_applied;
 		$data['current_page'] = $page;
+		$data['per_page'] = $per_page;
 		$data['total_pages'] = $total_pages;
 		$data['total_rows'] = $total_rows;
 		$data['breadcrumb'] = array(
@@ -1281,6 +1612,7 @@ class Products extends Vendor_base
 	 */
 	public function stock_management_ledger_item()
 	{
+		header('Content-Type: application/json');
 		if (!$this->checkFeatureAccess('stock_management')) {
 			echo json_encode(array('status' => 'error', 'message' => 'Forbidden'));
 			return;
@@ -1290,6 +1622,7 @@ class Products extends Vendor_base
 		$variation_key = trim((string)$this->input->get('variation_key', TRUE));
 		$school_id = (int)$this->input->get('school_id', TRUE);
 		$branch_id = (int)$this->input->get('branch_id', TRUE);
+		$warehouse_id = (int)$this->input->get('warehouse_id', TRUE);
 		$date_from = trim((string)$this->input->get('date_from', TRUE));
 		$date_to = trim((string)$this->input->get('date_to', TRUE));
 		if ($variation_key === '') {
@@ -1306,9 +1639,13 @@ class Products extends Vendor_base
 			return;
 		}
 
-		$location_id = $this->getMainAdminStockLocationId();
-		$bal = $this->computeStockPeriodBalance(
-			$location_id,
+		$location_ids = $this->resolveLedgerLocationIds($warehouse_id);
+		if (empty($location_ids)) {
+			echo json_encode(array('status' => 'error', 'message' => 'No warehouse locations found'));
+			return;
+		}
+		$bal = $this->computeStockPeriodBalanceMulti(
+			$location_ids,
 			$item_type,
 			$item_ref_id,
 			$variation_key,
@@ -1322,7 +1659,7 @@ class Products extends Vendor_base
 		$q = $this->db
 			->select('id,movement_type,external_ref,order_id,qty_delta,qty_before,qty_after,actor_type,remarks,created_at')
 			->from('inventory_stock_movements')
-			->where('location_id', (int)$location_id)
+			->where_in('location_id', $location_ids)
 			->where('item_type', $item_type)
 			->where('item_ref_id', $item_ref_id)
 			->where('variation_key', $variation_key);
@@ -1396,6 +1733,7 @@ class Products extends Vendor_base
 			return;
 		}
 		$search_q = trim((string)$this->input->get('q', TRUE));
+		$warehouse_id = (int)$this->input->get('warehouse_id', TRUE);
 		$date_from = trim((string)$this->input->get('date_from', TRUE));
 		$date_to = trim((string)$this->input->get('date_to', TRUE));
 		if ($date_from !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_from)) {
@@ -1415,8 +1753,17 @@ class Products extends Vendor_base
 			$date_to = $tmp;
 		}
 
-		$location_id = $this->getMainAdminStockLocationId();
-		$catalog = $this->buildStockCatalogRows($location_id);
+		$location_ids = $this->resolveLedgerLocationIds($warehouse_id);
+		if (empty($location_ids)) {
+			$this->session->set_flashdata('error', 'No warehouse locations found for export.');
+			redirect('products/stock_management/ledger');
+			return;
+		}
+		$primary_lid = (int)$location_ids[0];
+		$catalog = $this->buildStockCatalogRows($primary_lid);
+		if (count($location_ids) > 1) {
+			$catalog = $this->applyWarehouseStockQtyToCatalogRows($catalog);
+		}
 		$filename = 'stock_ledger_' . date('Ymd_His') . '.csv';
 		header('Content-Type: text/csv; charset=utf-8');
 		header('Content-Disposition: attachment; filename="' . $filename . '"');
@@ -1446,8 +1793,8 @@ class Products extends Vendor_base
 					continue;
 				}
 			}
-			$bal = $this->computeStockPeriodBalance(
-				$location_id,
+			$bal = $this->computeStockPeriodBalanceMulti(
+				$location_ids,
 				(string)$row['item_type'],
 				(int)$row['item_ref_id'],
 				(string)$row['variation_key'],
@@ -1492,6 +1839,7 @@ class Products extends Vendor_base
 		$item_type = trim((string)$this->input->get('item_type', TRUE));
 		$item_ref_id = (int)$this->input->get('item_ref_id', TRUE);
 		$variation_key = trim((string)$this->input->get('variation_key', TRUE));
+		$warehouse_id = (int)$this->input->get('warehouse_id', TRUE);
 		$date_from = trim((string)$this->input->get('date_from', TRUE));
 		$date_to = trim((string)$this->input->get('date_to', TRUE));
 		$product_name = trim((string)$this->input->get('product_name', TRUE));
@@ -1509,9 +1857,13 @@ class Products extends Vendor_base
 			return;
 		}
 
-		$location_id = $this->getMainAdminStockLocationId();
-		$bal = $this->computeStockPeriodBalance(
-			$location_id,
+		$location_ids = $this->resolveLedgerLocationIds($warehouse_id);
+		if (empty($location_ids)) {
+			show_error('No warehouse locations found', 400);
+			return;
+		}
+		$bal = $this->computeStockPeriodBalanceMulti(
+			$location_ids,
 			$item_type,
 			$item_ref_id,
 			$variation_key,
@@ -1525,7 +1877,7 @@ class Products extends Vendor_base
 		$q = $this->db
 			->select('movement_type,external_ref,qty_delta,qty_before,qty_after,remarks,created_at')
 			->from('inventory_stock_movements')
-			->where('location_id', (int)$location_id)
+			->where_in('location_id', $location_ids)
 			->where('item_type', $item_type)
 			->where('item_ref_id', $item_ref_id)
 			->where('variation_key', $variation_key);
@@ -1563,6 +1915,78 @@ class Products extends Vendor_base
 		}
 		fclose($out);
 		exit;
+	}
+
+	/**
+	 * Resolve inventory location IDs for ledger (one warehouse or all active warehouses).
+	 *
+	 * @param	int	$warehouse_id
+	 * @return	array
+	 */
+	private function resolveLedgerLocationIds($warehouse_id)
+	{
+		$warehouse_id = (int)$warehouse_id;
+		$ids = array();
+		if ($warehouse_id > 0) {
+			$wh = $this->resolveVendorWarehouseLocation($warehouse_id);
+			if ((int)$wh['location_id'] > 0) {
+				$ids[] = (int)$wh['location_id'];
+			}
+			return $ids;
+		}
+		foreach ($this->getActiveWarehousesForVendor() as $w) {
+			$lid = $this->getOrCreateWarehouseLocationId((int)$w['id'], (string)$w['name']);
+			if ($lid > 0) {
+				$ids[$lid] = $lid;
+			}
+		}
+		return array_values($ids);
+	}
+
+	/**
+	 * Sum period balances across one or more warehouse locations.
+	 */
+	private function computeStockPeriodBalanceMulti($location_ids, $item_type, $item_ref_id, $variation_key, $school_id, $branch_id, $date_from, $date_to, $fallback_current = null)
+	{
+		$agg = array(
+			'opening_qty' => 0.0,
+			'closing_qty' => 0.0,
+			'total_in' => 0.0,
+			'total_out' => 0.0,
+			'movement_count' => 0
+		);
+		$ids = array();
+		foreach ((array)$location_ids as $lid) {
+			$lid = (int)$lid;
+			if ($lid > 0) {
+				$ids[$lid] = $lid;
+			}
+		}
+		if (empty($ids)) {
+			return $agg;
+		}
+		$fb = $fallback_current;
+		$i = 0;
+		foreach ($ids as $lid) {
+			$bal = $this->computeStockPeriodBalance(
+				$lid,
+				$item_type,
+				$item_ref_id,
+				$variation_key,
+				$school_id,
+				$branch_id,
+				$date_from,
+				$date_to,
+				($i === 0) ? $fb : null
+			);
+			$agg['opening_qty'] += (float)$bal['opening_qty'];
+			$agg['closing_qty'] += (float)$bal['closing_qty'];
+			$agg['total_in'] += (float)$bal['total_in'];
+			$agg['total_out'] += (float)$bal['total_out'];
+			$agg['movement_count'] += (int)$bal['movement_count'];
+			$i++;
+		}
+		return $agg;
 	}
 
 	/**
@@ -1711,6 +2135,7 @@ class Products extends Vendor_base
 
 	public function stock_management_search_items()
 	{
+		header('Content-Type: application/json');
 		if (!$this->checkFeatureAccess('stock_management')) {
 			echo json_encode(array('status' => 'error', 'message' => 'Forbidden'));
 			return;
@@ -1726,10 +2151,16 @@ class Products extends Vendor_base
 		$brand_id = (int)$this->input->get('brand_id', TRUE);
 		$colour_id = (int)$this->input->get('colour_id', TRUE);
 		$product_type = strtolower(trim((string)$this->input->get('product_type', TRUE)));
+		$warehouse_id = (int)$this->input->get('warehouse_id', TRUE);
 		$show_uniform = (bool)($this->checkFeatureAccess('uniforms') || $this->checkFeatureAccess('uniform'));
 		$show_shoe = (bool)$this->checkFeatureAccess('shoes');
-		
-		$location_id = $this->getMainAdminStockLocationId();
+
+		$wh = $this->resolveVendorWarehouseLocation($warehouse_id);
+		if ((int)$wh['location_id'] <= 0) {
+			echo json_encode(array('status' => 'error', 'message' => 'Select a warehouse first.', 'items' => array()));
+			return;
+		}
+		$location_id = (int)$wh['location_id'];
 		$rows = $this->buildStockCatalogRows($location_id);
 		$filtered = array();
 		foreach ($rows as $row) {
@@ -1828,36 +2259,37 @@ class Products extends Vendor_base
 		$operation = trim((string)$this->input->post('operation', TRUE));
 		$qty = (float)$this->input->post('qty', TRUE);
 		$remarks = trim((string)$this->input->post('remarks', TRUE));
+		$warehouse_id = (int)$this->input->post('warehouse_id', TRUE);
 		if ($variation_key === '') {
 			$variation_key = 'default';
 		}
+		$wh = $this->resolveVendorWarehouseLocation($warehouse_id);
+		if ((int)$wh['location_id'] <= 0) {
+			$this->session->set_flashdata('error', 'Select a warehouse to adjust stock.');
+			redirect('products/stock_management/update');
+			return;
+		}
 		if ($item_type === '' || $item_ref_id <= 0 || $qty <= 0 || !in_array($operation, array('add', 'subtract'), TRUE)) {
 			$this->session->set_flashdata('error', 'Invalid stock adjust input.');
-			redirect('products/stock_management');
+			redirect('products/stock_management/update?warehouse_id=' . (int)$wh['warehouse_id']);
 			return;
 		}
 
-		$school_id = $school_id > 0 ? $school_id : NULL;
-		$branch_id = $branch_id > 0 ? $branch_id : NULL;
+		$school_id = $school_id > 0 ? (int)$school_id : 0;
+		$branch_id = $branch_id > 0 ? (int)$branch_id : 0;
 
-		$location_id = $this->getMainAdminStockLocationId();
-		$snapshot = $this->db
-			->where('location_id', $location_id)
-			->where('item_type', $item_type)
-			->where('item_ref_id', $item_ref_id)
-			->where('variation_key', $variation_key)
-			->where('school_id', $school_id)
-			->where('branch_id', $branch_id)
-			->limit(1)
-			->get('inventory_stock_snapshot')
-			->row_array();
-		$before_qty = $snapshot ? (float)$snapshot['qty_available'] : 0.0;
+		$location_id = (int)$wh['location_id'];
+		$before_qty = $this->getSnapshotQtyAtLocation($location_id, $item_type, $item_ref_id, $variation_key, $school_id, $branch_id);
 		$delta = ($operation === 'add') ? $qty : (-1 * $qty);
 		$after_qty = $before_qty + $delta;
 		if ($after_qty < 0) {
 			$this->session->set_flashdata('error', 'Subtract quantity cannot exceed current stock.');
-			redirect('products/stock_management');
+			redirect('products/stock_management/update?warehouse_id=' . (int)$wh['warehouse_id']);
 			return;
+		}
+
+		if ($remarks === '') {
+			$remarks = ($operation === 'subtract' ? 'Manual subtract' : 'Manual add') . ' (' . $wh['warehouse_name'] . ')';
 		}
 
 		$this->db->trans_begin();
@@ -1883,9 +2315,9 @@ class Products extends Vendor_base
 			$this->session->set_flashdata('error', 'Failed to update stock.');
 		} else {
 			$this->db->trans_commit();
-			$this->session->set_flashdata('success', 'Stock updated successfully.');
+			$this->session->set_flashdata('success', 'Stock updated successfully for ' . $wh['warehouse_name'] . '.');
 		}
-		redirect('products/stock_management');
+		redirect('products/stock_management?warehouse_id=' . (int)$wh['warehouse_id']);
 	}
 
 	public function stock_management_adjust_bulk()
@@ -1895,14 +2327,22 @@ class Products extends Vendor_base
 			return;
 		}
 
-		$adjustments = $this->input->post('adjustments');
-		if (empty($adjustments) || !is_array($adjustments)) {
-			$this->session->set_flashdata('error', 'No selected items for stock update.');
+		$warehouse_id = (int)$this->input->post('warehouse_id', TRUE);
+		$wh = $this->resolveVendorWarehouseLocation($warehouse_id);
+		if ((int)$wh['location_id'] <= 0) {
+			$this->session->set_flashdata('error', 'Select a warehouse to adjust stock.');
 			redirect('products/stock_management/update');
 			return;
 		}
 
-		$location_id = $this->getMainAdminStockLocationId();
+		$adjustments = $this->input->post('adjustments');
+		if (empty($adjustments) || !is_array($adjustments)) {
+			$this->session->set_flashdata('error', 'No selected items for stock update.');
+			redirect('products/stock_management/update?warehouse_id=' . (int)$wh['warehouse_id']);
+			return;
+		}
+
+		$location_id = (int)$wh['location_id'];
 		$updated_count = 0;
 
 		$this->db->trans_begin();
@@ -1923,25 +2363,15 @@ class Products extends Vendor_base
 				$variation_key = 'default';
 			}
 			if ($remarks === '') {
-				$remarks = $operation === 'subtract' ? 'Manual subtract' : 'Manual add';
+				$remarks = ($operation === 'subtract' ? 'Manual subtract' : 'Manual add') . ' (' . $wh['warehouse_name'] . ')';
 			}
-			$school_id = $school_id > 0 ? $school_id : NULL;
-			$branch_id = $branch_id > 0 ? $branch_id : NULL;
+			$school_id = $school_id > 0 ? (int)$school_id : 0;
+			$branch_id = $branch_id > 0 ? (int)$branch_id : 0;
 			if ($item_type === '' || $item_ref_id <= 0 || $qty <= 0 || !in_array($operation, array('add', 'subtract'), TRUE)) {
 				continue;
 			}
 
-			$snapshot = $this->db
-				->where('location_id', $location_id)
-				->where('item_type', $item_type)
-				->where('item_ref_id', $item_ref_id)
-				->where('variation_key', $variation_key)
-				->where('school_id', $school_id)
-				->where('branch_id', $branch_id)
-				->limit(1)
-				->get('inventory_stock_snapshot')
-				->row_array();
-			$before_qty = $snapshot ? (float)$snapshot['qty_available'] : 0.0;
+			$before_qty = $this->getSnapshotQtyAtLocation($location_id, $item_type, $item_ref_id, $variation_key, $school_id, $branch_id);
 			$delta = ($operation === 'add') ? $qty : (-1 * $qty);
 			$after_qty = $before_qty + $delta;
 			if ($after_qty < 0) {
@@ -1971,12 +2401,12 @@ class Products extends Vendor_base
 		if ($this->db->trans_status() === FALSE) {
 			$this->db->trans_rollback();
 			$this->session->set_flashdata('error', 'Failed to update selected stock rows.');
-			redirect('products/stock_management/update');
+			redirect('products/stock_management/update?warehouse_id=' . (int)$wh['warehouse_id']);
 			return;
 		}
 		$this->db->trans_commit();
-		$this->session->set_flashdata('success', 'Updated stock for ' . $updated_count . ' item(s).');
-		redirect('products/stock_management');
+		$this->session->set_flashdata('success', 'Updated stock for ' . $updated_count . ' item(s) at ' . $wh['warehouse_name'] . '.');
+		redirect('products/stock_management?warehouse_id=' . (int)$wh['warehouse_id']);
 	}
 
 	/**
@@ -1989,12 +2419,35 @@ class Products extends Vendor_base
 			echo json_encode(array('status' => 'error', 'message' => 'Forbidden'));
 			return;
 		}
-		$warehouse_id = (int)$this->input->get('warehouse_id', TRUE);
+
+		// Accept multi warehouse: warehouse_ids[] / warehouse_ids / comma list / legacy warehouse_id
+		$warehouse_ids = array();
+		$raw_ids = $this->input->get('warehouse_ids');
+		if ($raw_ids === NULL) {
+			$raw_ids = $this->input->get('warehouse_ids[]');
+		}
+		if (is_array($raw_ids)) {
+			foreach ($raw_ids as $rid) {
+				$warehouse_ids[] = (int)$rid;
+			}
+		} elseif (is_string($raw_ids) && trim($raw_ids) !== '') {
+			foreach (explode(',', $raw_ids) as $rid) {
+				$warehouse_ids[] = (int)trim($rid);
+			}
+		}
+		$legacy_wid = (int)$this->input->get('warehouse_id', TRUE);
+		if ($legacy_wid > 0) {
+			$warehouse_ids[] = $legacy_wid;
+		}
+		$warehouse_ids = array_values(array_unique(array_filter($warehouse_ids, function ($id) {
+			return (int)$id > 0;
+		})));
+
 		$filter_school_id = (int)$this->input->get('school_id', TRUE);
 		$filter_board_id = (int)$this->input->get('board_id', TRUE);
 		$filter_grade_id = (int)$this->input->get('grade_id', TRUE);
 
-		if ($warehouse_id <= 0 || $filter_school_id <= 0) {
+		if (empty($warehouse_ids) || $filter_school_id <= 0) {
 			echo json_encode(array(
 				'status' => 'error',
 				'message' => 'Select Warehouse and School first.',
@@ -2010,11 +2463,12 @@ class Products extends Vendor_base
 
 		$this->load->model('Purchase_in_model');
 		$warehouses = array();
+		$wanted = array_flip($warehouse_ids);
 		foreach ($this->Purchase_in_model->get_warehouses((int)$this->current_vendor['id']) as $w) {
 			if ((int)$w['status'] !== 1) {
 				continue;
 			}
-			if ((int)$w['id'] !== $warehouse_id) {
+			if (!isset($wanted[(int)$w['id']])) {
 				continue;
 			}
 			$warehouses[] = $w;
@@ -2025,11 +2479,13 @@ class Products extends Vendor_base
 		}
 
 		$location_ids = array();
+		$warehouse_names = array();
 		foreach ($warehouses as $wh) {
 			$lid = $this->getOrCreateWarehouseLocationId((int)$wh['id'], (string)$wh['warehouse_name']);
 			if ($lid > 0) {
 				$location_ids[] = $lid;
 			}
+			$warehouse_names[] = (string)$wh['warehouse_name'];
 		}
 		$location_ids = array_values(array_unique($location_ids));
 		if (empty($location_ids)) {
@@ -2037,7 +2493,8 @@ class Products extends Vendor_base
 			return;
 		}
 
-		$warehouse_label = (string)$warehouses[0]['warehouse_name'];
+		$warehouse_label = implode(', ', $warehouse_names);
+		$warehouse_id = (int)$warehouses[0]['id'];
 
 		$use_booksets = $this->db->table_exists('erp_booksets');
 		$booksets = array();
@@ -2164,6 +2621,44 @@ class Products extends Vendor_base
 			// Items = all active package product lines (same as bookset list), including optional
 			$product_count = count($all_products);
 
+			$resolve_item_name = function($pr) use ($legacy_map) {
+				$iname = trim((string)(!empty($pr['display_name']) ? $pr['display_name'] : ''));
+				if ($iname !== '') {
+					return $iname;
+				}
+				$ptype = strtolower((string)$pr['product_type']);
+				$pid = (int)$pr['product_id'];
+				$key = $ptype . '|' . $pid;
+				if (isset($legacy_map[$key]['product_name']) && $legacy_map[$key]['product_name'] !== '') {
+					return (string)$legacy_map[$key]['product_name'];
+				}
+				return $ptype !== '' ? ($ptype . ' #' . $pid) : ('Item #' . $pid);
+			};
+
+			// Warehouse stock + identity per product key (cached for this bookset)
+			$stock_by_key = array();
+			$resolve_stock = function($pr) use (&$stock_by_key, $legacy_map, $location_ids, $resolve_item_name) {
+				$ptype = strtolower((string)$pr['product_type']);
+				$pid = (int)$pr['product_id'];
+				$key = $ptype . '|' . $pid;
+				if (isset($stock_by_key[$key])) {
+					return $stock_by_key[$key];
+				}
+				$map = isset($legacy_map[$key]) ? $legacy_map[$key] : null;
+				$erp_id = $map ? (int)$map['erp_product_id'] : 0;
+				$available = 0.0;
+				if ($erp_id > 0) {
+					$available = $this->getSnapshotQtyAtLocations($location_ids, 'book', $erp_id, 'default', 0, 0);
+				}
+				$stock_by_key[$key] = array(
+					'name' => $resolve_item_name($pr),
+					'erp_product_id' => $erp_id,
+					'available' => (int)round($available)
+				);
+				return $stock_by_key[$key];
+			};
+			$resolve_stock = $resolve_stock->bindTo($this, $this);
+
 			if (empty($components)) {
 				$can_make = 0;
 			} else {
@@ -2179,19 +2674,15 @@ class Products extends Vendor_base
 							'product_type' => $ptype,
 							'product_id' => $pid,
 							'required' => 0,
-							'name' => !empty($c['display_name']) ? (string)$c['display_name'] : ($ptype . ' #' . $pid)
+							'row' => $c
 						);
 					}
 					$need[$key]['required'] += $req;
 				}
 
 				foreach ($need as $key => $n) {
-					$map = isset($legacy_map[$key]) ? $legacy_map[$key] : null;
-					$erp_id = $map ? (int)$map['erp_product_id'] : 0;
-					$available = 0.0;
-					if ($erp_id > 0) {
-						$available = $this->getSnapshotQtyAtLocations($location_ids, 'book', $erp_id, 'default', 0, 0);
-					}
+					$stock = $resolve_stock($n['row']);
+					$available = (float)$stock['available'];
 					$possible = ($n['required'] > 0) ? (int)floor($available / $n['required']) : 0;
 					if ($can_make === null || $possible < $can_make) {
 						$can_make = $possible;
@@ -2202,27 +2693,26 @@ class Products extends Vendor_base
 				}
 			}
 
-			$resolve_item_name = function($pr) use ($legacy_map) {
-				$iname = trim((string)(!empty($pr['display_name']) ? $pr['display_name'] : ''));
-				if ($iname !== '') {
-					return $iname;
-				}
-				$ptype = strtolower((string)$pr['product_type']);
-				$pid = (int)$pr['product_id'];
-				$key = $ptype . '|' . $pid;
-				if (isset($legacy_map[$key]['product_name']) && $legacy_map[$key]['product_name'] !== '') {
-					return (string)$legacy_map[$key]['product_name'];
-				}
-				return $ptype !== '' ? ($ptype . ' #' . $pid) : ('Item #' . $pid);
-			};
-
 			$items_by_package = array();
 			foreach ($all_products as $pr) {
 				$pkg_id = (int)$pr['package_id'];
 				if (!isset($items_by_package[$pkg_id])) {
 					$items_by_package[$pkg_id] = array();
 				}
-				$items_by_package[$pkg_id][] = $resolve_item_name($pr);
+				$req = max(1, (int)(isset($pr['quantity']) ? $pr['quantity'] : 1));
+				$is_it = strtolower(trim((string)(isset($pr['is_it']) ? $pr['is_it'] : 'mandatory')));
+				$optional = ($is_it === 'optional');
+				$stock = $resolve_stock($pr);
+				$available = (int)$stock['available'];
+				$possible = $req > 0 ? (int)floor($available / $req) : 0;
+				$items_by_package[$pkg_id][] = array(
+					'name' => $stock['name'],
+					'required' => $req,
+					'available' => $available,
+					'possible' => $possible,
+					'optional' => $optional,
+					'shortfall' => max(0, $req - $available)
+				);
 			}
 
 			$packages_detail = array();
@@ -2236,14 +2726,37 @@ class Products extends Vendor_base
 					$pname = 'Package #' . $pkg_id;
 				}
 				$pkg_items = isset($items_by_package[$pkg_id]) ? $items_by_package[$pkg_id] : array();
+
+				// Predicted complete sets for this package alone (mandatory items only)
+				$pkg_can_make = null;
+				$has_mandatory = FALSE;
+				foreach ($pkg_items as $item) {
+					if (!empty($item['optional'])) {
+						continue;
+					}
+					$has_mandatory = TRUE;
+					$possible = isset($item['possible']) ? (int)$item['possible'] : 0;
+					if ($pkg_can_make === null || $possible < $pkg_can_make) {
+						$pkg_can_make = $possible;
+					}
+				}
+				if (!$has_mandatory) {
+					$pkg_can_make = 0;
+				} elseif ($pkg_can_make === null) {
+					$pkg_can_make = 0;
+				}
+
 				$packages_detail[] = array(
 					'package_id' => $pkg_id,
 					'package_name' => $pname,
 					'items' => $pkg_items,
-					'item_count' => count($pkg_items)
+					'item_count' => count($pkg_items),
+					'can_make' => (int)$pkg_can_make,
+					'instock' => (int)$pkg_can_make
 				);
 				$package_names[] = $pname;
-				foreach ($pkg_items as $iname) {
+				foreach ($pkg_items as $item) {
+					$iname = is_array($item) ? (string)$item['name'] : (string)$item;
 					$ik = strtolower($iname);
 					if (isset($seen_items[$ik])) {
 						continue;
@@ -2280,6 +2793,7 @@ class Products extends Vendor_base
 		echo json_encode(array(
 			'status' => 'success',
 			'warehouse_id' => $warehouse_id,
+			'warehouse_ids' => $warehouse_ids,
 			'warehouse_name' => $warehouse_label,
 			'school_id' => $filter_school_id,
 			'board_id' => $filter_board_id,
@@ -2573,6 +3087,63 @@ class Products extends Vendor_base
 		);
 	}
 
+	/**
+	 * Active purchase warehouses for the current vendor (id + name).
+	 *
+	 * @return array
+	 */
+	private function getActiveWarehousesForVendor()
+	{
+		$out = array();
+		if (!$this->db->table_exists('erp_purchase_warehouses')) {
+			return $out;
+		}
+		$this->load->model('Purchase_in_model');
+		foreach ($this->Purchase_in_model->get_warehouses((int)$this->current_vendor['id']) as $w) {
+			if ((int)$w['status'] !== 1) {
+				continue;
+			}
+			$out[] = array(
+				'id' => (int)$w['id'],
+				'name' => (string)$w['warehouse_name']
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Validate warehouse belongs to current vendor (active) and return inventory location id.
+	 *
+	 * @param	int	$warehouse_id
+	 * @return	array	warehouse_id, warehouse_name, location_id (0 if invalid)
+	 */
+	private function resolveVendorWarehouseLocation($warehouse_id)
+	{
+		$warehouse_id = (int)$warehouse_id;
+		$result = array(
+			'warehouse_id' => 0,
+			'warehouse_name' => '',
+			'location_id' => 0
+		);
+		if ($warehouse_id <= 0 || !$this->db->table_exists('erp_purchase_warehouses')) {
+			return $result;
+		}
+		$this->load->model('Purchase_in_model');
+		$w = $this->Purchase_in_model->get_warehouse($warehouse_id, (int)$this->current_vendor['id']);
+		if (empty($w) || (int)$w['status'] !== 1) {
+			return $result;
+		}
+		$name = (string)$w['warehouse_name'];
+		$lid = $this->getOrCreateWarehouseLocationId($warehouse_id, $name);
+		if ($lid <= 0) {
+			return $result;
+		}
+		$result['warehouse_id'] = $warehouse_id;
+		$result['warehouse_name'] = $name;
+		$result['location_id'] = $lid;
+		return $result;
+	}
+
 	private function getOrCreateWarehouseLocationId($warehouse_id, $warehouse_name = '')
 	{
 		$warehouse_id = (int)$warehouse_id;
@@ -2652,17 +3223,31 @@ class Products extends Vendor_base
 		}
 		$school_id = ((int)$school_id > 0) ? (int)$school_id : 0;
 		$branch_id = ((int)$branch_id > 0) ? (int)$branch_id : 0;
-		$row = $this->db
+		$qb = $this->db
 			->select_sum('qty_available', 'qty_available')
 			->from('inventory_stock_snapshot')
 			->where_in('location_id', array_values($ids))
 			->where('item_type', (string)$item_type)
 			->where('item_ref_id', (int)$item_ref_id)
-			->where('variation_key', (string)$variation_key)
-			->where('school_id', $school_id)
-			->where('branch_id', $branch_id)
-			->get()
-			->row_array();
+			->where('variation_key', (string)$variation_key);
+		// Imports often store NULL; older rows use 0 — treat both as "no school/branch"
+		if ($school_id > 0) {
+			$qb->where('school_id', $school_id);
+		} else {
+			$qb->group_start()
+				->where('school_id', 0)
+				->or_where('school_id IS NULL', null, FALSE)
+			->group_end();
+		}
+		if ($branch_id > 0) {
+			$qb->where('branch_id', $branch_id);
+		} else {
+			$qb->group_start()
+				->where('branch_id', 0)
+				->or_where('branch_id IS NULL', null, FALSE)
+			->group_end();
+		}
+		$row = $qb->get()->row_array();
 		return !empty($row['qty_available']) ? (float)$row['qty_available'] : 0.0;
 	}
 
@@ -2690,18 +3275,37 @@ class Products extends Vendor_base
 
 	private function setSnapshotQty($location_id, $item_type, $item_ref_id, $variation_key, $school_id, $branch_id, $qty)
 	{
-		$existing = $this->db
+		// Normalize empty school/branch to 0 (imports previously wrote NULL)
+		$school_id = ($school_id === null || $school_id === '' || (int)$school_id <= 0) ? 0 : (int)$school_id;
+		$branch_id = ($branch_id === null || $branch_id === '' || (int)$branch_id <= 0) ? 0 : (int)$branch_id;
+		$qb = $this->db
 			->where('location_id', (int)$location_id)
 			->where('item_type', (string)$item_type)
 			->where('item_ref_id', (int)$item_ref_id)
-			->where('variation_key', (string)$variation_key)
-			->where('school_id', $school_id)
-			->where('branch_id', $branch_id)
-			->limit(1)
-			->get('inventory_stock_snapshot')
-			->row_array();
+			->where('variation_key', (string)$variation_key);
+		if ($school_id > 0) {
+			$qb->where('school_id', $school_id);
+		} else {
+			$qb->group_start()
+				->where('school_id', 0)
+				->or_where('school_id IS NULL', null, FALSE)
+			->group_end();
+		}
+		if ($branch_id > 0) {
+			$qb->where('branch_id', $branch_id);
+		} else {
+			$qb->group_start()
+				->where('branch_id', 0)
+				->or_where('branch_id IS NULL', null, FALSE)
+			->group_end();
+		}
+		$existing = $qb->limit(1)->get('inventory_stock_snapshot')->row_array();
 		if (!empty($existing['id'])) {
-			$this->db->where('id', (int)$existing['id'])->update('inventory_stock_snapshot', array('qty_available' => (float)$qty));
+			$this->db->where('id', (int)$existing['id'])->update('inventory_stock_snapshot', array(
+				'qty_available' => (float)$qty,
+				'school_id' => $school_id,
+				'branch_id' => $branch_id
+			));
 			return;
 		}
 		$this->db->insert('inventory_stock_snapshot', array(
@@ -2728,6 +3332,40 @@ class Products extends Vendor_base
 			->select('item_type,item_ref_id,variation_key,school_id,branch_id,SUM(qty_available) AS total_qty')
 			->from('inventory_stock_snapshot')
 			->group_by(array('item_type', 'item_ref_id', 'variation_key', 'school_id', 'branch_id'))
+			->get()
+			->result_array();
+		foreach ($rows as $r) {
+			$key = strtolower((string)$r['item_type']) . '|' . (int)$r['item_ref_id'] . '|'
+				. strtolower((string)($r['variation_key'] ?: 'default')) . '|'
+				. (int)$r['school_id'] . '|' . (int)$r['branch_id'];
+			$totals[$key] = (float)$r['total_qty'];
+		}
+		foreach ($catalog_rows as &$row) {
+			$key = strtolower((string)$row['item_type']) . '|' . (int)$row['item_ref_id'] . '|'
+				. strtolower((string)(!empty($row['variation_key']) ? $row['variation_key'] : 'default')) . '|'
+				. (int)(isset($row['school_id']) ? $row['school_id'] : 0) . '|'
+				. (int)(isset($row['branch_id']) ? $row['branch_id'] : 0);
+			$row['qty_available'] = isset($totals[$key]) ? (float)$totals[$key] : 0.0;
+		}
+		unset($row);
+		return $catalog_rows;
+	}
+
+	/**
+	 * Sum snapshot qty across warehouse locations only (excludes admin) for each catalog SKU.
+	 */
+	private function applyWarehouseStockQtyToCatalogRows(array $catalog_rows)
+	{
+		if (empty($catalog_rows) || !$this->db->table_exists('inventory_stock_snapshot') || !$this->db->table_exists('inventory_locations')) {
+			return $catalog_rows;
+		}
+		$totals = array();
+		$rows = $this->db
+			->select('s.item_type,s.item_ref_id,s.variation_key,s.school_id,s.branch_id,SUM(s.qty_available) AS total_qty')
+			->from('inventory_stock_snapshot s')
+			->join('inventory_locations l', 'l.id = s.location_id', 'inner')
+			->where('l.location_type', 'warehouse')
+			->group_by(array('s.item_type', 's.item_ref_id', 's.variation_key', 's.school_id', 's.branch_id'))
 			->get()
 			->result_array();
 		foreach ($rows as $r) {
@@ -3216,15 +3854,25 @@ class Products extends Vendor_base
 		}
 
 		if ($this->db->table_exists('erp_product_images') && $this->db->field_exists('image_path', 'erp_product_images')) {
-			$product_img_rows = $this->db
-				->select('product_id,image_path')
+			// Prefer is_main=1, else first available image (same as stock history)
+			$img_q = $this->db
+				->select('product_id,image_path,is_main')
 				->from('erp_product_images')
-				->where('vendor_id', (int)$this->current_vendor['id'])
-				->where('is_main', 1)
-				->get()
-				->result_array();
+				->where('vendor_id', (int)$this->current_vendor['id']);
+			if ($this->db->field_exists('is_main', 'erp_product_images')) {
+				$img_q->order_by('is_main', 'DESC');
+			}
+			$img_q->order_by('id', 'ASC');
+			$product_img_rows = $img_q->get()->result_array();
 			foreach ($product_img_rows as $img) {
-				$product_image_map[(int)$img['product_id']] = (string)$img['image_path'];
+				$pid = (int)$img['product_id'];
+				if ($pid <= 0 || isset($product_image_map[$pid])) {
+					continue;
+				}
+				$path = trim((string)$img['image_path']);
+				if ($path !== '') {
+					$product_image_map[$pid] = $path;
+				}
 			}
 		}
 
@@ -3334,8 +3982,12 @@ class Products extends Vendor_base
 		}
 
 		if ($this->db->table_exists('erp_products')) {
+			$select_cols = 'id,product_name,type,legacy_table,legacy_id,board_id,brand_id,category_id,color_id';
+			if ($this->db->field_exists('grade_age_type', 'erp_products')) {
+				$select_cols .= ',grade_age_type';
+			}
 			$product_rows = $this->db
-				->select('id,product_name,type,legacy_table,legacy_id,board_id,brand_id,category_id,color_id')
+				->select($select_cols)
 				->from('erp_products')
 				->where('vendor_id', (int)$this->current_vendor['id'])
 				->where('is_deleted', 0)
@@ -3355,13 +4007,17 @@ class Products extends Vendor_base
 			$colour_name_map = array();
 			$textbook_grade_map = array();
 			$textbook_age_map = array();
+			$product_grade_map = array();
+			$product_age_map = array();
 			$textbook_grade_name_map = array();
 			$textbook_age_name_map = array();
 
 			$textbook_legacy_ids = array();
 			$notebook_legacy_ids = array();
 			$stationery_legacy_ids = array();
+			$product_ids_for_maps = array();
 			foreach ($product_rows as $p) {
+				$product_ids_for_maps[] = (int) $p['id'];
 				$ptype = strtolower((string)$p['type']);
 				$legacy_table = strtolower((string)$p['legacy_table']);
 				$legacy_id = (int)$p['legacy_id'];
@@ -3379,6 +4035,28 @@ class Products extends Vendor_base
 			$textbook_legacy_ids = array_values(array_unique($textbook_legacy_ids));
 			$notebook_legacy_ids = array_values(array_unique($notebook_legacy_ids));
 			$stationery_legacy_ids = array_values(array_unique($stationery_legacy_ids));
+			$product_ids_for_maps = array_values(array_unique($product_ids_for_maps));
+
+			if (!empty($product_ids_for_maps) && $this->db->table_exists('erp_product_grade_mapping')) {
+				$gm_rows = $this->db->select('product_id,grade_id')->from('erp_product_grade_mapping')->where_in('product_id', $product_ids_for_maps)->get()->result_array();
+				foreach ($gm_rows as $gm) {
+					$pid = (int) $gm['product_id'];
+					if (!isset($product_grade_map[$pid])) {
+						$product_grade_map[$pid] = array();
+					}
+					$product_grade_map[$pid][] = (int) $gm['grade_id'];
+				}
+			}
+			if (!empty($product_ids_for_maps) && $this->db->table_exists('erp_product_age_mapping')) {
+				$am_rows = $this->db->select('product_id,age_id')->from('erp_product_age_mapping')->where_in('product_id', $product_ids_for_maps)->get()->result_array();
+				foreach ($am_rows as $am) {
+					$pid = (int) $am['product_id'];
+					if (!isset($product_age_map[$pid])) {
+						$product_age_map[$pid] = array();
+					}
+					$product_age_map[$pid][] = (int) $am['age_id'];
+				}
+			}
 
 			if (!empty($textbook_legacy_ids) && $this->db->table_exists('erp_textbooks')) {
 				$tb_rows = $this->db->select('id,publisher_id,board_id,grade_age_type')->from('erp_textbooks')->where_in('id', $textbook_legacy_ids)->get()->result_array();
@@ -3457,6 +4135,7 @@ class Products extends Vendor_base
 				}
 			}
 
+			$orphan_product_ids = array();
 			foreach ($product_rows as $p) {
 				$key = 'book|' . (int)$p['id'] . '|default|0|0';
 				$ptype = strtolower((string)$p['type']);
@@ -3478,60 +4157,94 @@ class Products extends Vendor_base
 				$brand_name = '';
 				$colour_name = '';
 
-				if (($ptype === 'textbook' || $legacy_table === 'erp_textbooks') && $legacy_id > 0 && isset($textbook_meta[$legacy_id])) {
+				$is_textbook = ($ptype === 'textbook' || $legacy_table === 'erp_textbooks');
+				$is_notebook = ($ptype === 'notebook' || $legacy_table === 'erp_notebooks');
+				$is_stationery = ($ptype === 'stationery' || $legacy_table === 'erp_stationery');
+
+				// Skip (and soft-delete) orphaned erp_products whose legacy textbook/notebook/stationery row was deleted
+				if ($legacy_id > 0 && $is_textbook && !isset($textbook_meta[$legacy_id])) {
+					$orphan_product_ids[] = (int)$p['id'];
+					continue;
+				}
+				if ($legacy_id > 0 && $is_notebook && !isset($notebook_meta[$legacy_id])) {
+					$orphan_product_ids[] = (int)$p['id'];
+					continue;
+				}
+				if ($legacy_id > 0 && $is_stationery && !isset($stationery_meta[$legacy_id])) {
+					$orphan_product_ids[] = (int)$p['id'];
+					continue;
+				}
+
+				// Prefer unified erp_products scalars/maps; fall back to legacy meta when empty.
+				$board_id = (int) $p['board_id'];
+				$brand_id = (int) $p['brand_id'];
+				$category_id = (int) $p['category_id'];
+				$colour_id = (int) $p['color_id'];
+				$grade_age_type = isset($p['grade_age_type']) ? (string) $p['grade_age_type'] : '';
+				$pid = (int) $p['id'];
+				$textbook_grade_ids = isset($product_grade_map[$pid]) ? $product_grade_map[$pid] : array();
+				$textbook_age_ids = isset($product_age_map[$pid]) ? $product_age_map[$pid] : array();
+
+				if ($is_textbook && $legacy_id > 0 && isset($textbook_meta[$legacy_id])) {
 					$tb = $textbook_meta[$legacy_id];
-					$publisher_id = (int)$tb['publisher_id'];
-					$board_id = (int)$tb['board_id'];
-					$grade_age_type = (string)$tb['grade_age_type'];
-					$textbook_grade_ids = isset($textbook_grade_map[$legacy_id]) ? $textbook_grade_map[$legacy_id] : array();
-					$textbook_age_ids = isset($textbook_age_map[$legacy_id]) ? $textbook_age_map[$legacy_id] : array();
-					$publisher_name = isset($publisher_name_map[$publisher_id]) ? $publisher_name_map[$publisher_id] : '';
-					$board_name = isset($board_name_map[$board_id]) ? $board_name_map[$board_id] : '-';
-					if ($grade_age_type === 'grade' && !empty($textbook_grade_ids)) {
-						$names = array();
-						foreach ($textbook_grade_ids as $gid) {
-							if (isset($textbook_grade_name_map[$gid])) {
-								$names[] = $textbook_grade_name_map[$gid];
-							}
-						}
-						$grade_name = !empty($names) ? implode(', ', $names) : '-';
-					} elseif ($grade_age_type === 'age' && !empty($textbook_age_ids)) {
-						$names = array();
-						foreach ($textbook_age_ids as $aid) {
-							if (isset($textbook_age_name_map[$aid])) {
-								$names[] = $textbook_age_name_map[$aid];
-							}
-						}
-						$grade_name = !empty($names) ? implode(', ', $names) : '-';
+					if ($brand_id <= 0) {
+						$brand_id = (int) $tb['publisher_id'];
 					}
-				} elseif (($ptype === 'notebook' || $legacy_table === 'erp_notebooks') && $legacy_id > 0 && isset($notebook_meta[$legacy_id])) {
+					if ($board_id <= 0) {
+						$board_id = (int) $tb['board_id'];
+					}
+					if ($grade_age_type === '' && isset($tb['grade_age_type'])) {
+						$grade_age_type = (string) $tb['grade_age_type'];
+					}
+					if (empty($textbook_grade_ids) && isset($textbook_grade_map[$legacy_id])) {
+						$textbook_grade_ids = $textbook_grade_map[$legacy_id];
+					}
+					if (empty($textbook_age_ids) && isset($textbook_age_map[$legacy_id])) {
+						$textbook_age_ids = $textbook_age_map[$legacy_id];
+					}
+				} elseif ($is_notebook && $legacy_id > 0 && isset($notebook_meta[$legacy_id])) {
 					$nb = $notebook_meta[$legacy_id];
-					$publisher_id = (int)$nb['brand_id'];
-					$brand_id = (int)$nb['brand_id'];
-					$publisher_name = isset($publisher_name_map[$publisher_id]) ? $publisher_name_map[$publisher_id] : '';
-					$brand_name = $publisher_name;
-				} elseif (($ptype === 'stationery' || $legacy_table === 'erp_stationery') && $legacy_id > 0 && isset($stationery_meta[$legacy_id])) {
-					$st = $stationery_meta[$legacy_id];
-					$category_id = (int)$st['category_id'];
-					$brand_id = (int)$st['brand_id'];
-					$colour_id = (int)$st['colour_id'];
-					$category_name = isset($category_name_map[$category_id]) ? $category_name_map[$category_id] : '';
-					$brand_name = isset($brand_name_map[$brand_id]) ? $brand_name_map[$brand_id] : '';
-					$colour_name = isset($colour_name_map[$colour_id]) ? $colour_name_map[$colour_id] : '';
-				} else {
-					// Fallback to erp_products columns when legacy rows are missing
-					$board_id = (int)$p['board_id'];
-					$brand_id = (int)$p['brand_id'];
-					$category_id = (int)$p['category_id'];
-					$colour_id = (int)$p['color_id'];
-					$board_name = isset($board_name_map[$board_id]) ? $board_name_map[$board_id] : '-';
-					$category_name = isset($category_name_map[$category_id]) ? $category_name_map[$category_id] : '';
-					$brand_name = isset($brand_name_map[$brand_id]) ? $brand_name_map[$brand_id] : (isset($publisher_name_map[$brand_id]) ? $publisher_name_map[$brand_id] : '');
-					$colour_name = isset($colour_name_map[$colour_id]) ? $colour_name_map[$colour_id] : '';
-					if ($ptype === 'notebook' || $ptype === 'textbook') {
-						$publisher_id = $brand_id;
-						$publisher_name = $brand_name;
+					if ($brand_id <= 0) {
+						$brand_id = (int) $nb['brand_id'];
 					}
+				} elseif ($is_stationery && $legacy_id > 0 && isset($stationery_meta[$legacy_id])) {
+					$st = $stationery_meta[$legacy_id];
+					if ($category_id <= 0) {
+						$category_id = (int) $st['category_id'];
+					}
+					if ($brand_id <= 0) {
+						$brand_id = (int) $st['brand_id'];
+					}
+					if ($colour_id <= 0) {
+						$colour_id = (int) $st['colour_id'];
+					}
+				}
+
+				$publisher_id = ($is_textbook || $is_notebook) ? $brand_id : 0;
+				$publisher_name = isset($publisher_name_map[$publisher_id]) ? $publisher_name_map[$publisher_id] : '';
+				$board_name = isset($board_name_map[$board_id]) ? $board_name_map[$board_id] : '-';
+				$category_name = isset($category_name_map[$category_id]) ? $category_name_map[$category_id] : '';
+				$brand_name = isset($brand_name_map[$brand_id]) ? $brand_name_map[$brand_id] : (isset($publisher_name_map[$brand_id]) ? $publisher_name_map[$brand_id] : '');
+				$colour_name = isset($colour_name_map[$colour_id]) ? $colour_name_map[$colour_id] : '';
+				if ($is_notebook && $publisher_name === '' && $brand_name !== '') {
+					$publisher_name = $brand_name;
+				}
+				if ($grade_age_type === 'grade' && !empty($textbook_grade_ids)) {
+					$names = array();
+					foreach ($textbook_grade_ids as $gid) {
+						if (isset($textbook_grade_name_map[$gid])) {
+							$names[] = $textbook_grade_name_map[$gid];
+						}
+					}
+					$grade_name = !empty($names) ? implode(', ', $names) : '-';
+				} elseif ($grade_age_type === 'age' && !empty($textbook_age_ids)) {
+					$names = array();
+					foreach ($textbook_age_ids as $aid) {
+						if (isset($textbook_age_name_map[$aid])) {
+							$names[] = $textbook_age_name_map[$aid];
+						}
+					}
+					$grade_name = !empty($names) ? implode(', ', $names) : '-';
 				}
 
 				$rows[] = array(
@@ -3565,6 +4278,16 @@ class Products extends Vendor_base
 					'qty_available' => isset($snapshot_map[$key]) ? (float)$snapshot_map[$key] : 0.0,
 					'last_stock_update' => isset($movement_map[$key]) ? $movement_map[$key] : NULL
 				);
+			}
+
+			// Soft-delete orphaned erp_products left behind after textbook/notebook/stationery deletes
+			if (!empty($orphan_product_ids)) {
+				$orphan_product_ids = array_values(array_unique(array_filter(array_map('intval', $orphan_product_ids))));
+				if (!empty($orphan_product_ids)) {
+					$this->db->where_in('id', $orphan_product_ids)
+						->where('vendor_id', (int)$this->current_vendor['id'])
+						->update('erp_products', array('is_deleted' => 1, 'status' => 0));
+				}
 			}
 		}
 
@@ -4483,32 +5206,12 @@ class Products extends Vendor_base
 		
 		if ($product_id)
 		{
-			$this->Product_model->create_product(array(
-				'vendor_id'        => $this->current_vendor['id'],
-				'category_id'      => NULL,
-				'type'             => 'individual',
-				'product_name'     => $product_data['product_name'],
-				'description'      => $product_data['product_description'],
-				'status'           => $this->Product_model->normalize_product_status($product_data['status']),
-				'selling_price'    => $product_data['selling_price'],
-				'product_mrp'      => $product_data['mrp'],
-				'cost_price'       => $product_data['cost_price'],
-				'gst'              => isset($product_data['gst_percentage']) ? $product_data['gst_percentage'] : NULL,
-				'isbn'             => isset($product_data['isbn']) ? $product_data['isbn'] : NULL,
-				'hsn'              => isset($product_data['hsn']) ? $product_data['hsn'] : NULL,
-				'sku'              => isset($product_data['sku']) ? $product_data['sku'] : NULL,
-				'quantity'         => 0,
-				'length'           => $product_data['packaging_length'],
-				'width'            => $product_data['packaging_width'],
-				'height'           => $product_data['packaging_height'],
-				'weight'           => $product_data['packaging_weight'],
-				'meta_title'       => $product_data['meta_title'],
-				'meta_keyword'     => $product_data['meta_keywords'],
-				'meta_description' => $product_data['meta_description'],
-				'min_quantity'     => $product_data['min_quantity'],
-				'legacy_table'     => 'erp_individual_products',
-				'legacy_id'        => $product_id,
-			));
+			$this->Product_model->upsert_product_by_legacy(
+				'erp_individual_products',
+				$product_id,
+				$this->current_vendor['id'],
+				$this->individualUnifiedProductPayload($product_data, $product_id)
+			);
 			// Add categories - handle both category_id and subcategory_id
 			$category_ids = array();
 			
@@ -4530,6 +5233,11 @@ class Products extends Vendor_base
 			{
 				$this->Individual_product_model->addProductCategories($product_id, $category_ids);
 			}
+			$this->Product_model->sync_product_maps_from_legacy(
+				'erp_individual_products',
+				$product_id,
+				$this->current_vendor['id']
+			);
 			
 			// Handle flexible variation system
 			if ($has_variations)
@@ -4906,31 +5614,6 @@ class Products extends Vendor_base
 		
 		if ($updated)
 		{
-			$unified = $this->Product_model->get_product_by_legacy('erp_individual_products', $id, $this->current_vendor['id']);
-			if ($unified)
-			{
-				$fresh_individual = $this->Individual_product_model->getProductById($id);
-				$this->Product_model->update_product($unified['id'], array(
-					'product_name'     => $product_data['product_name'],
-					'description'      => $product_data['product_description'],
-					'status'           => $this->Product_model->normalize_product_status(isset($fresh_individual['status']) ? $fresh_individual['status'] : 'active'),
-					'selling_price'    => $product_data['selling_price'],
-					'product_mrp'      => $product_data['mrp'],
-					'cost_price'       => $product_data['cost_price'],
-					'gst'              => $product_data['gst_percentage'],
-					'isbn'             => $product_data['isbn'],
-					'hsn'              => $product_data['hsn'],
-					'sku'              => $product_data['sku'],
-					'length'           => $product_data['packaging_length'],
-					'width'            => $product_data['packaging_width'],
-					'height'           => $product_data['packaging_height'],
-					'weight'           => $product_data['packaging_weight'],
-					'meta_title'       => $product_data['meta_title'],
-					'meta_keyword'     => $product_data['meta_keywords'],
-					'meta_description' => $product_data['meta_description'],
-					'min_quantity'     => $product_data['min_quantity'],
-				));
-			}
 			// Update categories
 			$category_ids = array();
 			
@@ -4953,6 +5636,16 @@ class Products extends Vendor_base
 			if (!empty($category_ids))
 			{
 				$this->Individual_product_model->addProductCategories($id, $category_ids);
+			}
+
+			$fresh_individual = $this->Individual_product_model->getProductById($id);
+			if ($fresh_individual)
+			{
+				$this->upsertUnifiedLegacyProduct(
+					'erp_individual_products',
+					$id,
+					$this->individualUnifiedProductPayload($fresh_individual, $id)
+				);
 			}
 			
 			// Handle flexible variation system
@@ -5528,33 +6221,6 @@ class Products extends Vendor_base
 			$this->db->where('id', $new_id)->update('erp_individual_products', array('slug' => slugify($new_data['product_name']) . '-' . $new_id));
 		}
 
-		$this->Product_model->create_product(array(
-			'vendor_id' => $this->current_vendor['id'],
-			'category_id' => NULL,
-			'type' => 'individual',
-			'product_name' => $new_data['product_name'],
-			'description' => isset($new_data['product_description']) ? $new_data['product_description'] : NULL,
-			'status' => $this->Product_model->normalize_product_status(isset($new_data['status']) ? $new_data['status'] : 'active'),
-			'selling_price' => isset($new_data['selling_price']) ? $new_data['selling_price'] : 0,
-			'product_mrp' => isset($new_data['mrp']) ? $new_data['mrp'] : 0,
-			'cost_price' => isset($new_data['cost_price']) ? $new_data['cost_price'] : 0,
-			'gst' => isset($new_data['gst_percentage']) ? $new_data['gst_percentage'] : NULL,
-			'isbn' => isset($new_data['isbn']) ? $new_data['isbn'] : NULL,
-			'hsn' => isset($new_data['hsn']) ? $new_data['hsn'] : NULL,
-			'sku' => isset($new_data['sku']) ? $new_data['sku'] : NULL,
-			'quantity' => 0,
-			'length' => isset($new_data['packaging_length']) ? $new_data['packaging_length'] : NULL,
-			'width' => isset($new_data['packaging_width']) ? $new_data['packaging_width'] : NULL,
-			'height' => isset($new_data['packaging_height']) ? $new_data['packaging_height'] : NULL,
-			'weight' => isset($new_data['packaging_weight']) ? $new_data['packaging_weight'] : NULL,
-			'meta_title' => isset($new_data['meta_title']) ? $new_data['meta_title'] : NULL,
-			'meta_keyword' => isset($new_data['meta_keywords']) ? $new_data['meta_keywords'] : NULL,
-			'meta_description' => isset($new_data['meta_description']) ? $new_data['meta_description'] : NULL,
-			'min_quantity' => isset($new_data['min_quantity']) ? $new_data['min_quantity'] : 1,
-			'legacy_table' => 'erp_individual_products',
-			'legacy_id' => $new_id,
-		));
-
 		$categories = $this->Individual_product_model->getProductCategories($source_id);
 		if (!empty($categories))
 		{
@@ -5565,6 +6231,12 @@ class Products extends Vendor_base
 			}
 			$this->Individual_product_model->addProductCategories($new_id, $category_ids);
 		}
+
+		$this->upsertUnifiedLegacyProduct(
+			'erp_individual_products',
+			$new_id,
+			$this->individualUnifiedProductPayload($new_data, $new_id)
+		);
 
 		$colors = $this->Individual_product_model->getProductColors($source_id);
 		if (!empty($colors))
@@ -6385,7 +7057,11 @@ class Products extends Vendor_base
 				
 				if ($stationery_id > 0)
 				{
-					$this->Product_model->create_product($this->stationeryUnifiedProductPayload($stationery_data, $stationery_id));
+					$this->upsertUnifiedLegacyProduct(
+						'erp_stationery',
+						$stationery_id,
+						$this->stationeryUnifiedProductPayload($stationery_data, $stationery_id)
+					);
 					$this->handleStationeryImageUploads($stationery_id);
 					$this->session->set_flashdata('success', 'Stationery product created successfully.');
 					redirect(base_url('products/stationery'));
@@ -6467,15 +7143,11 @@ class Products extends Vendor_base
 				$this->db->where('vendor_id', $this->current_vendor['id']);
 				$this->db->update('erp_stationery', $stationery_data);
 				
-				$product = $this->Product_model->get_product_by_legacy('erp_stationery', $id, $this->current_vendor['id']);
-				if ($product)
-				{
-					$this->Product_model->update_product($product['id'], $this->stationeryUnifiedProductPayload($stationery_data, $id));
-				}
-				else
-				{
-					$this->Product_model->create_product($this->stationeryUnifiedProductPayload($stationery_data, $id));
-				}
+				$this->upsertUnifiedLegacyProduct(
+					'erp_stationery',
+					$id,
+					$this->stationeryUnifiedProductPayload($stationery_data, $id)
+				);
 				
 				$this->handleStationeryImageUploads($id);
 				$this->handleStationeryImageUpdates($id);
@@ -6559,7 +7231,11 @@ class Products extends Vendor_base
 			$this->db->where('id', $new_id)->update('erp_stationery', array('slug' => slugify($new_data['product_name']) . '-' . $new_id));
 		}
 
-		$this->Product_model->create_product($this->stationeryUnifiedProductPayload($new_data, $new_id));
+		$this->upsertUnifiedLegacyProduct(
+			'erp_stationery',
+			$new_id,
+			$this->stationeryUnifiedProductPayload($new_data, $new_id)
+		);
 
 		$images = $this->db->where('stationery_id', $source_id)->order_by('image_order', 'ASC')->get('erp_stationery_images')->result_array();
 		foreach ($images as $img)
@@ -6660,11 +7336,11 @@ class Products extends Vendor_base
 			$this->db->delete('erp_product_images');
 		}
 		
-		$product = $this->Product_model->get_product_by_legacy('erp_stationery', $id, $this->current_vendor['id']);
-		if ($product)
-		{
-			$this->Product_model->delete_product($product['id']);
-		}
+		// Soft delete corresponding unified product(s) by legacy link (covers orphans too)
+		$this->db->where('vendor_id', (int)$this->current_vendor['id']);
+		$this->db->where('legacy_table', 'erp_stationery');
+		$this->db->where('legacy_id', (int)$id);
+		$this->db->update('erp_products', array('is_deleted' => 1, 'status' => 0));
 		
 		$this->db->where('stationery_id', $id);
 		$this->db->delete('erp_stationery_images');
@@ -7153,6 +7829,10 @@ class Products extends Vendor_base
 					'created_at' => date('Y-m-d H:i:s'),
 					'updated_at' => date('Y-m-d H:i:s')
 				);
+				if ($this->db->field_exists('show_on_website', 'erp_textbooks') && $this->input->post('show_on_website') !== NULL)
+				{
+					$textbook_data['show_on_website'] = ((string) $this->input->post('show_on_website') === '1') ? 1 : 0;
+				}
 				
 				// Insert textbook into legacy table
 				$this->Product_model->ensure_cost_price_columns();
@@ -7161,47 +7841,11 @@ class Products extends Vendor_base
 				
 				if ($textbook_id)
 				{
-					// Mirror into unified erp_products table
-					$product_payload = array(
-						'vendor_id'      => $this->current_vendor['id'],
-						'category_id'    => NULL,
-						'type'           => 'textbook',
-						'slug'           => NULL,
-						'product_name'   => $textbook_data['product_name'],
-						'description'    => $textbook_data['product_description'],
-						'status'         => $this->Product_model->normalize_product_status($textbook_data['status']),
-						'brand_id'       => $textbook_data['publisher_id'],
-						'board_id'       => $textbook_data['board_id'],
-						'grade_id'       => NULL,
-						'subject_id'     => NULL,
-						'discount'       => 0,
-						'discount_amount'=> 0,
-						'selling_price'  => $textbook_data['selling_price'],
-						'product_mrp'    => $textbook_data['mrp'],
-						'cost_price'     => $textbook_data['cost_price'],
-						'gst'            => $textbook_data['gst_percentage'],
-						'isbn'           => $textbook_data['isbn'],
-					'hsn'            => $textbook_data['hsn'],
-					'sku'            => $textbook_data['sku'],
-					'product_code'   => $textbook_data['product_code'],
-					'pointers'       => $textbook_data['pointers'],
-					'quantity'       => 0,
-						'length'         => $textbook_data['packaging_length'],
-						'width'          => $textbook_data['packaging_width'],
-						'height'         => $textbook_data['packaging_height'],
-						'weight'         => $textbook_data['packaging_weight'],
-						'meta_title'     => $textbook_data['meta_title'],
-						'meta_keyword'   => $textbook_data['meta_keywords'],
-						'meta_description'=> $textbook_data['meta_description'],
-						'min_quantity'   => $textbook_data['min_quantity'],
-						'no_of_pages'    => NULL,
-						'binding_type'   => NULL,
-						'material_id'    => NULL,
-						'legacy_table'   => 'erp_textbooks',
-						'legacy_id'      => $textbook_id,
+					$this->upsertUnifiedLegacyProduct(
+						'erp_textbooks',
+						$textbook_id,
+						$this->textbookUnifiedProductPayload($textbook_data, $textbook_id)
 					);
-					
-					$this->Product_model->create_product($product_payload);
 					// Handle images upload
 					if (!empty($_FILES['images']['name'][0]))
 					{
@@ -7372,6 +8016,12 @@ class Products extends Vendor_base
 							}
 						}
 					}
+
+					$this->Product_model->sync_product_maps_from_legacy(
+						'erp_textbooks',
+						$textbook_id,
+						$this->current_vendor['id']
+					);
 					
 					if (empty($upload_errors))
 					{
@@ -7546,7 +8196,7 @@ class Products extends Vendor_base
 				);
 				if ($this->db->field_exists('show_on_website', 'erp_textbooks') && $this->input->post('show_on_website') !== NULL)
 				{
-					$update_data['show_on_website'] = ((string) $this->input->post('show_on_website') === '1') ? 1 : 0;
+					$textbook_data['show_on_website'] = ((string) $this->input->post('show_on_website') === '1') ? 1 : 0;
 				}
 				
 				// Update textbook
@@ -7555,37 +8205,11 @@ class Products extends Vendor_base
 				$this->db->where('vendor_id', $this->current_vendor['id']);
 				$this->db->update('erp_textbooks', $textbook_data);
 
-				// Mirror changes into unified erp_products row (if it exists)
 				$fresh_textbook = $this->db->where('id', $id)->where('vendor_id', $this->current_vendor['id'])->get('erp_textbooks')->row_array();
-				$product = $this->Product_model->get_product_by_legacy('erp_textbooks', $id, $this->current_vendor['id']);
-				if ($product && $fresh_textbook)
+				if ($fresh_textbook)
 				{
-					$product_update = array(
-						'product_name'    => $textbook_data['product_name'],
-						'description'     => $textbook_data['product_description'],
-						'status'          => $this->Product_model->normalize_product_status($fresh_textbook['status']),
-						'brand_id'        => $textbook_data['publisher_id'],
-						'board_id'        => $textbook_data['board_id'],
-						'selling_price'   => $textbook_data['selling_price'],
-						'product_mrp'     => $textbook_data['mrp'],
-						'cost_price'      => $textbook_data['cost_price'],
-						'gst'             => $textbook_data['gst_percentage'],
-						'isbn'            => $textbook_data['isbn'],
-						'hsn'             => $textbook_data['hsn'],
-						'sku'             => $textbook_data['sku'],
-						'product_code'    => $textbook_data['product_code'],
-						'pointers'        => $textbook_data['pointers'],
-						'length'          => $textbook_data['packaging_length'],
-						'width'           => $textbook_data['packaging_width'],
-						'height'          => $textbook_data['packaging_height'],
-						'weight'          => $textbook_data['packaging_weight'],
-						'meta_title'      => $textbook_data['meta_title'],
-						'meta_keyword'    => $textbook_data['meta_keywords'],
-						'meta_description'=> $textbook_data['meta_description'],
-						'min_quantity'    => $textbook_data['min_quantity'],
-					);
-					
-					$this->Product_model->update_product($product['id'], $product_update);
+					$payload = $this->textbookUnifiedProductPayload($fresh_textbook, $id);
+					$this->upsertUnifiedLegacyProduct('erp_textbooks', $id, $payload);
 				}
 
 				// Handle new images upload
@@ -7773,6 +8397,12 @@ class Products extends Vendor_base
 					}
 				}
 
+				$this->Product_model->sync_product_maps_from_legacy(
+					'erp_textbooks',
+					$id,
+					$this->current_vendor['id']
+				);
+
 				// Handle image order and main image status updates
 				$image_order = $this->input->post('image_order');
 				$main_image_id = $this->input->post('main_image_id');
@@ -7917,46 +8547,6 @@ class Products extends Vendor_base
 			$this->db->where('id', $new_id)->update('erp_textbooks', array('slug' => slugify($new_data['product_name']) . '-' . $new_id));
 		}
 
-		$product_payload = array(
-			'vendor_id' => $this->current_vendor['id'],
-			'category_id' => NULL,
-			'type' => 'textbook',
-			'slug' => NULL,
-			'product_name' => $new_data['product_name'],
-			'description' => isset($new_data['product_description']) ? $new_data['product_description'] : NULL,
-			'status' => $this->Product_model->normalize_product_status(isset($new_data['status']) ? $new_data['status'] : 'active'),
-			'brand_id' => isset($new_data['publisher_id']) ? $new_data['publisher_id'] : NULL,
-			'board_id' => isset($new_data['board_id']) ? $new_data['board_id'] : NULL,
-			'grade_id' => NULL,
-			'subject_id' => NULL,
-			'discount' => 0,
-			'discount_amount' => 0,
-			'selling_price' => isset($new_data['selling_price']) ? $new_data['selling_price'] : 0,
-			'product_mrp' => isset($new_data['mrp']) ? $new_data['mrp'] : 0,
-			'cost_price' => isset($new_data['cost_price']) ? $new_data['cost_price'] : 0,
-			'gst' => isset($new_data['gst_percentage']) ? $new_data['gst_percentage'] : 0,
-			'isbn' => isset($new_data['isbn']) ? $new_data['isbn'] : NULL,
-			'hsn' => isset($new_data['hsn']) ? $new_data['hsn'] : NULL,
-			'sku' => isset($new_data['sku']) ? $new_data['sku'] : NULL,
-			'product_code' => isset($new_data['product_code']) ? $new_data['product_code'] : NULL,
-			'pointers' => isset($new_data['pointers']) ? $new_data['pointers'] : NULL,
-			'quantity' => 0,
-			'length' => isset($new_data['packaging_length']) ? $new_data['packaging_length'] : NULL,
-			'width' => isset($new_data['packaging_width']) ? $new_data['packaging_width'] : NULL,
-			'height' => isset($new_data['packaging_height']) ? $new_data['packaging_height'] : NULL,
-			'weight' => isset($new_data['packaging_weight']) ? $new_data['packaging_weight'] : NULL,
-			'meta_title' => isset($new_data['meta_title']) ? $new_data['meta_title'] : NULL,
-			'meta_keyword' => isset($new_data['meta_keywords']) ? $new_data['meta_keywords'] : NULL,
-			'meta_description' => isset($new_data['meta_description']) ? $new_data['meta_description'] : NULL,
-			'min_quantity' => isset($new_data['min_quantity']) ? $new_data['min_quantity'] : 1,
-			'no_of_pages' => NULL,
-			'binding_type' => NULL,
-			'material_id' => NULL,
-			'legacy_table' => 'erp_textbooks',
-			'legacy_id' => $new_id,
-		);
-		$this->Product_model->create_product($product_payload);
-
 		$map_tables = array(
 			'erp_textbook_type_mapping' => 'type_id',
 			'erp_textbook_grade_mapping' => 'grade_id',
@@ -7981,6 +8571,12 @@ class Products extends Vendor_base
 				$this->db->insert($table, $row);
 			}
 		}
+
+		$this->upsertUnifiedLegacyProduct(
+			'erp_textbooks',
+			$new_id,
+			$this->textbookUnifiedProductPayload($new_data, $new_id)
+		);
 
 		$images = $this->db->where('textbook_id', $source_id)->order_by('image_order', 'ASC')->get('erp_textbook_images')->result_array();
 		foreach ($images as $img)
@@ -8109,12 +8705,11 @@ class Products extends Vendor_base
 		$this->db->where('textbook_id', $id);
 		$this->db->delete('erp_textbook_subject_mapping');
 		
-		// Soft delete corresponding unified product (if any)
-		$product = $this->Product_model->get_product_by_legacy('erp_textbooks', $id, $this->current_vendor['id']);
-		if ($product)
-		{
-			$this->Product_model->delete_product($product['id']);
-		}
+		// Soft delete corresponding unified product(s) by legacy link (covers orphans too)
+		$this->db->where('vendor_id', (int)$this->current_vendor['id']);
+		$this->db->where('legacy_table', 'erp_textbooks');
+		$this->db->where('legacy_id', (int)$id);
+		$this->db->update('erp_products', array('is_deleted' => 1, 'status' => 0));
 		
 		// Delete textbook from database
 		$this->db->where('id', $id);
@@ -11128,6 +11723,10 @@ class Products extends Vendor_base
 					'created_at' => date('Y-m-d H:i:s'),
 					'updated_at' => date('Y-m-d H:i:s')
 				);
+				if ($this->db->field_exists('show_on_website', 'erp_notebooks') && $this->input->post('show_on_website') !== NULL)
+				{
+					$notebook_data['show_on_website'] = ((string) $this->input->post('show_on_website') === '1') ? 1 : 0;
+				}
 				
 				// Insert notebook into legacy table
 				$this->Product_model->ensure_cost_price_columns();
@@ -11136,50 +11735,11 @@ class Products extends Vendor_base
 				
 				if ($notebook_id)
 				{
-					// Mirror into unified erp_products table
-					$product_payload = array(
-						'vendor_id'      => $this->current_vendor['id'],
-						'category_id'    => NULL,
-						'type'           => 'notebook',
-						'slug'           => NULL, // can be generated later if needed
-						'product_name'   => $notebook_data['product_name'],
-						'description'    => $notebook_data['product_description'],
-						'status'         => $this->Product_model->normalize_product_status($notebook_data['status']),
-						'brand_id'       => $notebook_data['brand_id'],
-						'board_id'       => NULL,
-						'grade_id'       => NULL,
-						'subject_id'     => NULL,
-						'discount'       => 0,
-						'discount_amount'=> 0,
-						'selling_price'  => $notebook_data['selling_price'],
-						'product_mrp'    => $notebook_data['mrp'],
-						'cost_price'     => $notebook_data['cost_price'],
-						'gst'            => $notebook_data['gst_percentage'],
-						'isbn'           => $notebook_data['isbn'],
-						'hsn'            => $notebook_data['hsn'],
-					'sku'            => $notebook_data['sku'],
-					'product_code'   => $notebook_data['product_code'],
-					'pointers'       => $notebook_data['pointers'],
-					'quantity'       => 0,
-						'length'         => $notebook_data['packaging_length'],
-						'width'          => $notebook_data['packaging_width'],
-						'height'         => $notebook_data['packaging_height'],
-						'weight'         => $notebook_data['packaging_weight'],
-						'meta_title'     => $notebook_data['meta_title'],
-						'meta_keyword'   => $notebook_data['meta_keywords'],
-						'meta_description'=> $notebook_data['meta_description'],
-						'product_origin' => NULL,
-						'gender'         => NULL,
-						'size_chart_id'  => NULL,
-						'no_of_pages'    => $notebook_data['no_of_pages'],
-						'binding_type'   => $notebook_data['binding_type'],
-						'material_id'    => NULL,
-						'min_quantity'   => $notebook_data['min_quantity'],
-						'legacy_table'   => 'erp_notebooks',
-						'legacy_id'      => $notebook_id,
+					$this->upsertUnifiedLegacyProduct(
+						'erp_notebooks',
+						$notebook_id,
+						$this->notebookUnifiedProductPayload($notebook_data, $notebook_id)
 					);
-					
-					$this->Product_model->create_product($product_payload);
 					
 					// Handle images upload
 					$this->handleNotebookImageUploads($notebook_id);
@@ -11196,6 +11756,12 @@ class Products extends Vendor_base
 							));
 						}
 					}
+
+					$this->Product_model->sync_product_maps_from_legacy(
+						'erp_notebooks',
+						$notebook_id,
+						$this->current_vendor['id']
+					);
 					
 					$this->session->set_flashdata('success', 'Notebook created successfully.');
 					redirect(base_url('products/notebooks'));
@@ -11313,7 +11879,7 @@ class Products extends Vendor_base
 				);
 				if ($this->db->field_exists('show_on_website', 'erp_notebooks') && $this->input->post('show_on_website') !== NULL)
 				{
-					$update_data['show_on_website'] = ((string) $this->input->post('show_on_website') === '1') ? 1 : 0;
+					$notebook_data['show_on_website'] = ((string) $this->input->post('show_on_website') === '1') ? 1 : 0;
 				}
 				
 				// Update notebook in legacy table
@@ -11321,38 +11887,35 @@ class Products extends Vendor_base
 				$this->db->where('id', $id);
 				$this->db->where('vendor_id', $this->current_vendor['id']);
 				$this->db->update('erp_notebooks', $notebook_data);
-				
-				// Mirror changes into unified erp_products row (if it exists)
-				$product = $this->Product_model->get_product_by_legacy('erp_notebooks', $id, $this->current_vendor['id']);
-				if ($product)
+
+				// Handle type mappings before unified sync
+				if ($this->db->table_exists('erp_notebook_type_mapping'))
 				{
-					$product_update = array(
-						'product_name'    => $notebook_data['product_name'],
-						'description'     => $notebook_data['product_description'],
-						'status'          => $this->Product_model->normalize_product_status($notebook_data['status']),
-						'brand_id'        => $notebook_data['brand_id'],
-						'selling_price'   => $notebook_data['selling_price'],
-						'product_mrp'     => $notebook_data['mrp'],
-						'cost_price'      => $notebook_data['cost_price'],
-						'gst'             => $notebook_data['gst_percentage'],
-						'isbn'            => $notebook_data['isbn'],
-					'hsn'             => $notebook_data['hsn'],
-					'sku'             => $notebook_data['sku'],
-					'product_code'    => $notebook_data['product_code'],
-					'pointers'        => $notebook_data['pointers'],
-					'length'          => $notebook_data['packaging_length'],
-						'width'           => $notebook_data['packaging_width'],
-						'height'          => $notebook_data['packaging_height'],
-						'weight'          => $notebook_data['packaging_weight'],
-						'meta_title'      => $notebook_data['meta_title'],
-						'meta_keyword'    => $notebook_data['meta_keywords'],
-						'meta_description'=> $notebook_data['meta_description'],
-						'no_of_pages'     => $notebook_data['no_of_pages'],
-						'binding_type'    => $notebook_data['binding_type'],
-						'min_quantity'    => $notebook_data['min_quantity'],
+					$this->db->where('notebook_id', $id)->delete('erp_notebook_type_mapping');
+					$types = $this->input->post('types');
+					if (!empty($types) && is_array($types))
+					{
+						foreach ($types as $type_id)
+						{
+							if (!empty($type_id))
+							{
+								$this->db->insert('erp_notebook_type_mapping', array(
+									'notebook_id' => $id,
+									'type_id' => $type_id
+								));
+							}
+						}
+					}
+				}
+
+				$fresh_notebook = $this->db->where('id', $id)->where('vendor_id', $this->current_vendor['id'])->get('erp_notebooks')->row_array();
+				if ($fresh_notebook)
+				{
+					$this->upsertUnifiedLegacyProduct(
+						'erp_notebooks',
+						$id,
+						$this->notebookUnifiedProductPayload($fresh_notebook, $id)
 					);
-					
-					$this->Product_model->update_product($product['id'], $product_update);
 				}
 				
 				// Handle images upload
@@ -11439,49 +12002,6 @@ class Products extends Vendor_base
 			$this->db->where('id', $new_id)->update('erp_notebooks', array('slug' => slugify($new_data['product_name']) . '-' . $new_id));
 		}
 
-		$product_payload = array(
-			'vendor_id' => $this->current_vendor['id'],
-			'category_id' => NULL,
-			'type' => 'notebook',
-			'slug' => NULL,
-			'product_name' => $new_data['product_name'],
-			'description' => isset($new_data['product_description']) ? $new_data['product_description'] : NULL,
-			'status' => $this->Product_model->normalize_product_status(isset($new_data['status']) ? $new_data['status'] : 'active'),
-			'brand_id' => isset($new_data['brand_id']) ? $new_data['brand_id'] : NULL,
-			'board_id' => NULL,
-			'grade_id' => NULL,
-			'subject_id' => NULL,
-			'discount' => 0,
-			'discount_amount' => 0,
-			'selling_price' => isset($new_data['selling_price']) ? $new_data['selling_price'] : 0,
-			'product_mrp' => isset($new_data['mrp']) ? $new_data['mrp'] : 0,
-			'cost_price' => isset($new_data['cost_price']) ? $new_data['cost_price'] : 0,
-			'gst' => isset($new_data['gst_percentage']) ? $new_data['gst_percentage'] : 0,
-			'isbn' => isset($new_data['isbn']) ? $new_data['isbn'] : NULL,
-			'hsn' => isset($new_data['hsn']) ? $new_data['hsn'] : NULL,
-			'sku' => isset($new_data['sku']) ? $new_data['sku'] : NULL,
-			'product_code' => isset($new_data['product_code']) ? $new_data['product_code'] : NULL,
-			'pointers' => isset($new_data['pointers']) ? $new_data['pointers'] : NULL,
-			'quantity' => 0,
-			'length' => isset($new_data['packaging_length']) ? $new_data['packaging_length'] : NULL,
-			'width' => isset($new_data['packaging_width']) ? $new_data['packaging_width'] : NULL,
-			'height' => isset($new_data['packaging_height']) ? $new_data['packaging_height'] : NULL,
-			'weight' => isset($new_data['packaging_weight']) ? $new_data['packaging_weight'] : NULL,
-			'meta_title' => isset($new_data['meta_title']) ? $new_data['meta_title'] : NULL,
-			'meta_keyword' => isset($new_data['meta_keywords']) ? $new_data['meta_keywords'] : NULL,
-			'meta_description' => isset($new_data['meta_description']) ? $new_data['meta_description'] : NULL,
-			'product_origin' => NULL,
-			'gender' => NULL,
-			'size_chart_id' => NULL,
-			'no_of_pages' => isset($new_data['no_of_pages']) ? $new_data['no_of_pages'] : NULL,
-			'binding_type' => isset($new_data['binding_type']) ? $new_data['binding_type'] : NULL,
-			'material_id' => NULL,
-			'min_quantity' => isset($new_data['min_quantity']) ? $new_data['min_quantity'] : 1,
-			'legacy_table' => 'erp_notebooks',
-			'legacy_id' => $new_id,
-		);
-		$this->Product_model->create_product($product_payload);
-
 		if ($this->db->table_exists('erp_notebook_type_mapping'))
 		{
 			$type_rows = $this->db->where('notebook_id', $source_id)->get('erp_notebook_type_mapping')->result_array();
@@ -11492,6 +12012,12 @@ class Products extends Vendor_base
 				$this->db->insert('erp_notebook_type_mapping', $row);
 			}
 		}
+
+		$this->upsertUnifiedLegacyProduct(
+			'erp_notebooks',
+			$new_id,
+			$this->notebookUnifiedProductPayload($new_data, $new_id)
+		);
 
 		$images = $this->db->where('notebook_id', $source_id)->order_by('image_order', 'ASC')->get('erp_notebook_images')->result_array();
 		foreach ($images as $img)
@@ -11607,12 +12133,11 @@ class Products extends Vendor_base
 		$this->db->where('notebook_id', $id);
 		$this->db->delete('erp_notebook_type_mapping');
 		
-		// Soft delete corresponding unified product (if any)
-		$product = $this->Product_model->get_product_by_legacy('erp_notebooks', $id, $this->current_vendor['id']);
-		if ($product)
-		{
-			$this->Product_model->delete_product($product['id']);
-		}
+		// Soft delete corresponding unified product(s) by legacy link (covers orphans too)
+		$this->db->where('vendor_id', (int)$this->current_vendor['id']);
+		$this->db->where('legacy_table', 'erp_notebooks');
+		$this->db->where('legacy_id', (int)$id);
+		$this->db->update('erp_products', array('is_deleted' => 1, 'status' => 0));
 		
 		// Delete images from database
 		$this->db->where('notebook_id', $id);
@@ -11993,19 +12518,23 @@ class Products extends Vendor_base
 
 	protected function stationeryUnifiedProductPayload(array $stationery_data, $stationery_id)
 	{
+		$show = isset($stationery_data['show_on_website']) ? (int) $stationery_data['show_on_website'] : 1;
 		return array(
 			'vendor_id' => (int) $this->current_vendor['id'],
-			'category_id' => $stationery_data['category_id'],
+			'category_id' => isset($stationery_data['category_id']) ? $stationery_data['category_id'] : NULL,
 			'type' => 'stationery',
 			'product_name' => $stationery_data['product_name'],
 			'description' => $stationery_data['product_description'],
 			'status' => $this->Product_model->normalize_product_status(isset($stationery_data['status']) ? $stationery_data['status'] : 'active'),
+			'brand_id' => isset($stationery_data['brand_id']) ? $stationery_data['brand_id'] : NULL,
+			'color_id' => isset($stationery_data['colour_id']) ? $stationery_data['colour_id'] : (isset($stationery_data['color_id']) ? $stationery_data['color_id'] : NULL),
 			'discount' => 0,
 			'discount_amount' => 0,
 			'selling_price' => $stationery_data['selling_price'],
 			'product_mrp' => $stationery_data['mrp'],
 			'cost_price' => isset($stationery_data['cost_price']) ? $stationery_data['cost_price'] : 0,
 			'gst' => $stationery_data['gst_percentage'],
+			'gst_type' => isset($stationery_data['gst_type']) ? $stationery_data['gst_type'] : NULL,
 			'isbn' => $stationery_data['isbn'],
 			'hsn' => $stationery_data['hsn'],
 			'sku' => $stationery_data['sku'],
@@ -12020,9 +12549,169 @@ class Products extends Vendor_base
 			'meta_keyword' => $stationery_data['meta_keywords'],
 			'meta_description' => $stationery_data['meta_description'],
 			'min_quantity' => $stationery_data['min_quantity'],
+			'days_to_exchange' => isset($stationery_data['days_to_exchange']) ? $stationery_data['days_to_exchange'] : NULL,
+			'is_individual' => !empty($stationery_data['is_individual']) ? 1 : 0,
+			'is_set' => !empty($stationery_data['is_set']) ? 1 : 0,
+			'show_on_website' => $show,
 			'legacy_table' => 'erp_stationery',
 			'legacy_id' => (int) $stationery_id,
 		);
+	}
+
+	protected function textbookUnifiedProductPayload(array $textbook_data, $textbook_id)
+	{
+		$show = isset($textbook_data['show_on_website']) ? (int) $textbook_data['show_on_website'] : 1;
+		return array(
+			'vendor_id' => (int) $this->current_vendor['id'],
+			'category_id' => NULL,
+			'type' => 'textbook',
+			'slug' => NULL,
+			'product_name' => $textbook_data['product_name'],
+			'description' => isset($textbook_data['product_description']) ? $textbook_data['product_description'] : NULL,
+			'status' => $this->Product_model->normalize_product_status(isset($textbook_data['status']) ? $textbook_data['status'] : 'active'),
+			'brand_id' => isset($textbook_data['publisher_id']) ? $textbook_data['publisher_id'] : NULL,
+			'board_id' => isset($textbook_data['board_id']) ? $textbook_data['board_id'] : NULL,
+			'grade_age_type' => isset($textbook_data['grade_age_type']) ? $textbook_data['grade_age_type'] : NULL,
+			'grade_id' => NULL,
+			'subject_id' => NULL,
+			'discount' => 0,
+			'discount_amount' => 0,
+			'selling_price' => isset($textbook_data['selling_price']) ? $textbook_data['selling_price'] : 0,
+			'product_mrp' => isset($textbook_data['mrp']) ? $textbook_data['mrp'] : 0,
+			'cost_price' => isset($textbook_data['cost_price']) ? $textbook_data['cost_price'] : 0,
+			'gst' => isset($textbook_data['gst_percentage']) ? $textbook_data['gst_percentage'] : 0,
+			'isbn' => isset($textbook_data['isbn']) ? $textbook_data['isbn'] : NULL,
+			'hsn' => isset($textbook_data['hsn']) ? $textbook_data['hsn'] : NULL,
+			'sku' => isset($textbook_data['sku']) ? $textbook_data['sku'] : NULL,
+			'product_code' => isset($textbook_data['product_code']) ? $textbook_data['product_code'] : NULL,
+			'pointers' => isset($textbook_data['pointers']) ? $textbook_data['pointers'] : NULL,
+			'quantity' => 0,
+			'length' => isset($textbook_data['packaging_length']) ? $textbook_data['packaging_length'] : NULL,
+			'width' => isset($textbook_data['packaging_width']) ? $textbook_data['packaging_width'] : NULL,
+			'height' => isset($textbook_data['packaging_height']) ? $textbook_data['packaging_height'] : NULL,
+			'weight' => isset($textbook_data['packaging_weight']) ? $textbook_data['packaging_weight'] : NULL,
+			'meta_title' => isset($textbook_data['meta_title']) ? $textbook_data['meta_title'] : NULL,
+			'meta_keyword' => isset($textbook_data['meta_keywords']) ? $textbook_data['meta_keywords'] : NULL,
+			'meta_description' => isset($textbook_data['meta_description']) ? $textbook_data['meta_description'] : NULL,
+			'min_quantity' => isset($textbook_data['min_quantity']) ? $textbook_data['min_quantity'] : 1,
+			'days_to_exchange' => isset($textbook_data['days_to_exchange']) ? $textbook_data['days_to_exchange'] : NULL,
+			'no_of_pages' => NULL,
+			'binding_type' => NULL,
+			'material_id' => NULL,
+			'is_individual' => !empty($textbook_data['is_individual']) ? 1 : 0,
+			'is_set' => !empty($textbook_data['is_set']) ? 1 : 0,
+			'show_on_website' => $show,
+			'legacy_table' => 'erp_textbooks',
+			'legacy_id' => (int) $textbook_id,
+		);
+	}
+
+	protected function notebookUnifiedProductPayload(array $notebook_data, $notebook_id)
+	{
+		$show = isset($notebook_data['show_on_website']) ? (int) $notebook_data['show_on_website'] : 1;
+		return array(
+			'vendor_id' => (int) $this->current_vendor['id'],
+			'category_id' => NULL,
+			'type' => 'notebook',
+			'slug' => NULL,
+			'product_name' => $notebook_data['product_name'],
+			'description' => isset($notebook_data['product_description']) ? $notebook_data['product_description'] : NULL,
+			'status' => $this->Product_model->normalize_product_status(isset($notebook_data['status']) ? $notebook_data['status'] : 'active'),
+			'brand_id' => isset($notebook_data['brand_id']) ? $notebook_data['brand_id'] : NULL,
+			'board_id' => NULL,
+			'grade_id' => NULL,
+			'subject_id' => NULL,
+			'discount' => 0,
+			'discount_amount' => 0,
+			'selling_price' => isset($notebook_data['selling_price']) ? $notebook_data['selling_price'] : 0,
+			'product_mrp' => isset($notebook_data['mrp']) ? $notebook_data['mrp'] : 0,
+			'cost_price' => isset($notebook_data['cost_price']) ? $notebook_data['cost_price'] : 0,
+			'gst' => isset($notebook_data['gst_percentage']) ? $notebook_data['gst_percentage'] : 0,
+			'isbn' => isset($notebook_data['isbn']) ? $notebook_data['isbn'] : NULL,
+			'hsn' => isset($notebook_data['hsn']) ? $notebook_data['hsn'] : NULL,
+			'sku' => isset($notebook_data['sku']) ? $notebook_data['sku'] : NULL,
+			'product_code' => isset($notebook_data['product_code']) ? $notebook_data['product_code'] : NULL,
+			'pointers' => isset($notebook_data['pointers']) ? $notebook_data['pointers'] : NULL,
+			'quantity' => 0,
+			'length' => isset($notebook_data['packaging_length']) ? $notebook_data['packaging_length'] : NULL,
+			'width' => isset($notebook_data['packaging_width']) ? $notebook_data['packaging_width'] : NULL,
+			'height' => isset($notebook_data['packaging_height']) ? $notebook_data['packaging_height'] : NULL,
+			'weight' => isset($notebook_data['packaging_weight']) ? $notebook_data['packaging_weight'] : NULL,
+			'meta_title' => isset($notebook_data['meta_title']) ? $notebook_data['meta_title'] : NULL,
+			'meta_keyword' => isset($notebook_data['meta_keywords']) ? $notebook_data['meta_keywords'] : NULL,
+			'meta_description' => isset($notebook_data['meta_description']) ? $notebook_data['meta_description'] : NULL,
+			'product_origin' => NULL,
+			'gender' => NULL,
+			'size_chart_id' => NULL,
+			'no_of_pages' => isset($notebook_data['no_of_pages']) ? $notebook_data['no_of_pages'] : NULL,
+			'binding_type' => isset($notebook_data['binding_type']) ? $notebook_data['binding_type'] : NULL,
+			'size' => isset($notebook_data['size']) ? $notebook_data['size'] : NULL,
+			'material_id' => NULL,
+			'min_quantity' => isset($notebook_data['min_quantity']) ? $notebook_data['min_quantity'] : 1,
+			'days_to_exchange' => isset($notebook_data['days_to_exchange']) ? $notebook_data['days_to_exchange'] : NULL,
+			'is_individual' => !empty($notebook_data['is_individual']) ? 1 : 0,
+			'is_set' => !empty($notebook_data['is_set']) ? 1 : 0,
+			'show_on_website' => $show,
+			'legacy_table' => 'erp_notebooks',
+			'legacy_id' => (int) $notebook_id,
+		);
+	}
+
+	protected function individualUnifiedProductPayload(array $product_data, $legacy_id)
+	{
+		return array(
+			'vendor_id' => (int) $this->current_vendor['id'],
+			'category_id' => NULL,
+			'type' => 'individual',
+			'product_name' => $product_data['product_name'],
+			'description' => isset($product_data['product_description']) ? $product_data['product_description'] : NULL,
+			'status' => $this->Product_model->normalize_product_status(isset($product_data['status']) ? $product_data['status'] : 'active'),
+			'selling_price' => isset($product_data['selling_price']) ? $product_data['selling_price'] : 0,
+			'product_mrp' => isset($product_data['mrp']) ? $product_data['mrp'] : 0,
+			'cost_price' => isset($product_data['cost_price']) ? $product_data['cost_price'] : 0,
+			'gst' => isset($product_data['gst_percentage']) ? $product_data['gst_percentage'] : NULL,
+			'isbn' => isset($product_data['isbn']) ? $product_data['isbn'] : NULL,
+			'hsn' => isset($product_data['hsn']) ? $product_data['hsn'] : NULL,
+			'sku' => isset($product_data['sku']) ? $product_data['sku'] : NULL,
+			'barcode' => isset($product_data['barcode']) ? $product_data['barcode'] : NULL,
+			'quantity' => 0,
+			'length' => isset($product_data['packaging_length']) ? $product_data['packaging_length'] : NULL,
+			'width' => isset($product_data['packaging_width']) ? $product_data['packaging_width'] : NULL,
+			'height' => isset($product_data['packaging_height']) ? $product_data['packaging_height'] : NULL,
+			'weight' => isset($product_data['packaging_weight']) ? $product_data['packaging_weight'] : NULL,
+			'meta_title' => isset($product_data['meta_title']) ? $product_data['meta_title'] : NULL,
+			'meta_keyword' => isset($product_data['meta_keywords']) ? $product_data['meta_keywords'] : NULL,
+			'meta_description' => isset($product_data['meta_description']) ? $product_data['meta_description'] : NULL,
+			'min_quantity' => isset($product_data['min_quantity']) ? $product_data['min_quantity'] : 1,
+			'days_to_exchange' => isset($product_data['days_to_exchange']) ? $product_data['days_to_exchange'] : NULL,
+			'product_origin' => isset($product_data['product_origin']) ? $product_data['product_origin'] : NULL,
+			'is_individual' => 1,
+			'is_set' => 0,
+			'show_on_website' => isset($product_data['show_on_website']) ? (int) $product_data['show_on_website'] : 1,
+			'legacy_table' => 'erp_individual_products',
+			'legacy_id' => (int) $legacy_id,
+		);
+	}
+
+	/**
+	 * Upsert erp_products from a legacy save and mirror mappings.
+	 */
+	protected function upsertUnifiedLegacyProduct($legacy_table, $legacy_id, array $payload)
+	{
+		$product_id = $this->Product_model->upsert_product_by_legacy(
+			$legacy_table,
+			(int) $legacy_id,
+			(int) $this->current_vendor['id'],
+			$payload
+		);
+		if ($product_id) {
+			$this->Product_model->sync_product_maps_from_legacy(
+				$legacy_table,
+				(int) $legacy_id,
+				(int) $this->current_vendor['id']
+			);
+		}
+		return $product_id;
 	}
 
 	protected function stationeryAjaxInsertLookup($table, $label)

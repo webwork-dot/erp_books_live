@@ -6,13 +6,18 @@
 	$last_sale = isset($last_sale) && is_array($last_sale) ? $last_sale : array();
 	$performance = isset($performance) && is_array($performance) ? $performance : array();
 	$has_uniform_feature = !empty($has_uniform_feature);
-	$placeholder_img = base_url('assets/template/img/placeholder-image.png');
-	$img_url = $placeholder_img;
+	$placeholder_img = function_exists('vendor_product_fallback_image_url')
+		? vendor_product_fallback_image_url()
+		: base_url('assets/template/img/favicon.png');
+	$vendor_logo_img = $placeholder_img;
+	$img_url = $vendor_logo_img;
+	$is_logo_fallback = TRUE;
 	if (!empty($item['image_path'])) {
 		$img_path = trim((string)$item['image_path']);
 		$img_url = (strpos($img_path, 'http://') === 0 || strpos($img_path, 'https://') === 0)
 			? $img_path
 			: (rtrim(get_vendor_domain_url(), '/') . '/' . ltrim($img_path, '/'));
+		$is_logo_fallback = FALSE;
 	}
 	$meta_bits = array();
 	if (!empty($item['type_name']) && $item['type_name'] !== '-') {
@@ -96,13 +101,19 @@
 		flex: 1 1 200px;
 	}
 	.stock-hist-page .sh-thumb {
-		width: 40px;
-		height: 40px;
-		object-fit: cover;
+		width: 44px;
+		height: 44px;
+		object-fit: contain;
 		border-radius: 4px;
 		border: 1px solid #e2e8f0;
-		background: #f8fafc;
+		background: #fff;
 		flex: 0 0 auto;
+		padding: 5px;
+		box-sizing: border-box;
+	}
+	.stock-hist-page .sh-thumb.is-logo-fallback {
+		filter: grayscale(1) contrast(0.95);
+		opacity: 0.72;
 	}
 	.stock-hist-page .sh-name {
 		font-size: 0.88rem;
@@ -373,7 +384,12 @@
 	<div class="sh-card">
 		<div class="sh-top">
 			<div class="sh-product">
-				<img src="<?php echo htmlspecialchars($img_url); ?>" alt="" class="sh-thumb" onerror="this.onerror=null;this.src='<?php echo htmlspecialchars($placeholder_img); ?>';">
+				<img
+					src="<?php echo htmlspecialchars($img_url); ?>"
+					alt=""
+					class="sh-thumb<?php echo !empty($is_logo_fallback) ? ' is-favicon-fallback' : ''; ?>"
+					data-vendor-logo="<?php echo htmlspecialchars($vendor_logo_img); ?>"
+					onerror="<?php echo vendor_product_img_fallback_onerror(); ?>">
 				<div class="min-w-0">
 					<p class="sh-name"><?php echo htmlspecialchars((string)$item['product_name']); ?></p>
 					<div class="sh-meta"><?php echo htmlspecialchars(implode(' · ', $meta_bits)); ?></div>

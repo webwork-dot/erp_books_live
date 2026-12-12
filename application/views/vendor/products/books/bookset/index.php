@@ -346,9 +346,9 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 					<div class="bookset-card-head" data-bs-toggle="collapse" data-bs-target="#bookset_<?php echo $bookset_id; ?>" aria-expanded="false" aria-controls="bookset_<?php echo $bookset_id; ?>">
 						<div class="bookset-school">
 							<?php if ($image_url): ?>
-								<img class="bookset-thumb" src="<?php echo htmlspecialchars($image_url); ?>" alt="" onerror="this.onerror=null;this.src='<?php echo base_url('assets/template/img/placeholder-image.png'); ?>'">
+								<img class="bookset-thumb" src="<?php echo htmlspecialchars($image_url); ?>" alt="" onerror="<?php echo vendor_product_img_fallback_onerror(); ?>">
 							<?php else: ?>
-								<span class="bookset-thumb-fallback"><i class="isax isax-building"></i></span>
+								<img class="bookset-thumb is-favicon-fallback" src="<?php echo htmlspecialchars(vendor_product_fallback_image_url()); ?>" alt="">
 							<?php endif; ?>
 							<div class="min-w-0">
 								<span class="bookset-meta-label">School</span>

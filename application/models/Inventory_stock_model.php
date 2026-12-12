@@ -118,16 +118,30 @@ class Inventory_stock_model extends CI_Model
 		$school_id = ((int)$school_id > 0) ? (int)$school_id : 0;
 		$branch_id = ((int)$branch_id > 0) ? (int)$branch_id : 0;
 
-		$row = $this->db
+		$qb = $this->db
 			->select_sum('qty_available', 'qty_available')
 			->from('inventory_stock_snapshot')
 			->where('item_type', $item_type)
 			->where('item_ref_id', (int)$item_ref_id)
-			->where('variation_key', $variation_key)
-			->where('school_id', $school_id)
-			->where('branch_id', $branch_id)
-			->get()
-			->row_array();
+			->where('variation_key', $variation_key);
+		// Treat 0 and NULL as the same "no school/branch" scope (imports often used NULL)
+		if ($school_id > 0) {
+			$qb->where('school_id', $school_id);
+		} else {
+			$qb->group_start()
+				->where('school_id', 0)
+				->or_where('school_id IS NULL', null, FALSE)
+			->group_end();
+		}
+		if ($branch_id > 0) {
+			$qb->where('branch_id', $branch_id);
+		} else {
+			$qb->group_start()
+				->where('branch_id', 0)
+				->or_where('branch_id IS NULL', null, FALSE)
+			->group_end();
+		}
+		$row = $qb->get()->row_array();
 		return !empty($row['qty_available']) ? (float)$row['qty_available'] : 0.0;
 	}
 
@@ -447,19 +461,31 @@ class Inventory_stock_model extends CI_Model
 		$variation_key = $variation_key !== '' ? (string)$variation_key : 'default';
 		$school_id = ((int)$school_id > 0) ? (int)$school_id : 0;
 		$branch_id = ((int)$branch_id > 0) ? (int)$branch_id : 0;
-		$school_id_db = $school_id > 0 ? $school_id : NULL;
-		$branch_id_db = $branch_id > 0 ? $branch_id : NULL;
+		$school_id_db = $school_id;
+		$branch_id_db = $branch_id;
 
-		$snapshot = $this->db
+		$snap_q = $this->db
 			->where('location_id', $location_id)
 			->where('item_type', $item_type)
 			->where('item_ref_id', (int)$item_ref_id)
-			->where('variation_key', $variation_key)
-			->where('school_id', $school_id)
-			->where('branch_id', $branch_id)
-			->limit(1)
-			->get('inventory_stock_snapshot')
-			->row_array();
+			->where('variation_key', $variation_key);
+		if ($school_id > 0) {
+			$snap_q->where('school_id', $school_id);
+		} else {
+			$snap_q->group_start()
+				->where('school_id', 0)
+				->or_where('school_id IS NULL', null, FALSE)
+			->group_end();
+		}
+		if ($branch_id > 0) {
+			$snap_q->where('branch_id', $branch_id);
+		} else {
+			$snap_q->group_start()
+				->where('branch_id', 0)
+				->or_where('branch_id IS NULL', null, FALSE)
+			->group_end();
+		}
+		$snapshot = $snap_q->limit(1)->get('inventory_stock_snapshot')->row_array();
 		$before = $snapshot ? (float)$snapshot['qty_available'] : 0.0;
 		if ($before + 0.00001 < $qty) {
 			return FALSE;

@@ -1322,6 +1322,7 @@ CREATE TABLE `erp_products` (
   `is_deleted` tinyint(1) NOT NULL DEFAULT 0,
   `brand_id` int(11) DEFAULT NULL,
   `board_id` varchar(200) DEFAULT NULL,
+  `grade_age_type` varchar(20) DEFAULT NULL COMMENT 'grade|age',
   `grade_id` int(11) DEFAULT NULL,
   `subject_id` int(11) DEFAULT NULL,
   `color_id` int(11) DEFAULT NULL,
@@ -1331,9 +1332,11 @@ CREATE TABLE `erp_products` (
   `product_mrp` double(16,2) DEFAULT 0.00,
   `cost_price` decimal(14,2) NOT NULL DEFAULT 0.00,
   `gst` double(16,2) DEFAULT NULL,
+  `gst_type` varchar(50) DEFAULT NULL,
   `isbn` varchar(100) DEFAULT NULL,
   `hsn` int(11) DEFAULT NULL,
   `sku` varchar(50) DEFAULT NULL,
+  `barcode` varchar(100) DEFAULT NULL,
   `quantity` int(11) NOT NULL DEFAULT 0,
   `length` varchar(250) DEFAULT NULL,
   `width` varchar(250) DEFAULT NULL,
@@ -1347,6 +1350,7 @@ CREATE TABLE `erp_products` (
   `size_chart_id` int(11) DEFAULT NULL,
   `no_of_pages` int(11) DEFAULT NULL,
   `binding_type` varchar(100) DEFAULT NULL,
+  `size` varchar(100) DEFAULT NULL,
   `material_id` int(11) DEFAULT NULL,
   `min_quantity` int(11) NOT NULL DEFAULT 0,
   `is_set` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Is Set Product',
@@ -1377,6 +1381,87 @@ CREATE TABLE `erp_products` (
   KEY `idx_legacy` (`legacy_table`,`legacy_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=568 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Unified product mapping tables (keyed by erp_products.id)
+--
+
+CREATE TABLE IF NOT EXISTS `erp_product_grade_mapping` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `product_id` int(11) unsigned NOT NULL,
+  `grade_id` int(11) unsigned NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_product_ref` (`product_id`,`grade_id`),
+  KEY `idx_product_id` (`product_id`),
+  KEY `idx_ref_id` (`grade_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `erp_product_age_mapping` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `product_id` int(11) unsigned NOT NULL,
+  `age_id` int(11) unsigned NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_product_ref` (`product_id`,`age_id`),
+  KEY `idx_product_id` (`product_id`),
+  KEY `idx_ref_id` (`age_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `erp_product_subject_mapping` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `product_id` int(11) unsigned NOT NULL,
+  `subject_id` int(11) unsigned NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_product_ref` (`product_id`,`subject_id`),
+  KEY `idx_product_id` (`product_id`),
+  KEY `idx_ref_id` (`subject_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `erp_product_type_mapping` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `product_id` int(11) unsigned NOT NULL,
+  `type_id` int(11) unsigned NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_product_ref` (`product_id`,`type_id`),
+  KEY `idx_product_id` (`product_id`),
+  KEY `idx_ref_id` (`type_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `erp_product_category_mapping` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `product_id` int(11) unsigned NOT NULL,
+  `category_id` int(11) unsigned NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_product_ref` (`product_id`,`category_id`),
+  KEY `idx_product_id` (`product_id`),
+  KEY `idx_ref_id` (`category_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `erp_product_brand_mapping` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `product_id` int(11) unsigned NOT NULL,
+  `brand_id` int(11) unsigned NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_product_ref` (`product_id`,`brand_id`),
+  KEY `idx_product_id` (`product_id`),
+  KEY `idx_ref_id` (`brand_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `erp_product_colour_mapping` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `product_id` int(11) unsigned NOT NULL,
+  `colour_id` int(11) unsigned NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_product_ref` (`product_id`,`colour_id`),
+  KEY `idx_product_id` (`product_id`),
+  KEY `idx_ref_id` (`colour_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Table structure for table `erp_purchase_activity_log`

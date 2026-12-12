@@ -1629,6 +1629,107 @@ if (!function_exists('get_simple_vendor_logo_url')) {
     }
 }
 
+/**
+ * Vendor favicon URL for missing product-image fallbacks (grayscale thumbs).
+ * Prefers erp_clients.favicon on current vendor, then site-settings, then template default.
+ */
+if (!function_exists('get_vendor_favicon_url')) {
+    function get_vendor_favicon_url()
+    {
+        $CI =& get_instance();
+        $default = base_url('assets/template/img/favicon.png');
+
+        $vendor = NULL;
+        if (!empty($CI->current_vendor) && is_array($CI->current_vendor)) {
+            $vendor = $CI->current_vendor;
+        }
+
+        $try_rel = function ($rel, $domain = '') use ($default) {
+            $rel = ltrim((string)$rel, '/');
+            if ($rel === '') {
+                return '';
+            }
+            if (defined('FCPATH') && is_file(FCPATH . $rel)) {
+                return base_url($rel);
+            }
+            $domain = rtrim((string)$domain, '/');
+            if ($domain !== '') {
+                if (!preg_match('#^https?://#i', $domain)) {
+                    $domain = 'https://' . $domain;
+                }
+                return $domain . '/' . $rel;
+            }
+            return '';
+        };
+
+        if ($vendor && !empty($vendor['favicon'])) {
+            $url = $try_rel($vendor['favicon'], isset($vendor['domain']) ? $vendor['domain'] : '');
+            if ($url !== '') {
+                return $url;
+            }
+        }
+
+        if (function_exists('get_vendor_site_settings')) {
+            $settings = get_vendor_site_settings();
+            if (!empty($settings['favicon_path'])) {
+                $url = $try_rel($settings['favicon_path']);
+                if ($url !== '') {
+                    return $url;
+                }
+            }
+        }
+
+        if (!isset($CI->db)) {
+            $CI->load->database();
+        }
+        if (isset($CI->db) && $CI->db->table_exists('erp_clients')) {
+            $q = $CI->db->select('domain, favicon')->limit(1);
+            if ($vendor && !empty($vendor['id'])) {
+                $q->where('id', (int)$vendor['id']);
+            }
+            $row = $q->get('erp_clients')->row_array();
+            if (!empty($row['favicon'])) {
+                $url = $try_rel($row['favicon'], isset($row['domain']) ? $row['domain'] : '');
+                if ($url !== '') {
+                    return $url;
+                }
+            }
+        }
+
+        if (is_file(FCPATH . 'assets/template/img/favicon.png')) {
+            return $default;
+        }
+        if (is_file(FCPATH . 'assets/images/favicon.png')) {
+            return base_url('assets/images/favicon.png');
+        }
+        return $default;
+    }
+}
+
+/**
+ * Default product-thumb URL when an image is missing (vendor favicon).
+ */
+if (!function_exists('vendor_product_fallback_image_url')) {
+    function vendor_product_fallback_image_url()
+    {
+        if (function_exists('get_vendor_favicon_url')) {
+            return get_vendor_favicon_url();
+        }
+        return base_url('assets/template/img/favicon.png');
+    }
+}
+
+/**
+ * Inline onerror handler: swap broken product images to vendor favicon (grayscale via CSS).
+ */
+if (!function_exists('vendor_product_img_fallback_onerror')) {
+    function vendor_product_img_fallback_onerror()
+    {
+        $fav = htmlspecialchars(vendor_product_fallback_image_url(), ENT_QUOTES, 'UTF-8');
+        return "if(!this.dataset.triedFav){this.dataset.triedFav='1';this.classList.add('is-favicon-fallback');this.src='{$fav}';}else{this.onerror=null;}";
+    }
+}
+
 
 
 

@@ -118,126 +118,18 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 						<?php $sr_no = (($current_page - 1) * $per_page) + 1; foreach ($schools as $school): ?>
 							<tr>
 								<td><?php echo $sr_no++; ?></td>
-								<td>
-									
-									<?php if (!empty($school['thumbnail'])): ?>
-										<?php
-										$stored_path = trim($school['thumbnail']);
-										if (strpos($stored_path, 'http://') === 0 || strpos($stored_path, 'https://') === 0) {
-											$image_url = $stored_path;
-										} else {
-											$image_url = get_vendor_domain_url().'/' . $stored_path;
-										}
-										?>
-										<img src="<?php echo $image_url; ?>" alt="<?php echo htmlspecialchars($school['school_name']); ?>" style="width: 50px; height: 50px; object-fit: cover; border-radius: 4px;" onerror="this.onerror=null; this.src='<?php echo base_url('assets/template/img/placeholder-image.png'); ?>'">
-									<?php else: ?>
-										<div style="width: 50px; height: 50px; background: #f0f0f0; border-radius: 4px; display: flex; align-items: center; justify-content: center;">
-											<i class="isax isax-building" style="font-size: 24px; color: #999;"></i>
-										</div>
-									<?php endif; ?>
-								</td>
-								<td class="text-nowrap">
-									<strong><?php echo htmlspecialchars($school['school_name']); ?></strong><?php if ($school['affiliation_no']): ?><span class="text-muted"> · Aff: <?php echo htmlspecialchars($school['affiliation_no']); ?></span><?php endif; ?>
-								</td>
-								<td>
-									<?php if (!empty($school['school_board_names'])): ?>
-										<?php echo htmlspecialchars($school['school_board_names']); ?>
-									<?php else: ?>
-										<span class="text-muted">No boards assigned</span>
-									<?php endif; ?>
-								</td>
-								<td>
-									<div class="form-check form-switch">
-										<input class="form-check-input payment-block-toggle border-primary" type="checkbox" 
-											data-school-id="<?php echo $school['id']; ?>"
-											<?php echo (isset($school['is_block_payment']) && $school['is_block_payment'] == 1) ? 'checked' : ''; ?>>
-									</div>
-								</td>
-								<td>
-									<div class="form-check form-switch">
-										<input class="form-check-input national-block-toggle border-primary" type="checkbox"
-											data-school-id="<?php echo $school['id']; ?>"
-											<?php echo (isset($school['is_national_block']) && $school['is_national_block'] == 1) ? 'checked' : ''; ?>>
-									</div>
-								</td>
-								<td class="text-nowrap">
-									<?php $pay_mode = isset($school['is_payment_required']) ? (int)$school['is_payment_required'] : 1; ?>
-									<div class="pay-mode-radios" data-school-id="<?php echo (int)$school['id']; ?>" data-prev-value="<?php echo $pay_mode; ?>">
-										<label class="pay-mode-opt" title="Pay online only">
-											<input type="radio" name="pay_mode_<?php echo (int)$school['id']; ?>" value="1" <?php echo $pay_mode === 1 ? 'checked' : ''; ?>>
-											<span class="pay-mode-dot"></span>
-											<span class="pay-mode-lbl">Online</span>
-										</label>
-										<label class="pay-mode-opt" title="Pay later only">
-											<input type="radio" name="pay_mode_<?php echo (int)$school['id']; ?>" value="0" <?php echo $pay_mode === 0 ? 'checked' : ''; ?>>
-											<span class="pay-mode-dot"></span>
-											<span class="pay-mode-lbl">Later</span>
-										</label>
-										<label class="pay-mode-opt" title="Pay online or later">
-											<input type="radio" name="pay_mode_<?php echo (int)$school['id']; ?>" value="2" <?php echo $pay_mode === 2 ? 'checked' : ''; ?>>
-											<span class="pay-mode-dot"></span>
-											<span class="pay-mode-lbl">Both</span>
-										</label>
-									</div>
-								</td>
-								<td>
-									<div class="form-check form-switch">
-										<input class="form-check-input private-bookset-toggle border-primary" type="checkbox"
-											data-school-id="<?php echo $school['id']; ?>"
-											<?php echo (!empty($school['is_private_bookset'])) ? 'checked' : ''; ?>
-											title="Hide from public listings; unique URL still works">
-									</div>
-								</td>
-								<?php
-								$del_stall = !empty($school['deliver_at_stall']);
-								$del_school = !$del_stall && !empty($school['deliver_at_school']);
-								$del_home = !$del_stall && (!isset($school['deliver_at_home']) || (int) $school['deliver_at_home'] === 1);
-								$del_store = !$del_stall && !empty($school['deliver_at_store']);
-								?>
-								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="school">
-									<span class="school-del-mark <?php echo $del_school ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_school ? 'School delivery ON' : 'School delivery OFF'; ?>">
-										<i class="isax <?php echo $del_school ? 'isax-tick-circle' : 'isax-close-circle'; ?>"></i>
-										<span><?php echo $del_school ? 'ON' : 'OFF'; ?></span>
-									</span>
-								</td>
-								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="home">
-									<span class="school-del-mark <?php echo $del_home ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_home ? 'Home delivery ON' : 'Home delivery OFF'; ?>">
-										<i class="isax <?php echo $del_home ? 'isax-tick-circle' : 'isax-close-circle'; ?>"></i>
-										<span><?php echo $del_home ? 'ON' : 'OFF'; ?></span>
-									</span>
-								</td>
-								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="store">
-									<span class="school-del-mark <?php echo $del_store ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_store ? 'Store pickup ON' : 'Store pickup OFF'; ?>">
-										<i class="isax <?php echo $del_store ? 'isax-tick-circle' : 'isax-close-circle'; ?>"></i>
-										<span><?php echo $del_store ? 'ON' : 'OFF'; ?></span>
-									</span>
-								</td>
-								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="stall">
-									<span class="school-del-mark <?php echo $del_stall ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_stall ? 'Stall collection ON' : 'Stall collection OFF'; ?>">
-										<i class="isax <?php echo $del_stall ? 'isax-tick-circle' : 'isax-close-circle'; ?>"></i>
-										<span><?php echo $del_stall ? 'ON' : 'OFF'; ?></span>
-									</span>
-								</td>
-								<td>
-									<div class="form-check form-switch">
-										<input class="form-check-input status-toggle border-primary" type="checkbox" 
-											data-school-id="<?php echo $school['id']; ?>"
-											<?php echo ($school['status'] == 'active') ? 'checked' : ''; ?>>
-									</div>
-								</td>
-								<td><?php echo date('d M Y', strtotime($school['created_at'])); ?></td>
-								<td class="text-end">
+								<td class="text-center">
 									<div class="dropdown erp-row-actions d-inline-block">
 										<button type="button"
 											class="btn btn-sm erp-kebab-btn"
 											data-bs-toggle="dropdown"
 											data-bs-auto-close="true"
-											data-bs-popper-config='{"strategy":"fixed","modifiers":[{"name":"preventOverflow","options":{"boundary":"viewport","padding":8}},{"name":"flip","options":{"fallbackPlacements":["top-end","bottom-start","top-start"]}}]}'
+											data-bs-popper-config='{"strategy":"fixed","modifiers":[{"name":"preventOverflow","options":{"boundary":"viewport","padding":8}},{"name":"flip","options":{"fallbackPlacements":["top-start","bottom-end","top-end"]}}]}'
 											aria-expanded="false"
 											title="Actions">
 											<span class="erp-kebab-dots" aria-hidden="true"></span>
 										</button>
-										<ul class="dropdown-menu dropdown-menu-end shadow-sm">
+										<ul class="dropdown-menu shadow-sm">
 											<li>
 												<button type="button" class="dropdown-item share-unique-url-btn"
 													data-school-id="<?php echo (int) $school['id']; ?>"
@@ -289,6 +181,113 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 										</ul>
 									</div>
 								</td>
+								<td>
+									<?php if (!empty($school['thumbnail'])): ?>
+										<?php
+										$stored_path = trim($school['thumbnail']);
+										if (strpos($stored_path, 'http://') === 0 || strpos($stored_path, 'https://') === 0) {
+											$image_url = $stored_path;
+										} else {
+											$image_url = get_vendor_domain_url().'/' . $stored_path;
+										}
+										?>
+										<img src="<?php echo $image_url; ?>" alt="<?php echo htmlspecialchars($school['school_name']); ?>" style="width: 50px; height: 50px; object-fit: cover; border-radius: 4px;" onerror="this.onerror=null; this.src='<?php echo base_url('assets/template/img/placeholder-image.png'); ?>'">
+									<?php else: ?>
+										<div style="width: 50px; height: 50px; background: #f0f0f0; border-radius: 4px; display: flex; align-items: center; justify-content: center;">
+											<i class="isax isax-building" style="font-size: 24px; color: #999;"></i>
+										</div>
+									<?php endif; ?>
+								</td>
+								<td class="text-nowrap">
+									<strong><?php echo htmlspecialchars($school['school_name']); ?></strong><?php if ($school['affiliation_no']): ?><span class="text-muted"> · Aff: <?php echo htmlspecialchars($school['affiliation_no']); ?></span><?php endif; ?>
+								</td>
+								<td>
+									<?php if (!empty($school['school_board_names'])): ?>
+										<?php echo htmlspecialchars($school['school_board_names']); ?>
+									<?php else: ?>
+										<span class="text-muted">No boards assigned</span>
+									<?php endif; ?>
+								</td>
+								<td class="text-nowrap">
+									<?php $pay_mode = isset($school['is_payment_required']) ? (int)$school['is_payment_required'] : 1; ?>
+									<div class="pay-mode-radios" data-school-id="<?php echo (int)$school['id']; ?>" data-prev-value="<?php echo $pay_mode; ?>">
+										<label class="pay-mode-opt" title="Pay online only">
+											<input type="radio" name="pay_mode_<?php echo (int)$school['id']; ?>" value="1" <?php echo $pay_mode === 1 ? 'checked' : ''; ?>>
+											<span class="pay-mode-dot"></span>
+											<span class="pay-mode-lbl">Online</span>
+										</label>
+										<label class="pay-mode-opt" title="Pay later only">
+											<input type="radio" name="pay_mode_<?php echo (int)$school['id']; ?>" value="0" <?php echo $pay_mode === 0 ? 'checked' : ''; ?>>
+											<span class="pay-mode-dot"></span>
+											<span class="pay-mode-lbl">Later</span>
+										</label>
+										<label class="pay-mode-opt" title="Pay online or later">
+											<input type="radio" name="pay_mode_<?php echo (int)$school['id']; ?>" value="2" <?php echo $pay_mode === 2 ? 'checked' : ''; ?>>
+											<span class="pay-mode-dot"></span>
+											<span class="pay-mode-lbl">Both</span>
+										</label>
+									</div>
+								</td>
+								<?php
+								$del_stall = !empty($school['deliver_at_stall']);
+								$del_school = !$del_stall && !empty($school['deliver_at_school']);
+								$del_home = !$del_stall && (!isset($school['deliver_at_home']) || (int) $school['deliver_at_home'] === 1);
+								$del_store = !$del_stall && !empty($school['deliver_at_store']);
+								?>
+								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="school">
+									<span class="school-del-mark <?php echo $del_school ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_school ? 'School delivery ON' : 'School delivery OFF'; ?>">
+										<i class="isax <?php echo $del_school ? 'isax-tick-circle' : 'isax-close-circle'; ?>"></i>
+										<span><?php echo $del_school ? 'ON' : 'OFF'; ?></span>
+									</span>
+								</td>
+								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="home">
+									<span class="school-del-mark <?php echo $del_home ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_home ? 'Home delivery ON' : 'Home delivery OFF'; ?>">
+										<i class="isax <?php echo $del_home ? 'isax-tick-circle' : 'isax-close-circle'; ?>"></i>
+										<span><?php echo $del_home ? 'ON' : 'OFF'; ?></span>
+									</span>
+								</td>
+								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="store">
+									<span class="school-del-mark <?php echo $del_store ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_store ? 'Store pickup ON' : 'Store pickup OFF'; ?>">
+										<i class="isax <?php echo $del_store ? 'isax-tick-circle' : 'isax-close-circle'; ?>"></i>
+										<span><?php echo $del_store ? 'ON' : 'OFF'; ?></span>
+									</span>
+								</td>
+								<td class="text-center school-delivery-cell" data-school-id="<?php echo (int) $school['id']; ?>" data-deliver-key="stall">
+									<span class="school-del-mark <?php echo $del_stall ? 'is-on' : 'is-off'; ?>" title="<?php echo $del_stall ? 'Stall collection ON' : 'Stall collection OFF'; ?>">
+										<i class="isax <?php echo $del_stall ? 'isax-tick-circle' : 'isax-close-circle'; ?>"></i>
+										<span><?php echo $del_stall ? 'ON' : 'OFF'; ?></span>
+									</span>
+								</td>
+								<td>
+									<div class="form-check form-switch">
+										<input class="form-check-input payment-block-toggle border-primary" type="checkbox" 
+											data-school-id="<?php echo $school['id']; ?>"
+											<?php echo (isset($school['is_block_payment']) && $school['is_block_payment'] == 1) ? 'checked' : ''; ?>>
+									</div>
+								</td>
+								<td>
+									<div class="form-check form-switch">
+										<input class="form-check-input national-block-toggle border-primary" type="checkbox"
+											data-school-id="<?php echo $school['id']; ?>"
+											<?php echo (isset($school['is_national_block']) && $school['is_national_block'] == 1) ? 'checked' : ''; ?>>
+									</div>
+								</td>
+								<td>
+									<div class="form-check form-switch">
+										<input class="form-check-input private-bookset-toggle border-primary" type="checkbox"
+											data-school-id="<?php echo $school['id']; ?>"
+											<?php echo (!empty($school['is_private_bookset'])) ? 'checked' : ''; ?>
+											title="Hide from public listings; unique URL still works">
+									</div>
+								</td>
+								<td>
+									<div class="form-check form-switch">
+										<input class="form-check-input status-toggle border-primary" type="checkbox" 
+											data-school-id="<?php echo $school['id']; ?>"
+											<?php echo ($school['status'] == 'active') ? 'checked' : ''; ?>>
+									</div>
+								</td>
+								<td><?php echo date('d M Y', strtotime($school['created_at'])); ?></td>
 							</tr>
 						<?php endforeach; ?>
 					<?php else: ?>
@@ -299,7 +298,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 						<?php
 						$empty_action = ob_get_clean();
 						$this->load->view('vendor/layouts/partials/empty_state', array(
-							'colspan' => 14,
+							'colspan' => 15,
 							'icon' => 'building',
 							'message' => 'No schools found.',
 							'action_html' => $empty_action

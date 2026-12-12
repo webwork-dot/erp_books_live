@@ -2074,6 +2074,15 @@
 	flex: 0 0 56px;
 }
 .posb-cart-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.posb-cart-thumb img.is-favicon-fallback,
+.posb-item-media img.is-favicon-fallback {
+	filter: grayscale(1) contrast(0.95);
+	opacity: 0.72;
+	object-fit: contain;
+	padding: 5px;
+	box-sizing: border-box;
+	background: #fff;
+}
 .posb-cart-line-top { display: contents; }
 .posb-cart-copy { min-width: 0; flex: 1; }
 .posb-cart-name {
@@ -3715,7 +3724,7 @@
 		ordersView: <?php echo json_encode(base_url('orders/view/')); ?>,
 		markDelivered: <?php echo json_encode(base_url('orders/move_to_delivered_single')); ?>,
 		downloadInvoice: <?php echo json_encode(base_url('orders/download_invoice/')); ?>,
-		placeholder: <?php echo json_encode(isset($default_product_image) ? $default_product_image : base_url('assets/template/img/pos-product-default.png')); ?>
+		placeholder: <?php echo json_encode(isset($default_product_image) ? $default_product_image : (function_exists('vendor_product_fallback_image_url') ? vendor_product_fallback_image_url() : base_url('assets/template/img/favicon.png'))); ?>
 	};
 	var posStates = <?php echo json_encode(isset($pos_states) && is_array($pos_states) ? $pos_states : array()); ?>;
 	var posShippingCharge = <?php echo json_encode(isset($pos_shipping_charge) ? (float)$pos_shipping_charge : 60.0); ?>;
@@ -4160,6 +4169,7 @@
 	function renderProductCartLine(line, idx) {
 				var lineTotal = line.unit_price * line.qty - (line.discount || 0);
 				var thumb = line.image_url || urls.placeholder;
+		var thumbIsFallback = !line.image_url || thumb === urls.placeholder;
 		var info = resolveLineStockInfo(line);
 		var avail = info.atSelected ? Number(info.atSelected.qty) : 0;
 		var need = Math.max(1, Number(line.qty) || 1);
@@ -4168,7 +4178,7 @@
 		else if (avail <= 0 || need > avail) stateCls = ' is-short';
 		var stockHtml = productStockBadge(line, line.qty);
 		return '<div class="posb-cart-line' + stateCls + '" title="' + escapeHtml(line.name) + '">' +
-						'<div class="posb-cart-thumb"><img src="' + escapeHtml(thumb) + '" alt="" onerror="this.onerror=null;this.src=\'' + urls.placeholder + '\';"></div>' +
+						'<div class="posb-cart-thumb"><img' + (thumbIsFallback ? ' class="is-favicon-fallback"' : '') + ' src="' + escapeHtml(thumb) + '" alt="" onerror="this.onerror=null;this.classList.add(\'is-favicon-fallback\');this.src=\'' + urls.placeholder + '\';"></div>' +
 			'<div class="posb-cart-name">' + displayTitle(line.name) + '</div>' +
 					'<div class="posb-cart-amt">' + money(lineTotal) + '</div>' +
 					'<div class="posb-cart-line-bot">' +
@@ -5894,12 +5904,13 @@
 		items.forEach(function (it) {
 			var sc = stockClass(it.qty_available);
 			var img = it.image_url || urls.placeholder;
+			var imgIsFallback = !it.image_url || img === urls.placeholder;
 			var metaBits = [];
 			if (it.sku) metaBits.push('SKU ' + escapeHtml(it.sku));
 			if (it.isbn) metaBits.push('ISBN ' + escapeHtml(it.isbn));
 			html += '<button type="button" class="posb-item" data-pid="' + it.id + '">' +
 				'<div class="posb-item-media">' +
-					'<img src="' + escapeHtml(img) + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'' + urls.placeholder.replace(/'/g, "\\'") + '\';">' +
+					'<img' + (imgIsFallback ? ' class="is-favicon-fallback"' : '') + ' src="' + escapeHtml(img) + '" alt="" loading="lazy" onerror="this.onerror=null;this.classList.add(\'is-favicon-fallback\');this.src=\'' + urls.placeholder.replace(/'/g, "\\'") + '\';">' +
 				'</div>' +
 				'<div class="posb-item-body">' +
 					'<div class="posb-item-top">' +

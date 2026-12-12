@@ -12,11 +12,14 @@
 
 	<!-- Favicon -->
 	<?php 
-	$favicon_url = (isset($current_vendor['favicon']) && !empty($current_vendor['favicon']) && file_exists(FCPATH . $current_vendor['favicon'])) 
-		? base_url($current_vendor['favicon']) 
-		: base_url('assets/template/img/favicon.png');
+	$favicon_url = function_exists('get_vendor_favicon_url')
+		? get_vendor_favicon_url()
+		: ((isset($current_vendor['favicon']) && !empty($current_vendor['favicon']) && file_exists(FCPATH . $current_vendor['favicon']))
+			? base_url($current_vendor['favicon'])
+			: base_url('assets/template/img/favicon.png'));
 	?>
-	<link rel="shortcut icon" type="image/x-icon" href="<?php echo $favicon_url; ?>">
+	<link rel="shortcut icon" type="image/x-icon" href="<?php echo htmlspecialchars($favicon_url); ?>">
+	<script>window.ERP_VENDOR_FAVICON=<?php echo json_encode($favicon_url); ?>;</script>
 
 	<!-- Apple Touch Icon -->
 	<link rel="apple-touch-icon" sizes="180x180" href="<?php echo base_url('assets/template/img/apple-touch-icon.png'); ?>">

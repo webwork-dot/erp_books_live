@@ -1648,6 +1648,7 @@ class Book_product_import_model extends CI_Model
 			'sku' => $parsed['sku'],
 			'mrp' => $parsed['mrp'],
 			'selling_price' => $parsed['selling_price'],
+			'cost_price' => isset($parsed['cost_price']) ? (float) $parsed['cost_price'] : 0,
 			'meta_title' => $parsed['meta_title'],
 			'meta_keywords' => $parsed['meta_keywords'],
 			'meta_description' => $parsed['meta_description'],
@@ -1682,6 +1683,7 @@ class Book_product_import_model extends CI_Model
 			throw new RuntimeException('Failed to save textbook.');
 		}
 
+		$show = isset($legacy_data['show_on_website']) ? (int) $legacy_data['show_on_website'] : 1;
 		$product_payload = array(
 			'vendor_id' => (int) $vendor_id,
 			'category_id' => NULL,
@@ -1691,12 +1693,14 @@ class Book_product_import_model extends CI_Model
 			'status' => $this->Product_model->normalize_product_status($legacy_data['status']),
 			'brand_id' => $legacy_data['publisher_id'],
 			'board_id' => $legacy_data['board_id'],
+			'grade_age_type' => isset($legacy_data['grade_age_type']) ? $legacy_data['grade_age_type'] : NULL,
 			'grade_id' => NULL,
 			'subject_id' => NULL,
 			'discount' => 0,
 			'discount_amount' => 0,
 			'selling_price' => $legacy_data['selling_price'],
 			'product_mrp' => $legacy_data['mrp'],
+			'cost_price' => isset($legacy_data['cost_price']) ? $legacy_data['cost_price'] : 0,
 			'gst' => $legacy_data['gst_percentage'],
 			'isbn' => $legacy_data['isbn'],
 			'hsn' => $legacy_data['hsn'],
@@ -1712,24 +1716,21 @@ class Book_product_import_model extends CI_Model
 			'meta_keyword' => $legacy_data['meta_keywords'],
 			'meta_description' => $legacy_data['meta_description'],
 			'min_quantity' => $legacy_data['min_quantity'],
+			'days_to_exchange' => isset($legacy_data['days_to_exchange']) ? $legacy_data['days_to_exchange'] : NULL,
 			'no_of_pages' => NULL,
 			'binding_type' => NULL,
 			'material_id' => NULL,
+			'is_individual' => !empty($legacy_data['is_individual']) ? 1 : 0,
+			'is_set' => !empty($legacy_data['is_set']) ? 1 : 0,
+			'show_on_website' => $show,
 			'legacy_table' => 'erp_textbooks',
 			'legacy_id' => $textbook_id,
 		);
 
-		$product = $this->Product_model->get_product_by_legacy('erp_textbooks', $textbook_id, $vendor_id);
-		if ($product)
-		{
-			$this->Product_model->update_product($product['id'], $product_payload);
-		}
-		else
-		{
-			$this->Product_model->create_product($product_payload);
-		}
+		$this->Product_model->upsert_product_by_legacy('erp_textbooks', $textbook_id, $vendor_id, $product_payload);
 
 		$this->syncTextbookMappings($textbook_id, $parsed);
+		$this->Product_model->sync_product_maps_from_legacy('erp_textbooks', $textbook_id, $vendor_id);
 
 		$this->db->trans_complete();
 		if ($this->db->trans_status() === FALSE)
@@ -1812,6 +1813,7 @@ class Book_product_import_model extends CI_Model
 			'sku' => $parsed['sku'],
 			'mrp' => $parsed['mrp'],
 			'selling_price' => $parsed['selling_price'],
+			'cost_price' => isset($parsed['cost_price']) ? (float) $parsed['cost_price'] : 0,
 			'meta_title' => $parsed['meta_title'],
 			'meta_keywords' => $parsed['meta_keywords'],
 			'meta_description' => $parsed['meta_description'],
@@ -1846,6 +1848,7 @@ class Book_product_import_model extends CI_Model
 			throw new RuntimeException('Failed to save notebook.');
 		}
 
+		$show = isset($legacy_data['show_on_website']) ? (int) $legacy_data['show_on_website'] : 1;
 		$product_payload = array(
 			'vendor_id' => (int) $vendor_id,
 			'category_id' => NULL,
@@ -1861,6 +1864,7 @@ class Book_product_import_model extends CI_Model
 			'discount_amount' => 0,
 			'selling_price' => $legacy_data['selling_price'],
 			'product_mrp' => $legacy_data['mrp'],
+			'cost_price' => isset($legacy_data['cost_price']) ? $legacy_data['cost_price'] : 0,
 			'gst' => $legacy_data['gst_percentage'],
 			'isbn' => $legacy_data['isbn'],
 			'hsn' => $legacy_data['hsn'],
@@ -1880,23 +1884,21 @@ class Book_product_import_model extends CI_Model
 			'size_chart_id' => NULL,
 			'no_of_pages' => $legacy_data['no_of_pages'],
 			'binding_type' => $legacy_data['binding_type'],
+			'size' => isset($legacy_data['size']) ? $legacy_data['size'] : NULL,
 			'material_id' => NULL,
 			'min_quantity' => $legacy_data['min_quantity'],
+			'days_to_exchange' => isset($legacy_data['days_to_exchange']) ? $legacy_data['days_to_exchange'] : NULL,
+			'is_individual' => !empty($legacy_data['is_individual']) ? 1 : 0,
+			'is_set' => !empty($legacy_data['is_set']) ? 1 : 0,
+			'show_on_website' => $show,
 			'legacy_table' => 'erp_notebooks',
 			'legacy_id' => $notebook_id,
 		);
 
-		$product = $this->Product_model->get_product_by_legacy('erp_notebooks', $notebook_id, $vendor_id);
-		if ($product)
-		{
-			$this->Product_model->update_product($product['id'], $product_payload);
-		}
-		else
-		{
-			$this->Product_model->create_product($product_payload);
-		}
+		$this->Product_model->upsert_product_by_legacy('erp_notebooks', $notebook_id, $vendor_id, $product_payload);
 
 		$this->syncNotebookMappings($notebook_id, $parsed);
+		$this->Product_model->sync_product_maps_from_legacy('erp_notebooks', $notebook_id, $vendor_id);
 
 		$this->db->trans_complete();
 		if ($this->db->trans_status() === FALSE)
@@ -1949,6 +1951,7 @@ class Book_product_import_model extends CI_Model
 			'hsn' => $parsed['hsn'],
 			'mrp' => $parsed['mrp'],
 			'selling_price' => $parsed['selling_price'],
+			'cost_price' => isset($parsed['cost_price']) ? (float) $parsed['cost_price'] : 0,
 			'meta_title' => $parsed['meta_title'],
 			'meta_keywords' => $parsed['meta_keywords'],
 			'meta_description' => $parsed['meta_description'],
@@ -1983,6 +1986,7 @@ class Book_product_import_model extends CI_Model
 			throw new RuntimeException('Failed to save stationery product.');
 		}
 
+		$show = isset($legacy_data['show_on_website']) ? (int) $legacy_data['show_on_website'] : 1;
 		$product_payload = array(
 			'vendor_id' => (int) $vendor_id,
 			'category_id' => $parsed['category_id'],
@@ -1990,11 +1994,15 @@ class Book_product_import_model extends CI_Model
 			'product_name' => $legacy_data['product_name'],
 			'description' => $legacy_data['product_description'],
 			'status' => $this->Product_model->normalize_product_status($legacy_data['status']),
+			'brand_id' => isset($legacy_data['brand_id']) ? $legacy_data['brand_id'] : NULL,
+			'color_id' => isset($legacy_data['colour_id']) ? $legacy_data['colour_id'] : NULL,
 			'discount' => 0,
 			'discount_amount' => 0,
 			'selling_price' => $legacy_data['selling_price'],
 			'product_mrp' => $legacy_data['mrp'],
+			'cost_price' => isset($legacy_data['cost_price']) ? $legacy_data['cost_price'] : 0,
 			'gst' => $legacy_data['gst_percentage'],
+			'gst_type' => isset($legacy_data['gst_type']) ? $legacy_data['gst_type'] : NULL,
 			'isbn' => $legacy_data['isbn'],
 			'hsn' => $legacy_data['hsn'],
 			'sku' => $legacy_data['sku'],
@@ -2009,19 +2017,16 @@ class Book_product_import_model extends CI_Model
 			'meta_keyword' => $legacy_data['meta_keywords'],
 			'meta_description' => $legacy_data['meta_description'],
 			'min_quantity' => $legacy_data['min_quantity'],
+			'days_to_exchange' => isset($legacy_data['days_to_exchange']) ? $legacy_data['days_to_exchange'] : NULL,
+			'is_individual' => !empty($legacy_data['is_individual']) ? 1 : 0,
+			'is_set' => !empty($legacy_data['is_set']) ? 1 : 0,
+			'show_on_website' => $show,
 			'legacy_table' => 'erp_stationery',
 			'legacy_id' => $stationery_id,
 		);
 
-		$product = $this->Product_model->get_product_by_legacy('erp_stationery', $stationery_id, $vendor_id);
-		if ($product)
-		{
-			$this->Product_model->update_product($product['id'], $product_payload);
-		}
-		else
-		{
-			$this->Product_model->create_product($product_payload);
-		}
+		$this->Product_model->upsert_product_by_legacy('erp_stationery', $stationery_id, $vendor_id, $product_payload);
+		$this->Product_model->sync_product_maps_from_legacy('erp_stationery', $stationery_id, $vendor_id);
 
 		$this->db->trans_complete();
 		if ($this->db->trans_status() === FALSE)

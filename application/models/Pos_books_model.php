@@ -239,17 +239,7 @@ class Pos_books_model extends CI_Model
 			}
 		}
 
-		// Always include main admin stock as a selectable location
-		$admin_id = $this->get_or_create_admin_location_id();
-		if ($admin_id > 0) {
-			$out[] = array(
-				'id' => $admin_id,
-				'name' => 'Main Admin Stock',
-				'location_type' => 'admin',
-				'location_ref_id' => 0
-			);
-		}
-
+		// Stock is warehouse-only (no Main Admin Stock in POS pickers)
 		return $out;
 	}
 
@@ -458,7 +448,10 @@ class Pos_books_model extends CI_Model
 
 	public function get_default_product_image_url()
 	{
-		return base_url('assets/template/img/pos-product-default.png');
+		if (function_exists('get_vendor_favicon_url')) {
+			return get_vendor_favicon_url();
+		}
+		return base_url('assets/template/img/favicon.png');
 	}
 
 	public function search_products($q, $location_id = 0, $limit = 500, $type = '', $filters = array())
@@ -504,11 +497,12 @@ class Pos_books_model extends CI_Model
 			$select .= ', p.product_code';
 		}
 
-		$need_textbook = ($type === 'textbook')
-			|| $publisher_id > 0 || $board_id > 0 || $grade_id > 0 || $age_id > 0
-			|| $grade_age_type === 'grade' || $grade_age_type === 'age';
-		$need_notebook = ($type === 'notebook') || $notebook_brand_id > 0;
-		$need_stationery = ($type === 'stationery') || $category_id > 0 || $brand_id > 0 || $colour_id > 0;
+		$has_pg_map = $this->db->table_exists('erp_product_grade_mapping');
+		$has_pa_map = $this->db->table_exists('erp_product_age_mapping');
+		$has_grade_age_col = $this->db->field_exists('grade_age_type', 'erp_products');
+		$need_legacy_textbook = ($grade_id > 0 && !$has_pg_map)
+			|| ($age_id > 0 && !$has_pa_map)
+			|| (($grade_age_type === 'grade' || $grade_age_type === 'age') && !$has_grade_age_col);
 		$force_joins = $publisher_id || $board_id || $grade_id || $age_id
 			|| $notebook_brand_id || $category_id || $brand_id || $colour_id
 			|| $grade_age_type === 'grade' || $grade_age_type === 'age';
@@ -522,57 +516,69 @@ class Pos_books_model extends CI_Model
 			$this->db->where('p.type', $type);
 		}
 
-		if ($need_textbook && $this->db->table_exists('erp_textbooks')) {
-			$tb_join = ($type === 'textbook' || $publisher_id || $board_id || $grade_id || $age_id || $grade_age_type !== '')
-				? 'inner' : 'left';
+		// Unified-first filters (publisher/board/brand/category/colour live on erp_products).
+		if ($publisher_id > 0) {
+			$this->db->where('p.brand_id', $publisher_id);
+		}
+		if ($board_id > 0) {
+			$this->db->where('p.board_id', $board_id);
+		}
+		if (($grade_age_type === 'grade' || $grade_age_type === 'age') && $has_grade_age_col) {
+			$this->db->where('p.grade_age_type', $grade_age_type);
+		}
+		if ($notebook_brand_id > 0) {
+			$this->db->where('p.brand_id', $notebook_brand_id);
+		}
+		if ($category_id > 0) {
+			$this->db->where('p.category_id', $category_id);
+		}
+		if ($brand_id > 0) {
+			$this->db->where('p.brand_id', $brand_id);
+		}
+		if ($colour_id > 0) {
+			$this->db->where('p.color_id', $colour_id);
+		}
+
+		if ($grade_id > 0 && $has_pg_map) {
+			$this->db->join(
+				'erp_product_grade_mapping pgm',
+				'pgm.product_id = p.id AND pgm.grade_id = ' . (int) $grade_id,
+				'inner'
+			);
+		} elseif ($grade_id > 0 && $this->db->table_exists('erp_textbook_grade_mapping') && $this->db->table_exists('erp_textbooks')) {
 			$this->db->join(
 				'erp_textbooks tb',
 				"tb.id = p.legacy_id AND p.legacy_table = 'erp_textbooks' AND p.type = 'textbook'",
-				$tb_join
+				'inner'
 			);
-			if ($publisher_id > 0) {
-				$this->db->where('tb.publisher_id', $publisher_id);
-			}
-			if ($board_id > 0) {
-				$this->db->where('tb.board_id', $board_id);
-			}
-			if ($grade_age_type === 'grade' || $grade_age_type === 'age') {
-				$this->db->where('tb.grade_age_type', $grade_age_type);
-			}
-			if ($grade_id > 0 && $this->db->table_exists('erp_textbook_grade_mapping')) {
-				$this->db->join('erp_textbook_grade_mapping tgm', 'tgm.textbook_id = tb.id AND tgm.grade_id = ' . (int)$grade_id, 'inner');
-			}
-			if ($age_id > 0 && $this->db->table_exists('erp_textbook_age_mapping')) {
-				$this->db->join('erp_textbook_age_mapping tam', 'tam.textbook_id = tb.id AND tam.age_id = ' . (int)$age_id, 'inner');
-			}
+			$this->db->join('erp_textbook_grade_mapping tgm', 'tgm.textbook_id = tb.id AND tgm.grade_id = ' . (int) $grade_id, 'inner');
 		}
 
-		if ($need_notebook && $this->db->table_exists('erp_notebooks')) {
+		if ($age_id > 0 && $has_pa_map) {
 			$this->db->join(
-				'erp_notebooks nb',
-				"nb.id = p.legacy_id AND p.legacy_table = 'erp_notebooks' AND p.type = 'notebook'",
-				($type === 'notebook' || $notebook_brand_id > 0) ? 'inner' : 'left'
+				'erp_product_age_mapping pam',
+				'pam.product_id = p.id AND pam.age_id = ' . (int) $age_id,
+				'inner'
 			);
-			if ($notebook_brand_id > 0) {
-				$this->db->where('nb.brand_id', $notebook_brand_id);
+		} elseif ($age_id > 0 && $this->db->table_exists('erp_textbook_age_mapping') && $this->db->table_exists('erp_textbooks')) {
+			if ($grade_id <= 0 || $has_pg_map) {
+				$this->db->join(
+					'erp_textbooks tb',
+					"tb.id = p.legacy_id AND p.legacy_table = 'erp_textbooks' AND p.type = 'textbook'",
+					'inner'
+				);
 			}
+			$this->db->join('erp_textbook_age_mapping tam', 'tam.textbook_id = tb.id AND tam.age_id = ' . (int) $age_id, 'inner');
 		}
 
-		if ($need_stationery && $this->db->table_exists('erp_stationery')) {
+		if ($need_legacy_textbook && ($grade_age_type === 'grade' || $grade_age_type === 'age')
+			&& $this->db->table_exists('erp_textbooks')) {
 			$this->db->join(
-				'erp_stationery st',
-				"st.id = p.legacy_id AND p.legacy_table = 'erp_stationery' AND p.type = 'stationery'",
-				($type === 'stationery' || $category_id || $brand_id || $colour_id) ? 'inner' : 'left'
+				'erp_textbooks tb_gat',
+				"tb_gat.id = p.legacy_id AND p.legacy_table = 'erp_textbooks' AND p.type = 'textbook'",
+				'inner'
 			);
-			if ($category_id > 0) {
-				$this->db->where('st.category_id', $category_id);
-			}
-			if ($brand_id > 0) {
-				$this->db->where('st.brand_id', $brand_id);
-			}
-			if ($colour_id > 0) {
-				$this->db->where('st.colour_id', $colour_id);
-			}
+			$this->db->where('tb_gat.grade_age_type', $grade_age_type);
 		}
 
 		if ($q !== '') {

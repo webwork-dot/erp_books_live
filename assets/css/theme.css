@@ -1746,9 +1746,13 @@ a.btn:hover {
     color: #fff;
 }
 .erp-action-btn.is-primary em { background: rgba(255,255,255,0.22); color: #fff; }
-.erp-action-btn.is-primary:hover:not(:disabled) {
-    filter: brightness(0.96);
+.erp-action-btn.is-primary:hover:not(:disabled),
+.erp-action-btn.is-primary:focus:not(:disabled),
+.erp-action-btn.is-primary:active:not(:disabled) {
+    background: var(--vendor-sidebar-bg, var(--vendor-primary, #4F46E5));
+    border-color: transparent;
     color: #fff;
+    filter: brightness(0.92);
 }
 
 .erp-action-btn.is-print,
@@ -1952,6 +1956,22 @@ a.btn:hover {
     color: #94A3B8;
     font-size: 0.9rem;
     flex-shrink: 0;
+}
+
+/* Missing product image → vendor favicon (B&W) */
+img.is-favicon-fallback,
+img.is-logo-fallback,
+.erp-thumb.is-favicon-fallback,
+.stock-thumb.is-favicon-fallback,
+.sh-thumb.is-favicon-fallback,
+.bookset-thumb.is-favicon-fallback,
+.product-image.is-favicon-fallback {
+    filter: grayscale(1) contrast(0.95) !important;
+    opacity: 0.72;
+    object-fit: contain !important;
+    padding: 5px !important;
+    box-sizing: border-box !important;
+    background: #fff !important;
 }
 
 .page-wrapper .content .table tbody td:has(> .erp-thumb),

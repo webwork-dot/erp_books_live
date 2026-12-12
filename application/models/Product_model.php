@@ -8,6 +8,16 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  * Uses the `erp_products` table (one row per product) and exposes
  * simple CRUD + query helpers for controllers.
  *
+ * Dual-write (Phases 1–4): legacy tables remain the form write source;
+ * erp_products (+ erp_product_*_mapping) is kept complete for stock/POS/
+ * purchase/storefront. Booksets and uniforms/shoes stay outside.
+ *
+ * Phase 5 retirement (later, after parity): stop inserting into
+ * erp_textbooks / erp_notebooks / erp_stationery / erp_individual_products;
+ * optionally repoint erp_bookset_package_products.product_id to erp_products.id;
+ * then archive/drop legacy product tables. Do not do this until dual-write
+ * maps and storefront/POS reads are verified complete.
+ *
  * @package		ERP
  * @subpackage	Models
  * @category	Models
@@ -57,6 +67,429 @@ class Product_model extends CI_Model
 			}
 		}
 		$done = TRUE;
+	}
+
+	/**
+	 * Ensure extra scalar columns on erp_products for complete dual-write (idempotent).
+	 */
+	public function ensure_unified_product_columns()
+	{
+		static $done = FALSE;
+		if ($done) {
+			return;
+		}
+		if (!$this->db->table_exists('erp_products')) {
+			$done = TRUE;
+			return;
+		}
+		$columns = array(
+			'grade_age_type' => "VARCHAR(20) DEFAULT NULL COMMENT 'grade|age' AFTER `board_id`",
+			'gst_type' => "VARCHAR(50) DEFAULT NULL AFTER `gst`",
+			'size' => "VARCHAR(100) DEFAULT NULL AFTER `binding_type`",
+			'barcode' => "VARCHAR(100) DEFAULT NULL AFTER `sku`",
+			'show_on_website' => "TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1=Visible on website, 0=System/POS only' AFTER `is_individual`",
+		);
+		foreach ($columns as $col => $definition) {
+			if ($this->db->field_exists($col, 'erp_products')) {
+				continue;
+			}
+			try {
+				$this->db->query("ALTER TABLE `erp_products` ADD COLUMN `{$col}` {$definition}");
+			} catch (Exception $e) {
+				log_message('error', 'ensure_unified_product_columns ' . $col . ': ' . $e->getMessage());
+			}
+		}
+		$done = TRUE;
+	}
+
+	/**
+	 * Ensure unified mapping tables keyed by erp_products.id (idempotent).
+	 */
+	public function ensure_product_mapping_tables()
+	{
+		static $done = FALSE;
+		if ($done) {
+			return;
+		}
+		$tables = array(
+			'erp_product_grade_mapping' => 'grade_id',
+			'erp_product_age_mapping' => 'age_id',
+			'erp_product_subject_mapping' => 'subject_id',
+			'erp_product_type_mapping' => 'type_id',
+			'erp_product_category_mapping' => 'category_id',
+			'erp_product_brand_mapping' => 'brand_id',
+			'erp_product_colour_mapping' => 'colour_id',
+		);
+		foreach ($tables as $table => $ref_col) {
+			if ($this->db->table_exists($table)) {
+				continue;
+			}
+			$sql = "CREATE TABLE IF NOT EXISTS `{$table}` (
+				`id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+				`product_id` int(11) unsigned NOT NULL,
+				`{$ref_col}` int(11) unsigned NOT NULL,
+				`created_at` datetime NOT NULL DEFAULT current_timestamp(),
+				PRIMARY KEY (`id`),
+				UNIQUE KEY `uniq_product_ref` (`product_id`,`{$ref_col}`),
+				KEY `idx_product_id` (`product_id`),
+				KEY `idx_ref_id` (`{$ref_col}`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+			try {
+				$this->db->query($sql);
+			} catch (Exception $e) {
+				log_message('error', 'ensure_product_mapping_tables ' . $table . ': ' . $e->getMessage());
+			}
+		}
+		$done = TRUE;
+	}
+
+	/**
+	 * Drop keys from $data that are not columns on erp_products.
+	 *
+	 * @param	array	$data
+	 * @return	array
+	 */
+	public function filter_product_row_data(array $data)
+	{
+		if (!$this->db->table_exists('erp_products')) {
+			return $data;
+		}
+		$fields = $this->db->list_fields('erp_products');
+		if (!is_array($fields) || empty($fields)) {
+			return $data;
+		}
+		$allowed = array_flip($fields);
+		$out = array();
+		foreach ($data as $key => $value) {
+			if (isset($allowed[$key])) {
+				$out[$key] = $value;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Create or update erp_products by legacy_table + legacy_id.
+	 *
+	 * @param	string	$legacy_table
+	 * @param	int	$legacy_id
+	 * @param	int	$vendor_id
+	 * @param	array	$data
+	 * @return	int|FALSE	erp_products.id
+	 */
+	public function upsert_product_by_legacy($legacy_table, $legacy_id, $vendor_id, array $data)
+	{
+		$this->ensure_cost_price_columns();
+		$this->ensure_unified_product_columns();
+		$legacy_id = (int) $legacy_id;
+		$vendor_id = (int) $vendor_id;
+		if ($legacy_id <= 0 || $vendor_id <= 0 || $legacy_table === '') {
+			return FALSE;
+		}
+		$data['legacy_table'] = $legacy_table;
+		$data['legacy_id'] = $legacy_id;
+		$data['vendor_id'] = $vendor_id;
+		$existing = $this->get_product_by_legacy($legacy_table, $legacy_id, $vendor_id);
+		if ($existing) {
+			$this->update_product((int) $existing['id'], $data);
+			return (int) $existing['id'];
+		}
+		return $this->create_product($data);
+	}
+
+	/**
+	 * Replace all mapping rows for one product + kind.
+	 *
+	 * @param	int	$product_id
+	 * @param	string	$kind	grade|age|subject|type|category|brand|colour
+	 * @param	array	$ref_ids
+	 * @return	void
+	 */
+	public function replace_product_map($product_id, $kind, array $ref_ids)
+	{
+		$this->ensure_product_mapping_tables();
+		$product_id = (int) $product_id;
+		$map = array(
+			'grade' => array('erp_product_grade_mapping', 'grade_id'),
+			'age' => array('erp_product_age_mapping', 'age_id'),
+			'subject' => array('erp_product_subject_mapping', 'subject_id'),
+			'type' => array('erp_product_type_mapping', 'type_id'),
+			'category' => array('erp_product_category_mapping', 'category_id'),
+			'brand' => array('erp_product_brand_mapping', 'brand_id'),
+			'colour' => array('erp_product_colour_mapping', 'colour_id'),
+		);
+		if ($product_id <= 0 || !isset($map[$kind])) {
+			return;
+		}
+		$table = $map[$kind][0];
+		$col = $map[$kind][1];
+		if (!$this->db->table_exists($table)) {
+			return;
+		}
+		$this->db->where('product_id', $product_id)->delete($table);
+		$seen = array();
+		$now = date('Y-m-d H:i:s');
+		foreach ($ref_ids as $ref_id) {
+			$ref_id = (int) $ref_id;
+			if ($ref_id <= 0 || isset($seen[$ref_id])) {
+				continue;
+			}
+			$seen[$ref_id] = TRUE;
+			$this->db->insert($table, array(
+				'product_id' => $product_id,
+				$col => $ref_id,
+				'created_at' => $now,
+			));
+		}
+	}
+
+	/**
+	 * Mirror legacy M2M rows onto erp_product_*_mapping for one product.
+	 *
+	 * @param	string	$legacy_table
+	 * @param	int	$legacy_id
+	 * @param	int	$vendor_id
+	 * @return	int|FALSE	product id
+	 */
+	public function sync_product_maps_from_legacy($legacy_table, $legacy_id, $vendor_id)
+	{
+		$this->ensure_product_mapping_tables();
+		$product = $this->get_product_by_legacy($legacy_table, $legacy_id, $vendor_id);
+		if (!$product) {
+			return FALSE;
+		}
+		$product_id = (int) $product['id'];
+		$legacy_id = (int) $legacy_id;
+
+		if ($legacy_table === 'erp_textbooks') {
+			$this->replace_product_map($product_id, 'grade', $this->fetch_legacy_map_ids('erp_textbook_grade_mapping', 'textbook_id', $legacy_id, 'grade_id'));
+			$this->replace_product_map($product_id, 'age', $this->fetch_legacy_map_ids('erp_textbook_age_mapping', 'textbook_id', $legacy_id, 'age_id'));
+			$this->replace_product_map($product_id, 'subject', $this->fetch_legacy_map_ids('erp_textbook_subject_mapping', 'textbook_id', $legacy_id, 'subject_id'));
+			$this->replace_product_map($product_id, 'type', $this->fetch_legacy_map_ids('erp_textbook_type_mapping', 'textbook_id', $legacy_id, 'type_id'));
+			$grades = $this->fetch_legacy_map_ids('erp_textbook_grade_mapping', 'textbook_id', $legacy_id, 'grade_id');
+			$subjects = $this->fetch_legacy_map_ids('erp_textbook_subject_mapping', 'textbook_id', $legacy_id, 'subject_id');
+			$patch = array();
+			if (!empty($grades)) {
+				$patch['grade_id'] = (int) $grades[0];
+			}
+			if (!empty($subjects)) {
+				$patch['subject_id'] = (int) $subjects[0];
+			}
+			if (!empty($patch)) {
+				$this->update_product($product_id, $patch);
+			}
+		} elseif ($legacy_table === 'erp_notebooks') {
+			$this->replace_product_map($product_id, 'type', $this->fetch_legacy_map_ids('erp_notebook_type_mapping', 'notebook_id', $legacy_id, 'type_id'));
+		} elseif ($legacy_table === 'erp_stationery') {
+			$row = $this->db->select('category_id, brand_id, colour_id')->where('id', $legacy_id)->get('erp_stationery')->row_array();
+			$cat_ids = $this->fetch_legacy_map_ids('erp_stationery_category_mapping', 'stationery_id', $legacy_id, 'category_id');
+			$brand_ids = $this->fetch_legacy_map_ids('erp_stationery_brand_mapping', 'stationery_id', $legacy_id, 'brand_id');
+			$colour_ids = $this->fetch_legacy_map_ids('erp_stationery_colour_mapping', 'stationery_id', $legacy_id, 'colour_id');
+			if ($row) {
+				if (empty($cat_ids) && !empty($row['category_id'])) {
+					$cat_ids = array((int) $row['category_id']);
+				}
+				if (empty($brand_ids) && !empty($row['brand_id'])) {
+					$brand_ids = array((int) $row['brand_id']);
+				}
+				if (empty($colour_ids) && !empty($row['colour_id'])) {
+					$colour_ids = array((int) $row['colour_id']);
+				}
+			}
+			$this->replace_product_map($product_id, 'category', $cat_ids);
+			$this->replace_product_map($product_id, 'brand', $brand_ids);
+			$this->replace_product_map($product_id, 'colour', $colour_ids);
+		} elseif ($legacy_table === 'erp_individual_products') {
+			$cat_ids = $this->fetch_legacy_map_ids('erp_individual_product_category_mapping', 'product_id', $legacy_id, 'category_id');
+			$this->replace_product_map($product_id, 'category', $cat_ids);
+			if (!empty($cat_ids)) {
+				$this->update_product($product_id, array('category_id' => (int) $cat_ids[0]));
+			}
+		}
+
+		return $product_id;
+	}
+
+	/**
+	 * Backfill unified maps for all dual-written products of a vendor.
+	 *
+	 * @param	int	$vendor_id
+	 * @return	int	number of products synced
+	 */
+	public function backfill_product_maps_for_vendor($vendor_id)
+	{
+		$this->ensure_product_mapping_tables();
+		$this->ensure_unified_product_columns();
+		$vendor_id = (int) $vendor_id;
+		$rows = $this->db->select('id, legacy_table, legacy_id')
+			->from('erp_products')
+			->where('vendor_id', $vendor_id)
+			->where('is_deleted', 0)
+			->where_in('legacy_table', array('erp_textbooks', 'erp_notebooks', 'erp_stationery', 'erp_individual_products'))
+			->get()
+			->result_array();
+		$count = 0;
+		foreach ($rows as $row) {
+			$this->backfill_product_scalars_from_legacy($row);
+			if ($this->sync_product_maps_from_legacy($row['legacy_table'], (int) $row['legacy_id'], $vendor_id)) {
+				$count++;
+			}
+		}
+		return $count;
+	}
+
+	/**
+	 * Copy standalone/website flags and key scalars from legacy onto erp_products.
+	 *
+	 * @param	array	$product_row	erp_products row with id/legacy_table/legacy_id
+	 * @return	void
+	 */
+	protected function backfill_product_scalars_from_legacy(array $product_row)
+	{
+		$product_id = isset($product_row['id']) ? (int) $product_row['id'] : 0;
+		$legacy_table = isset($product_row['legacy_table']) ? $product_row['legacy_table'] : '';
+		$legacy_id = isset($product_row['legacy_id']) ? (int) $product_row['legacy_id'] : 0;
+		if ($product_id <= 0 || $legacy_id <= 0 || !$this->db->table_exists($legacy_table)) {
+			return;
+		}
+		$legacy = $this->db->where('id', $legacy_id)->get($legacy_table)->row_array();
+		if (!$legacy) {
+			return;
+		}
+		$patch = array();
+		if ($this->db->field_exists('is_individual', 'erp_products') && isset($legacy['is_individual'])) {
+			$patch['is_individual'] = (int) $legacy['is_individual'];
+		}
+		if ($this->db->field_exists('is_set', 'erp_products') && isset($legacy['is_set'])) {
+			$patch['is_set'] = (int) $legacy['is_set'];
+		}
+		if ($this->db->field_exists('show_on_website', 'erp_products') && isset($legacy['show_on_website'])) {
+			$patch['show_on_website'] = (int) $legacy['show_on_website'];
+		}
+		if ($this->db->field_exists('days_to_exchange', 'erp_products') && array_key_exists('days_to_exchange', $legacy)) {
+			$patch['days_to_exchange'] = $legacy['days_to_exchange'];
+		}
+		if ($legacy_table === 'erp_textbooks') {
+			if ($this->db->field_exists('grade_age_type', 'erp_products') && isset($legacy['grade_age_type'])) {
+				$patch['grade_age_type'] = $legacy['grade_age_type'];
+			}
+			if (isset($legacy['publisher_id'])) {
+				$patch['brand_id'] = $legacy['publisher_id'];
+			}
+			if (isset($legacy['board_id'])) {
+				$patch['board_id'] = $legacy['board_id'];
+			}
+		} elseif ($legacy_table === 'erp_notebooks') {
+			if ($this->db->field_exists('size', 'erp_products') && isset($legacy['size'])) {
+				$patch['size'] = $legacy['size'];
+			}
+			if (isset($legacy['brand_id'])) {
+				$patch['brand_id'] = $legacy['brand_id'];
+			}
+		} elseif ($legacy_table === 'erp_stationery') {
+			if (isset($legacy['category_id'])) {
+				$patch['category_id'] = $legacy['category_id'];
+			}
+			if (isset($legacy['brand_id'])) {
+				$patch['brand_id'] = $legacy['brand_id'];
+			}
+			if (isset($legacy['colour_id']) && $this->db->field_exists('color_id', 'erp_products')) {
+				$patch['color_id'] = $legacy['colour_id'];
+			}
+			if ($this->db->field_exists('gst_type', 'erp_products') && isset($legacy['gst_type'])) {
+				$patch['gst_type'] = $legacy['gst_type'];
+			}
+		} elseif ($legacy_table === 'erp_individual_products') {
+			if ($this->db->field_exists('barcode', 'erp_products') && isset($legacy['barcode'])) {
+				$patch['barcode'] = $legacy['barcode'];
+			}
+			if (isset($legacy['product_origin'])) {
+				$patch['product_origin'] = $legacy['product_origin'];
+			}
+			$patch['is_individual'] = 1;
+		}
+		if (isset($legacy['cost_price']) && $this->db->field_exists('cost_price', 'erp_products')) {
+			$patch['cost_price'] = $legacy['cost_price'];
+		}
+		if (!empty($patch)) {
+			$this->update_product($product_id, $patch);
+		}
+	}
+
+	/**
+	 * Backfill erp_product_images from legacy image tables for a vendor.
+	 *
+	 * @param	int	$vendor_id
+	 * @return	int	images synced
+	 */
+	public function backfill_product_images_from_legacy($vendor_id)
+	{
+		$vendor_id = (int) $vendor_id;
+		$pairs = array(
+			array('erp_textbooks', 'erp_textbook_images', 'textbook_id'),
+			array('erp_notebooks', 'erp_notebook_images', 'notebook_id'),
+			array('erp_stationery', 'erp_stationery_images', 'stationery_id'),
+			array('erp_individual_products', 'erp_individual_product_images', 'product_id'),
+		);
+		$synced = 0;
+		foreach ($pairs as $pair) {
+			list($legacy_table, $image_table, $fk) = $pair;
+			if (!$this->db->table_exists($image_table)) {
+				continue;
+			}
+			$products = $this->db->select('id, legacy_id')
+				->from('erp_products')
+				->where('vendor_id', $vendor_id)
+				->where('legacy_table', $legacy_table)
+				->where('is_deleted', 0)
+				->get()
+				->result_array();
+			foreach ($products as $p) {
+				$images = $this->db->where($fk, (int) $p['legacy_id'])->order_by('image_order', 'ASC')->get($image_table)->result_array();
+				foreach ($images as $img) {
+					$path = isset($img['image_path']) ? $img['image_path'] : '';
+					if ($path === '') {
+						continue;
+					}
+					$is_main = !empty($img['is_main']) ? 1 : 0;
+					$order = isset($img['image_order']) ? (int) $img['image_order'] : 0;
+					$this->sync_legacy_image(
+						$vendor_id,
+						$legacy_table,
+						(int) $p['legacy_id'],
+						$image_table,
+						isset($img['id']) ? (int) $img['id'] : 0,
+						$path,
+						$is_main,
+						$order
+					);
+					$synced++;
+				}
+			}
+		}
+		return $synced;
+	}
+
+	/**
+	 * @param	string	$table
+	 * @param	string	$fk_col
+	 * @param	int	$fk_id
+	 * @param	string	$ref_col
+	 * @return	array
+	 */
+	protected function fetch_legacy_map_ids($table, $fk_col, $fk_id, $ref_col)
+	{
+		if (!$this->db->table_exists($table)) {
+			return array();
+		}
+		$rows = $this->db->select($ref_col)->where($fk_col, (int) $fk_id)->get($table)->result_array();
+		$ids = array();
+		foreach ($rows as $row) {
+			if (isset($row[$ref_col]) && (int) $row[$ref_col] > 0) {
+				$ids[] = (int) $row[$ref_col];
+			}
+		}
+		return $ids;
 	}
 
 	/**
@@ -115,6 +548,7 @@ class Product_model extends CI_Model
 	public function create_product(array $data)
 	{
 		$this->ensure_cost_price_columns();
+		$this->ensure_unified_product_columns();
 		if (!isset($data['created_at']))
 		{
 			$data['created_at'] = date('Y-m-d H:i:s');
@@ -125,6 +559,12 @@ class Product_model extends CI_Model
 		{
 			$data['slug'] = $this->generateSlug($data['product_name']);
 			$data['slug'] = $this->ensureUniqueSlug($data['slug']);
+		}
+
+		$data = $this->filter_product_row_data($data);
+		if (empty($data))
+		{
+			return FALSE;
 		}
 		
 		$this->db->insert('erp_products', $data);
@@ -147,9 +587,16 @@ class Product_model extends CI_Model
 	public function update_product($product_id, array $data)
 	{
 		$this->ensure_cost_price_columns();
+		$this->ensure_unified_product_columns();
 		if (!isset($data['updated_at']))
 		{
 			$data['updated_at'] = date('Y-m-d H:i:s');
+		}
+
+		$data = $this->filter_product_row_data($data);
+		if (empty($data))
+		{
+			return FALSE;
 		}
 		
 		$this->db->where('id', (int) $product_id);

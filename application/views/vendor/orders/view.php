@@ -2890,11 +2890,9 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                             <li class="ov-bs-leaf">
                               <div class="ov-bs-leaf-card">
                                 <?php if ($img_url !== ''): ?>
-                                  <img src="<?= htmlspecialchars($img_url) ?>" alt="" class="product-image" onerror="this.onerror=null;this.src='<?= base_url('assets/images/no-image.png') ?>';">
+                                  <img src="<?= htmlspecialchars($img_url) ?>" alt="" class="product-image" onerror="<?php echo vendor_product_img_fallback_onerror(); ?>">
                                 <?php else: ?>
-                                  <div class="product-image product-image--placeholder d-flex align-items-center justify-content-center">
-                                    <i class="fa fa-image text-muted"></i>
-                                  </div>
+                                  <img src="<?php echo htmlspecialchars(vendor_product_fallback_image_url()); ?>" alt="" class="product-image is-favicon-fallback">
                                 <?php endif; ?>
                                 <div class="ov-bs-leaf-main">
                                   <h5 class="ov-bs-leaf-title" title="<?= htmlspecialchars(isset($book['product_name']) ? $book['product_name'] : 'Product') ?>"><?= htmlspecialchars(isset($book['product_name']) ? $book['product_name'] : 'Product') ?></h5>
@@ -3073,12 +3071,10 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                           }
                           ?>
                           <img src="<?= $img_url ?>" class="product-image"
-                            onerror="this.onerror=null; this.src='<?php echo base_url('assets/template/img/placeholder-image.png'); ?>';" />
+                            onerror="<?php echo vendor_product_img_fallback_onerror(); ?>" />
                           <?php
                         else: ?>
-                          <div class="product-image product-image--placeholder d-flex align-items-center justify-content-center">
-                            <i class="fa fa-image text-muted"></i>
-                          </div>
+                          <img src="<?php echo htmlspecialchars(vendor_product_fallback_image_url()); ?>" alt="" class="product-image is-favicon-fallback">
                           <?php
                         endif; ?>
                       </td>
