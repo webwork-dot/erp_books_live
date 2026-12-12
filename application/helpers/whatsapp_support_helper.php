@@ -1,65 +1,12 @@
 <?php
 defined('BASEPATH') OR exit('No direct script access allowed');
 
-if (!function_exists('wa_support_normalize_phone')) {
-	/**
-	 * Normalize India / E.164 phone to last 10 digits when possible.
-	 *
-	 * @param string $phone
-	 * @return string
-	 */
-	function wa_support_normalize_phone($phone)
-	{
-		$digits = preg_replace('/\D+/', '', (string) $phone);
-		if ($digits === null || $digits === '') {
-			return '';
-		}
-		if (strlen($digits) > 10 && substr($digits, 0, 2) === '91') {
-			$digits = substr($digits, -10);
-		} elseif (strlen($digits) > 10) {
-			$digits = substr($digits, -10);
-		}
-		return $digits;
-	}
-}
-
-if (!function_exists('wa_support_mask_phone')) {
-	/**
-	 * @param string $phone
-	 * @return string
-	 */
-	function wa_support_mask_phone($phone)
-	{
-		$n = wa_support_normalize_phone($phone);
-		if (strlen($n) < 4) {
-			return '****';
-		}
-		return str_repeat('*', max(0, strlen($n) - 4)) . substr($n, -4);
-	}
-}
-
-if (!function_exists('wa_support_mask_email')) {
-	/**
-	 * @param string $email
-	 * @return string
-	 */
-	function wa_support_mask_email($email)
-	{
-		$email = trim((string) $email);
-		if ($email === '' || strpos($email, '@') === false) {
-			return '';
-		}
-		list($user, $domain) = explode('@', $email, 2);
-		$keep = min(2, strlen($user));
-		return substr($user, 0, $keep) . str_repeat('*', max(1, strlen($user) - $keep)) . '@' . $domain;
-	}
-}
+/**
+ * Helpers for Super Admin WhatsApp Support API token UI.
+ * Runtime API is on the storefront.
+ */
 
 if (!function_exists('wa_support_hash_token')) {
-	/**
-	 * @param string $token
-	 * @return string
-	 */
 	function wa_support_hash_token($token)
 	{
 		return hash('sha256', (string) $token);
@@ -67,56 +14,38 @@ if (!function_exists('wa_support_hash_token')) {
 }
 
 if (!function_exists('wa_support_generate_token')) {
-	/**
-	 * @return string Plaintext token (show once)
-	 */
 	function wa_support_generate_token()
 	{
 		return 'wss_' . bin2hex(random_bytes(24));
 	}
 }
 
-if (!function_exists('wa_support_map_order_status')) {
+if (!function_exists('wa_support_storefront_public_host')) {
 	/**
-	 * Map ERP order_status int to stable AI status codes.
-	 *
-	 * @param mixed $order_status
-	 * @param string $payment_status
-	 * @param string $delivery_type
+	 * @param array $vendor
 	 * @return string
 	 */
-	function wa_support_map_order_status($order_status, $payment_status = '', $delivery_type = '')
+	function wa_support_storefront_public_host($vendor)
 	{
-		$payment = strtolower(trim((string) $payment_status));
-		if (in_array($payment, array('failed', 'failure', 'fail'), true)) {
-			return 'FAILED_PAYMENT';
+		$domain = isset($vendor['domain']) ? trim((string) $vendor['domain']) : '';
+		$domain = preg_replace('#^https?://#i', '', $domain);
+		$domain = rtrim($domain, '/');
+		if ($domain !== '' && strpos($domain, 'master.') === 0) {
+			$domain = substr($domain, strlen('master.'));
 		}
-
-		$map = array(
-			'1' => 'NEW',
-			'2' => 'PROCESSING',
-			'6' => 'READY_FOR_SHIPMENT',
-			'3' => 'OUT_FOR_DELIVERY',
-			'4' => 'DELIVERED',
-			'5' => 'CANCELLED',
-			'7' => 'RETURN_REFUND',
-			'-1' => 'NEW',
-		);
-		$key = (string) $order_status;
-		return isset($map[$key]) ? $map[$key] : 'PROCESSING';
+		return $domain;
 	}
 }
 
 if (!function_exists('wa_support_api_base_url')) {
 	/**
-	 * Build vendor-specific API base URL.
+	 * Storefront API base for this vendor.
 	 *
-	 * @param array $vendor erp_clients row
+	 * @param array $vendor
 	 * @return string
 	 */
 	function wa_support_api_base_url($vendor)
 	{
-		$CI =& get_instance();
 		$http_host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
 		if (strpos($http_host, ':') !== false) {
 			$http_host = substr($http_host, 0, strpos($http_host, ':'));
@@ -124,49 +53,14 @@ if (!function_exists('wa_support_api_base_url')) {
 		$is_local = (strpos($http_host, 'localhost') !== false || strpos($http_host, '127.0.0.1') !== false);
 
 		if ($is_local) {
-			return rtrim(base_url('v1/whatsapp-support'), '/');
+			return 'http://localhost/erp.webowork.co.in/storefront.webwork.co.in/v1/whatsapp-support';
 		}
 
-		$domain = isset($vendor['domain']) ? trim((string) $vendor['domain']) : '';
-		if ($domain === '') {
-			return rtrim(base_url('v1/whatsapp-support'), '/');
+		$host = wa_support_storefront_public_host($vendor);
+		if ($host === '') {
+			return rtrim(base_url(), '/') . '/v1/whatsapp-support';
 		}
-		if (!preg_match('#^https?://#i', $domain)) {
-			$domain = 'https://' . $domain;
-		}
-		return rtrim($domain, '/') . '/v1/whatsapp-support';
-	}
-}
-
-if (!function_exists('wa_support_storefront_base_url')) {
-	/**
-	 * @param array $vendor
-	 * @return string
-	 */
-	function wa_support_storefront_base_url($vendor)
-	{
-		$http_host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
-		$is_local = (strpos($http_host, 'localhost') !== false || strpos($http_host, '127.0.0.1') !== false);
-
-		if ($is_local) {
-			if (defined('FCPATH') && is_dir(FCPATH . 'kirtibook_erp_frontend')) {
-				return 'http://localhost/erp_books_live/kirtibook_erp_frontend/';
-			}
-			return 'http://localhost/erp_books_live/book_erp_frontend/';
-		}
-
-		$domain = isset($vendor['domain']) ? trim((string) $vendor['domain']) : '';
-		// Prefer storefront-style host if ERP uses master.* — Convexa can override via profile.
-		if ($domain !== '' && strpos($domain, 'master.') === 0) {
-			$domain = substr($domain, strlen('master.'));
-		}
-		if ($domain === '') {
-			return rtrim(base_url(), '/');
-		}
-		if (!preg_match('#^https?://#i', $domain)) {
-			$domain = 'https://' . $domain;
-		}
-		return rtrim($domain, '/') . '/';
+		return 'https://' . $host . '/v1/whatsapp-support';
 	}
 }
 

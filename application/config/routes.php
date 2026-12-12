@@ -90,25 +90,8 @@ $route['school-admin/orders/cancelled-orders'] = 'School_admin/orders/cancelled_
 $route['api'] = 'api';
 $route['api/auth'] = 'api/auth';
 
-// WhatsApp Support ↔ ERP API (Convexa) — Phase A/B/C (+ optional D)
-$route['v1/whatsapp-support/health'] = 'Whatsapp_support_api/health';
-$route['v1/whatsapp-support/vendor/profile'] = 'Whatsapp_support_api/vendor_profile';
-$route['v1/whatsapp-support/schools/(:num)/grades'] = 'Whatsapp_support_api/school_grades/$1';
-$route['v1/whatsapp-support/schools/(:num)'] = 'Whatsapp_support_api/school_detail/$1';
-$route['v1/whatsapp-support/schools'] = 'Whatsapp_support_api/schools';
-$route['v1/whatsapp-support/booksets/resolve'] = 'Whatsapp_support_api/booksets_resolve';
-$route['v1/whatsapp-support/booksets/(:num)'] = 'Whatsapp_support_api/bookset_detail/$1';
-$route['v1/whatsapp-support/storefront-link'] = 'Whatsapp_support_api/storefront_link';
-$route['v1/whatsapp-support/customers/by-phone'] = 'Whatsapp_support_api/customers_by_phone';
-$route['v1/whatsapp-support/orders/lookup'] = 'Whatsapp_support_api/orders_lookup';
-$route['v1/whatsapp-support/orders/(:any)/payment'] = 'Whatsapp_support_api/order_payment/$1';
-$route['v1/whatsapp-support/orders/(:any)/tracking'] = 'Whatsapp_support_api/order_tracking/$1';
-$route['v1/whatsapp-support/orders'] = 'Whatsapp_support_api/orders_list';
-$route['v1/whatsapp-support/concerns/categories'] = 'Whatsapp_support_api/concern_categories';
-$route['v1/whatsapp-support/concerns/(:num)'] = 'Whatsapp_support_api/concern_detail/$1';
-$route['v1/whatsapp-support/concerns'] = 'Whatsapp_support_api/concerns';
-$route['v1/whatsapp-support/products/search'] = 'Whatsapp_support_api/products_search';
-$route['v1/whatsapp-support/policies'] = 'Whatsapp_support_api/policies';
+// WhatsApp Support API lives on the storefront app (static tenant DB per host).
+// Paths: {storefront}/v1/whatsapp-support/* — token managed in Super Admin → Vendors.
 
 // Mobile App API Routes
 $route['app/test'] = 'App_api/test_api';

@@ -2204,7 +2204,7 @@ document.addEventListener('DOMContentLoaded', function () {
         <div class="card mb-3">
           <div class="card-body">
             <h6 class="mb-2">Convexa WhatsApp Support API</h6>
-            <p class="text-muted mb-3">Unique token per vendor. Base URL follows this vendor&rsquo;s domain (e.g. <code>https://master.kirtibook.in/v1/whatsapp-support</code>).</p>
+            <p class="text-muted mb-3">API runs on the <strong>storefront</strong> (static tenant DB per host). Example base URL: <code>https://kirtibook.in/v1/whatsapp-support</code>. Token is synced into the vendor DB for storefront auth.</p>
             <div class="mb-3">
               <label class="form-label">API base URL</label>
               <div class="input-group">
@@ -2272,7 +2272,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 </tbody>
               </table>
             </div>
-            <p class="text-muted small mb-0">Auth header: <code>Authorization: Bearer &lt;VENDOR_API_TOKEN&gt;</code> or <code>X-Vendor-Token</code>. OpenAPI: <code>docs/whatsapp-support-erp-api.openapi.yaml</code></p>
+            <p class="text-muted small mb-0">Auth header: <code>Authorization: Bearer &lt;VENDOR_API_TOKEN&gt;</code> or <code>X-Vendor-Token</code>. Postman/OpenAPI: <code>storefront.webwork.co.in/docs/</code></p>
           </div>
         </div>
       </div>
