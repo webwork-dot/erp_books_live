@@ -1,11 +1,4 @@
 <?php
-	$has_textbook = !empty($has_textbook_feature);
-	$has_notebook = !empty($has_notebook_feature);
-	$has_stationery = !empty($has_stationery_feature);
-	$type_labels = array();
-	if ($has_textbook) $type_labels[] = 'Textbook';
-	if ($has_notebook) $type_labels[] = 'Notebook';
-	if ($has_stationery) $type_labels[] = 'Stationery';
 	$warehouses = isset($warehouses) && is_array($warehouses) ? $warehouses : array();
 	$selected_warehouse_id = isset($selected_warehouse_id) ? (int)$selected_warehouse_id : 0;
 	$preview_submit_url = isset($preview_submit_url) ? $preview_submit_url : base_url('products/stock_management/import');
@@ -30,12 +23,6 @@
 	background: #f8fafc;
 	color: #0f172a;
 	border-color: #94a3b8;
-}
-.stock-import-page .stock-import-hero {
-	border: 1px solid #e2e8f0;
-	border-radius: 12px;
-	background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
-	padding: 1rem 1.15rem;
 }
 .stock-import-page .stock-import-card {
 	border: 1px solid #e2e8f0;
@@ -92,23 +79,6 @@
 	<?php elseif (empty($warehouses)): ?>
 		<div class="alert alert-warning">No active warehouses found. Create a warehouse under Purchase In before importing stock.</div>
 	<?php else: ?>
-
-	<div class="stock-import-hero mb-3">
-		<div class="row g-2 align-items-center">
-			<div class="col-lg-8">
-				<div class="fw-semibold mb-1">How stock import works</div>
-				<div class="small text-muted mb-0">
-					Upload an Excel count sheet, review matched products in preview, edit physical counts if needed, then confirm.
-					Only the selected warehouse is updated. Empty physical counts are left unchanged.
-				</div>
-			</div>
-			<div class="col-lg-4">
-				<div class="small text-muted">
-					Product types: <?php echo !empty($type_labels) ? htmlspecialchars(implode(', ', $type_labels)) : 'catalog features'; ?> + Uniforms (if enabled).
-				</div>
-			</div>
-		</div>
-	</div>
 
 	<div class="row g-3">
 		<div class="col-lg-7">

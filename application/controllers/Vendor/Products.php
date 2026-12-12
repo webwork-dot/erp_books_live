@@ -3185,6 +3185,7 @@ class Products extends Vendor_base
 		}
 		$q = trim((string)$this->input->get('q', TRUE));
 		$from_key = trim((string)$this->input->get('from_key', TRUE));
+		$in_stock_only = ((int)$this->input->get('in_stock_only') === 1);
 		$location_id = $this->resolveTransferLocationId($from_key);
 		if ($location_id <= 0) {
 			echo json_encode(array('status' => 'error', 'message' => 'Select a from warehouse'));
@@ -3192,7 +3193,6 @@ class Products extends Vendor_base
 		}
 
 		$rows = $this->buildStockCatalogRows($location_id);
-		// Re-read qty from selected warehouse location (buildStockCatalogRows uses admin by default location_id arg)
 		$filtered = array();
 		foreach ($rows as $row) {
 			if ($q !== '') {
@@ -3202,7 +3202,8 @@ class Products extends Vendor_base
 					(string)$row['variation_key'] . ' ' .
 					(string)$row['school_name'] . ' ' .
 					(string)$row['item_ref_id'] . ' ' .
-					(string)(isset($row['product_type']) ? $row['product_type'] : '')
+					(string)(isset($row['product_type']) ? $row['product_type'] : '') . ' ' .
+					(string)(isset($row['item_type']) ? $row['item_type'] : '')
 				);
 				$ok = true;
 				foreach (array_filter(explode(' ', strtolower($q))) as $term) {
@@ -3225,13 +3226,12 @@ class Products extends Vendor_base
 				$school_id,
 				$branch_id
 			);
+			if ($in_stock_only && $qty <= 0) {
+				continue;
+			}
 			$row['qty_available'] = $qty;
 			$filtered[] = $row;
-			if (count($filtered) >= 80) {
-				break;
-			}
 		}
-		// Prefer items with stock first
 		usort($filtered, function ($a, $b) {
 			$qa = (float)$a['qty_available'];
 			$qb = (float)$b['qty_available'];

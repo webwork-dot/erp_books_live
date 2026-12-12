@@ -68,19 +68,8 @@ class Pos_books extends Vendor_base
 	public function index()
 	{
 		$data['title'] = 'POS for Books - ' . $this->current_vendor['name'];
-		$all_locations = $this->Pos_books_model->get_locations();
-		$staff_wh_ids = $this->getStaffWarehouseIds();
-		if (!empty($staff_wh_ids)) {
-			$filtered_locs = array();
-			foreach ($all_locations as $loc) {
-				if (isset($loc['location_type']) && $loc['location_type'] === 'warehouse' && in_array((int)$loc['location_ref_id'], $staff_wh_ids, true)) {
-					$filtered_locs[] = $loc;
-				}
-			}
-			$data['locations'] = $filtered_locs;
-		} else {
-			$data['locations'] = $all_locations;
-		}
+		$data['locations'] = $this->getPosLocationsForCurrentUser();
+		$data['staff_warehouse_locked'] = (!$this->isVendorOwner() && count($data['locations']) === 1);
 		$data['schools'] = $this->Pos_books_model->get_schools();
 		$data['default_product_image'] = $this->Pos_books_model->get_default_product_image_url();
 
@@ -248,8 +237,68 @@ class Pos_books extends Vendor_base
 	{
 		$this->json_out(array(
 			'status' => 'success',
-			'locations' => $this->Pos_books_model->get_locations()
+			'locations' => $this->getPosLocationsForCurrentUser()
 		));
+	}
+
+	/**
+	 * POS warehouse/stall pickers: owners see all active; staff only assigned ones.
+	 *
+	 * @return	array
+	 */
+	private function getPosLocationsForCurrentUser()
+	{
+		$all = $this->Pos_books_model->get_locations();
+		if ($this->isVendorOwner()) {
+			return $all;
+		}
+
+		$staff_wh_ids = array_values(array_unique(array_filter(array_map('intval', $this->getStaffWarehouseIds()))));
+		if (empty($staff_wh_ids)) {
+			return array();
+		}
+
+		$by_ref = array();
+		foreach ($all as $loc) {
+			$ref = isset($loc['location_ref_id']) ? (int)$loc['location_ref_id'] : 0;
+			if ($ref > 0) {
+				$by_ref[$ref] = $loc;
+			}
+		}
+
+		$out = array();
+		foreach ($staff_wh_ids as $wid) {
+			if (isset($by_ref[$wid])) {
+				$out[] = $by_ref[$wid];
+				continue;
+			}
+			// Assigned warehouse missing from catalog — resolve and create inventory location.
+			if (!$this->db->table_exists('erp_purchase_warehouses')) {
+				continue;
+			}
+			$w = $this->db
+				->select('id, warehouse_name, status')
+				->from('erp_purchase_warehouses')
+				->where('id', $wid)
+				->limit(1)
+				->get()
+				->row_array();
+			// Staff assignment wins over inactive flag so POS is not left blank.
+			if (empty($w)) {
+				continue;
+			}
+			$lid = $this->Pos_books_model->get_or_create_warehouse_location_id($wid, (string)$w['warehouse_name']);
+			if ($lid <= 0) {
+				continue;
+			}
+			$out[] = array(
+				'id' => $lid,
+				'name' => (string)$w['warehouse_name'],
+				'location_type' => 'warehouse',
+				'location_ref_id' => $wid
+			);
+		}
+		return $out;
 	}
 
 	public function schools()

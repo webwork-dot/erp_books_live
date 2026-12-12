@@ -14,21 +14,24 @@
 			</div>
 		</div>
 		<div class="posb-topbar-right">
-			<div class="posb-loc">
+			<div class="posb-loc<?php echo !empty($staff_warehouse_locked) ? ' is-locked' : ''; ?>">
 				<span class="posb-loc-icon"><i class="isax isax-house"></i></span>
 				<span class="posb-loc-text">
 					<span class="posb-loc-label">Warehouse <em>*</em></span>
-					<select id="posLocation" class="posb-select2" title="Select warehouse" data-placeholder="Select warehouse">
+					<select id="posLocation" class="posb-select2<?php echo !empty($staff_warehouse_locked) ? ' no-select2' : ''; ?>" title="Select warehouse" data-placeholder="Select warehouse"<?php echo !empty($staff_warehouse_locked) ? ' disabled' : ''; ?>>
 						<?php if (empty($locations)): ?>
-							<option value="">No warehouses</option>
+							<option value="">No assigned warehouse</option>
 						<?php else: ?>
 							<?php foreach ($locations as $i => $loc): ?>
 								<option value="<?php echo (int)$loc['id']; ?>"<?php echo $i === 0 ? ' selected' : ''; ?>>
-								<?php echo htmlspecialchars((string)$loc['name']); ?>
-							</option>
-						<?php endforeach; ?>
+									<?php echo htmlspecialchars((string)$loc['name']); ?>
+								</option>
+							<?php endforeach; ?>
 						<?php endif; ?>
 					</select>
+					<?php if (!empty($staff_warehouse_locked) && !empty($locations[0]['id'])): ?>
+						<input type="hidden" id="posLocationLocked" value="<?php echo (int)$locations[0]['id']; ?>">
+					<?php endif; ?>
 				</span>
 			</div>
 			<a href="<?php echo base_url('pos-books/sales'); ?>" class="btn btn-outline-secondary btn-sm">
@@ -738,7 +741,8 @@
 	font-style: normal;
 	font-weight: 800;
 }
-.posb-loc > .select2-container {
+.posb-loc .select2-container,
+.posb-loc-text > .select2-container {
 	width: 100% !important;
 	display: block !important;
 	position: relative !important;
@@ -752,6 +756,24 @@
 	visibility: visible !important;
 	pointer-events: auto !important;
 	z-index: auto !important;
+}
+.posb-loc.is-locked #posLocation {
+	display: block !important;
+	width: 100% !important;
+	border: 0 !important;
+	background: transparent !important;
+	box-shadow: none !important;
+	padding: 0 !important;
+	min-height: 28px;
+	height: 28px;
+	line-height: 28px;
+	font-size: 0.82rem;
+	font-weight: 650;
+	color: var(--posb-text);
+	appearance: none;
+	-webkit-appearance: none;
+	pointer-events: none;
+	cursor: default;
 }
 .posb-loc .select2-container .select2-selection--single {
 	min-height: 28px !important;
@@ -3975,6 +3997,7 @@
 
 	function initOneSelect2(el) {
 		if (!select2Ready() || !el) return;
+		if (el.classList && el.classList.contains('no-select2')) return;
 		var $ = window.jQuery;
 		var $el = $(el);
 		destroySelect2(el);
@@ -4032,6 +4055,11 @@
 	}
 
 	function locId() {
+		var locked = document.getElementById('posLocationLocked');
+		if (locked) {
+			var lv = parseInt(locked.value, 10);
+			if (lv > 0) return lv;
+		}
 		var el = document.getElementById('posLocation');
 		var v = el ? parseInt(el.value, 10) : 0;
 		return v > 0 ? v : 0;
@@ -8465,6 +8493,7 @@
 	function ensureLocationsLoaded() {
 		var locEl = document.getElementById('posLocation');
 		if (!locEl) return;
+		if (locEl.classList.contains('no-select2') || document.getElementById('posLocationLocked')) return;
 		if (locId() > 0) return;
 		fetch(urls.locations, { headers: { 'Accept': 'application/json' } })
 			.then(function (r) { return r.json(); })
@@ -8774,9 +8803,14 @@
 	function bootPosSelect2(tries) {
 		tries = tries || 0;
 		if (select2Ready()) {
-			initOneSelect2(document.getElementById('posLocation'));
-			bindLocationSelect2Change();
-			ensureLocationsLoaded();
+			var locElBoot = document.getElementById('posLocation');
+			if (locElBoot && !locElBoot.classList.contains('no-select2')) {
+				initOneSelect2(locElBoot);
+				bindLocationSelect2Change();
+				ensureLocationsLoaded();
+			} else if (locId() > 0) {
+				handleLocationChange();
+			}
 			initPosSelect2('#posBooksetFilters .posb-select2');
 			bindBooksetSelectChange();
 			setBooksetFilterEnabled(!!val('posSchool'));
@@ -8787,6 +8821,8 @@
 		}
 		if (tries < 120) {
 			setTimeout(function () { bootPosSelect2(tries + 1); }, 50);
+		} else if (locId() > 0) {
+			handleLocationChange();
 		}
 	}
 	bootPosSelect2(0);
