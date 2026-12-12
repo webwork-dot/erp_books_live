@@ -16,6 +16,7 @@ class Vendor_staff_model extends CI_Model
 		'orders_school' => 'Orders — At School',
 		'products' => 'Products / Catalog',
 		'stock_management' => 'Stock Management',
+		'warehouses' => 'Warehouses',
 		'schools' => 'Schools',
 		'pos' => 'POS / Sell',
 		'purchase_in' => 'Purchase In',

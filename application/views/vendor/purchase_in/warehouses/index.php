@@ -1,14 +1,14 @@
-<?php
+﻿<?php
 ob_start();
 ?>
-<a href="<?php echo base_url('purchase-in/warehouses/add'); ?>" class="btn btn-primary btn-sm">
+<a href="<?php echo base_url('warehouses/add'); ?>" class="btn btn-primary btn-sm">
 	<i class="isax isax-add me-1"></i>Add Warehouse
 </a>
 <?php
 $warehouses_actions = ob_get_clean();
 $this->load->view('vendor/layouts/partials/page_topbar', array(
 	'title' => 'Warehouse',
-	'subtitle' => 'Home · Purchase In · Warehouses',
+	'subtitle' => 'Home · Warehouses',
 	'back_url' => base_url('dashboard'),
 	'actions_html' => $warehouses_actions
 ));
@@ -18,10 +18,10 @@ $current_page = isset($current_page) ? max(1, (int)$current_page) : 1;
 $per_page = isset($per_page) ? max(1, (int)$per_page) : 20;
 $total_pages = isset($total_pages) ? (int)$total_pages : 1;
 $wh_extra = !empty($filters['company_id']) ? 1 : 0;
-$reset_url = base_url('purchase-in/warehouses');
+$reset_url = base_url('warehouses');
 ?>
 
-<form method="get" action="<?php echo base_url('purchase-in/warehouses'); ?>" class="erp-filter-bar <?php echo $wh_extra > 0 ? 'is-expanded' : ''; ?>">
+<form method="get" action="<?php echo base_url('warehouses'); ?>" class="erp-filter-bar <?php echo $wh_extra > 0 ? 'is-expanded' : ''; ?>">
 	<div class="erp-filter-row">
 		<div class="erp-filter-field is-search">
 			<label class="erp-filter-label">Search</label>
@@ -108,7 +108,7 @@ $reset_url = base_url('purchase-in/warehouses');
 								</td>
 								<td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars($companies_text); ?>"><?php echo htmlspecialchars($companies_text); ?></span></td>
 								<td class="text-nowrap"><?php echo htmlspecialchars((string)$place_text); ?></td>
-								<td class="text-nowrap"><?php echo $is_stall ? '—' : htmlspecialchars((string)($row['pincode'] ?: '-')); ?></td>
+								<td class="text-nowrap"><?php echo $is_stall ? 'â€”' : htmlspecialchars((string)($row['pincode'] ?: '-')); ?></td>
 								<td class="text-nowrap">
 									<?php if ((int)$row['status'] === 1): ?>
 										<span class="erp-badge erp-badge-green">Active</span>
@@ -123,12 +123,12 @@ $reset_url = base_url('purchase-in/warehouses');
 										</button>
 										<ul class="dropdown-menu dropdown-menu-end shadow-sm">
 											<li>
-												<a class="dropdown-item" href="<?php echo base_url('purchase-in/warehouses/edit/' . (int)$row['id']); ?>">
+												<a class="dropdown-item" href="<?php echo base_url('warehouses/edit/' . (int)$row['id']); ?>">
 													<i class="isax isax-edit me-2"></i>Edit
 												</a>
 											</li>
 											<li>
-												<a class="dropdown-item text-danger" href="<?php echo base_url('purchase-in/warehouses/delete/' . (int)$row['id']); ?>" onclick="return confirm('Delete this warehouse?');">
+												<a class="dropdown-item text-danger" href="<?php echo base_url('warehouses/delete/' . (int)$row['id']); ?>" onclick="return confirm('Delete this warehouse?');">
 													<i class="isax isax-trash me-2"></i>Delete
 												</a>
 											</li>
@@ -140,7 +140,7 @@ $reset_url = base_url('purchase-in/warehouses');
 					<?php else:
 						ob_start();
 						?>
-						<a href="<?php echo base_url('purchase-in/warehouses/add'); ?>">Add your first warehouse</a>
+						<a href="<?php echo base_url('warehouses/add'); ?>">Add your first warehouse</a>
 						<?php
 						$empty_action = ob_get_clean();
 						$this->load->view('vendor/layouts/partials/empty_state', array(
@@ -160,7 +160,7 @@ $reset_url = base_url('purchase-in/warehouses');
 			if (!empty($items) && $total_items > 0) {
 				$from = (($current_page - 1) * $per_page) + 1;
 				$to = min($current_page * $per_page, $total_items);
-				echo 'Showing ' . $from . '–' . $to . ' of ' . $total_items;
+				echo 'Showing ' . $from . 'â€“' . $to . ' of ' . $total_items;
 			} else {
 				echo '0 records';
 			}
@@ -171,7 +171,7 @@ $reset_url = base_url('purchase-in/warehouses');
 				<ul class="pagination mb-0">
 					<?php if ($current_page > 1): ?>
 						<li class="page-item">
-							<a class="page-link" href="<?php echo base_url('purchase-in/warehouses?' . http_build_query(array_merge($filters, array('page' => $current_page - 1, 'per_page' => $per_page)))); ?>">&lsaquo;</a>
+							<a class="page-link" href="<?php echo base_url('warehouses?' . http_build_query(array_merge($filters, array('page' => $current_page - 1, 'per_page' => $per_page)))); ?>">&lsaquo;</a>
 						</li>
 					<?php else: ?>
 						<li class="page-item disabled"><span class="page-link">&lsaquo;</span></li>
@@ -181,13 +181,13 @@ $reset_url = base_url('purchase-in/warehouses');
 							<?php if ($i == $current_page): ?>
 								<span class="page-link"><?php echo $i; ?></span>
 							<?php else: ?>
-								<a class="page-link" href="<?php echo base_url('purchase-in/warehouses?' . http_build_query(array_merge($filters, array('page' => $i, 'per_page' => $per_page)))); ?>"><?php echo $i; ?></a>
+								<a class="page-link" href="<?php echo base_url('warehouses?' . http_build_query(array_merge($filters, array('page' => $i, 'per_page' => $per_page)))); ?>"><?php echo $i; ?></a>
 							<?php endif; ?>
 						</li>
 					<?php endfor; ?>
 					<?php if ($current_page < $total_pages): ?>
 						<li class="page-item">
-							<a class="page-link" href="<?php echo base_url('purchase-in/warehouses?' . http_build_query(array_merge($filters, array('page' => $current_page + 1, 'per_page' => $per_page)))); ?>">&rsaquo;</a>
+							<a class="page-link" href="<?php echo base_url('warehouses?' . http_build_query(array_merge($filters, array('page' => $current_page + 1, 'per_page' => $per_page)))); ?>">&rsaquo;</a>
 						</li>
 					<?php else: ?>
 						<li class="page-item disabled"><span class="page-link">&rsaquo;</span></li>

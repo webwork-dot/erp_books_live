@@ -69,8 +69,49 @@ class Vendor_base extends CI_Controller
 		// Load current vendor
 		$this->loadCurrentVendor();
 
+		// Keep staff module/warehouse grants in sync when admin edits them.
+		$this->refreshStaffSessionPermissions();
+
 		// Initialize accounting period & year-rollover state
 		$this->initAccountingPeriod();
+	}
+
+	/**
+	 * Reload staff module + warehouse assignments from DB (short session cache).
+	 * Owners are skipped. Ensures sidebar/POS update without forcing re-login.
+	 *
+	 * @return	void
+	 */
+	protected function refreshStaffSessionPermissions()
+	{
+		$staff_id = (int) $this->session->userdata('vendor_staff_id');
+		if ($staff_id <= 0) {
+			return;
+		}
+
+		$db_key = !empty($this->db->database) ? (string) $this->db->database : 'default';
+		$cache_key = 'vendor_staff_perm_sync_' . $staff_id . '_' . $db_key;
+		$cached = $this->session->userdata($cache_key);
+		if (is_array($cached) && !empty($cached['ts']) && (time() - (int) $cached['ts']) < 5) {
+			return;
+		}
+
+		try {
+			$this->load->model('Vendor_staff_model');
+			$modules = $this->Vendor_staff_model->get_permission_keys($staff_id);
+			$warehouses = $this->Vendor_staff_model->get_warehouse_ids($staff_id);
+			if (!is_array($modules)) {
+				$modules = array();
+			}
+			if (!is_array($warehouses)) {
+				$warehouses = array();
+			}
+			$this->session->set_userdata('vendor_staff_modules', array_values($modules));
+			$this->session->set_userdata('vendor_staff_warehouse_ids', array_values(array_filter(array_map('intval', $warehouses))));
+			$this->session->set_userdata($cache_key, array('ts' => time()));
+		} catch (Exception $e) {
+			log_message('error', 'Failed to refresh staff permissions: ' . $e->getMessage());
+		}
 	}
 
 	/**
@@ -557,6 +598,7 @@ class Vendor_base extends CI_Controller
 
 	/**
 	 * Check staff module permission. Owners always pass.
+	 * Matches vendor_has_module(): Orders (All) or any Orders — At * grants "orders".
 	 *
 	 * @param	string	$module_key
 	 * @return	bool
@@ -575,6 +617,24 @@ class Vendor_base extends CI_Controller
 		$modules = $this->session->userdata('vendor_staff_modules');
 		if (!is_array($modules)) {
 			return FALSE;
+		}
+
+		$order_delivery_keys = array('orders_store', 'orders_home', 'orders_stall', 'orders_school');
+
+		if ($module_key === 'orders') {
+			if (in_array('orders', $modules, TRUE)) {
+				return TRUE;
+			}
+			foreach ($order_delivery_keys as $ok) {
+				if (in_array($ok, $modules, TRUE)) {
+					return TRUE;
+				}
+			}
+			return FALSE;
+		}
+
+		if (in_array($module_key, $order_delivery_keys, TRUE)) {
+			return in_array($module_key, $modules, TRUE) || in_array('orders', $modules, TRUE);
 		}
 
 		return in_array($module_key, $modules, TRUE);
@@ -617,8 +677,13 @@ class Vendor_base extends CI_Controller
 		$map = array(
 			'dashboard' => 'dashboard',
 			'orders' => 'orders/bookset/pending',
+			'orders_stall' => 'orders/bookset/payment_pending?delivery_type=stall',
+			'orders_store' => 'orders/bookset/payment_pending?delivery_type=store',
+			'orders_home' => 'orders/bookset/pending?delivery_type=address',
+			'orders_school' => 'orders/bookset/payment_pending?delivery_type=school',
 			'products' => 'dashboard',
 			'stock_management' => 'products/stock_management',
+			'warehouses' => 'warehouses',
 			'schools' => 'schools',
 			'pos' => 'pos-books',
 			'purchase_in' => 'purchase-in/orders',
@@ -643,8 +708,8 @@ class Vendor_base extends CI_Controller
 	}
 
 	/**
-	 * Assigned warehouse IDs for current staff (empty for owner).
-	 * Stored for future hard-restrict; not enforced yet.
+	 * Assigned warehouse / stall IDs for current staff (empty for owner).
+	 * Used to hard-restrict stock, POS locations, and order stall filters.
 	 *
 	 * @return	array
 	 */

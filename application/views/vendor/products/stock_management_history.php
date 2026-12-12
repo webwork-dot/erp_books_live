@@ -44,12 +44,16 @@
 		'item_ref_id' => isset($filters['item_ref_id']) ? (int)$filters['item_ref_id'] : 0,
 		'variation_key' => isset($filters['variation_key']) ? $filters['variation_key'] : 'default',
 		'school_id' => isset($filters['school_id']) ? (int)$filters['school_id'] : 0,
-		'branch_id' => isset($filters['branch_id']) ? (int)$filters['branch_id'] : 0
+		'branch_id' => isset($filters['branch_id']) ? (int)$filters['branch_id'] : 0,
+		'warehouse_id' => isset($filters['warehouse_id']) ? (int)$filters['warehouse_id'] : 0
 	);
+	$warehouses = isset($warehouses) && is_array($warehouses) ? $warehouses : array();
+	$filter_warehouse_id = isset($filters['warehouse_id']) ? (int)$filters['warehouse_id'] : 0;
+	$back_wh_qs = $filter_warehouse_id > 0 ? ('?warehouse_id=' . $filter_warehouse_id) : '';
 ?>
 <div class="stock-hist-page">
 	<div class="d-flex align-items-center gap-2 mb-2">
-		<a href="<?php echo base_url('products/stock_management'); ?>" class="stock-back-btn" title="Back" aria-label="Back">
+		<a href="<?php echo base_url('products/stock_management' . $back_wh_qs); ?>" class="stock-back-btn" title="Back" aria-label="Back">
 			<i class="isax isax-arrow-left-2"></i>
 		</a>
 		<div>
@@ -372,6 +376,9 @@
 	.stock-hist-page .ref-badge.pos { background: #ffedd5; color: #9a3412; }
 	.stock-hist-page .ref-badge.cancel { background: #fee2e2; color: #b91c1c; }
 	.stock-hist-page .ref-badge.adjustment { background: #1e293b; color: #fff; }
+	.stock-hist-page .ref-badge.import { background: #e0e7ff; color: #3730a3; }
+	.stock-hist-page .ref-badge.opening { background: #dbeafe; color: #1d4ed8; }
+	.stock-hist-page .sh-filters .sf-wh { flex: 1.2 1 140px; }
 	.stock-hist-page .sh-tfoot td {
 		background: #f8fafc;
 		font-weight: 650;
@@ -483,8 +490,20 @@
 	<div class="sh-card">
 		<form method="get" action="<?php echo base_url('products/stock_management/history'); ?>" class="sh-filters">
 			<?php foreach ($base_qs as $k => $v): ?>
+				<?php if ($k === 'warehouse_id') { continue; } ?>
 				<input type="hidden" name="<?php echo htmlspecialchars($k); ?>" value="<?php echo htmlspecialchars((string)$v); ?>">
 			<?php endforeach; ?>
+			<div class="sf sf-wh">
+				<label>Warehouse</label>
+				<select name="warehouse_id" class="form-select form-select-sm">
+					<option value="0" <?php echo ($filter_warehouse_id <= 0) ? 'selected' : ''; ?>>All Warehouses</option>
+					<?php foreach ($warehouses as $w): ?>
+						<option value="<?php echo (int)$w['id']; ?>" <?php echo ($filter_warehouse_id === (int)$w['id']) ? 'selected' : ''; ?>>
+							<?php echo htmlspecialchars((string)$w['name']); ?>
+						</option>
+					<?php endforeach; ?>
+				</select>
+			</div>
 			<div class="sf sf-date">
 				<label>From</label>
 				<input type="date" name="date_from" class="form-control form-control-sm" value="<?php echo htmlspecialchars((string)(isset($filters['date_from']) ? $filters['date_from'] : '')); ?>">
@@ -526,6 +545,7 @@
 				<tr>
 					<th>Sr.</th>
 					<th>Date &amp; Time</th>
+					<th>Warehouse</th>
 					<th>Type</th>
 					<th>Qty</th>
 					<th>Balance</th>
@@ -541,6 +561,7 @@
 						<tr>
 							<td><?php echo (int)$row['sr']; ?></td>
 							<td><?php echo htmlspecialchars((string)$row['created_at']); ?></td>
+							<td><?php echo htmlspecialchars((string)(isset($row['warehouse_name']) ? $row['warehouse_name'] : '-')); ?></td>
 							<td>
 								<?php if ($row['direction'] === 'IN'): ?>
 									<span class="badge-in">&darr; IN</span>
@@ -564,14 +585,14 @@
 					<?php endforeach; ?>
 				<?php else: ?>
 					<tr>
-						<td colspan="9" class="text-center text-muted py-3">No history found for this item</td>
+						<td colspan="10" class="text-center text-muted py-3">No history found for this item</td>
 					</tr>
 				<?php endif; ?>
 			</tbody>
 			<?php if (!empty($history) || (float)$total_in > 0 || (float)$total_out > 0): ?>
 			<tfoot>
 				<tr class="sh-tfoot">
-					<td colspan="3">Totals</td>
+					<td colspan="4">Totals</td>
 					<td colspan="6">
 						<span class="sh-in">&darr; IN: <?php echo number_format((float)$total_in, 0); ?></span>
 						&nbsp;&nbsp;

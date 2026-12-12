@@ -441,7 +441,7 @@ class Order_model extends CI_Model
 	 * @param	string	$order_type_scope	Optional bookset|uniform|individual|shoe
 	 * @return	array{store:array,school:array,home:array,stall:array}
 	 */
-	public function get_undelivered_delivery_counts($vendor_id = 0, $order_type_scope = '')
+	public function get_undelivered_delivery_counts($vendor_id = 0, $order_type_scope = '', $staff_warehouse_ids = array())
 	{
 		$empty = array(
 			'total' => 0, 'pending' => 0, 'paid' => 0,
@@ -452,6 +452,7 @@ class Order_model extends CI_Model
 		$undelivered = "d.order_status IN ('1','2','3','6')";
 		$is_pending = "(d.payment_status IN ('pending','payment_at_school','payment_at_scho','pay_later','cod') OR (d.payment_status <> 'success' AND d.payment_method IN ('pending','payment_at_school','payment_at_scho','pay_later','cod')))";
 		$type_scope_filter = $this->build_order_type_scope_sql($order_type_scope, 'd');
+		$staff_stall_filter = $this->build_staff_stall_filter_sql($staff_warehouse_ids, 'd');
 
 		$amt_expr = 'COALESCE(NULLIF(d.payable_amt, 0), NULLIF(d.total_amt, 0), 0)';
 		if (!$this->db->field_exists('payable_amt', 'tbl_order_details')) {
@@ -467,6 +468,7 @@ class Order_model extends CI_Model
 			if ($delivery_sql === '') {
 				continue;
 			}
+			$type_staff_filter = ($type === 'stall' && !empty($staff_warehouse_ids)) ? $staff_stall_filter : '';
 			$sql = "SELECT
 					COUNT(*) AS total,
 					SUM(CASE WHEN x.is_pending = 1 THEN 1 ELSE 0 END) AS pending,
@@ -485,6 +487,7 @@ class Order_model extends CI_Model
 						AND EXISTS (SELECT 1 FROM tbl_order_items oi WHERE oi.order_id = d.id)
 						{$delivery_sql}
 						{$type_scope_filter}
+						{$type_staff_filter}
 					GROUP BY d.id
 				) x";
 			$row = $this->db->query($sql)->row();
@@ -506,9 +509,10 @@ class Order_model extends CI_Model
 	 *
 	 * @param	int	$vendor_id
 	 * @param	array	$scopes	bookset|uniform|individual|shoe
+	 * @param	array	$staff_warehouse_ids
 	 * @return	array
 	 */
-	public function get_undelivered_delivery_counts_by_type($vendor_id = 0, $scopes = array())
+	public function get_undelivered_delivery_counts_by_type($vendor_id = 0, $scopes = array(), $staff_warehouse_ids = array())
 	{
 		$out = array();
 		if (!is_array($scopes) || empty($scopes)) {
@@ -519,7 +523,7 @@ class Order_model extends CI_Model
 			if ($scope === '') {
 				continue;
 			}
-			$out[$scope] = $this->get_undelivered_delivery_counts($vendor_id, $scope);
+			$out[$scope] = $this->get_undelivered_delivery_counts($vendor_id, $scope, $staff_warehouse_ids);
 		}
 		return $out;
 	}
@@ -1693,7 +1697,7 @@ class Order_model extends CI_Model
 	 * @param	string	$delivery_type	store|stall|school
 	 * @return	array
 	 */
-	public function get_pickup_flow_status_counts($vendor_id, $order_type_scope = '', $delivery_type = '')
+	public function get_pickup_flow_status_counts($vendor_id, $order_type_scope = '', $delivery_type = '', $staff_warehouse_ids = array())
 	{
 		$counts = array(
 			'total' => 0,
@@ -1705,11 +1709,15 @@ class Order_model extends CI_Model
 
 		$type_scope_filter = $this->build_order_type_scope_sql($order_type_scope, 'd');
 		$delivery_type_filter = $this->build_delivery_type_sql($delivery_type, 'd');
+		$staff_stall_filter = '';
+		if (strtolower(trim((string)$delivery_type)) === 'stall') {
+			$staff_stall_filter = $this->build_staff_stall_filter_sql($staff_warehouse_ids, 'd');
+		}
 		$has_is_refund = $this->db->field_exists('is_refund', 'tbl_order_details');
 		$is_paid_sql = "LOWER(TRIM(COALESCE(d.payment_status, ''))) IN ('success', 'paid', 'captured')";
 		$is_unpaid_sql = "LOWER(TRIM(COALESCE(d.payment_status, ''))) NOT IN ('success', 'paid', 'captured')";
 		$is_cancelled_refunded_sql = $has_is_refund ? "(d.order_status='5' OR d.is_refund=1)" : "d.order_status='5'";
-		$base_from = "FROM tbl_order_details d INNER JOIN tbl_order_items oi ON oi.order_id = d.id WHERE d.id <> '' {$delivery_type_filter} {$type_scope_filter}";
+		$base_from = "FROM tbl_order_details d INNER JOIN tbl_order_items oi ON oi.order_id = d.id WHERE d.id <> '' {$delivery_type_filter} {$type_scope_filter} {$staff_stall_filter}";
 
 		$r = $this->db->query("SELECT COUNT(DISTINCT d.id) as cnt {$base_from}")->row();
 		$counts['total'] = $r ? (int)$r->cnt : 0;
@@ -1730,12 +1738,16 @@ class Order_model extends CI_Model
 	}
 
 	/**
-	 * Pending (New Order) counts keyed by type scope for sidebar badges.
+	 * Pending / actionable order counts keyed by type scope for sidebar badges.
+	 * When staff_warehouse_ids is set, only orders for those stalls are counted
+	 * (stall delivery + staff stall filter). Otherwise classic New Order status.
 	 *
 	 * @param	int	$vendor_id
+	 * @param	array	$staff_warehouse_ids
+	 * @param	array	$options	optional: stall_only (bool)
 	 * @return	array{bookset:int,uniform:int,individual:int,shoe:int}
 	 */
-	public function get_sidebar_new_order_counts_by_type($vendor_id = 0)
+	public function get_sidebar_new_order_counts_by_type($vendor_id = 0, $staff_warehouse_ids = array(), $options = array())
 	{
 		$out = array(
 			'bookset' => 0,
@@ -1743,6 +1755,38 @@ class Order_model extends CI_Model
 			'individual' => 0,
 			'shoe' => 0
 		);
+		$staff_warehouse_ids = is_array($staff_warehouse_ids) ? $staff_warehouse_ids : array();
+		$stall_only = !empty($options['stall_only']);
+		$staff_stall_filter = ($stall_only && !empty($staff_warehouse_ids))
+			? $this->build_staff_stall_filter_sql($staff_warehouse_ids, 'd')
+			: '';
+		$delivery_filter = $stall_only ? $this->build_delivery_type_sql('stall', 'd') : '';
+
+		if ($stall_only) {
+			// No assigned stall → nothing to show in badges.
+			if (empty($staff_warehouse_ids)) {
+				return $out;
+			}
+			// Stall staff badges: unpaid (payment pending) stall orders for assigned stalls.
+			$is_unpaid_sql = "LOWER(TRIM(COALESCE(d.payment_status, ''))) NOT IN ('success', 'paid', 'captured')";
+			foreach (array_keys($out) as $scope) {
+				$type_scope_filter = $this->build_order_type_scope_sql($scope, 'd');
+				$sql = "SELECT COUNT(DISTINCT d.id) as count
+					FROM tbl_order_details d
+					INNER JOIN tbl_order_items oi ON oi.order_id = d.id
+					WHERE d.id <> ''
+					AND d.order_status<>'5'
+					AND {$is_unpaid_sql}
+					{$delivery_filter}
+					{$type_scope_filter}
+					{$staff_stall_filter}";
+				$query = $this->db->query($sql);
+				$result = $query ? $query->row() : NULL;
+				$out[$scope] = isset($result->count) ? (int) $result->count : 0;
+			}
+			return $out;
+		}
+
 		$pay_ok = "(d.payment_status='success' OR d.payment_status='cod' OR d.payment_status='payment_at_school' OR d.payment_status='payment_at_scho' OR d.payment_method='cod' OR d.payment_method='payment_at_school' OR d.payment_method='payment_at_scho' OR (d.source='pos' AND (d.payment_status='pending' OR d.payment_method='pending')))";
 		foreach (array_keys($out) as $scope)
 		{
@@ -1761,7 +1805,7 @@ class Order_model extends CI_Model
 	 * @param	string	$order_type_scope	Optional: bookset|uniform|individual|shoe
 	 * @return	array
 	 */
-	public function get_order_status_kpis($vendor_id = 0, $order_type_scope = '')
+	public function get_order_status_kpis($vendor_id = 0, $order_type_scope = '', $staff_warehouse_ids = array(), $delivery_type = '')
 	{
 		$empty = array('count' => 0, 'amount' => 0.0);
 		$kpis = array(
@@ -1789,6 +1833,11 @@ class Order_model extends CI_Model
 		);
 
 		$type_scope_filter = $this->build_order_type_scope_sql($order_type_scope, 'd');
+		$delivery_type_filter = $this->build_delivery_type_sql($delivery_type, 'd');
+		$staff_stall_filter = '';
+		if (strtolower(trim((string)$delivery_type)) === 'stall' && !empty($staff_warehouse_ids)) {
+			$staff_stall_filter = $this->build_staff_stall_filter_sql($staff_warehouse_ids, 'd');
+		}
 
 		$sql = "SELECT d.order_status AS st,
 				COUNT(*) AS cnt,
@@ -1798,6 +1847,8 @@ class Order_model extends CI_Model
 				AND d.order_status IN ('1','2','3','4','6')
 				AND EXISTS (SELECT 1 FROM tbl_order_items oi WHERE oi.order_id = d.id)
 				{$type_scope_filter}
+				{$delivery_type_filter}
+				{$staff_stall_filter}
 			GROUP BY d.order_status";
 		$rows = $this->db->query($sql)->result();
 		foreach ($rows as $row) {
@@ -1819,9 +1870,11 @@ class Order_model extends CI_Model
 	 *
 	 * @param	int	$vendor_id
 	 * @param	array	$scopes	e.g. bookset, uniform, individual, shoe
+	 * @param	array	$staff_warehouse_ids
+	 * @param	string	$delivery_type
 	 * @return	array	scope => kpi map
 	 */
-	public function get_order_status_kpis_by_type($vendor_id = 0, $scopes = array())
+	public function get_order_status_kpis_by_type($vendor_id = 0, $scopes = array(), $staff_warehouse_ids = array(), $delivery_type = '')
 	{
 		$out = array();
 		if (!is_array($scopes) || empty($scopes)) {
@@ -1832,7 +1885,7 @@ class Order_model extends CI_Model
 			if ($scope === '') {
 				continue;
 			}
-			$out[$scope] = $this->get_order_status_kpis($vendor_id, $scope);
+			$out[$scope] = $this->get_order_status_kpis($vendor_id, $scope, $staff_warehouse_ids, $delivery_type);
 		}
 		return $out;
 	}

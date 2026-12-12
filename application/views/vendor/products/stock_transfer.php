@@ -1,414 +1,240 @@
 <?php
-	$warehouses = isset($warehouses) ? $warehouses : array();
-	$recent_transfers = isset($recent_transfers) ? $recent_transfers : array();
-	$has_uniform_feature = !empty($has_uniform_feature);
-	$colspan = $has_uniform_feature ? 7 : 5;
-?>
-<div class="d-flex align-items-center gap-2 mb-2">
-	<a href="<?php echo base_url('products/stock_management'); ?>" class="stock-back-btn" title="Back" aria-label="Back">
-		<i class="isax isax-arrow-left-2"></i>
-	</a>
-	<div>
-		<h6 class="mb-0">Stock Transfer</h6>
-		<small class="text-muted">Move stock warehouse to warehouse</small>
-	</div>
-</div>
+	$warehouses = isset($warehouses) && is_array($warehouses) ? $warehouses : array();
+	$recent_transfers = isset($recent_transfers) && is_array($recent_transfers) ? $recent_transfers : array();
+	$warehouse_count = isset($warehouse_count) ? (int)$warehouse_count : count($warehouses);
+	$total_items = count($recent_transfers);
+	$can_transfer = ($warehouse_count >= 2);
 
+	ob_start();
+?>
+	<a href="<?php echo base_url('products/stock_management'); ?>" class="btn btn-outline-secondary btn-sm"><i class="isax isax-box me-1"></i>Stock List</a>
+	<a href="<?php echo base_url('warehouses'); ?>" class="btn btn-outline-secondary btn-sm"><i class="isax isax-building-4 me-1"></i>Warehouses</a>
+	<?php if ($can_transfer): ?>
+		<a href="<?php echo base_url('products/stock_transfer/create'); ?>" class="btn btn-primary btn-sm"><i class="isax isax-add me-1"></i>New Transfer</a>
+	<?php else: ?>
+		<button type="button" class="btn btn-primary btn-sm" disabled title="Add at least two warehouses"><i class="isax isax-add me-1"></i>New Transfer</button>
+	<?php endif; ?>
+<?php
+	$st_actions = ob_get_clean();
+	$this->load->view('vendor/layouts/partials/page_topbar', array(
+		'title' => 'Stock Transfer',
+		'subtitle' => 'Home · Products · Stock Transfer',
+		'back_url' => base_url('products/stock_management'),
+		'actions_html' => $st_actions
+	));
+?>
 <style>
-.stock-back-btn {
-	width: 32px;
-	height: 32px;
-	border-radius: 50%;
-	border: 1px solid #cbd5e1;
-	background: #fff;
-	color: #334155;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	text-decoration: none;
-	flex-shrink: 0;
-	line-height: 1;
-	font-size: 0.95rem;
-}
-.stock-back-btn:hover {
-	background: #f8fafc;
-	color: #0f172a;
-	border-color: #94a3b8;
-}
-.st-page .st-panel {
-	background: #fff;
-	border: 1px solid #d8e0ea;
-	border-radius: 6px;
-	padding: 0.45rem 0.6rem;
-	margin-bottom: 0.5rem;
-}
-.st-page .st-title {
-	font-size: 0.65rem;
+.st-list-page .erp-kpi-row { margin-bottom: 0.85rem; }
+.st-list-page .badge-in {
+	background: #dcfce7;
+	color: #166534;
 	font-weight: 650;
-	letter-spacing: .04em;
-	text-transform: uppercase;
+	font-size: 0.68rem;
+}
+.st-list-page .badge-out {
+	background: #fee2e2;
+	color: #b91c1c;
+	font-weight: 650;
+	font-size: 0.68rem;
+}
+.st-list-page .st-product-cell {
+	min-width: 140px;
+	max-width: 260px;
+	white-space: normal;
+	line-height: 1.25;
+}
+.st-list-page .st-product-meta {
+	display: block;
+	font-size: 0.68rem;
 	color: #64748b;
-	margin-bottom: 0.3rem;
+	margin-top: 0.1rem;
 }
-.st-page .form-label {
-	font-size: 0.68rem;
-	font-weight: 600;
-	margin-bottom: 0.05rem;
-}
-.st-page .form-control-sm,
-.st-page .form-select-sm {
-	height: 30px;
-	min-height: 30px;
-	padding: 0.15rem 0.45rem;
-	font-size: 0.78rem;
-}
-.st-page .st-row {
-	display: flex;
-	flex-wrap: nowrap;
-	gap: 0.45rem;
-	align-items: flex-end;
-	width: 100%;
-}
-.st-page .st-field { display: flex; flex-direction: column; min-width: 0; flex: 1 1 0; }
-.st-page .st-from,
-.st-page .st-to,
-.st-page .st-remarks { max-width: none; }
-.st-page .st-search { flex: 1 1 auto; max-width: none; }
-.st-page .st-actions { display: flex; gap: 0.3rem; height: 30px; align-items: center; flex: 0 0 auto; }
-.st-page .st-actions .btn {
-	height: 30px;
-	padding: 0 0.65rem;
-	font-size: 0.75rem;
-	display: inline-flex;
-	align-items: center;
-}
-@media (max-width: 767.98px) {
-	.st-page .st-row { flex-wrap: wrap; }
-	.st-page .st-field { flex: 1 1 100%; }
-}
-.st-page .table th,
-.st-page .table td {
-	padding: 0.28rem 0.4rem !important;
-	font-size: 0.75rem;
-	vertical-align: middle;
-}
-.st-page .table thead th {
-	background: var(--vendor-sidebar-bg, #1e293b) !important;
-	color: #fff !important;
-	font-size: 0.68rem;
-	text-transform: uppercase;
-}
-.st-page .qty-input { width: 70px; min-width: 70px; }
-.st-page .st-empty {
+.st-list-page .st-empty {
+	padding: 1.5rem 0.75rem;
 	text-align: center;
 	color: #94a3b8;
-	padding: 1rem 0.5rem;
 }
-.st-page .st-suggest {
-	position: absolute;
-	z-index: 20;
-	left: 0; right: 0;
-	max-height: 220px;
-	overflow: auto;
-	display: none;
+.st-list-page .st-empty strong {
+	display: block;
+	color: #64748b;
+	margin-bottom: 0.2rem;
 }
-.st-page .badge-in { background: #dcfce7; color: #166534; }
-.st-page .badge-out { background: #fee2e2; color: #b91c1c; }
 </style>
 
-<div class="st-page">
-	<?php if (count($warehouses) < 2): ?>
-		<div class="alert alert-warning py-2 mb-2">
-			Add at least two Purchase In warehouses to transfer stock between them.
+<?php
+	$kpi_cards = array(
+		array(
+			'label' => 'Warehouses',
+			'value' => $warehouse_count,
+			'theme' => 'is-blue',
+			'icon' => 'isax-building-4',
+			'url' => base_url('warehouses'),
+		),
+		array(
+			'label' => 'Recent Lines',
+			'value' => $total_items,
+			'theme' => 'is-teal',
+			'icon' => 'isax-document-text',
+			'url' => '#stListTable',
+		),
+		array(
+			'label' => $can_transfer ? 'Ready to Transfer' : 'Warehouses Needed',
+			'value' => $can_transfer ? $warehouse_count : max(0, 2 - $warehouse_count),
+			'theme' => $can_transfer ? 'is-green' : 'is-amber',
+			'icon' => $can_transfer ? 'isax-layer' : 'isax-info-circle',
+			'url' => $can_transfer ? base_url('products/stock_transfer/create') : base_url('warehouses/add'),
+		),
+	);
+?>
+
+<div class="st-list-page">
+	<?php if (!$can_transfer): ?>
+		<div class="alert alert-warning py-2 mb-3">
+			Add at least two active warehouses before transferring stock.
+			<a href="<?php echo base_url('warehouses/add'); ?>" class="alert-link">Add warehouse</a>
 		</div>
 	<?php endif; ?>
 
-	<form id="stockTransferForm" method="post" action="<?php echo base_url('products/stock_transfer/save'); ?>">
-		<div class="st-panel">
-			<div class="st-title">Transfer setup</div>
-			<div class="st-row">
-				<div class="st-field st-from">
-					<label class="form-label">From warehouse</label>
-					<select name="from_key" id="stFrom" class="form-select form-select-sm" required>
-						<option value="">Select from</option>
-						<?php foreach ($warehouses as $w): ?>
-							<option value="<?php echo htmlspecialchars((string)$w['key']); ?>"><?php echo htmlspecialchars((string)$w['name']); ?></option>
-						<?php endforeach; ?>
-					</select>
+	<div class="erp-kpi-row">
+		<?php foreach ($kpi_cards as $card): ?>
+			<a href="<?php echo htmlspecialchars($card['url']); ?>" class="erp-kpi-card <?php echo htmlspecialchars($card['theme']); ?>">
+				<div class="erp-kpi-copy">
+					<div class="erp-kpi-label"><?php echo htmlspecialchars($card['label']); ?></div>
+					<div class="erp-kpi-value"><?php echo number_format((int)$card['value']); ?></div>
 				</div>
-				<div class="st-field st-to">
-					<label class="form-label">To warehouse</label>
-					<select name="to_key" id="stTo" class="form-select form-select-sm" required>
-						<option value="">Select to</option>
-						<?php foreach ($warehouses as $w): ?>
-							<option value="<?php echo htmlspecialchars((string)$w['key']); ?>"><?php echo htmlspecialchars((string)$w['name']); ?></option>
-						<?php endforeach; ?>
-					</select>
-				</div>
-				<div class="st-field st-remarks">
-					<label class="form-label">Remarks</label>
-					<input type="text" name="remarks" id="stRemarks" class="form-control form-control-sm" placeholder="Optional note" maxlength="255">
-				</div>
-			</div>
-		</div>
+				<span class="erp-kpi-icon" aria-hidden="true"><i class="isax <?php echo htmlspecialchars($card['icon']); ?>"></i></span>
+			</a>
+		<?php endforeach; ?>
+	</div>
 
-		<div class="st-panel">
-			<div class="st-title">Add products</div>
-			<div class="st-row">
-				<div class="st-field st-search position-relative">
-					<label class="form-label">Search product</label>
-					<input type="text" id="stSearchQ" class="form-control form-control-sm" placeholder="Name / type / id" autocomplete="off">
-					<div id="stSuggestions" class="list-group st-suggest shadow-sm"></div>
-				</div>
-				<div class="st-actions">
-					<button type="button" class="btn btn-primary btn-sm" id="stSearchBtn">Search</button>
+	<form class="erp-filter-bar" onsubmit="return false;">
+		<div class="erp-filter-row">
+			<div class="erp-filter-field is-search">
+				<label class="erp-filter-label">Search</label>
+				<div class="erp-filter-search">
+					<i class="isax isax-search-normal-1"></i>
+					<input type="text" id="stListSearch" class="form-control" placeholder="Product, warehouse, remarks, by…">
 				</div>
 			</div>
-		</div>
-
-		<div class="st-panel mb-2">
-			<div class="d-flex align-items-center justify-content-between mb-1">
-				<div class="st-title mb-0">Items to transfer</div>
-				<span class="badge text-bg-light" id="stCount">0</span>
+			<div class="erp-filter-field">
+				<label class="erp-filter-label">Direction</label>
+				<select id="stListDir" class="form-select">
+					<option value="">All</option>
+					<option value="OUT">OUT</option>
+					<option value="IN">IN</option>
+				</select>
 			</div>
-			<div class="table-responsive">
-				<table class="table table-sm table-bordered mb-0">
-					<thead>
-						<tr>
-							<th>Product</th>
-							<?php if ($has_uniform_feature): ?>
-								<th>Size</th>
-								<th>School</th>
-							<?php endif; ?>
-							<th>Available</th>
-							<th class="qty-col">Transfer Qty</th>
-							<th></th>
-						</tr>
-					</thead>
-					<tbody id="stBody">
-						<tr class="st-empty-row">
-							<td colspan="<?php echo (int)$colspan; ?>">
-								<div class="st-empty">Select warehouses, then search and add products</div>
-							</td>
-						</tr>
-					</tbody>
-				</table>
-			</div>
-			<div class="d-flex justify-content-end gap-2 mt-2">
-				<a href="<?php echo base_url('products/stock_management'); ?>" class="btn btn-outline-secondary btn-sm">Cancel</a>
-				<button type="submit" class="btn btn-primary btn-sm" id="stSubmitBtn" disabled>Transfer Stock</button>
+			<div class="erp-filter-actions">
+				<button type="button" class="btn btn-outline-secondary btn-sm" id="stListReset">Reset</button>
 			</div>
 		</div>
 	</form>
 
-	<div class="st-panel mb-0">
-		<div class="st-title">Recent transfers</div>
-		<div class="table-responsive">
-			<table class="table table-sm table-bordered mb-0">
-				<thead>
-					<tr>
-						<th>Date</th>
-						<th>Product</th>
-						<th>Type</th>
-						<th class="text-end">Qty</th>
-						<th>Location</th>
-						<th>Remarks</th>
-					</tr>
-				</thead>
-				<tbody>
-					<?php if (!empty($recent_transfers)): ?>
-						<?php foreach ($recent_transfers as $r): ?>
-							<tr>
-								<td><?php echo htmlspecialchars((string)$r['created_at']); ?></td>
-								<td><?php echo htmlspecialchars((string)$r['product_name']); ?></td>
-								<td>
-									<span class="badge <?php echo ($r['direction'] === 'IN') ? 'badge-in' : 'badge-out'; ?>">
-										<?php echo htmlspecialchars((string)$r['direction']); ?>
-									</span>
+	<div class="erp-table-card card">
+		<div class="erp-table-card-head">
+			<h6>Recent Transfers</h6>
+			<div class="erp-table-meta"><span id="stListVisible"><?php echo (int)$total_items; ?></span> shown</div>
+		</div>
+		<div class="card-body pt-0">
+			<div class="table-responsive">
+				<table class="table table-bordered table-hover align-middle erp-table mb-0" id="stListTable">
+					<thead>
+						<tr>
+							<th>Date</th>
+							<th>Product</th>
+							<th>Direction</th>
+							<th class="text-end">Qty</th>
+							<th>Warehouse</th>
+							<th>By</th>
+							<th>Remarks</th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php if (!empty($recent_transfers)): ?>
+							<?php foreach ($recent_transfers as $r): ?>
+								<?php
+									$dir = isset($r['direction']) ? (string)$r['direction'] : '';
+									$type = isset($r['item_type']) ? (string)$r['item_type'] : '';
+									$var = isset($r['variation_key']) ? (string)$r['variation_key'] : '';
+									$search_blob = strtolower(trim(
+										(string)$r['product_name'] . ' ' .
+										(string)$r['location_name'] . ' ' .
+										(string)$r['remarks'] . ' ' .
+										(isset($r['actor']) ? (string)$r['actor'] : '') . ' ' .
+										$type . ' ' . $var . ' ' . $dir
+									));
+								?>
+								<tr data-dir="<?php echo htmlspecialchars($dir); ?>" data-search="<?php echo htmlspecialchars($search_blob); ?>">
+									<td class="text-nowrap"><?php echo htmlspecialchars((string)$r['created_at']); ?></td>
+									<td class="st-product-cell">
+										<span class="fw-semibold"><?php echo htmlspecialchars((string)$r['product_name']); ?></span>
+										<?php if ($type !== '' && $type !== '-'): ?>
+											<span class="st-product-meta"><?php echo htmlspecialchars(ucfirst($type)); ?><?php echo ($var !== '' && $var !== 'default') ? (' · ' . htmlspecialchars($var)) : ''; ?></span>
+										<?php endif; ?>
+									</td>
+									<td class="text-nowrap">
+										<span class="badge <?php echo ($dir === 'IN') ? 'badge-in' : 'badge-out'; ?>"><?php echo htmlspecialchars($dir); ?></span>
+									</td>
+									<td class="text-end text-nowrap fw-semibold"><?php echo (int)$r['qty']; ?></td>
+									<td class="text-nowrap"><?php echo htmlspecialchars((string)$r['location_name']); ?></td>
+									<td class="text-nowrap"><?php echo htmlspecialchars(isset($r['actor']) ? (string)$r['actor'] : '-'); ?></td>
+									<td><span class="erp-cell-clamp" title="<?php echo htmlspecialchars((string)$r['remarks']); ?>"><?php echo htmlspecialchars((string)$r['remarks']); ?></span></td>
+								</tr>
+							<?php endforeach; ?>
+						<?php else: ?>
+							<tr class="st-empty-placeholder">
+								<td colspan="7">
+									<div class="st-empty">
+										<strong>No warehouse transfers yet</strong>
+										<?php if ($can_transfer): ?>
+											<a href="<?php echo base_url('products/stock_transfer/create'); ?>">Create your first transfer</a>
+										<?php else: ?>
+											Add warehouses, then transfer stock between them.
+										<?php endif; ?>
+									</div>
 								</td>
-								<td class="text-end"><?php echo (int)$r['qty']; ?></td>
-								<td><?php echo htmlspecialchars((string)$r['location_name']); ?></td>
-								<td><?php echo htmlspecialchars((string)$r['remarks']); ?></td>
 							</tr>
-						<?php endforeach; ?>
-					<?php else: ?>
-						<tr><td colspan="6" class="text-center text-muted py-3">No warehouse transfers yet</td></tr>
-					<?php endif; ?>
-				</tbody>
-			</table>
+						<?php endif; ?>
+					</tbody>
+				</table>
+			</div>
 		</div>
 	</div>
 </div>
 
 <script>
 (function(){
-	var searchUrl = <?php echo json_encode(base_url('products/stock_transfer/search')); ?>;
-	var hasUniform = <?php echo $has_uniform_feature ? 'true' : 'false'; ?>;
-	var colspan = <?php echo (int)$colspan; ?>;
-	var selected = {};
-	var searchHits = [];
-	var timer = null;
-
-	function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
-	function rowKey(it){
-		return [it.item_type, it.item_ref_id, it.variation_key||'default', it.school_id||0, it.branch_id||0].join('|');
-	}
-	function updateCount(){
-		var n = Object.keys(selected).length;
-		var c = document.getElementById('stCount');
-		if (c) c.textContent = String(n);
-		var btn = document.getElementById('stSubmitBtn');
-		if (btn) btn.disabled = n === 0;
-	}
-	function renderSelected(){
-		var body = document.getElementById('stBody');
-		if (!body) return;
-		var keys = Object.keys(selected);
-		if (!keys.length) {
-			body.innerHTML = '<tr class="st-empty-row"><td colspan="'+colspan+'"><div class="st-empty">Select warehouses, then search and add products</div></td></tr>';
-			updateCount();
-			return;
-		}
-		var html = '';
-		keys.forEach(function(k, idx){
-			var it = selected[k];
-			html += '<tr data-key="'+esc(k)+'">';
-			html += '<td>'+esc(it.product_name);
-			if (it.uniform_type_name && it.uniform_type_name !== '-') {
-				html += '<div class="text-muted" style="font-size:0.65rem;">'+esc(it.uniform_type_name)+'</div>';
-			}
-			html += '<input type="hidden" name="items['+idx+'][item_type]" value="'+esc(it.item_type)+'">';
-			html += '<input type="hidden" name="items['+idx+'][item_ref_id]" value="'+esc(it.item_ref_id)+'">';
-			html += '<input type="hidden" name="items['+idx+'][variation_key]" value="'+esc(it.variation_key||'default')+'">';
-			html += '<input type="hidden" name="items['+idx+'][school_id]" value="'+esc(it.school_id||0)+'">';
-			html += '<input type="hidden" name="items['+idx+'][branch_id]" value="'+esc(it.branch_id||0)+'">';
-			html += '</td>';
-			if (hasUniform) {
-				html += '<td>'+esc(it.variation_key||'-')+'</td>';
-				html += '<td>'+esc(it.school_name||'-')+'</td>';
-			}
-			html += '<td><strong>'+esc(Math.round(Number(it.qty_available)||0))+'</strong></td>';
-			html += '<td><input type="number" min="1" max="'+esc(Math.floor(Number(it.qty_available)||0))+'" step="1" class="form-control form-control-sm qty-input" name="items['+idx+'][qty]" value="1" required></td>';
-			html += '<td><button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 st-remove">Remove</button></td>';
-			html += '</tr>';
-		});
-		body.innerHTML = html;
-		updateCount();
-	}
-	function addItem(it){
-		var k = rowKey(it);
-		if (selected[k]) return;
-		if ((Number(it.qty_available)||0) <= 0) {
-			alert('No stock available at the From warehouse for this product.');
-			return;
-		}
-		selected[k] = it;
-		renderSelected();
-	}
-	function hideSuggest(){
-		var box = document.getElementById('stSuggestions');
-		if (box) { box.style.display = 'none'; box.innerHTML = ''; }
-	}
-	function search(){
-		var from = (document.getElementById('stFrom')||{}).value || '';
-		var q = (document.getElementById('stSearchQ')||{}).value || '';
-		var box = document.getElementById('stSuggestions');
-		if (!from) { alert('Select From warehouse first'); return; }
-		if (!box) return;
-		box.innerHTML = '<div class="list-group-item small text-muted">Searching…</div>';
-		box.style.display = 'block';
-		fetch(searchUrl + '?from_key=' + encodeURIComponent(from) + '&q=' + encodeURIComponent(q))
-			.then(function(r){ return r.json(); })
-			.then(function(res){
-				if (!res || res.status !== 'success' || !res.items || !res.items.length) {
-					searchHits = [];
-					box.innerHTML = '<div class="list-group-item small text-muted">No products found</div>';
-					return;
+	var qEl = document.getElementById('stListSearch');
+	var dirEl = document.getElementById('stListDir');
+	var resetBtn = document.getElementById('stListReset');
+	var visibleEl = document.getElementById('stListVisible');
+	var rows = Array.prototype.slice.call(document.querySelectorAll('#stListTable tbody tr[data-search]'));
+	function applyFilter(){
+		var q = (qEl && qEl.value ? qEl.value : '').toLowerCase().trim();
+		var dir = dirEl ? (dirEl.value || '') : '';
+		var shown = 0;
+		rows.forEach(function(tr){
+			var hay = tr.getAttribute('data-search') || '';
+			var rowDir = tr.getAttribute('data-dir') || '';
+			var ok = true;
+			if (dir && rowDir !== dir) ok = false;
+			if (ok && q) {
+				var terms = q.split(/\s+/).filter(Boolean);
+				for (var i = 0; i < terms.length; i++) {
+					if (hay.indexOf(terms[i]) === -1) { ok = false; break; }
 				}
-				searchHits = res.items;
-				var html = '';
-				searchHits.forEach(function(it, idx){
-					var meta = [];
-					if (it.uniform_type_name && it.uniform_type_name !== '-') meta.push(it.uniform_type_name);
-					if (it.publisher_name) meta.push(it.publisher_name);
-					if (it.board_name && it.board_name !== '-') meta.push(it.board_name);
-					html += '<button type="button" class="list-group-item list-group-item-action py-1 px-2 st-pick" data-idx="'+idx+'">';
-					html += '<div class="d-flex justify-content-between gap-2">';
-					html += '<div><div class="fw-semibold" style="font-size:0.78rem;">'+esc(it.product_name)+'</div>';
-					if (meta.length) html += '<div class="text-muted" style="font-size:0.65rem;">'+esc(meta.join(' · '))+'</div>';
-					html += '</div><div class="text-success fw-bold" style="font-size:0.78rem;">'+esc(Math.round(Number(it.qty_available)||0))+'</div></div>';
-					html += '</button>';
-				});
-				box.innerHTML = html;
-			})
-			.catch(function(){
-				searchHits = [];
-				box.innerHTML = '<div class="list-group-item small text-danger">Search failed</div>';
-			});
-	}
-
-	document.getElementById('stSearchBtn').addEventListener('click', search);
-	document.getElementById('stSearchQ').addEventListener('keydown', function(e){
-		if (e.key === 'Enter') { e.preventDefault(); search(); }
-	});
-	document.getElementById('stSearchQ').addEventListener('input', function(){
-		clearTimeout(timer);
-		timer = setTimeout(search, 350);
-	});
-	document.getElementById('stSuggestions').addEventListener('click', function(e){
-		var btn = e.target.closest('.st-pick');
-		if (!btn) return;
-		var idx = parseInt(btn.getAttribute('data-idx'), 10);
-		if (isNaN(idx) || !searchHits[idx]) return;
-		addItem(searchHits[idx]);
-		hideSuggest();
-		document.getElementById('stSearchQ').value = '';
-	});
-	document.getElementById('stBody').addEventListener('click', function(e){
-		var btn = e.target.closest('.st-remove');
-		if (!btn) return;
-		var tr = btn.closest('tr');
-		if (!tr) return;
-		delete selected[tr.getAttribute('data-key')];
-		renderSelected();
-	});
-	function syncWarehouseOptions(){
-		var fromSel = document.getElementById('stFrom');
-		var toSel = document.getElementById('stTo');
-		if (!fromSel || !toSel) return;
-		var fromVal = fromSel.value || '';
-		var toVal = toSel.value || '';
-		Array.prototype.forEach.call(toSel.options, function(opt){
-			if (!opt.value) {
-				opt.hidden = false;
-				opt.disabled = false;
-				return;
 			}
-			var same = (fromVal !== '' && opt.value === fromVal);
-			opt.hidden = same;
-			opt.disabled = same;
+			tr.style.display = ok ? '' : 'none';
+			if (ok) shown++;
 		});
-		if (fromVal && toVal && fromVal === toVal) {
-			toSel.value = '';
-		}
+		if (visibleEl) visibleEl.textContent = String(shown);
 	}
-	document.getElementById('stFrom').addEventListener('change', function(){
-		selected = {};
-		renderSelected();
-		hideSuggest();
-		syncWarehouseOptions();
+	if (qEl) qEl.addEventListener('input', applyFilter);
+	if (dirEl) dirEl.addEventListener('change', applyFilter);
+	if (resetBtn) resetBtn.addEventListener('click', function(){
+		if (qEl) qEl.value = '';
+		if (dirEl) dirEl.value = '';
+		applyFilter();
 	});
-	document.getElementById('stTo').addEventListener('change', syncWarehouseOptions);
-	document.getElementById('stockTransferForm').addEventListener('submit', function(e){
-		var from = document.getElementById('stFrom').value;
-		var to = document.getElementById('stTo').value;
-		if (!from || !to) { e.preventDefault(); alert('Select From and To warehouses'); return; }
-		if (from === to) { e.preventDefault(); alert('From and To must be different'); return; }
-		if (!Object.keys(selected).length) { e.preventDefault(); alert('Add at least one product'); return; }
-	});
-	document.addEventListener('click', function(e){
-		if (!e.target.closest('.st-search')) hideSuggest();
-	});
-	syncWarehouseOptions();
 })();
 </script>

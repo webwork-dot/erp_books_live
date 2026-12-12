@@ -490,22 +490,23 @@
 										$type_pending = isset($sidebar_new_order_counts[$scope]) ? (int) $sidebar_new_order_counts[$scope] : 0;
 										$is_typed_view = (bool) preg_match('#^orders/' . preg_quote($scope, '#') . '/view(/|$)#', $current_uri);
 										$type_section_active = ((strpos($current_uri, $base) !== false) || $is_typed_view) ? 'active subdrop' : '';
-										$is_school_product_scope = ($scope !== 'individual');
-										if ($is_school_product_scope) {
-											$status_links = array();
-											if ($sidebar_pos_books_enabled && vendor_has_module('orders_store')) {
-												$status_links[] = array('delivery_type' => 'store', 'label' => 'At Store', 'path' => $base . '/payment_pending?delivery_type=store');
-											}
-											if (vendor_has_module('orders_home')) {
-												$status_links[] = array('delivery_type' => 'address', 'label' => 'At Home', 'path' => $base . '/pending?delivery_type=address');
-											}
-											if ($sidebar_pos_books_enabled && vendor_has_module('orders_stall')) {
-												$status_links[] = array('delivery_type' => 'stall', 'label' => 'At Stall', 'path' => $base . '/payment_pending?delivery_type=stall');
-											}
-											if (vendor_has_module('orders_school')) {
-												$status_links[] = array('delivery_type' => 'school', 'label' => 'At School', 'path' => $base . '/payment_pending?delivery_type=school');
-											}
-										} else {
+										// Bookset / uniform / shoe / individual all use delivery-channel menus
+										// (At Store / Home / Stall / School) so stall staff get At Stall everywhere.
+										$status_links = array();
+										if ($sidebar_pos_books_enabled && vendor_has_module('orders_store')) {
+											$status_links[] = array('delivery_type' => 'store', 'label' => 'At Store', 'path' => $base . '/payment_pending?delivery_type=store');
+										}
+										if (vendor_has_module('orders_home')) {
+											$status_links[] = array('delivery_type' => 'address', 'label' => 'At Home', 'path' => $base . '/pending?delivery_type=address');
+										}
+										if ($sidebar_pos_books_enabled && vendor_has_module('orders_stall')) {
+											$status_links[] = array('delivery_type' => 'stall', 'label' => 'At Stall', 'path' => $base . '/payment_pending?delivery_type=stall');
+										}
+										if (vendor_has_module('orders_school')) {
+											$status_links[] = array('delivery_type' => 'school', 'label' => 'At School', 'path' => $base . '/payment_pending?delivery_type=school');
+										}
+										if (empty($status_links) && vendor_has_module('orders')) {
+											// Fallback classic pipeline when only "Orders (All)" is set and no channel modules apply.
 											$status_links = array(
 												array('slug' => 'pending', 'label' => 'New Order', 'path' => $base . '/pending', 'badge' => true),
 												array('slug' => 'processing', 'label' => 'Processing', 'path' => $base . '/processing'),
@@ -515,6 +516,7 @@
 											);
 										}
 									?>
+									<?php if (!empty($status_links)): ?>
 									<li class="submenu">
 										<a href="javascript:void(0);" class="<?php echo $type_section_active; ?>">
 											<i class="isax <?php echo htmlspecialchars($tom['icon']); ?>"></i>
@@ -523,7 +525,7 @@
 										</a>
 										<ul>
 											<?php foreach ($status_links as $sl):
-												if ($is_school_product_scope) {
+												if (!empty($sl['delivery_type'])) {
 													$link_active = (strpos($current_uri, $base) !== false && $current_delivery_type === $sl['delivery_type']) ? 'active' : '';
 												} else {
 													$link_active = sidebar_orders_status_active($current_uri, $scope, $sl['slug']);
@@ -540,6 +542,7 @@
 											<?php endforeach; ?>
 										</ul>
 									</li>
+									<?php endif; ?>
 									<?php endforeach; ?>
 								</ul>
 							</li>
@@ -721,7 +724,18 @@
 
 								$section_title = htmlspecialchars($feature['name']);
 								$feat_slug_lc = strtolower(trim((string)$feature['slug']));
-								$show_stock_transfer = ($can_stock && $purchase_in_feature_enabled && ($feat_slug_lc === 'stock_management' || $feat_slug_lc === 'stock-management'));
+								$show_stock_transfer = ($can_stock && ($feat_slug_lc === 'stock_management' || $feat_slug_lc === 'stock-management'));
+								if ($show_stock_transfer) {
+									// Stall staff with one assigned location cannot transfer between warehouses.
+									$__st_staff_id = (int) $this->session->userdata('vendor_staff_id');
+									if ($__st_staff_id > 0) {
+										$__st_wh = $this->session->userdata('vendor_staff_warehouse_ids');
+										$__st_wh_n = is_array($__st_wh) ? count(array_filter(array_map('intval', $__st_wh))) : 0;
+										if ($__st_wh_n < 2) {
+											$show_stock_transfer = false;
+										}
+									}
+								}
 								$show_as_individual_group = ($is_individual_section && (!empty($individual_nested_features) || $has_subcategories));
 								?>
 							<li class="menu-title"><span><?php echo $section_title; ?></span></li>
@@ -830,15 +844,15 @@
 							</li>
 							<?php endif; ?>
 
-							<?php if (vendor_has_module('pos') && ($pos_feature_enabled || $pos_books_feature_enabled)): ?>
+							<?php if (vendor_has_module('pos')): ?>
 							<?php
+								// Staff with POS module always get counter links; page itself still feature-gates.
 								$pos_books_counter_active = (strpos($current_uri, 'pos-books') !== false && strpos($current_uri, 'pos-books/sales') === false) ? 'active' : '';
 								$pos_books_sales_active = strpos($current_uri, 'pos-books/sales') !== false ? 'active' : '';
 							?>
 							<li class="menu-title"><span>Sell</span></li>
 							<li>
 								<ul>
-									<?php if ($pos_books_feature_enabled): ?>
 									<li>
 										<a href="<?php echo base_url('pos-books'); ?>" class="<?php echo $pos_books_counter_active; ?>">
 											<i class="isax isax-card-pos"></i><span>POS Counter</span>
@@ -849,7 +863,6 @@
 											<i class="isax isax-receipt-2"></i><span>POS Sales</span>
 										</a>
 									</li>
-									<?php endif; ?>
 									<?php if ($pos_feature_enabled): ?>
 									<li>
 										<a href="<?php echo base_url('pos-agents'); ?>" class="<?php echo (strpos($current_uri, 'pos-agents') !== false) ? 'active' : ''; ?>">
@@ -866,11 +879,28 @@
 							</li>
 							<?php endif; ?>
 
+							<?php
+								// Warehouses admin menu is separate from Stock Management.
+								$can_warehouses_menu = vendor_has_module('warehouses');
+								$warehouses_menu_active = (strpos($current_uri, 'warehouses') !== false || strpos($current_uri, 'purchase-in/warehouses') !== false) ? 'active' : '';
+							?>
+							<?php if ($can_warehouses_menu): ?>
+							<li class="menu-title"><span>Warehouses</span></li>
+							<li>
+								<ul>
+									<li>
+										<a href="<?php echo base_url('warehouses'); ?>" class="<?php echo $warehouses_menu_active; ?>">
+											<i class="isax isax-courthouse"></i><span>Warehouse</span>
+										</a>
+									</li>
+								</ul>
+							</li>
+							<?php endif; ?>
+
 							<?php if (vendor_has_module('purchase_in') && $purchase_in_feature_enabled): ?>
 							<?php
 								$pi_vendors_active = strpos($current_uri, 'purchase-in/vendors') !== false ? 'active' : '';
 								$pi_companies_active = strpos($current_uri, 'purchase-in/companies') !== false ? 'active' : '';
-								$pi_warehouses_active = strpos($current_uri, 'purchase-in/warehouses') !== false ? 'active' : '';
 								$pi_orders_active = strpos($current_uri, 'purchase-in/orders') !== false ? 'active' : '';
 								$pi_receipts_active = strpos($current_uri, 'purchase-in/receipts') !== false ? 'active' : '';
 								$pi_logs_active = strpos($current_uri, 'purchase-in/logs') !== false ? 'active' : '';
@@ -886,11 +916,6 @@
 									<li>
 										<a href="<?php echo base_url('purchase-in/companies'); ?>" class="<?php echo $pi_companies_active; ?>">
 											<i class="isax isax-building"></i><span>Companies</span>
-										</a>
-									</li>
-									<li>
-										<a href="<?php echo base_url('purchase-in/warehouses'); ?>" class="<?php echo $pi_warehouses_active; ?>">
-											<i class="isax isax-courthouse"></i><span>Warehouse</span>
 										</a>
 									</li>
 									<li>

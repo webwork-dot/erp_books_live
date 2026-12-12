@@ -402,9 +402,12 @@
 							}
 							?>
 							<?php
+							$this->load->helper('vendor_staff');
 							$is_pos_books_page = (strpos((string)uri_string(), 'pos-books') !== false);
+							// Staff/owner with POS module; page itself still enforces the pos-books feature.
+							$header_show_pos = !$is_pos_books_page && vendor_has_module('pos');
 							?>
-							<?php if ($header_pos_books_enabled && !$is_pos_books_page): ?>
+							<?php if ($header_show_pos): ?>
 								<a href="<?php echo base_url('pos-books'); ?>" class="header-action-btn header-action-pos" title="Open POS Counter">
 									<span class="header-action-btn-icon"><i class="isax isax-shop"></i></span>
 									<span class="header-action-btn-label d-none d-sm-inline">POS Counter</span>

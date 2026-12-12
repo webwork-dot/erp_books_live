@@ -172,7 +172,7 @@
 		<div class="sf-head">
 			<div class="staff-section-title"><i class="isax isax-courthouse me-1"></i>Warehouse Assignment</div>
 		</div>
-		<p class="hint-text">Stored for later stock restriction. Not enforced on stock/POS yet.</p>
+		<p class="hint-text">Limits Stock Management, Stock Transfer, and POS to these warehouses / stalls only.</p>
 
 		<div class="sf-field mb-0">
 			<label class="form-label">Warehouses</label>

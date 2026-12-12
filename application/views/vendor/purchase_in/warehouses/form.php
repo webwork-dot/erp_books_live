@@ -1,7 +1,7 @@
-<?php
+﻿<?php
 	$item = (isset($item) && is_array($item)) ? $item : array();
 	$is_edit = !empty($item['id']);
-	$action = $is_edit ? base_url('purchase-in/warehouses/edit/' . (int)$item['id']) : base_url('purchase-in/warehouses/add');
+	$action = $is_edit ? base_url('warehouses/edit/' . (int)$item['id']) : base_url('warehouses/add');
 	$v = function($key, $default = '') use ($item, $is_edit) {
 		if ($is_edit && isset($item[$key]) && $item[$key] !== null && $item[$key] !== '') {
 			return set_value($key, $item[$key]);
@@ -52,7 +52,7 @@
 <?php echo form_open($action, array('class' => 'pi-form', 'id' => 'warehouseForm', 'autocomplete' => 'off')); ?>
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
 	<div class="d-flex align-items-center gap-2">
-		<a href="<?php echo base_url('purchase-in/warehouses'); ?>" class="page-back-btn" title="Back" aria-label="Back">
+		<a href="<?php echo base_url('warehouses'); ?>" class="page-back-btn" title="Back" aria-label="Back">
 			<i class="isax isax-arrow-left-2"></i>
 		</a>
 		<div>
@@ -61,7 +61,7 @@
 		</div>
 	</div>
 	<div class="d-flex align-items-center gap-2">
-		<a href="<?php echo base_url('purchase-in/warehouses'); ?>" class="btn btn-outline-secondary btn-sm"><i class="isax isax-arrow-left me-1"></i>Back</a>
+		<a href="<?php echo base_url('warehouses'); ?>" class="btn btn-outline-secondary btn-sm"><i class="isax isax-arrow-left me-1"></i>Back</a>
 		<button type="submit" class="btn btn-primary btn-sm"><i class="isax isax-save-2 me-1"></i>Save</button>
 	</div>
 </div>
@@ -82,16 +82,17 @@
 		<div class="card h-100">
 			<div class="card-body">
 				<div class="pi-section-title"><i class="isax isax-house me-1"></i><span id="infoTitle">Warehouse Information</span></div>
-				<div class="mb-2" id="companySelectWrap">
-					<label class="form-label">Select Companies <span class="text-danger">*</span></label>
-					<select name="company_ids[]" id="company_ids" class="form-select form-select-sm" multiple <?php echo $is_stall_checked ? '' : 'required'; ?>>
+				<?php $companies = isset($companies) && is_array($companies) ? $companies : array(); ?>
+				<div class="mb-2" id="companySelectWrap" <?php echo empty($companies) ? 'style="display:none;"' : ''; ?>>
+					<label class="form-label">Select Companies <?php echo !empty($companies) ? '<span class="text-danger">*</span>' : ''; ?></label>
+					<select name="company_ids[]" id="company_ids" class="form-select form-select-sm" multiple <?php echo (!$is_stall_checked && !empty($companies)) ? 'required' : ''; ?>>
 						<?php foreach ($companies as $company): ?>
 							<option value="<?php echo (int)$company['id']; ?>" <?php echo in_array((int)$company['id'], $selected_companies, TRUE) ? 'selected' : ''; ?>>
 								<?php echo htmlspecialchars((string)$company['company_name']); ?>
 							</option>
 						<?php endforeach; ?>
 					</select>
-					<small class="text-muted">Select one or more companies</small>
+					<small class="text-muted"><?php echo !empty($companies) ? 'Select one or more companies' : 'No companies configured — optional for stock warehouses'; ?></small>
 					<?php echo form_error('company_ids[]', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
 				</div>
 				<div class="mb-2">
@@ -145,7 +146,7 @@
 						<small class="text-muted">One stall can have multiple staff</small>
 						<?php echo form_error('staff_ids[]', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
 						<?php if (empty($staff_list)): ?>
-							<div class="text-muted fs-12 mt-1">No active staff found. Create staff under Settings → Staff first.</div>
+							<div class="text-muted fs-12 mt-1">No active staff found. Create staff under Settings â†’ Staff first.</div>
 						<?php endif; ?>
 					</div>
 				</div>
@@ -215,7 +216,11 @@ $(document).ready(function() {
 		$('#infoTitle').text(isStall ? 'Stall Information' : 'Warehouse Information');
 		$('#nameLabel').text(isStall ? 'Stall Name' : 'Warehouse Name');
 		$('#rightTitle').text(isStall ? 'Stall Settings' : 'Location Information');
-		$('#company_ids').prop('required', !isStall);
+		var hasCompanies = $('#company_ids option').length > 0;
+		$('#company_ids').prop('required', !isStall && hasCompanies);
+		if (!hasCompanies) {
+			$('#companySelectWrap').hide();
+		}
 		$('#staff_ids').prop('required', isStall);
 		if (isStall && $('#company_ids').data('select2')) {
 			$('#company_ids').val(null).trigger('change');

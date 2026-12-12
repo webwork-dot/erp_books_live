@@ -1007,18 +1007,50 @@ a.btn:hover {
     cursor: pointer !important;
 }
 
-/* Hover / Highlight state for options */
+/* Hover / Highlight — sidebar/primary fill + white text (never light-on-light) */
 .select2-results__option--highlighted,
-.select2-results__option--highlighted[aria-selected] {
-    background-color: var(--primary-soft) !important;
-    color: var(--primary) !important;
+.select2-results__option--highlighted[aria-selected],
+.select2-results__option--highlighted[aria-selected="true"],
+.select2-results__option--highlighted.select2-results__option--selectable,
+.select2-container--default .select2-results__option--highlighted,
+.select2-container--default .select2-results__option--highlighted[aria-selected],
+.select2-container--default .select2-results__option--highlighted[aria-selected="true"],
+.select2-container--default .select2-results__option[aria-selected="true"]:hover,
+.select2-container--bootstrap-5 .select2-results__option--highlighted,
+.select2-container--bootstrap-5 .select2-dropdown .select2-results__option--highlighted,
+.select2-container--bootstrap-5 .select2-results__option--highlighted.select2-results__option--selectable,
+.select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option--highlighted,
+.select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option--highlighted[aria-selected],
+.select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option--highlighted[aria-selected="true"] {
+    background-color: var(--vendor-sidebar-bg, var(--primary, #25404C)) !important;
+    background-image: none !important;
+    color: #ffffff !important;
 }
 
-/* Selected state for options */
-.select2-results__option[aria-selected="true"] {
-    background-color: rgba(117, 57, 255, 0.08) !important;
-    color: var(--primary) !important;
-    font-weight: 500 !important;
+.select2-results__option--highlighted *,
+.select2-container--default .select2-results__option--highlighted *,
+.select2-container--bootstrap-5 .select2-results__option--highlighted * {
+    color: #ffffff !important;
+}
+
+/* Never paint the search field like a highlighted option */
+.select2-search--dropdown .select2-search__field,
+.select2-search--dropdown .select2-search__field:focus {
+    color: #0f172a !important;
+    background-color: #ffffff !important;
+}
+
+/* Selected state (not hovered) */
+.select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option.select2-results__option--selected:not(.select2-results__option--highlighted),
+.select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option[aria-selected=true]:not(.select2-results__option--highlighted),
+.select2-results__option[aria-selected="true"]:not(.select2-results__option--highlighted),
+.select2-container--bootstrap-5 .select2-results__option[aria-selected="true"]:not(.select2-results__option--highlighted),
+.select2-container--bootstrap-5 .select2-results__option--selected:not(.select2-results__option--highlighted),
+.select2-container--default .select2-results__option[aria-selected=true]:not(.select2-results__option--highlighted) {
+    background-color: #f1f5f9 !important;
+    background-image: none !important;
+    color: #0f172a !important;
+    font-weight: 600 !important;
 }
 
 /* Disabled options */

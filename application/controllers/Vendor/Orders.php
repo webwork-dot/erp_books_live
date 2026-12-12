@@ -748,8 +748,9 @@ class Orders extends Vendor_base
 		$active_dt_norm = strtolower(trim((string)$filter_data['delivery_type']));
 		$is_pickup_flow = in_array($active_dt_norm, array('store', 'stall', 'school'), true);
 		$page_data['is_pickup_flow'] = $is_pickup_flow;
+		$pickup_staff_wh = isset($filter_data['staff_warehouse_ids']) ? $filter_data['staff_warehouse_ids'] : array();
 		$page_data['pickup_counts'] = $is_pickup_flow
-			? $this->Order_model->get_pickup_flow_status_counts($vendor_id, $order_type_scope, $active_dt_norm)
+			? $this->Order_model->get_pickup_flow_status_counts($vendor_id, $order_type_scope, $active_dt_norm, $pickup_staff_wh)
 			: array();
 
 		// Pagination setup

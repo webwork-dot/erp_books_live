@@ -267,13 +267,40 @@ if (!isset($data['sidebar_new_order_counts'])) {
 	try {
 		$CI =& get_instance();
 		$vendor_id_for_counts = isset($current_vendor['id']) ? (int) $current_vendor['id'] : 0;
-		$badge_cache_key = 'sidebar_new_order_counts_' . $vendor_id_for_counts . '_' . (isset($current_vendor['database_name']) ? (string)$current_vendor['database_name'] : '');
+		$staff_id_for_counts = isset($CI->session) ? (int) $CI->session->userdata('vendor_staff_id') : 0;
+		$staff_wh_for_counts = array();
+		$stall_only_badges = false;
+		if ($staff_id_for_counts > 0 && isset($CI->session)) {
+			$raw_wh = $CI->session->userdata('vendor_staff_warehouse_ids');
+			if (is_array($raw_wh)) {
+				$staff_wh_for_counts = array_values(array_filter(array_map('intval', $raw_wh)));
+			}
+			$staff_modules = $CI->session->userdata('vendor_staff_modules');
+			if (is_array($staff_modules)) {
+				$has_orders_all = in_array('orders', $staff_modules, true);
+				$has_stall = in_array('orders_stall', $staff_modules, true);
+				$has_other_channels = in_array('orders_store', $staff_modules, true)
+					|| in_array('orders_home', $staff_modules, true)
+					|| in_array('orders_school', $staff_modules, true);
+				// Stall-channel staff: badges only for their assigned stall(s).
+				$stall_only_badges = (!$has_orders_all && $has_stall && !$has_other_channels);
+			}
+			if (!$stall_only_badges) {
+				$staff_wh_for_counts = array();
+			}
+		}
+		$wh_cache_part = !empty($staff_wh_for_counts) ? ('wh' . implode('-', $staff_wh_for_counts)) : 'all';
+		$badge_cache_key = 'sidebar_new_order_counts_' . $vendor_id_for_counts . '_' . $staff_id_for_counts . '_' . $wh_cache_part . '_' . (isset($current_vendor['database_name']) ? (string)$current_vendor['database_name'] : '');
 		$cached_badges = isset($CI->session) ? $CI->session->userdata($badge_cache_key) : NULL;
 		if (is_array($cached_badges) && !empty($cached_badges['ts']) && (time() - (int)$cached_badges['ts']) < 45 && isset($cached_badges['counts'])) {
 			$sidebar_new_order_counts = $cached_badges['counts'];
 		} else {
 			$CI->load->model('Order_model');
-			$sidebar_new_order_counts = $CI->Order_model->get_sidebar_new_order_counts_by_type($vendor_id_for_counts);
+			$sidebar_new_order_counts = $CI->Order_model->get_sidebar_new_order_counts_by_type(
+				$vendor_id_for_counts,
+				$staff_wh_for_counts,
+				array('stall_only' => $stall_only_badges)
+			);
 			if (isset($CI->session)) {
 				$CI->session->set_userdata($badge_cache_key, array('ts' => time(), 'counts' => $sidebar_new_order_counts));
 			}

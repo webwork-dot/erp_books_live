@@ -16,9 +16,17 @@
 	$boards = isset($boards) ? $boards : array();
 	$warehouses = isset($warehouses) && is_array($warehouses) ? $warehouses : array();
 	$selected_warehouse_id = isset($selected_warehouse_id) ? (int)$selected_warehouse_id : 0;
+	$warehouse_locked = ($selected_warehouse_id > 0);
+	$selected_warehouse_name = '';
+	foreach ($warehouses as $w) {
+		if ((int)$w['id'] === $selected_warehouse_id) {
+			$selected_warehouse_name = (string)$w['name'];
+			break;
+		}
+	}
 	$prefill_item = isset($prefill_item) && is_array($prefill_item) ? $prefill_item : null;
 	$adjust_colspan = $has_uniform_feature ? 9 : 7;
-	$back_qs = $selected_warehouse_id > 0 ? ('?warehouse_id=' . $selected_warehouse_id) : '';
+	$back_qs = '';
 
 	ob_start();
 ?>
@@ -35,6 +43,27 @@
 ?>
 <style>
 .stock-update-page .erp-filter-field.is-wh { flex: 1.1 1 0; min-width: 150px; }
+.stock-update-page .erp-filter-field.is-wh select:disabled,
+.stock-update-page .erp-filter-field.is-wh .form-select:disabled {
+	background-color: #e9ecef !important;
+	color: #6c757d !important;
+	border-color: #ced4da !important;
+	cursor: not-allowed !important;
+	opacity: 1 !important;
+	pointer-events: none;
+}
+.stock-update-page .erp-filter-field.is-wh .select2-container--disabled .select2-selection--single {
+	background-color: #e9ecef !important;
+	border-color: #ced4da !important;
+	cursor: not-allowed !important;
+	opacity: 1 !important;
+}
+.stock-update-page .erp-filter-field.is-wh .select2-container--disabled .select2-selection__rendered {
+	color: #6c757d !important;
+}
+.stock-update-page .erp-filter-field.is-wh .select2-container--disabled .select2-selection__arrow {
+	display: none;
+}
 .stock-update-page .erp-filter-field.is-type { flex: 0.9 1 0; min-width: 130px; }
 .stock-update-page .erp-filter-field.is-school { flex: 1 1 0; min-width: 140px; }
 .stock-update-page .erp-filter-field.is-search { flex: 1.5 1 0; min-width: 180px; }
@@ -216,14 +245,23 @@
 			<div class="erp-filter-row">
 				<div class="erp-filter-field is-wh">
 					<label class="erp-filter-label" for="adjustWarehouseId">Warehouse <span class="text-danger">*</span></label>
-					<select id="adjustWarehouseId" class="form-select" required>
-						<option value="">Select warehouse</option>
-						<?php foreach ($warehouses as $w): ?>
-							<option value="<?php echo (int)$w['id']; ?>" <?php echo ($selected_warehouse_id === (int)$w['id']) ? 'selected' : ''; ?>>
-								<?php echo htmlspecialchars((string)$w['name']); ?>
+					<?php if ($warehouse_locked): ?>
+						<input type="hidden" id="adjustWarehouseId" value="<?php echo (int)$selected_warehouse_id; ?>">
+						<select class="form-select no-select2" disabled aria-disabled="true" tabindex="-1" style="background-color:#e9ecef;color:#6c757d;cursor:not-allowed;opacity:1;">
+							<option value="<?php echo (int)$selected_warehouse_id; ?>" selected>
+								<?php echo htmlspecialchars($selected_warehouse_name !== '' ? $selected_warehouse_name : ('Warehouse #' . $selected_warehouse_id)); ?>
 							</option>
-						<?php endforeach; ?>
-					</select>
+						</select>
+					<?php else: ?>
+						<select id="adjustWarehouseId" class="form-select" required>
+							<option value="">Select warehouse</option>
+							<?php foreach ($warehouses as $w): ?>
+								<option value="<?php echo (int)$w['id']; ?>" <?php echo ($selected_warehouse_id === (int)$w['id']) ? 'selected' : ''; ?>>
+									<?php echo htmlspecialchars((string)$w['name']); ?>
+								</option>
+							<?php endforeach; ?>
+						</select>
+					<?php endif; ?>
 				</div>
 				<div class="erp-filter-field is-type">
 					<label class="erp-filter-label" for="adjustSearchType">Type</label>
@@ -394,7 +432,7 @@
 							<td colspan="<?php echo (int)$adjust_colspan; ?>">
 								<div class="sa-empty">
 									<strong>No products selected</strong>
-									<span>Select a warehouse, then search to add items</span>
+									<span><?php echo $warehouse_locked ? 'Search to add items for this warehouse' : 'Select a warehouse, then search to add items'; ?></span>
 								</div>
 							</td>
 						</tr>
@@ -469,7 +507,7 @@ document.addEventListener('DOMContentLoaded', function() {
 			}
 			html += '<td>' + Math.round(Number(item.qty_available || 0)) + '</td>' +
 				'<td><select class="form-select form-select-sm adj-op" data-idx="' + idx + '"><option value="add"' + (item.operation === 'add' ? ' selected' : '') + '>Add</option><option value="subtract"' + (item.operation === 'subtract' ? ' selected' : '') + '>Subtract</option></select></td>' +
-				'<td class="qty-col"><input type="number" min="1" step="1" class="form-control form-control-sm adj-qty qty-input" data-idx="' + idx + '" value="' + (item.qty || 1) + '"></td>' +
+				'<td class="qty-col"><input type="number" min="1" step="1" class="form-control form-control-sm adj-qty qty-input" data-idx="' + idx + '" value="' + ((item.qty !== undefined && item.qty !== null && item.qty !== '' && Number(item.qty) > 0) ? Number(item.qty) : '') + '" placeholder="Qty"></td>' +
 				'<td><input type="text" class="form-control form-control-sm adj-remark" data-idx="' + idx + '" value="' + (item.remarks || '') + '" placeholder="Optional"></td>' +
 				'<td class="text-center"><button type="button" class="sa-remove-btn adj-remove" data-idx="' + idx + '" title="Remove" aria-label="Remove"><i class="isax isax-trash"></i></button></td>' +
 				'</tr>';
@@ -479,7 +517,7 @@ document.addEventListener('DOMContentLoaded', function() {
 				'<input type="hidden" name="adjustments[' + idx + '][school_id]" value="' + (item.school_id || 0) + '">' +
 				'<input type="hidden" name="adjustments[' + idx + '][branch_id]" value="' + (item.branch_id || 0) + '">' +
 				'<input type="hidden" name="adjustments[' + idx + '][operation]" value="' + (item.operation || 'add') + '">' +
-				'<input type="hidden" name="adjustments[' + idx + '][qty]" value="' + (item.qty || 1) + '">' +
+				'<input type="hidden" name="adjustments[' + idx + '][qty]" value="' + ((item.qty !== undefined && item.qty !== null && item.qty !== '' && Number(item.qty) > 0) ? Number(item.qty) : '') + '">' +
 				'<input type="hidden" name="adjustments[' + idx + '][remarks]" value="' + (item.remarks || '') + '">';
 		});
 		body.innerHTML = html;
@@ -554,7 +592,7 @@ document.addEventListener('DOMContentLoaded', function() {
 					if (!item.item_type || !item.item_ref_id) return;
 					if (selectedAdjustItems.some(function(s) { return itemKey(s) === itemKey(item); })) return;
 					item.operation = 'add';
-					item.qty = 1;
+					item.qty = '';
 					item.remarks = '';
 					selectedAdjustItems.push(item);
 					renderSelectedAdjustItems();
@@ -718,7 +756,7 @@ document.addEventListener('DOMContentLoaded', function() {
 				'<input type="hidden" name="adjustments[' + idx + '][school_id]" value="' + (item.school_id || 0) + '">' +
 				'<input type="hidden" name="adjustments[' + idx + '][branch_id]" value="' + (item.branch_id || 0) + '">' +
 				'<input type="hidden" name="adjustments[' + idx + '][operation]" value="' + (item.operation || 'add') + '">' +
-				'<input type="hidden" name="adjustments[' + idx + '][qty]" value="' + (item.qty || 1) + '">' +
+				'<input type="hidden" name="adjustments[' + idx + '][qty]" value="' + (item.qty ? item.qty : '') + '">' +
 				'<input type="hidden" name="adjustments[' + idx + '][remarks]" value="' + (item.remarks || '') + '">';
 		});
 		hiddenWrap.innerHTML = hidden;
@@ -761,7 +799,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 	if (prefillItem && prefillItem.item_type && prefillItem.item_ref_id) {
 		prefillItem.operation = prefillItem.operation || 'add';
-		prefillItem.qty = prefillItem.qty || 1;
+		prefillItem.qty = '';
 		prefillItem.remarks = prefillItem.remarks || '';
 		selectedAdjustItems.push(prefillItem);
 	}

@@ -224,7 +224,7 @@ class Staff extends Vendor_base
 				$this->session->set_userdata('vendor_staff_warehouse_ids', $warehouse_ids);
 				$this->session->set_userdata('vendor_staff_name', $update['name']);
 			}
-			$this->session->set_flashdata('success', 'Staff updated successfully.');
+			$this->session->set_flashdata('success', 'Staff updated successfully. If they are already logged in, ask them to refresh the page (or wait a few seconds) to see new modules like POS.');
 			redirect('staff');
 			return;
 		}

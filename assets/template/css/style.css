@@ -6228,6 +6228,7 @@ select.form-control-sm:not([size]):not([multiple]) {
 
 .select2-container--default .select2-results__option--highlighted[aria-selected] {
   background-color: var(--primary);
+  color: #fff;
 }
 
 .select2-container--default .select2-results__option[aria-selected=true] {
@@ -6237,7 +6238,7 @@ select.form-control-sm:not([size]):not([multiple]) {
 
 .select2-container--default .select2-results__option[aria-selected=true]:hover {
   background-color: var(--primary);
-  color: var(--white);
+  color: #fff;
 }
 
 .select2-container--default .select2-selection--single .select2-selection__arrow {
@@ -24652,6 +24653,7 @@ span.flatpickr-weekday,
 
 .select2-container--default .select2-results__option--highlighted[aria-selected] {
   background-color: var(--primary);
+  color: #fff;
 }
 
 .select2-container--default .select2-results__option[aria-selected=true] {
@@ -24661,7 +24663,7 @@ span.flatpickr-weekday,
 
 .select2-container--default .select2-results__option[aria-selected=true]:hover {
   background-color: var(--primary);
-  color: var(--white);
+  color: #fff;
 }
 
 .select2-container--default .select2-selection--multiple .select2-selection__choice__display {

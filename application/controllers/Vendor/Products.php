@@ -177,6 +177,8 @@ class Products extends Vendor_base
 		$data['grades'] = $this->db->table_exists('erp_classes') ? $this->db->select('id,class_name')->from('erp_classes')->where('vendor_id', (int)$this->current_vendor['id'])->order_by('class_name','ASC')->get()->result_array() : array();
 		$data['warehouses'] = $this->getActiveWarehousesForVendor();
 		$data['prediction_warehouses'] = $data['warehouses'];
+		$data['staff_stock_scoped'] = !$this->isVendorOwner();
+		$data['staff_warehouse_count'] = count($data['warehouses']);
 		if ($data['filter_warehouse_id'] > 0) {
 			$wh_ok = false;
 			foreach ($data['warehouses'] as $w) {
@@ -251,23 +253,17 @@ class Products extends Vendor_base
 
 		if ($data['tables_ready'])
 		{
-			$filter_wh_id = (int)$data['filter_warehouse_id'];
-			if ($filter_wh_id > 0) {
-				$wh_loc = $this->resolveVendorWarehouseLocation($filter_wh_id);
-				$location_id = (int)$wh_loc['location_id'];
-				if ($location_id <= 0) {
-					$location_id = $this->getMainAdminStockLocationId();
-					$all_stock_rows = $this->applyWarehouseStockQtyToCatalogRows($this->buildStockCatalogRows($location_id));
-				} else {
-					// Qty for the selected warehouse only
-					$all_stock_rows = $this->buildStockCatalogRows($location_id);
-				}
-			} else {
-				$location_id = $this->getMainAdminStockLocationId();
-				// TOTAL QTY = sum across warehouse locations only (exclude admin)
-				$all_stock_rows = $this->applyWarehouseStockQtyToCatalogRows($this->buildStockCatalogRows($location_id));
-			}
+			// Always all-warehouse totals + per-warehouse breakdown (no list warehouse filter).
+			// Staff sessions are already limited to assigned warehouses/stalls.
+			$data['filter_warehouse_id'] = 0;
 			$filtered_rows = array();
+			if (!empty($data['staff_stock_scoped']) && empty($data['warehouses'])) {
+				$data['stock_rows'] = array();
+				$data['total_rows'] = 0;
+				$data['total_pages'] = 0;
+			} else {
+			$location_id = $this->getMainAdminStockLocationId();
+			$all_stock_rows = $this->applyWarehouseStockQtyToCatalogRows($this->buildStockCatalogRows($location_id));
 			foreach ($all_stock_rows as $row)
 			{
 				$row_ptype = strtolower((string)(isset($row['product_type']) ? $row['product_type'] : ''));
@@ -328,6 +324,7 @@ class Products extends Vendor_base
 			$data['total_pages'] = (int)ceil($data['total_rows'] / $data['per_page']);
 			$offset = ($data['current_page'] - 1) * $data['per_page'];
 			$data['stock_rows'] = array_slice($filtered_rows, $offset, $data['per_page']);
+			}
 
 			$data['snapshot_rows'] = $this->db
 				->select('s.id, s.location_id, s.item_type, s.item_ref_id, s.variation_key, s.school_id, s.branch_id, s.qty_available, s.updated_at, l.name AS location_name')
@@ -385,6 +382,7 @@ class Products extends Vendor_base
 		$data['schools'] = $this->db->table_exists('erp_schools') ? $this->db->select('id,school_name')->from('erp_schools')->where('vendor_id', (int)$this->current_vendor['id'])->order_by('school_name','ASC')->get()->result_array() : array();
 		$data['boards'] = $this->db->table_exists('erp_school_boards') ? $this->db->select('id,board_name')->from('erp_school_boards')->where('vendor_id', (int)$this->current_vendor['id'])->order_by('board_name','ASC')->get()->result_array() : array();
 		$data['warehouses'] = $this->getActiveWarehousesForVendor();
+		$data['staff_stock_scoped'] = !$this->isVendorOwner();
 		$data['selected_warehouse_id'] = (int)$this->input->get('warehouse_id', TRUE);
 		if ($data['selected_warehouse_id'] > 0) {
 			$wh_ok = false;
@@ -397,6 +395,9 @@ class Products extends Vendor_base
 			if (!$wh_ok) {
 				$data['selected_warehouse_id'] = 0;
 			}
+		}
+		if ($data['selected_warehouse_id'] <= 0 && count($data['warehouses']) === 1) {
+			$data['selected_warehouse_id'] = (int)$data['warehouses'][0]['id'];
 		}
 
 		$data['has_textbook_feature'] = (bool)$this->checkFeatureAccess('textbook');
@@ -460,7 +461,7 @@ class Products extends Vendor_base
 				'grade_name' => trim((string)$this->input->get('grade', TRUE)),
 				'qty_available' => (float)$this->input->get('current_qty', TRUE),
 				'operation' => 'add',
-				'qty' => 1,
+				'qty' => '',
 				'remarks' => ''
 			);
 		}
@@ -489,7 +490,23 @@ class Products extends Vendor_base
 			return;
 		}
 
-		$warehouse_id = (int)$this->input->get('warehouse_id', TRUE);
+		$scope = strtolower(trim((string)$this->input->get('scope', TRUE)));
+		if (!in_array($scope, array('bookset', 'uniform'), TRUE)) {
+			// Infer from features when old links omit scope.
+			$has_bookset = $this->db->table_exists('erp_booksets')
+				|| $this->checkFeatureAccess('textbook')
+				|| $this->checkFeatureAccess('notebooks')
+				|| $this->checkFeatureAccess('stationery');
+			$has_uniform = $this->checkFeatureAccess('uniforms')
+				|| $this->checkFeatureAccess('uniform')
+				|| $this->checkFeatureAccess('shoes');
+			if ($has_uniform && !$has_bookset) {
+				$scope = 'uniform';
+			} else {
+				$scope = 'bookset';
+			}
+		}
+
 		$search_q = trim((string)$this->input->get('q', TRUE));
 		$filter_school_id = (int)$this->input->get('school_id', TRUE);
 		$filter_board_id = (int)$this->input->get('board_id', TRUE);
@@ -500,25 +517,42 @@ class Products extends Vendor_base
 		}
 		$show_uniform = (bool)($this->checkFeatureAccess('uniforms') || $this->checkFeatureAccess('uniform'));
 		$show_shoe = (bool)$this->checkFeatureAccess('shoes');
+		$book_types = array('textbook', 'notebook', 'stationery', 'individual');
+		$uniform_types = array('uniform', 'shoe');
 
-		if ($warehouse_id > 0) {
-			$wh = $this->resolveVendorWarehouseLocation($warehouse_id);
-			$location_id = (int)$wh['location_id'];
-			$rows = $location_id > 0
-				? $this->buildStockCatalogRows($location_id)
-				: $this->applyWarehouseStockQtyToCatalogRows($this->buildStockCatalogRows($this->getMainAdminStockLocationId()));
-		} else {
-			$rows = $this->applyWarehouseStockQtyToCatalogRows($this->buildStockCatalogRows($this->getMainAdminStockLocationId()));
+		// Always export all-warehouse totals + per-warehouse breakdown (same as list UI).
+		$rows = $this->applyWarehouseStockQtyToCatalogRows($this->buildStockCatalogRows($this->getMainAdminStockLocationId()));
+		$warehouses = $this->getActiveWarehousesForVendor();
+		$warehouse_cols = array();
+		foreach ($warehouses as $w) {
+			$wid = (int)$w['id'];
+			if ($wid <= 0) {
+				continue;
+			}
+			$wname = trim((string)$w['name']);
+			if ($wname === '') {
+				$wname = 'Warehouse #' . $wid;
+			}
+			$warehouse_cols[$wid] = $wname;
 		}
 
 		$filtered = array();
 		foreach ($rows as $row) {
 			$row_ptype = strtolower((string)(isset($row['product_type']) ? $row['product_type'] : ''));
-			if ($row_ptype === 'uniform' && !$show_uniform) {
-				continue;
-			}
-			if ($row_ptype === 'shoe' && !$show_shoe) {
-				continue;
+			if ($scope === 'bookset') {
+				if (!in_array($row_ptype, $book_types, TRUE)) {
+					continue;
+				}
+			} else {
+				if (!in_array($row_ptype, $uniform_types, TRUE)) {
+					continue;
+				}
+				if ($row_ptype === 'uniform' && !$show_uniform) {
+					continue;
+				}
+				if ($row_ptype === 'shoe' && !$show_shoe) {
+					continue;
+				}
 			}
 			if ($filter_product_type !== '' && $row_ptype !== $filter_product_type) {
 				continue;
@@ -569,12 +603,47 @@ class Products extends Vendor_base
 		}
 		$rows = $filtered;
 
-		$filename = 'stock_management_' . date('Ymd_His') . '.csv';
+		$filename = ($scope === 'uniform' ? 'stock_uniform_' : 'stock_bookset_') . date('Ymd_His') . '.csv';
 		header('Content-Type: text/csv; charset=utf-8');
 		header('Content-Disposition: attachment; filename=' . $filename);
 
 		$out = fopen('php://output', 'w');
-		fputcsv($out, array('Item Type', 'Item Ref ID', 'Variation Key', 'School ID', 'Branch ID', 'Product Name', 'Uniform Type', 'Size', 'Gender', 'School', 'Board', 'Grade', 'Total Qty', 'Last Update'));
+		if ($scope === 'uniform') {
+			$header = array(
+				'Product Name',
+				'Product Type',
+				'Uniform Type',
+				'Size',
+				'Gender',
+				'School',
+				'Board',
+				'Grade / Class'
+			);
+		} else {
+			$header = array(
+				'Product Name',
+				'Product Type',
+				'Publisher / Brand',
+				'Category',
+				'Board',
+				'Grade',
+				'Variant'
+			);
+		}
+		foreach ($warehouse_cols as $wname) {
+			$header[] = 'WH: ' . $wname;
+		}
+		$header[] = 'Total Stock';
+		$header[] = 'Last Update';
+		$header[] = 'Item Type';
+		$header[] = 'Item Ref ID';
+		$header[] = 'Variation Key';
+		if ($scope === 'uniform') {
+			$header[] = 'School ID';
+			$header[] = 'Branch ID';
+		}
+		fputcsv($out, $header);
+
 		foreach ($rows as $row) {
 			$school_name = isset($row['school_name']) ? (string)$row['school_name'] : '-';
 			$branch_name = isset($row['branch_name']) ? (string)$row['branch_name'] : '';
@@ -583,22 +652,65 @@ class Products extends Vendor_base
 				$school_with_branch .= ' (' . $branch_name . ')';
 			}
 			$last_update = !empty($row['last_stock_update']) ? date('d-m-Y h:i:s A', strtotime($row['last_stock_update'])) : 'Never';
-			fputcsv($out, array(
-				isset($row['item_type']) ? $row['item_type'] : '',
-				isset($row['item_ref_id']) ? (int)$row['item_ref_id'] : 0,
-				isset($row['variation_key']) ? $row['variation_key'] : 'default',
-				isset($row['school_id']) ? (int)$row['school_id'] : 0,
-				isset($row['branch_id']) ? (int)$row['branch_id'] : 0,
-				isset($row['product_name']) ? $row['product_name'] : '',
-				isset($row['uniform_type_name']) ? $row['uniform_type_name'] : '-',
-				isset($row['variation_key']) ? $row['variation_key'] : '-',
-				isset($row['gender']) ? $row['gender'] : '-',
-				$school_with_branch,
-				isset($row['board_name']) ? $row['board_name'] : '-',
-				isset($row['grade_name']) ? $row['grade_name'] : '-',
-				(int)round((float)(isset($row['qty_available']) ? $row['qty_available'] : 0)),
-				$last_update
-			));
+
+			$qty_by_wh = array();
+			if (!empty($row['warehouse_breakdown']) && is_array($row['warehouse_breakdown'])) {
+				foreach ($row['warehouse_breakdown'] as $wh) {
+					$wid = isset($wh['warehouse_id']) ? (int)$wh['warehouse_id'] : 0;
+					if ($wid > 0) {
+						$qty_by_wh[$wid] = (int)round((float)(isset($wh['qty_available']) ? $wh['qty_available'] : 0));
+					}
+				}
+			}
+
+			$publisher_brand = '';
+			if (!empty($row['publisher_name'])) {
+				$publisher_brand = (string)$row['publisher_name'];
+			}
+			if (!empty($row['brand_name']) && (string)$row['brand_name'] !== $publisher_brand) {
+				$publisher_brand = $publisher_brand !== ''
+					? ($publisher_brand . ' / ' . (string)$row['brand_name'])
+					: (string)$row['brand_name'];
+			}
+			if ($publisher_brand === '') {
+				$publisher_brand = '-';
+			}
+
+			if ($scope === 'uniform') {
+				$line = array(
+					isset($row['product_name']) ? $row['product_name'] : '',
+					isset($row['product_type']) ? $row['product_type'] : (isset($row['item_type']) ? $row['item_type'] : ''),
+					isset($row['uniform_type_name']) ? $row['uniform_type_name'] : '-',
+					isset($row['variation_key']) ? $row['variation_key'] : '-',
+					isset($row['gender']) ? $row['gender'] : '-',
+					$school_with_branch,
+					isset($row['board_name']) ? $row['board_name'] : '-',
+					isset($row['grade_name']) ? $row['grade_name'] : '-'
+				);
+			} else {
+				$line = array(
+					isset($row['product_name']) ? $row['product_name'] : '',
+					isset($row['product_type']) ? $row['product_type'] : (isset($row['item_type']) ? $row['item_type'] : ''),
+					$publisher_brand,
+					!empty($row['category_name']) ? (string)$row['category_name'] : '-',
+					isset($row['board_name']) ? $row['board_name'] : '-',
+					isset($row['grade_name']) ? $row['grade_name'] : '-',
+					isset($row['variation_key']) ? $row['variation_key'] : 'default'
+				);
+			}
+			foreach ($warehouse_cols as $wid => $wname) {
+				$line[] = isset($qty_by_wh[$wid]) ? $qty_by_wh[$wid] : 0;
+			}
+			$line[] = (int)round((float)(isset($row['qty_available']) ? $row['qty_available'] : 0));
+			$line[] = $last_update;
+			$line[] = isset($row['item_type']) ? $row['item_type'] : '';
+			$line[] = isset($row['item_ref_id']) ? (int)$row['item_ref_id'] : 0;
+			$line[] = isset($row['variation_key']) ? $row['variation_key'] : 'default';
+			if ($scope === 'uniform') {
+				$line[] = isset($row['school_id']) ? (int)$row['school_id'] : 0;
+				$line[] = isset($row['branch_id']) ? (int)$row['branch_id'] : 0;
+			}
+			fputcsv($out, $line);
 		}
 		fclose($out);
 		exit;
@@ -629,9 +741,25 @@ class Products extends Vendor_base
 		$data['has_notebook_feature'] = (bool)$this->checkFeatureAccess('notebooks');
 		$data['has_stationery_feature'] = (bool)$this->checkFeatureAccess('stationery');
 		$data['warehouses'] = $this->getActiveWarehousesForVendor();
+		$data['staff_stock_scoped'] = !$this->isVendorOwner();
 		$data['selected_warehouse_id'] = (int)$this->input->post('warehouse_id', TRUE);
 		if ($data['selected_warehouse_id'] <= 0) {
 			$data['selected_warehouse_id'] = (int)$this->input->get('warehouse_id', TRUE);
+		}
+		if ($data['selected_warehouse_id'] > 0) {
+			$wh_ok = false;
+			foreach ($data['warehouses'] as $w) {
+				if ((int)$w['id'] === (int)$data['selected_warehouse_id']) {
+					$wh_ok = true;
+					break;
+				}
+			}
+			if (!$wh_ok) {
+				$data['selected_warehouse_id'] = 0;
+			}
+		}
+		if ($data['selected_warehouse_id'] <= 0 && count($data['warehouses']) === 1) {
+			$data['selected_warehouse_id'] = (int)$data['warehouses'][0]['id'];
 		}
 
 		if ($data['tables_ready'] && strtoupper((string)$this->input->method()) === 'POST') {
@@ -903,6 +1031,7 @@ class Products extends Vendor_base
 		$before_qty = $this->getSnapshotQtyAtLocation($location_id, $item_type, $item_ref_id, $variation_key, $school_id, $branch_id);
 		$has_history = $this->stockLocationHasHistory($location_id, $item_type, $item_ref_id, $variation_key, $school_id, $branch_id);
 
+		$actor = $this->getStockMovementActorMeta();
 		if (!$has_history && $before_qty <= 0) {
 			$delta = $after_qty - 0.0;
 			$this->setSnapshotQty($location_id, $item_type, $item_ref_id, $variation_key, $school_id_db, $branch_id_db, $after_qty);
@@ -918,8 +1047,8 @@ class Products extends Vendor_base
 				'qty_delta' => $delta,
 				'qty_before' => 0.0,
 				'qty_after' => $after_qty,
-				'actor_type' => 'vendor_admin',
-				'actor_id' => (int) $this->current_vendor['id'],
+				'actor_type' => $actor['actor_type'],
+				'actor_id' => (int)$actor['actor_id'],
 				'remarks' => 'Opening stock from physical count import (' . $wh_label . ')',
 			));
 			return array(
@@ -951,8 +1080,8 @@ class Products extends Vendor_base
 			'qty_delta' => $delta,
 			'qty_before' => $before_qty,
 			'qty_after' => $after_qty,
-			'actor_type' => 'vendor_admin',
-			'actor_id' => (int) $this->current_vendor['id'],
+			'actor_type' => $actor['actor_type'],
+			'actor_id' => (int)$actor['actor_id'],
 			'remarks' => 'Physical count import (' . $wh_label . ')',
 		));
 		return array(
@@ -1234,6 +1363,7 @@ class Products extends Vendor_base
 		$variation_key = trim((string)$this->input->get('variation_key', TRUE));
 		$school_id = (int)$this->input->get('school_id', TRUE);
 		$branch_id = (int)$this->input->get('branch_id', TRUE);
+		$warehouse_id = (int)$this->input->get('warehouse_id', TRUE);
 		$direction = strtoupper(trim((string)$this->input->get('direction', TRUE)));
 		$ref_type = strtolower(trim((string)$this->input->get('ref_type', TRUE)));
 		$date_from = trim((string)$this->input->get('date_from', TRUE));
@@ -1255,18 +1385,64 @@ class Products extends Vendor_base
 			return;
 		}
 
-		$location_id = $this->getMainAdminStockLocationId();
-		$item = $this->resolveStockHistoryItem($item_type, $item_ref_id, $variation_key, $school_id, $branch_id, $location_id);
+		$warehouses = $this->getActiveWarehousesForVendor();
+		if ($warehouse_id > 0) {
+			$found_wh = FALSE;
+			foreach ($warehouses as $w) {
+				if ((int)$w['id'] === $warehouse_id) {
+					$found_wh = TRUE;
+					break;
+				}
+			}
+			if (!$found_wh) {
+				$warehouse_id = 0;
+			}
+		}
+
+		// Import / warehouse stock writes to warehouse locations — not Main Admin only
+		$location_ids = $this->resolveLedgerLocationIds($warehouse_id);
+		if ($warehouse_id <= 0) {
+			$admin_lid = $this->getMainAdminStockLocationId();
+			if ($admin_lid > 0 && !in_array($admin_lid, $location_ids, TRUE)) {
+				$location_ids[] = $admin_lid;
+			}
+		}
+		if (empty($location_ids)) {
+			$location_ids = array($this->getMainAdminStockLocationId());
+		}
+		$primary_location_id = (int)$location_ids[0];
+
+		$item = $this->resolveStockHistoryItem($item_type, $item_ref_id, $variation_key, $school_id, $branch_id, $primary_location_id);
 		if (empty($item)) {
 			$this->session->set_flashdata('error', 'Stock item not found.');
 			redirect('products/stock_management');
 			return;
 		}
 
-		$baseQ = function () use ($location_id, $item_type, $item_ref_id, $variation_key, $direction, $ref_type, $date_from, $date_to) {
+		// Opening / current across selected warehouse location(s)
+		$opening_qty = 0.0;
+		$current_qty = 0.0;
+		foreach ($location_ids as $lid) {
+			$meta = $this->resolveStockHistoryItem($item_type, $item_ref_id, $variation_key, $school_id, $branch_id, (int)$lid);
+			if (!empty($meta)) {
+				$opening_qty += (float)$meta['opening_qty'];
+				$current_qty += (float)$meta['current_qty'];
+			}
+		}
+		$item['opening_qty'] = $opening_qty;
+		$item['current_qty'] = $current_qty;
+
+		$location_name_map = array();
+		if ($this->db->table_exists('inventory_locations') && !empty($location_ids)) {
+			foreach ($this->db->select('id,name')->from('inventory_locations')->where_in('id', $location_ids)->get()->result_array() as $loc) {
+				$location_name_map[(int)$loc['id']] = (string)$loc['name'];
+			}
+		}
+
+		$baseQ = function () use ($location_ids, $item_type, $item_ref_id, $variation_key, $direction, $ref_type, $date_from, $date_to) {
 			$q = $this->db
 				->from('inventory_stock_movements')
-				->where('location_id', (int)$location_id)
+				->where_in('location_id', $location_ids)
 				->where('item_type', $item_type)
 				->where('item_ref_id', $item_ref_id)
 				->where('variation_key', $variation_key);
@@ -1295,7 +1471,7 @@ class Products extends Vendor_base
 		$offset = ($page - 1) * $per_page;
 
 		$rows = $baseQ()
-			->select('id,movement_type,external_ref,order_id,qty_delta,qty_before,qty_after,actor_type,actor_id,remarks,created_at')
+			->select('id,location_id,movement_type,external_ref,order_id,qty_delta,qty_before,qty_after,actor_type,actor_id,remarks,created_at')
 			->order_by('created_at', 'DESC')
 			->order_by('id', 'DESC')
 			->limit($per_page, $offset)
@@ -1305,7 +1481,7 @@ class Products extends Vendor_base
 		$totals_row = $this->db
 			->select('SUM(CASE WHEN qty_delta > 0 THEN qty_delta ELSE 0 END) AS total_in, SUM(CASE WHEN qty_delta < 0 THEN ABS(qty_delta) ELSE 0 END) AS total_out', FALSE)
 			->from('inventory_stock_movements')
-			->where('location_id', (int)$location_id)
+			->where_in('location_id', $location_ids)
 			->where('item_type', $item_type)
 			->where('item_ref_id', $item_ref_id)
 			->where('variation_key', $variation_key)
@@ -1350,11 +1526,21 @@ class Products extends Vendor_base
 			}
 		}
 
+		$actor_pairs = array();
+		foreach ($rows as $r) {
+			$actor_pairs[] = array(
+				'actor_type' => isset($r['actor_type']) ? $r['actor_type'] : '',
+				'actor_id' => isset($r['actor_id']) ? (int)$r['actor_id'] : 0
+			);
+		}
+		$actor_labels = $this->buildStockActorLabelMap($actor_pairs);
+
 		$history = array();
 		$sr = $offset + 1;
 		foreach ($rows as $r) {
 			$delta = (float)$r['qty_delta'];
 			$mtype = (string)$r['movement_type'];
+			$lid = isset($r['location_id']) ? (int)$r['location_id'] : 0;
 			$ref = $this->parseStockMovementReference((string)$r['external_ref'], (string)$r['remarks'], (int)$r['order_id']);
 			$ref_url = '';
 			if (!empty($ref['pr_no']) && isset($pr_id_map[$ref['pr_no']])) {
@@ -1367,14 +1553,9 @@ class Products extends Vendor_base
 				$ref_url = base_url('orders/view/' . (int)$ref['order_id']);
 			}
 			$actor_type = strtolower(trim((string)$r['actor_type']));
-			$actor_label = '-';
-			if ($actor_type === 'vendor_admin' || $actor_type === 'admin') {
-				$actor_label = 'Admin';
-			} elseif ($actor_type === 'pos_agent') {
-				$actor_label = 'POS';
-			} elseif ($actor_type !== '') {
-				$actor_label = ucwords(str_replace('_', ' ', $actor_type));
-			}
+			$actor_id = isset($r['actor_id']) ? (int)$r['actor_id'] : 0;
+			$actor_key = $actor_type . '|' . $actor_id;
+			$actor_label = isset($actor_labels[$actor_key]) ? $actor_labels[$actor_key] : $this->stockActorTypeFallback($actor_type);
 			$history[] = array(
 				'sr' => $sr++,
 				'created_at' => !empty($r['created_at']) ? date('d M Y, h:i A', strtotime($r['created_at'])) : '-',
@@ -1388,7 +1569,8 @@ class Products extends Vendor_base
 				'reference_url' => $ref_url,
 				'remarks' => (string)$r['remarks'],
 				'actor' => $actor_label,
-				'order_id' => (int)$r['order_id']
+				'order_id' => (int)$r['order_id'],
+				'warehouse_name' => isset($location_name_map[$lid]) ? $location_name_map[$lid] : '-'
 			);
 		}
 
@@ -1399,6 +1581,7 @@ class Products extends Vendor_base
 		$data['vendor_domain'] = $this->getVendorDomainForUrl();
 		$data['item'] = $item;
 		$data['history'] = $history;
+		$data['warehouses'] = $warehouses;
 		$data['opening_qty'] = $item['opening_qty'];
 		$data['current_qty'] = $item['current_qty'];
 		$data['total_in'] = !empty($totals_row['total_in']) ? (float)$totals_row['total_in'] : 0.0;
@@ -1412,6 +1595,7 @@ class Products extends Vendor_base
 			'variation_key' => $variation_key,
 			'school_id' => $school_id,
 			'branch_id' => $branch_id,
+			'warehouse_id' => $warehouse_id,
 			'direction' => $direction,
 			'ref_type' => $ref_type !== '' ? $ref_type : 'all',
 			'date_from' => $date_from,
@@ -2292,6 +2476,7 @@ class Products extends Vendor_base
 			$remarks = ($operation === 'subtract' ? 'Manual subtract' : 'Manual add') . ' (' . $wh['warehouse_name'] . ')';
 		}
 
+		$actor = $this->getStockMovementActorMeta();
 		$this->db->trans_begin();
 		$this->setSnapshotQty($location_id, $item_type, $item_ref_id, $variation_key, $school_id, $branch_id, $after_qty);
 		$this->db->insert('inventory_stock_movements', array(
@@ -2306,8 +2491,8 @@ class Products extends Vendor_base
 			'qty_delta' => $delta,
 			'qty_before' => $before_qty,
 			'qty_after' => $after_qty,
-			'actor_type' => 'vendor_admin',
-			'actor_id' => (int)$this->current_vendor['id'],
+			'actor_type' => $actor['actor_type'],
+			'actor_id' => (int)$actor['actor_id'],
 			'remarks' => $remarks
 		));
 		if ($this->db->trans_status() === FALSE) {
@@ -2378,6 +2563,7 @@ class Products extends Vendor_base
 				continue;
 			}
 
+			$actor = $this->getStockMovementActorMeta();
 			$this->setSnapshotQty($location_id, $item_type, $item_ref_id, $variation_key, $school_id, $branch_id, $after_qty);
 			$this->db->insert('inventory_stock_movements', array(
 				'movement_type' => $operation === 'add' ? 'manual_add' : 'manual_subtract',
@@ -2391,8 +2577,8 @@ class Products extends Vendor_base
 				'qty_delta' => $delta,
 				'qty_before' => $before_qty,
 				'qty_after' => $after_qty,
-				'actor_type' => 'vendor_admin',
-				'actor_id' => (int)$this->current_vendor['id'],
+				'actor_type' => $actor['actor_type'],
+				'actor_id' => (int)$actor['actor_id'],
 				'remarks' => $remarks
 			));
 			$updated_count++;
@@ -2461,20 +2647,24 @@ class Products extends Vendor_base
 			return;
 		}
 
-		$this->load->model('Purchase_in_model');
+		$allowed_wh = array();
+		foreach ($this->getActiveWarehousesForVendor() as $aw) {
+			$allowed_wh[(int)$aw['id']] = (string)$aw['name'];
+		}
 		$warehouses = array();
-		$wanted = array_flip($warehouse_ids);
-		foreach ($this->Purchase_in_model->get_warehouses((int)$this->current_vendor['id']) as $w) {
-			if ((int)$w['status'] !== 1) {
+		foreach ($warehouse_ids as $wid) {
+			$wid = (int)$wid;
+			if ($wid <= 0 || !isset($allowed_wh[$wid])) {
 				continue;
 			}
-			if (!isset($wanted[(int)$w['id']])) {
-				continue;
-			}
-			$warehouses[] = $w;
+			$warehouses[] = array(
+				'id' => $wid,
+				'warehouse_name' => $allowed_wh[$wid],
+				'status' => 1
+			);
 		}
 		if (empty($warehouses)) {
-			echo json_encode(array('status' => 'error', 'message' => 'Warehouse not found'));
+			echo json_encode(array('status' => 'error', 'message' => 'Warehouse not found or not assigned to you'));
 			return;
 		}
 
@@ -2727,23 +2917,28 @@ class Products extends Vendor_base
 				}
 				$pkg_items = isset($items_by_package[$pkg_id]) ? $items_by_package[$pkg_id] : array();
 
-				// Predicted complete sets for this package alone (mandatory items only)
+				// Predicted sets for this package: mandatory items limit first;
+				// if package is all-optional, still show availability from optional stock.
 				$pkg_can_make = null;
+				$opt_can_make = null;
 				$has_mandatory = FALSE;
 				foreach ($pkg_items as $item) {
+					$possible = isset($item['possible']) ? (int)$item['possible'] : 0;
 					if (!empty($item['optional'])) {
+						if ($opt_can_make === null || $possible < $opt_can_make) {
+							$opt_can_make = $possible;
+						}
 						continue;
 					}
 					$has_mandatory = TRUE;
-					$possible = isset($item['possible']) ? (int)$item['possible'] : 0;
 					if ($pkg_can_make === null || $possible < $pkg_can_make) {
 						$pkg_can_make = $possible;
 					}
 				}
-				if (!$has_mandatory) {
-					$pkg_can_make = 0;
-				} elseif ($pkg_can_make === null) {
-					$pkg_can_make = 0;
+				if ($has_mandatory) {
+					$pkg_can_make = ($pkg_can_make === null) ? 0 : (int)$pkg_can_make;
+				} else {
+					$pkg_can_make = ($opt_can_make === null) ? 0 : (int)$opt_can_make;
 				}
 
 				$packages_detail[] = array(
@@ -2752,7 +2947,8 @@ class Products extends Vendor_base
 					'items' => $pkg_items,
 					'item_count' => count($pkg_items),
 					'can_make' => (int)$pkg_can_make,
-					'instock' => (int)$pkg_can_make
+					'instock' => (int)$pkg_can_make,
+					'all_optional' => !$has_mandatory && !empty($pkg_items)
 				);
 				$package_names[] = $pname;
 				foreach ($pkg_items as $item) {
@@ -2804,13 +3000,12 @@ class Products extends Vendor_base
 	}
 
 	/**
-	 * Warehouse ↔ warehouse stock transfer (Purchase In required).
+	 * Warehouse ↔ warehouse stock transfer list.
 	 */
 	public function stock_transfer()
 	{
-		if (!$this->checkFeatureAccess('stock_management') || !$this->hasPurchaseInFeature()) {
-			$this->session->set_flashdata('error', 'Stock Transfer is available only when Purchase In is enabled.');
-			redirect('products/stock_management');
+		if (!$this->checkFeatureAccess('stock_management')) {
+			redirect('dashboard');
 			return;
 		}
 		if (!$this->db->table_exists('inventory_stock_snapshot') || !$this->db->table_exists('inventory_locations')) {
@@ -2819,73 +3014,15 @@ class Products extends Vendor_base
 			return;
 		}
 
-		$this->load->model('Purchase_in_model');
-		$warehouses = array();
-		if ($this->db->table_exists('erp_purchase_warehouses')) {
-			$rows = $this->Purchase_in_model->get_warehouses((int)$this->current_vendor['id']);
-			foreach ($rows as $w) {
-				if ((int)$w['status'] !== 1) {
-					continue;
-				}
-				$warehouses[] = array(
-					'key' => 'wh:' . (int)$w['id'],
-					'id' => (int)$w['id'],
-					'name' => (string)$w['warehouse_name'],
-					'location_id' => $this->getOrCreateWarehouseLocationId((int)$w['id'], (string)$w['warehouse_name'])
-				);
-			}
-		}
-
-		$recent = array();
-		if ($this->db->table_exists('inventory_stock_movements')) {
-			$moves = $this->db
-				->select('m.id,m.movement_type,m.external_ref,m.item_type,m.item_ref_id,m.variation_key,m.qty_delta,m.qty_before,m.qty_after,m.remarks,m.created_at,m.location_id,l.name AS location_name')
-				->from('inventory_stock_movements m')
-				->join('inventory_locations l', 'l.id = m.location_id', 'left')
-				->group_start()
-					->like('m.movement_type', 'warehouse_transfer', 'after')
-					->or_like('m.external_ref', 'WHTR:', 'after')
-				->group_end()
-				->order_by('m.id', 'DESC')
-				->limit(40)
-				->get()
-				->result_array();
-			$product_names = array();
-			$ids = array();
-			foreach ($moves as $mv) {
-				if (strtolower((string)$mv['item_type']) === 'book') {
-					$ids[] = (int)$mv['item_ref_id'];
-				}
-			}
-			$ids = array_values(array_unique(array_filter($ids)));
-			if (!empty($ids) && $this->db->table_exists('erp_products')) {
-				foreach ($this->db->select('id,product_name')->from('erp_products')->where_in('id', $ids)->get()->result_array() as $p) {
-					$product_names[(int)$p['id']] = (string)$p['product_name'];
-				}
-			}
-			foreach ($moves as $mv) {
-				$recent[] = array(
-					'created_at' => !empty($mv['created_at']) ? date('d-m-Y h:i A', strtotime($mv['created_at'])) : '-',
-					'product_name' => isset($product_names[(int)$mv['item_ref_id']]) ? $product_names[(int)$mv['item_ref_id']] : ('#' . (int)$mv['item_ref_id']),
-					'direction' => ((float)$mv['qty_delta'] >= 0 ? 'IN' : 'OUT'),
-					'qty' => abs((float)$mv['qty_delta']),
-					'location_name' => !empty($mv['location_name']) ? (string)$mv['location_name'] : '-',
-					'remarks' => (string)$mv['remarks'],
-					'ref' => (string)$mv['external_ref']
-				);
-			}
-		}
+		$warehouses = $this->getStockTransferWarehouses();
+		$recent = $this->getRecentStockTransfers(60);
 
 		$data['title'] = 'Stock Transfer - ' . $this->current_vendor['name'];
 		$data['current_vendor'] = $this->current_vendor;
 		$data['vendor_domain'] = $this->getVendorDomainForUrl();
 		$data['warehouses'] = $warehouses;
+		$data['warehouse_count'] = count($warehouses);
 		$data['recent_transfers'] = $recent;
-		$data['has_uniform_feature'] = (bool)(
-			$this->checkFeatureAccess('uniforms')
-			|| $this->checkFeatureAccess('uniform')
-			|| $this->checkFeatureAccess('cloths')
-		);
 		$data['breadcrumb'] = array(
 			array('label' => 'Dashboard', 'url' => base_url($this->config->item('base_url') . '/dashboard')),
 			array('label' => 'Stock Management', 'url' => base_url('products/stock_management')),
@@ -2895,9 +3032,154 @@ class Products extends Vendor_base
 		$this->load->view('vendor/layouts/index_template', $data);
 	}
 
+	public function stock_transfer_create()
+	{
+		if (!$this->checkFeatureAccess('stock_management')) {
+			redirect('dashboard');
+			return;
+		}
+		if (!$this->db->table_exists('inventory_stock_snapshot') || !$this->db->table_exists('inventory_locations')) {
+			$this->session->set_flashdata('error', 'Stock tables are not ready.');
+			redirect('products/stock_transfer');
+			return;
+		}
+
+		$warehouses = $this->getStockTransferWarehouses();
+		$data['title'] = 'New Stock Transfer - ' . $this->current_vendor['name'];
+		$data['current_vendor'] = $this->current_vendor;
+		$data['vendor_domain'] = $this->getVendorDomainForUrl();
+		$data['warehouses'] = $warehouses;
+		$data['has_uniform_feature'] = (bool)(
+			$this->checkFeatureAccess('uniforms')
+			|| $this->checkFeatureAccess('uniform')
+			|| $this->checkFeatureAccess('cloths')
+			|| $this->checkFeatureAccess('shoes')
+		);
+		$data['breadcrumb'] = array(
+			array('label' => 'Dashboard', 'url' => base_url($this->config->item('base_url') . '/dashboard')),
+			array('label' => 'Stock Transfer', 'url' => base_url('products/stock_transfer')),
+			array('label' => 'New Transfer', 'active' => true)
+		);
+		$data['content'] = $this->load->view('vendor/products/stock_transfer_form', $data, TRUE);
+		$this->load->view('vendor/layouts/index_template', $data);
+	}
+
+	/**
+	 * Active warehouses available for stock transfer.
+	 *
+	 * @return array
+	 */
+	private function getStockTransferWarehouses()
+	{
+		$warehouses = array();
+		foreach ($this->getActiveWarehousesForVendor() as $w) {
+			$wid = (int)$w['id'];
+			if ($wid <= 0) {
+				continue;
+			}
+			$warehouses[] = array(
+				'key' => 'wh:' . $wid,
+				'id' => $wid,
+				'name' => (string)$w['name'],
+				'location_id' => $this->getOrCreateWarehouseLocationId($wid, (string)$w['name'])
+			);
+		}
+		return $warehouses;
+	}
+
+	/**
+	 * Recent warehouse transfer movement lines for the list page.
+	 *
+	 * @param	int	$limit
+	 * @return	array
+	 */
+	private function getRecentStockTransfers($limit = 60)
+	{
+		$recent = array();
+		if (!$this->db->table_exists('inventory_stock_movements')) {
+			return $recent;
+		}
+		$limit = max(10, (int)$limit);
+		$moves = $this->db
+			->select('m.id,m.movement_type,m.external_ref,m.item_type,m.item_ref_id,m.variation_key,m.qty_delta,m.remarks,m.created_at,m.location_id,m.actor_type,m.actor_id,l.name AS location_name')
+			->from('inventory_stock_movements m')
+			->join('inventory_locations l', 'l.id = m.location_id', 'left')
+			->group_start()
+				->like('m.movement_type', 'warehouse_transfer', 'after')
+				->or_like('m.external_ref', 'WHTR:', 'after')
+			->group_end()
+			->order_by('m.id', 'DESC')
+			->limit($limit)
+			->get()
+			->result_array();
+
+		$book_ids = array();
+		$uniform_ids = array();
+		foreach ($moves as $mv) {
+			$type = strtolower((string)$mv['item_type']);
+			$id = (int)$mv['item_ref_id'];
+			if ($id <= 0) {
+				continue;
+			}
+			if ($type === 'uniform') {
+				$uniform_ids[] = $id;
+			} else {
+				$book_ids[] = $id;
+			}
+		}
+		$product_names = array();
+		$book_ids = array_values(array_unique(array_filter($book_ids)));
+		$uniform_ids = array_values(array_unique(array_filter($uniform_ids)));
+		if (!empty($book_ids) && $this->db->table_exists('erp_products')) {
+			foreach ($this->db->select('id,product_name')->from('erp_products')->where_in('id', $book_ids)->get()->result_array() as $p) {
+				$product_names['book|' . (int)$p['id']] = (string)$p['product_name'];
+				$product_names[(int)$p['id']] = (string)$p['product_name'];
+			}
+		}
+		if (!empty($uniform_ids) && $this->db->table_exists('erp_uniforms')) {
+			foreach ($this->db->select('id,product_name')->from('erp_uniforms')->where_in('id', $uniform_ids)->get()->result_array() as $p) {
+				$product_names['uniform|' . (int)$p['id']] = (string)$p['product_name'];
+			}
+		}
+
+		$actor_pairs = array();
+		foreach ($moves as $mv) {
+			$actor_pairs[] = array(
+				'actor_type' => isset($mv['actor_type']) ? $mv['actor_type'] : '',
+				'actor_id' => isset($mv['actor_id']) ? (int)$mv['actor_id'] : 0
+			);
+		}
+		$actor_labels = $this->buildStockActorLabelMap($actor_pairs);
+
+		foreach ($moves as $mv) {
+			$type = strtolower((string)$mv['item_type']);
+			$ref_id = (int)$mv['item_ref_id'];
+			$name_key = $type . '|' . $ref_id;
+			$pname = isset($product_names[$name_key])
+				? $product_names[$name_key]
+				: (isset($product_names[$ref_id]) ? $product_names[$ref_id] : ('#' . $ref_id));
+			$actor_type = strtolower(trim((string)(isset($mv['actor_type']) ? $mv['actor_type'] : '')));
+			$actor_id = isset($mv['actor_id']) ? (int)$mv['actor_id'] : 0;
+			$actor_key = $actor_type . '|' . $actor_id;
+			$recent[] = array(
+				'created_at' => !empty($mv['created_at']) ? date('d-m-Y h:i A', strtotime($mv['created_at'])) : '-',
+				'product_name' => $pname,
+				'item_type' => $type !== '' ? $type : '-',
+				'variation_key' => !empty($mv['variation_key']) ? (string)$mv['variation_key'] : 'default',
+				'direction' => ((float)$mv['qty_delta'] >= 0 ? 'IN' : 'OUT'),
+				'qty' => abs((float)$mv['qty_delta']),
+				'location_name' => !empty($mv['location_name']) ? (string)$mv['location_name'] : '-',
+				'remarks' => (string)$mv['remarks'],
+				'ref' => (string)$mv['external_ref'],
+				'actor' => isset($actor_labels[$actor_key]) ? $actor_labels[$actor_key] : $this->stockActorTypeFallback($actor_type)
+			);
+		}
+		return $recent;
+	}
+
 	public function stock_transfer_search()
 	{
-		if (!$this->checkFeatureAccess('stock_management') || !$this->hasPurchaseInFeature()) {
+		if (!$this->checkFeatureAccess('stock_management')) {
 			echo json_encode(array('status' => 'error', 'message' => 'Forbidden'));
 			return;
 		}
@@ -2963,7 +3245,7 @@ class Products extends Vendor_base
 
 	public function stock_transfer_save()
 	{
-		if (!$this->checkFeatureAccess('stock_management') || !$this->hasPurchaseInFeature()) {
+		if (!$this->checkFeatureAccess('stock_management')) {
 			show_error('Forbidden', 403);
 			return;
 		}
@@ -2976,12 +3258,12 @@ class Products extends Vendor_base
 		}
 		if ($from_key === '' || $to_key === '' || $from_key === $to_key) {
 			$this->session->set_flashdata('error', 'Select different From and To warehouses.');
-			redirect('products/stock_transfer');
+			redirect('products/stock_transfer/create');
 			return;
 		}
 		if (empty($items) || !is_array($items)) {
 			$this->session->set_flashdata('error', 'Add at least one product to transfer.');
-			redirect('products/stock_transfer');
+			redirect('products/stock_transfer/create');
 			return;
 		}
 
@@ -2989,7 +3271,7 @@ class Products extends Vendor_base
 		$to_location_id = $this->resolveTransferLocationId($to_key);
 		if ($from_location_id <= 0 || $to_location_id <= 0 || $from_location_id === $to_location_id) {
 			$this->session->set_flashdata('error', 'Invalid warehouse selection.');
-			redirect('products/stock_transfer');
+			redirect('products/stock_transfer/create');
 			return;
 		}
 
@@ -3020,7 +3302,7 @@ class Products extends Vendor_base
 			if ($from_qty < $qty) {
 				$this->db->trans_rollback();
 				$this->session->set_flashdata('error', 'Insufficient stock for transfer (available ' . (int)$from_qty . ').');
-				redirect('products/stock_transfer');
+				redirect('products/stock_transfer/create');
 				return;
 			}
 			$to_qty = $this->getSnapshotQtyAtLocation($to_location_id, $item_type, $item_ref_id, $variation_key, $school_id, $branch_id);
@@ -3032,6 +3314,7 @@ class Products extends Vendor_base
 			$out_remark = $remarks . ' → ' . $to_name;
 			$in_remark = $remarks . ' ← ' . $from_name;
 
+			$actor = $this->getStockMovementActorMeta();
 			$this->db->insert('inventory_stock_movements', array(
 				'movement_type' => 'warehouse_transfer_out',
 				'external_ref' => $line_ref . ':OUT',
@@ -3044,8 +3327,8 @@ class Products extends Vendor_base
 				'qty_delta' => -1 * $qty,
 				'qty_before' => $from_qty,
 				'qty_after' => $from_qty - $qty,
-				'actor_type' => 'vendor_admin',
-				'actor_id' => (int)$this->current_vendor['id'],
+				'actor_type' => $actor['actor_type'],
+				'actor_id' => (int)$actor['actor_id'],
 				'remarks' => $out_remark
 			));
 			$this->db->insert('inventory_stock_movements', array(
@@ -3060,8 +3343,8 @@ class Products extends Vendor_base
 				'qty_delta' => $qty,
 				'qty_before' => $to_qty,
 				'qty_after' => $to_qty + $qty,
-				'actor_type' => 'vendor_admin',
-				'actor_id' => (int)$this->current_vendor['id'],
+				'actor_type' => $actor['actor_type'],
+				'actor_id' => (int)$actor['actor_id'],
 				'remarks' => $in_remark
 			));
 			$moved++;
@@ -3070,7 +3353,7 @@ class Products extends Vendor_base
 		if ($moved <= 0 || $this->db->trans_status() === FALSE) {
 			$this->db->trans_rollback();
 			$this->session->set_flashdata('error', 'Transfer failed. No valid items.');
-			redirect('products/stock_transfer');
+			redirect('products/stock_transfer/create');
 			return;
 		}
 		$this->db->trans_commit();
@@ -3099,12 +3382,24 @@ class Products extends Vendor_base
 			return $out;
 		}
 		$this->load->model('Purchase_in_model');
+		$staff_scoped = !$this->isVendorOwner();
+		$staff_wh_ids = $staff_scoped ? $this->getStaffWarehouseIds() : array();
+		if ($staff_scoped) {
+			$staff_wh_ids = array_values(array_unique(array_filter(array_map('intval', $staff_wh_ids))));
+			if (empty($staff_wh_ids)) {
+				return $out;
+			}
+		}
 		foreach ($this->Purchase_in_model->get_warehouses((int)$this->current_vendor['id']) as $w) {
 			if ((int)$w['status'] !== 1) {
 				continue;
 			}
+			$wid = (int)$w['id'];
+			if ($staff_scoped && !in_array($wid, $staff_wh_ids, TRUE)) {
+				continue;
+			}
 			$out[] = array(
-				'id' => (int)$w['id'],
+				'id' => $wid,
 				'name' => (string)$w['warehouse_name']
 			);
 		}
@@ -3133,6 +3428,12 @@ class Products extends Vendor_base
 		if (empty($w) || (int)$w['status'] !== 1) {
 			return $result;
 		}
+		if (!$this->isVendorOwner()) {
+			$allowed = $this->getStaffWarehouseIds();
+			if (!in_array($warehouse_id, array_map('intval', $allowed), TRUE)) {
+				return $result;
+			}
+		}
 		$name = (string)$w['warehouse_name'];
 		$lid = $this->getOrCreateWarehouseLocationId($warehouse_id, $name);
 		if ($lid <= 0) {
@@ -3142,6 +3443,194 @@ class Products extends Vendor_base
 		$result['warehouse_name'] = $name;
 		$result['location_id'] = $lid;
 		return $result;
+	}
+
+	/**
+	 * Actor meta for new stock movements (prefer logged-in staff name/id).
+	 *
+	 * @return	array{actor_type:string,actor_id:int,actor_name:string}
+	 */
+	private function getStockMovementActorMeta()
+	{
+		$staff_id = (int)$this->session->userdata('vendor_staff_id');
+		$staff_name = trim((string)$this->session->userdata('vendor_staff_name'));
+		if ($staff_id > 0) {
+			return array(
+				'actor_type' => 'vendor_staff',
+				'actor_id' => $staff_id,
+				'actor_name' => $staff_name !== '' ? $staff_name : 'Staff'
+			);
+		}
+		$vendor_id = !empty($this->current_vendor['id']) ? (int)$this->current_vendor['id'] : 0;
+		$vendor_name = !empty($this->current_vendor['name']) ? trim((string)$this->current_vendor['name']) : '';
+		if ($vendor_name === '') {
+			$vendor_name = trim((string)$this->session->userdata('vendor_name'));
+		}
+		return array(
+			'actor_type' => 'vendor_admin',
+			'actor_id' => $vendor_id,
+			'actor_name' => $vendor_name !== '' ? $vendor_name : 'Vendor'
+		);
+	}
+
+	/**
+	 * Fallback label from actor_type only.
+	 */
+	private function stockActorTypeFallback($actor_type)
+	{
+		$actor_type = strtolower(trim((string)$actor_type));
+		$vendor_name = !empty($this->current_vendor['name']) ? trim((string)$this->current_vendor['name']) : '';
+		if ($actor_type === 'admin') {
+			return 'Admin';
+		}
+		if ($actor_type === 'vendor_admin' || $actor_type === 'vendor') {
+			return $vendor_name !== '' ? $vendor_name : 'Vendor';
+		}
+		if ($actor_type === 'pos_agent') {
+			return 'POS';
+		}
+		if ($actor_type === 'vendor_staff') {
+			return 'Staff';
+		}
+		if ($actor_type !== '') {
+			return ucwords(str_replace('_', ' ', $actor_type));
+		}
+		return '-';
+	}
+
+	/**
+	 * Build map of "actor_type|actor_id" => display name for movement actors.
+	 *
+	 * @param	array	$pairs	list of ['actor_type'=>,'actor_id'=>]
+	 * @return	array
+	 */
+	private function buildStockActorLabelMap(array $pairs)
+	{
+		$map = array();
+		if (empty($pairs)) {
+			return $map;
+		}
+
+		$staff_ids = array();
+		$agent_ids = array();
+		$client_ids = array();
+		$vendor_id = !empty($this->current_vendor['id']) ? (int)$this->current_vendor['id'] : 0;
+		$vendor_name = !empty($this->current_vendor['name']) ? trim((string)$this->current_vendor['name']) : '';
+
+		foreach ($pairs as $p) {
+			$type = strtolower(trim((string)(isset($p['actor_type']) ? $p['actor_type'] : '')));
+			$id = (int)(isset($p['actor_id']) ? $p['actor_id'] : 0);
+			$key = $type . '|' . $id;
+			if (isset($map[$key])) {
+				continue;
+			}
+			if ($id <= 0) {
+				$map[$key] = $this->stockActorTypeFallback($type);
+				continue;
+			}
+			if ($type === 'vendor_staff') {
+				$staff_ids[] = $id;
+			} elseif ($type === 'pos_agent') {
+				$agent_ids[] = $id;
+			} else {
+				$client_ids[] = $id;
+				$staff_ids[] = $id;
+				$agent_ids[] = $id;
+			}
+		}
+
+		$staff_names = array();
+		if (!empty($staff_ids) && $this->db->table_exists('vendor_staff')) {
+			$rows = $this->db
+				->select('id, name, username')
+				->from('vendor_staff')
+				->where_in('id', array_values(array_unique($staff_ids)))
+				->get()
+				->result_array();
+			foreach ($rows as $r) {
+				$n = trim((string)$r['name']);
+				if ($n === '') {
+					$n = trim((string)$r['username']);
+				}
+				if ($n !== '') {
+					$staff_names[(int)$r['id']] = $n;
+				}
+			}
+		}
+
+		$agent_names = array();
+		if (!empty($agent_ids) && $this->db->table_exists('erp_agent_users')) {
+			$rows = $this->db
+				->select('id, username, email')
+				->from('erp_agent_users')
+				->where_in('id', array_values(array_unique($agent_ids)))
+				->get()
+				->result_array();
+			foreach ($rows as $r) {
+				$n = trim((string)$r['username']);
+				if ($n === '') {
+					$n = trim((string)$r['email']);
+				}
+				if ($n !== '') {
+					$agent_names[(int)$r['id']] = $n;
+				}
+			}
+		}
+
+		$client_names = array();
+		if ($vendor_id > 0 && $vendor_name !== '') {
+			$client_names[$vendor_id] = $vendor_name;
+		}
+		if (!empty($client_ids)) {
+			try {
+				$master_db = $this->load->database('master', TRUE);
+				if ($master_db && $master_db->table_exists('erp_clients')) {
+					$rows = $master_db
+						->select('id, name, username')
+						->from('erp_clients')
+						->where_in('id', array_values(array_unique($client_ids)))
+						->get()
+						->result_array();
+					foreach ($rows as $r) {
+						$n = trim((string)$r['name']);
+						if ($n === '' || $n === '0') {
+							$n = trim((string)$r['username']);
+						}
+						if ($n !== '' && $n !== '0') {
+							$client_names[(int)$r['id']] = $n;
+						}
+					}
+				}
+			} catch (Exception $e) {
+				// ignore master lookup failures
+			}
+		}
+
+		foreach ($pairs as $p) {
+			$type = strtolower(trim((string)(isset($p['actor_type']) ? $p['actor_type'] : '')));
+			$id = (int)(isset($p['actor_id']) ? $p['actor_id'] : 0);
+			$key = $type . '|' . $id;
+			if (isset($map[$key]) && $map[$key] !== '' && $map[$key] !== '-') {
+				continue;
+			}
+			$label = '';
+			if ($type === 'vendor_staff' && isset($staff_names[$id])) {
+				$label = $staff_names[$id];
+			} elseif ($type === 'pos_agent' && isset($agent_names[$id])) {
+				$label = $agent_names[$id];
+			} elseif (isset($staff_names[$id])) {
+				$label = $staff_names[$id];
+			} elseif (isset($client_names[$id])) {
+				$label = $client_names[$id];
+			} elseif (isset($agent_names[$id])) {
+				$label = $agent_names[$id];
+			} else {
+				$label = $this->stockActorTypeFallback($type);
+			}
+			$map[$key] = $label !== '' ? $label : '-';
+		}
+
+		return $map;
 	}
 
 	private function getOrCreateWarehouseLocationId($warehouse_id, $warehouse_name = '')
@@ -3359,27 +3848,113 @@ class Products extends Vendor_base
 		if (empty($catalog_rows) || !$this->db->table_exists('inventory_stock_snapshot') || !$this->db->table_exists('inventory_locations')) {
 			return $catalog_rows;
 		}
-		$totals = array();
+
+		$warehouses = $this->getActiveWarehousesForVendor();
+		$wh_by_location = array();
+		foreach ($warehouses as $w) {
+			$lid = $this->getOrCreateWarehouseLocationId((int)$w['id'], (string)$w['name']);
+			if ($lid > 0) {
+				$wh_by_location[$lid] = array(
+					'warehouse_id' => (int)$w['id'],
+					'warehouse_name' => (string)$w['name'],
+					'location_id' => $lid
+				);
+			}
+		}
+
+		$qty_by_key_loc = array();
 		$rows = $this->db
-			->select('s.item_type,s.item_ref_id,s.variation_key,s.school_id,s.branch_id,SUM(s.qty_available) AS total_qty')
+			->select('s.item_type,s.item_ref_id,s.variation_key,s.school_id,s.branch_id,s.location_id,s.qty_available')
 			->from('inventory_stock_snapshot s')
 			->join('inventory_locations l', 'l.id = s.location_id', 'inner')
 			->where('l.location_type', 'warehouse')
-			->group_by(array('s.item_type', 's.item_ref_id', 's.variation_key', 's.school_id', 's.branch_id'))
 			->get()
 			->result_array();
 		foreach ($rows as $r) {
+			$lid = (int)$r['location_id'];
+			if (!isset($wh_by_location[$lid])) {
+				continue;
+			}
 			$key = strtolower((string)$r['item_type']) . '|' . (int)$r['item_ref_id'] . '|'
 				. strtolower((string)($r['variation_key'] ?: 'default')) . '|'
 				. (int)$r['school_id'] . '|' . (int)$r['branch_id'];
-			$totals[$key] = (float)$r['total_qty'];
+			if (!isset($qty_by_key_loc[$key])) {
+				$qty_by_key_loc[$key] = array();
+			}
+			if (!isset($qty_by_key_loc[$key][$lid])) {
+				$qty_by_key_loc[$key][$lid] = 0.0;
+			}
+			$qty_by_key_loc[$key][$lid] += (float)$r['qty_available'];
 		}
+
+		// Latest movement per stock-key + warehouse location (for last update / by whom)
+		$last_by_key_loc = array();
+		if ($this->db->table_exists('inventory_stock_movements') && !empty($wh_by_location)) {
+			$loc_ids = array_map('intval', array_keys($wh_by_location));
+			$loc_in = implode(',', $loc_ids);
+			$sql = "SELECT m.item_type, m.item_ref_id, m.variation_key, m.school_id, m.branch_id,
+						m.location_id, m.created_at, m.actor_type, m.actor_id
+					FROM inventory_stock_movements m
+					INNER JOIN (
+						SELECT location_id, item_type, item_ref_id, variation_key, school_id, branch_id, MAX(id) AS max_id
+						FROM inventory_stock_movements
+						WHERE location_id IN (" . $loc_in . ")
+						GROUP BY location_id, item_type, item_ref_id, variation_key, school_id, branch_id
+					) t ON t.max_id = m.id";
+			$moves = $this->db->query($sql)->result_array();
+			$actor_pairs = array();
+			foreach ($moves as $m) {
+				$actor_pairs[] = array(
+					'actor_type' => isset($m['actor_type']) ? $m['actor_type'] : '',
+					'actor_id' => isset($m['actor_id']) ? (int)$m['actor_id'] : 0
+				);
+			}
+			$actor_labels = $this->buildStockActorLabelMap($actor_pairs);
+			foreach ($moves as $m) {
+				$lid = (int)$m['location_id'];
+				$key = strtolower((string)$m['item_type']) . '|' . (int)$m['item_ref_id'] . '|'
+					. strtolower((string)($m['variation_key'] ?: 'default')) . '|'
+					. (int)$m['school_id'] . '|' . (int)$m['branch_id'];
+				$mk = $key . '|' . $lid;
+				$actor_type = strtolower(trim((string)$m['actor_type']));
+				$actor_id = isset($m['actor_id']) ? (int)$m['actor_id'] : 0;
+				$actor_key = $actor_type . '|' . $actor_id;
+				$actor_label = isset($actor_labels[$actor_key]) ? $actor_labels[$actor_key] : $this->stockActorTypeFallback($actor_type);
+				$last_by_key_loc[$mk] = array(
+					'last_update' => $m['created_at'],
+					'last_actor' => $actor_label
+				);
+			}
+		}
+
 		foreach ($catalog_rows as &$row) {
 			$key = strtolower((string)$row['item_type']) . '|' . (int)$row['item_ref_id'] . '|'
 				. strtolower((string)(!empty($row['variation_key']) ? $row['variation_key'] : 'default')) . '|'
 				. (int)(isset($row['school_id']) ? $row['school_id'] : 0) . '|'
 				. (int)(isset($row['branch_id']) ? $row['branch_id'] : 0);
-			$row['qty_available'] = isset($totals[$key]) ? (float)$totals[$key] : 0.0;
+			$total = 0.0;
+			$latest = NULL;
+			$breakdown = array();
+			foreach ($wh_by_location as $lid => $wh) {
+				$qty = isset($qty_by_key_loc[$key][$lid]) ? (float)$qty_by_key_loc[$key][$lid] : 0.0;
+				$total += $qty;
+				$mk = $key . '|' . $lid;
+				$last = isset($last_by_key_loc[$mk]) ? $last_by_key_loc[$mk] : array('last_update' => NULL, 'last_actor' => '-');
+				if (!empty($last['last_update']) && ($latest === NULL || strtotime($last['last_update']) > strtotime($latest))) {
+					$latest = $last['last_update'];
+				}
+				$breakdown[] = array(
+					'warehouse_id' => (int)$wh['warehouse_id'],
+					'warehouse_name' => (string)$wh['warehouse_name'],
+					'location_id' => (int)$lid,
+					'qty_available' => $qty,
+					'last_stock_update' => $last['last_update'],
+					'last_actor' => $last['last_actor']
+				);
+			}
+			$row['qty_available'] = $total;
+			$row['last_stock_update'] = $latest;
+			$row['warehouse_breakdown'] = $breakdown;
 		}
 		unset($row);
 		return $catalog_rows;
