@@ -288,13 +288,32 @@
    elseif (!empty($order_status) && $order_status != 'all') $orders_page_title = ucfirst(str_replace('_', ' ', $order_status));
 
    $active_dt_val = isset($filter_data['delivery_type']) ? strtolower(trim((string)$filter_data['delivery_type'])) : '';
+   $is_deliver_later_view = !empty($is_deliver_later_view) || ($active_dt_val === 'deliver_later');
    $is_pickup_flow = !empty($is_pickup_flow) || in_array($active_dt_val, array('store', 'stall', 'school'), true);
-   $hide_pickup_pay_pending_cols = $is_pickup_flow;
-   $show_pickup_invoice_col = ($is_pickup_flow && in_array($order_status, array('all', '', 'paid_pending_delivery', 'delivered'), true));
+   $hide_pickup_pay_pending_cols = $is_pickup_flow || $is_deliver_later_view;
+   $show_pickup_invoice_col = ($is_pickup_flow && in_array($order_status, array('all', '', 'paid_pending_delivery', 'delivered'), true))
+      || $is_deliver_later_view;
    $is_stall_view = (strtolower(trim((string)($filter_data['delivery_type'] ?? ''))) === 'stall');
    $pickup_dt_qs = $active_dt_val !== '' ? ('?delivery_type=' . urlencode($active_dt_val)) : '';
    $pc = isset($pickup_counts) && is_array($pickup_counts) ? $pickup_counts : array();
+   $deliver_later_products = isset($deliver_later_products) && is_array($deliver_later_products) ? $deliver_later_products : array();
+   $dl_tab = isset($dl_tab) ? strtolower(trim((string) $dl_tab)) : 'products';
+   if (!in_array($dl_tab, array('orders', 'products'), true)) {
+      $dl_tab = 'products';
+   }
+   $dl_pending_count = 0;
+   $dl_delivered_count = 0;
+   foreach ($deliver_later_products as $_dlp) {
+      if (!empty($_dlp['is_delivered'])) {
+         $dl_delivered_count++;
+      } else {
+         $dl_pending_count++;
+      }
+   }
 
+   if ($is_deliver_later_view) {
+      $orders_page_title = 'Deliver Later';
+   }
    if (!empty($order_type_scope)) {
       $orders_page_title = $type_scope_label . ' · ' . $orders_page_title;
    }
@@ -349,6 +368,28 @@
    ));
    ?>
 
+   <?php if ($is_deliver_later_view): ?>
+   <?php
+      $dl_base_qs = array('delivery_type' => 'deliver_later');
+      if (!empty($filter_data['keywords'])) $dl_base_qs['keywords'] = $filter_data['keywords'];
+      if (!empty($filter_data['school'])) $dl_base_qs['school'] = $filter_data['school'];
+      if (!empty($filter_data['grade'])) $dl_base_qs['grade'] = $filter_data['grade'];
+      if (!empty($filter_data['payment_method'])) $dl_base_qs['payment_method'] = $filter_data['payment_method'];
+      if (!empty($filter_data['per_page'])) $dl_base_qs['per_page'] = $filter_data['per_page'];
+      $dl_orders_url = base_url($orders_base . '/all') . '?' . http_build_query(array_merge($dl_base_qs, array('dl_tab' => 'orders')));
+      $dl_products_url = base_url($orders_base . '/all') . '?' . http_build_query(array_merge($dl_base_qs, array('dl_tab' => 'products')));
+   ?>
+   <div class="erp-tabs mb-3" role="tablist">
+      <a class="erp-tab <?php echo $dl_tab === 'products' ? 'active' : ''; ?>" href="<?php echo htmlspecialchars($dl_products_url); ?>">
+         Products <span class="badge"><?php echo (int) $dl_pending_count; ?></span>
+      </a>
+      <a class="erp-tab <?php echo $dl_tab === 'orders' ? 'active' : ''; ?>" href="<?php echo htmlspecialchars($dl_orders_url); ?>">
+         Orders <span class="badge"><?php echo (int) (isset($total_count) ? $total_count : 0); ?></span>
+      </a>
+   </div>
+   <?php endif; ?>
+
+   <?php if (!$is_deliver_later_view): ?>
    <?php
    if ($is_pickup_flow) {
       $kpi_cards = array(
@@ -475,6 +516,7 @@
       )
    ));
    ?>
+   <?php endif; ?>
 
    <form method="get" action="<?php echo base_url(($order_status && $order_status != 'all') ? ($orders_base . '/' . $order_status) : $orders_base); ?>" class="erp-filter-bar erp-filter-live is-flat" autocomplete="off">
       <input type="hidden" name="per_page" value="<?php echo isset($filter_data['per_page']) ? (int)$filter_data['per_page'] : 10; ?>">
@@ -508,7 +550,7 @@
                <?php endforeach; endif; ?>
             </select>
          </div>
-         <?php if (!$is_pickup_flow): ?>
+         <?php if (!$is_pickup_flow && !$is_deliver_later_view): ?>
          <div class="erp-filter-field is-pin">
             <label class="erp-filter-label">Pincode</label>
             <div class="erp-filter-search">
@@ -529,6 +571,9 @@
          <?php if (!empty($filter_data['delivery_type'])): ?>
             <input type="hidden" name="delivery_type" value="<?php echo htmlspecialchars($filter_data['delivery_type']); ?>">
          <?php endif; ?>
+         <?php if ($is_deliver_later_view): ?>
+            <input type="hidden" name="dl_tab" value="<?php echo htmlspecialchars($dl_tab); ?>">
+         <?php endif; ?>
          <?php if (!empty($selected_stall_id)): ?>
             <input type="hidden" name="stall_id" value="<?php echo (int)$selected_stall_id; ?>">
          <?php endif; ?>
@@ -539,6 +584,170 @@
          </div>
       </div>
    </form>
+
+   <?php if ($is_deliver_later_view && $dl_tab === 'products'): ?>
+   <div class="row">
+      <div class="col-12">
+         <div class="erp-table-card card mrg_bottom">
+            <div class="erp-table-card-head">
+               <div class="erp-table-card-title">
+                  <div class="erp-table-meta">
+                     Deliver Later products
+                     <span class="badge badge-warning ms-1"><?php echo (int) $dl_pending_count; ?> pending</span>
+                     <?php if ($dl_delivered_count > 0): ?>
+                        <span class="badge badge-success ms-1"><?php echo (int) $dl_delivered_count; ?> delivered</span>
+                     <?php endif; ?>
+                  </div>
+               </div>
+            </div>
+            <div class="col-md-12 table-responsive">
+               <table class="table table-bordered table-hover align-middle erp-table" id="dlProductsTable">
+                  <thead>
+                     <tr>
+                        <th>Order</th>
+                        <th>Customer</th>
+                        <th>Product</th>
+                        <th>Package</th>
+                        <th class="text-center">Qty</th>
+                        <th>Note</th>
+                        <th>School</th>
+                        <th>Status</th>
+                        <th>Delivered By</th>
+                        <th>Delivered At</th>
+                        <th class="text-center">Action</th>
+                     </tr>
+                  </thead>
+                  <tbody>
+                     <?php if (empty($deliver_later_products)): ?>
+                        <?php
+                        $this->load->view('vendor/layouts/partials/empty_state', array(
+                           'colspan' => 11,
+                           'icon' => 'box-1',
+                           'message' => 'No deliver-later products found.',
+                           'submessage' => 'Create a POS order with Deliver Later items to see them here.'
+                        ));
+                        ?>
+                     <?php else: ?>
+                        <?php
+                        $view_base = !empty($order_type_scope)
+                           ? ('orders/' . $order_type_scope . '/view/')
+                           : 'orders/view/';
+                        foreach ($deliver_later_products as $dlp):
+                           $ouid = isset($dlp['order_unique_id']) ? (string) $dlp['order_unique_id'] : '';
+                           $view_url = $ouid !== '' ? base_url($view_base . rawurlencode($ouid) . '?delivery_type=deliver_later') : '#';
+                           $is_dl_done = !empty($dlp['is_delivered']);
+                        ?>
+                        <tr class="dl-product-row <?php echo $is_dl_done ? 'table-success' : ''; ?>"
+                            data-order-id="<?php echo (int) $dlp['order_id']; ?>"
+                            data-item-key="<?php echo htmlspecialchars((string) $dlp['item_key']); ?>">
+                           <td>
+                              <a href="<?php echo htmlspecialchars($view_url); ?>" class="fw-semibold text-decoration-none">
+                                 <?php echo htmlspecialchars($ouid !== '' ? $ouid : ('#' . (int) $dlp['order_id'])); ?>
+                              </a>
+                              <div class="small text-muted"><?php echo !empty($dlp['order_date']) ? htmlspecialchars(date('d M Y', strtotime($dlp['order_date']))) : ''; ?></div>
+                           </td>
+                           <td>
+                              <div><?php echo htmlspecialchars(isset($dlp['user_name']) ? $dlp['user_name'] : ''); ?></div>
+                              <div class="small text-muted"><?php echo htmlspecialchars(isset($dlp['user_phone']) ? $dlp['user_phone'] : ''); ?></div>
+                           </td>
+                           <td>
+                              <div class="fw-semibold"><?php echo htmlspecialchars(isset($dlp['product_name']) ? $dlp['product_name'] : ''); ?></div>
+                              <?php if (!empty($dlp['bookset_name'])): ?>
+                                 <div class="small text-muted"><?php echo htmlspecialchars($dlp['bookset_name']); ?></div>
+                              <?php endif; ?>
+                           </td>
+                           <td class="small text-muted"><?php echo htmlspecialchars(isset($dlp['package_name']) ? $dlp['package_name'] : '—'); ?></td>
+                           <td class="text-center"><?php echo (int) (isset($dlp['quantity']) ? $dlp['quantity'] : 1); ?></td>
+                           <td><?php echo !empty($dlp['note']) ? htmlspecialchars($dlp['note']) : '<span class="text-muted">—</span>'; ?></td>
+                           <td><?php echo !empty($dlp['school_name']) ? htmlspecialchars($dlp['school_name']) : '<span class="text-muted">—</span>'; ?></td>
+                           <td class="dl-status">
+                              <?php if ($is_dl_done): ?>
+                                 <span class="badge bg-success">Delivered</span>
+                              <?php else: ?>
+                                 <span class="badge bg-warning text-dark">Pending</span>
+                              <?php endif; ?>
+                           </td>
+                           <td class="dl-by text-nowrap"><?php echo $is_dl_done && !empty($dlp['delivered_by']) ? htmlspecialchars($dlp['delivered_by']) : '—'; ?></td>
+                           <td class="dl-at text-nowrap">
+                              <?php
+                              if ($is_dl_done && !empty($dlp['delivered_at'])) {
+                                 echo htmlspecialchars(date('d M Y H:i', strtotime($dlp['delivered_at'])));
+                              } else {
+                                 echo '—';
+                              }
+                              ?>
+                           </td>
+                           <td class="text-center text-nowrap">
+                              <?php if (!$is_dl_done): ?>
+                                 <button type="button" class="btn btn-sm btn-primary btn-dl-mark-delivered">
+                                    Mark Delivered
+                                 </button>
+                              <?php else: ?>
+                                 <span class="text-muted small">Done</span>
+                              <?php endif; ?>
+                           </td>
+                        </tr>
+                        <?php endforeach; ?>
+                     <?php endif; ?>
+                  </tbody>
+               </table>
+            </div>
+         </div>
+      </div>
+   </div>
+   <script>
+   (function () {
+      var csrfName = <?php echo json_encode($this->security->get_csrf_token_name()); ?>;
+      var csrfHash = <?php echo json_encode($this->security->get_csrf_hash()); ?>;
+      var markUrl = <?php echo json_encode(base_url('orders/mark_deliver_later_item')); ?>;
+      document.querySelectorAll('.btn-dl-mark-delivered').forEach(function (btn) {
+         btn.addEventListener('click', function () {
+            var row = btn.closest('tr');
+            if (!row) return;
+            var orderId = row.getAttribute('data-order-id');
+            var itemKey = row.getAttribute('data-item-key');
+            if (!orderId || !itemKey) return;
+            if (!window.confirm('Mark this product as delivered / handed over?')) return;
+            btn.disabled = true;
+            btn.textContent = 'Saving…';
+            var body = new FormData();
+            body.append('order_id', orderId);
+            body.append('item_key', itemKey);
+            body.append(csrfName, csrfHash);
+            fetch(markUrl, { method: 'POST', body: body, credentials: 'same-origin' })
+               .then(function (r) { return r.json(); })
+               .then(function (res) {
+                  if (res && res.csrf && res.csrf.hash) {
+                     csrfHash = res.csrf.hash;
+                  }
+                  if (!res || String(res.status) !== '200') {
+                     btn.disabled = false;
+                     btn.textContent = 'Mark Delivered';
+                     alert((res && res.message) ? res.message : 'Failed to mark delivered.');
+                     return;
+                  }
+                  row.classList.add('table-success');
+                  var st = row.querySelector('.dl-status');
+                  if (st) st.innerHTML = '<span class="badge bg-success">Delivered</span>';
+                  var by = row.querySelector('.dl-by');
+                  if (by) by.textContent = (res.item && res.item.delivered_by) ? res.item.delivered_by : '—';
+                  var at = row.querySelector('.dl-at');
+                  if (at && res.item && res.item.delivered_at) {
+                     var d = new Date(res.item.delivered_at.replace(/-/g, '/'));
+                     at.textContent = isNaN(d.getTime()) ? res.item.delivered_at : d.toLocaleString();
+                  }
+                  btn.parentNode.innerHTML = '<span class="text-muted small">Done</span>';
+               })
+               .catch(function () {
+                  btn.disabled = false;
+                  btn.textContent = 'Mark Delivered';
+                  alert('Network error. Please try again.');
+               });
+         });
+      });
+   })();
+   </script>
+   <?php else: ?>
 
    <div class="row">
 	   <?php if (!$is_pickup_flow && ($order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery')):  
@@ -696,9 +905,9 @@
                            </button>
                         <?php endif; ?>
                         <?php
-                        $show_bulk_change_delivery = $is_pickup_flow
+                        $show_bulk_change_delivery = !$is_deliver_later_view && ($is_pickup_flow
                            ? !in_array($order_status, array('delivered', 'cancelled_refunded', 'return'), true)
-                           : ($order_status == 'pending' || $order_status == 'all' || $order_status == '');
+                           : ($order_status == 'pending' || $order_status == 'all' || $order_status == ''));
                         ?>
                         <?php if ($show_bulk_change_delivery): ?>
                            <button type="button" id="btn_bulk_change_delivery" class="erp-action-btn" disabled title="Bulk change delivery type (School, Store, or Stall)">
@@ -716,9 +925,11 @@
                         <thead>
                            <tr>
                               <?php
-                              $has_checkbox_col = $is_pickup_flow
-                                 ? ($order_status == 'paid_pending_delivery' || $order_status == 'payment_pending' || $order_status == 'all' || $order_status == '')
-                                 : ($order_status == 'all' || $order_status == 'payment_pending' || $order_status == 'pending' || $order_status == '' || $order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery');
+                              $has_checkbox_col = $is_deliver_later_view
+                                 ? false
+                                 : ($is_pickup_flow
+                                    ? ($order_status == 'paid_pending_delivery' || $order_status == 'payment_pending' || $order_status == 'all' || $order_status == '')
+                                    : ($order_status == 'all' || $order_status == 'payment_pending' || $order_status == 'pending' || $order_status == '' || $order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery'));
                               ?>
                               <?php if ($has_checkbox_col): ?>
                                  <th class="erp-select-cell text-center" style="width:44px;">
@@ -735,7 +946,7 @@
                               <?php if (!$has_checkbox_col): ?>
                                  <th class="cat_action_list">Action</th>
                               <?php endif; ?>
-                              <?php if ($order_status == 'all' || $order_status == ''): ?>
+                              <?php if ($order_status == 'all' || $order_status == '' || $is_deliver_later_view): ?>
                                  <th>Status</th>
                               <?php endif; ?>
                               <?php if (!$hide_pickup_pay_pending_cols): ?>
@@ -744,7 +955,7 @@
                               <?php endif; ?>
                               <th>Payment Method</th>
                               <th>User Details</th>
-                              <th>Product Name</th>
+                              <th><?php echo $is_deliver_later_view ? 'Deliver Later Items' : 'Product Name'; ?></th>
                               <?php if (!$hide_pickup_pay_pending_cols): ?>
                               <th>Address</th>
                               <?php if (!$is_pickup_flow): ?>
@@ -758,9 +969,7 @@
                               <?php endif; ?>
                               <th nowrap="">
                                  <?php
-                                 if ($order_status == 'all' || $order_status == '') {
-                                    echo 'Order Date';
-                                 } elseif ($order_status == 'pending') {
+                                 if ($is_deliver_later_view || $order_status == 'all' || $order_status == '' || $order_status == 'pending') {
                                     echo 'Order Date';
                                  } elseif ($order_status == 'processing') {
                                     echo 'Processing Date';
@@ -786,7 +995,7 @@
                               <?php endif; ?>
                               <?php if ($show_pickup_invoice_col): ?>
                               <th>Invoice Number</th>
-                              <?php elseif (!$is_pickup_flow && $order_status !== 'pending'): ?>
+                              <?php elseif (!$is_pickup_flow && !$is_deliver_later_view && $order_status !== 'pending'): ?>
                               <th>Shipping Company</th>
                               <th>AWB Number</th>
                               <th>Invoice Number</th>
@@ -835,7 +1044,7 @@
                                  // Get status label and class
                                  $status_label = '';
                                  $status_class = '';
-                                 if ($is_pickup_flow) {
+                                 if ($is_pickup_flow || $is_deliver_later_view) {
                                     if ($row_is_cancelled) {
                                        $status_label = !empty($item['is_refund']) ? 'Cancelled · Refunded' : 'Cancelled';
                                        $status_class = 'label-default';
@@ -846,7 +1055,7 @@
                                        $status_label = 'Payment Pending';
                                        $status_class = 'label-warning';
                                     } else {
-                                       $status_label = 'Paid · Pending Delivery';
+                                       $status_label = $is_deliver_later_view ? 'Pending Handover' : 'Paid · Pending Delivery';
                                        $status_class = 'label-primary';
                                     }
                                  } else {
@@ -1149,7 +1358,7 @@
                                           </div>
                                        </td>
                                     <?php endif; ?>
-                                    <?php if ($order_status == 'all' || $order_status == ''): ?>
+                                    <?php if ($order_status == 'all' || $order_status == '' || $is_deliver_later_view): ?>
                                        <td class="text-nowrap"><span class="label <?php echo $status_class; ?>"><?php echo $status_label; ?></span></td>
                                     <?php endif; ?>
                                     <?php
@@ -1222,7 +1431,7 @@
                                     </td>
                                     <?php
                                        $product_name = isset($item['product_name']) ? trim(preg_replace('/\s+/', ' ', (string)$item['product_name'])) : '';
-                                       if ($product_name !== '' && ((isset($order_type_scope) && $order_type_scope === 'bookset') || strpos($product_name, ' — ') !== false)) {
+                                       if (!$is_deliver_later_view && $product_name !== '' && ((isset($order_type_scope) && $order_type_scope === 'bookset') || strpos($product_name, ' — ') !== false)) {
                                           $_pn_parts = array_map('trim', explode(',', $product_name));
                                           $_bs_names = array();
                                           foreach ($_pn_parts as $_pnp) {
@@ -1266,7 +1475,7 @@
                                     <?php endif; ?>
                                     <?php if ($show_pickup_invoice_col): ?>
                                     <td class="text-nowrap"><?php echo $item['invoice_no']; ?></td>
-                                    <?php elseif (!$is_pickup_flow && $order_status !== 'pending'): ?>
+                                    <?php elseif (!$is_pickup_flow && !$is_deliver_later_view && $order_status !== 'pending'): ?>
                                     <td class="text-nowrap">
                                        <?php
                                        $display_courier = '-';
@@ -1307,11 +1516,13 @@
                                  </tr>
                               <?php endforeach;
                               // Hidden empty row — shown when courier sub-tab filters all rows out
-                              $courier_empty_colspan = 16;
-                              if ($order_status == 'all' || $order_status == '') {
-                                 $courier_empty_colspan = 17;
-                              } elseif ($order_status == 'pending') {
-                                 $courier_empty_colspan = 13;
+                              $courier_empty_colspan = $is_deliver_later_view ? 11 : 16;
+                              if (!$is_deliver_later_view) {
+                                 if ($order_status == 'all' || $order_status == '') {
+                                    $courier_empty_colspan = 17;
+                                 } elseif ($order_status == 'pending') {
+                                    $courier_empty_colspan = 13;
+                                 }
                               }
                               $this->load->view('vendor/layouts/partials/empty_state', array(
                                  'colspan' => $courier_empty_colspan,
@@ -1322,15 +1533,17 @@
                                  'hidden' => true
                               ));
                            else:
-                              $colspan = 15;
-                              if ($order_status == 'all' || $order_status == '') {
-                                 $colspan = 17;
-                              } elseif ($order_status == 'pending') {
-                                 $colspan = 13;
-                              } elseif ($order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery') {
-                                 $colspan = 16;
-                              } else {
-                                 $colspan = 14;
+                              $colspan = $is_deliver_later_view ? 11 : 15;
+                              if (!$is_deliver_later_view) {
+                                 if ($order_status == 'all' || $order_status == '') {
+                                    $colspan = 17;
+                                 } elseif ($order_status == 'pending') {
+                                    $colspan = 13;
+                                 } elseif ($order_status == 'processing' || $order_status == 'ready_for_shipment' || $order_status == 'out_for_delivery') {
+                                    $colspan = 16;
+                                 } else {
+                                    $colspan = 14;
+                                 }
                               }
                               $has_filters = !empty($filter_data['keywords']) || !empty($filter_data['pincode']) || !empty($filter_data['school']) || !empty($filter_data['grade']) || !empty($filter_data['payment_method']) || !empty($filter_data['delivery_type']);
                               $this->load->view('vendor/layouts/partials/empty_state', array(
@@ -1494,6 +1707,7 @@
          </div> -->
       </div>
    </div>
+   <?php endif; /* deliver_later products tab vs orders list */ ?>
 </div>
 
 <!-- Hidden form for bulk shipping label download (must be outside other forms) -->

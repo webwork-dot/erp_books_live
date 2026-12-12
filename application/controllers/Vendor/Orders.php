@@ -746,12 +746,24 @@ class Orders extends Vendor_base
 		$page_data['order_counts'] = $this->Order_model->get_order_status_counts($vendor_id, $order_type_scope);
 
 		$active_dt_norm = strtolower(trim((string)$filter_data['delivery_type']));
+		$is_deliver_later_view = ($active_dt_norm === 'deliver_later');
 		$is_pickup_flow = in_array($active_dt_norm, array('store', 'stall', 'school'), true);
 		$page_data['is_pickup_flow'] = $is_pickup_flow;
+		$page_data['is_deliver_later_view'] = $is_deliver_later_view;
+		$dl_tab = strtolower(trim((string) $this->input->get('dl_tab')));
+		if (!in_array($dl_tab, array('orders', 'products'), true)) {
+			$dl_tab = $is_deliver_later_view ? 'products' : 'orders';
+		}
+		$page_data['dl_tab'] = $dl_tab;
 		$pickup_staff_wh = isset($filter_data['staff_warehouse_ids']) ? $filter_data['staff_warehouse_ids'] : array();
 		$page_data['pickup_counts'] = $is_pickup_flow
 			? $this->Order_model->get_pickup_flow_status_counts($vendor_id, $order_type_scope, $active_dt_norm, $pickup_staff_wh)
 			: array();
+
+		$page_data['deliver_later_products'] = array();
+		if ($is_deliver_later_view) {
+			$page_data['deliver_later_products'] = $this->Order_model->get_deliver_later_pending_products($vendor_id, $filter_data, 500, true);
+		}
 
 		// Pagination setup
 		$page = $this->input->get('page') ? (int) $this->input->get('page') : 1;
@@ -5435,6 +5447,59 @@ class Orders extends Vendor_base
 				'message' => 'Failed to update order status.',
 			]);
 		}
+	}
+
+	/**
+	 * Mark one Deliver Later product as handed over (who + when stored on item snapshot).
+	 *
+	 * @return	void
+	 */
+	public function mark_deliver_later_item()
+	{
+		header('Content-Type: application/json');
+		$order_id = (int) $this->input->post('order_id');
+		$item_key = trim((string) $this->input->post('item_key'));
+		if ($order_id <= 0 || $item_key === '') {
+			echo json_encode(array('status' => '400', 'message' => 'Order and item are required.'));
+			return;
+		}
+
+		$staff_id = (int) $this->session->userdata('vendor_staff_id');
+		$staff_name = trim((string) $this->session->userdata('vendor_staff_name'));
+		if ($staff_id > 0) {
+			$actor = array(
+				'actor_id' => $staff_id,
+				'actor_name' => $staff_name !== '' ? $staff_name : 'Staff',
+			);
+		} else {
+			$vendor_id = !empty($this->current_vendor['id']) ? (int) $this->current_vendor['id'] : (int) $this->session->userdata('vendor_id');
+			$vendor_name = !empty($this->current_vendor['name']) ? trim((string) $this->current_vendor['name']) : '';
+			if ($vendor_name === '') {
+				$vendor_name = trim((string) ($this->session->userdata('vendor_name') ?: $this->session->userdata('name') ?: $this->session->userdata('username') ?: 'Vendor'));
+			}
+			$actor = array(
+				'actor_id' => $vendor_id,
+				'actor_name' => $vendor_name !== '' ? $vendor_name : 'Vendor',
+			);
+		}
+
+		$result = $this->Order_model->mark_deliver_later_product($order_id, $item_key, $actor);
+		if (empty($result['ok'])) {
+			echo json_encode(array(
+				'status' => '400',
+				'message' => !empty($result['message']) ? $result['message'] : 'Could not mark delivered.',
+			));
+			return;
+		}
+		echo json_encode(array(
+			'status' => '200',
+			'message' => $result['message'],
+			'item' => isset($result['item']) ? $result['item'] : array(),
+			'csrf' => array(
+				'name' => $this->security->get_csrf_token_name(),
+				'hash' => $this->security->get_csrf_hash(),
+			),
+		));
 	}
 
 	/**

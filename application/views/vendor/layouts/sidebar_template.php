@@ -505,6 +505,9 @@
 										if (vendor_has_module('orders_school')) {
 											$status_links[] = array('delivery_type' => 'school', 'label' => 'At School', 'path' => $base . '/payment_pending?delivery_type=school');
 										}
+										if ($sidebar_pos_books_enabled && $scope === 'bookset') {
+											$status_links[] = array('delivery_type' => 'deliver_later', 'label' => 'Deliver Later', 'path' => $base . '/all?delivery_type=deliver_later&dl_tab=products');
+										}
 										if (empty($status_links) && vendor_has_module('orders')) {
 											// Fallback classic pipeline when only "Orders (All)" is set and no channel modules apply.
 											$status_links = array(

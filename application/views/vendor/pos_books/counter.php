@@ -1873,9 +1873,39 @@
 	border-bottom: 1px solid #eef2f7;
 	background: transparent;
 }
-.posb-pkg-item .posb-dl-btn,
+.posb-pkg-item .posb-dl-label,
 .posb-pkg-item .posb-pkg-item-price {
 	flex: 0 0 auto;
+	white-space: nowrap;
+}
+.posb-dl-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	margin: 0 0.5rem 0 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	cursor: pointer;
+	user-select: none;
+	font-size: 0.68rem;
+	font-weight: 600;
+	color: #64748b;
+	line-height: 1.2;
+}
+.posb-dl-label .posb-dl-check {
+	margin: 0;
+	flex: 0 0 auto;
+	width: 14px;
+	height: 14px;
+	cursor: pointer;
+	accent-color: #2563eb;
+}
+.posb-dl-label.is-active,
+.posb-dl-label:has(.posb-dl-check:checked) {
+	color: #1d4ed8;
+}
+.posb-dl-label .posb-dl-text {
 	white-space: nowrap;
 }
 .posb-pkg-item:last-child { border-bottom: 0; }
@@ -1965,7 +1995,7 @@
 	text-decoration: line-through;
 	color: #64748b;
 }
-.posb-pkg-item.is-unchecked .posb-dl-btn {
+.posb-pkg-item.is-unchecked .posb-dl-label {
 	display: none !important;
 }
 .posb-bs-removed-note {
@@ -3843,36 +3873,28 @@
 			});
 		}
 	});
-	document.addEventListener('click', function (e) {
-		var btn = e.target && e.target.closest ? e.target.closest('.posb-dl-btn') : null;
-		if (!btn) return;
-		e.preventDefault();
+	document.addEventListener('change', function (e) {
+		var dlCheck = e.target && e.target.classList && e.target.classList.contains('posb-dl-check') ? e.target : null;
+		if (!dlCheck) return;
 		e.stopPropagation();
-		var pkgId = btn.getAttribute('data-pkg-id') || '';
-		var compIdx = btn.getAttribute('data-comp-idx') || '';
+		var pkgId = dlCheck.getAttribute('data-pkg-id') || '';
+		var compIdx = dlCheck.getAttribute('data-comp-idx') || '';
 		var key = pkgId + ':' + compIdx;
-		var li = btn.closest('.posb-pkg-item');
+		var li = dlCheck.closest('.posb-pkg-item');
+		var label = dlCheck.closest('.posb-dl-label');
 		var cb = li ? li.querySelector('.posb-pkg-item-check') : null;
 		if (cb && !cb.checked) {
 			cb.checked = true;
 			cb.dispatchEvent(new Event('change', { bubbles: true }));
 		}
-		if (deliverLaterItemsMap[key]) {
-			delete deliverLaterItemsMap[key];
-			btn.classList.remove('is-active');
-			btn.textContent = 'Deliver Later';
-			btn.style.borderColor = '#cbd5e1';
-			btn.style.background = '#fff';
-			btn.style.color = '#475569';
-			if (li) li.classList.remove('is-deliver-later');
-		} else {
+		if (dlCheck.checked) {
 			deliverLaterItemsMap[key] = true;
-			btn.classList.add('is-active');
-			btn.textContent = 'Deliver Later ✓';
-			btn.style.borderColor = '#2563eb';
-			btn.style.background = '#eff6ff';
-			btn.style.color = '#1d4ed8';
+			if (label) label.classList.add('is-active');
 			if (li) li.classList.add('is-deliver-later');
+		} else {
+			delete deliverLaterItemsMap[key];
+			if (label) label.classList.remove('is-active');
+			if (li) li.classList.remove('is-deliver-later');
 		}
 		if (typeof syncBooksetSelectionUI === 'function') {
 			syncBooksetSelectionUI();
@@ -6445,7 +6467,10 @@
 						'<div class="posb-pkg-item-sub">' + subBits.join('') + '</div>' +
 					'</div>' +
 				'</label>' +
-				'<button type="button" class="posb-dl-btn' + (isDl ? ' is-active' : '') + '" data-pkg-id="' + pkg.id + '" data-comp-idx="' + idx + '" style="margin-right:8px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid ' + (isDl ? '#2563eb' : '#cbd5e1') + ';background:' + (isDl ? '#eff6ff' : '#fff') + ';color:' + (isDl ? '#1d4ed8' : '#475569') + ';cursor:pointer;white-space:nowrap;">' + (isDl ? 'Deliver Later ✓' : 'Deliver Later') + '</button>' +
+				'<label class="posb-dl-label' + (isDl ? ' is-active' : '') + '" title="Mark this item to deliver later">' +
+					'<input type="checkbox" class="posb-dl-check" data-pkg-id="' + pkg.id + '" data-comp-idx="' + idx + '"' + (isDl ? ' checked' : '') + '>' +
+					'<span class="posb-dl-text">Deliver Later</span>' +
+				'</label>' +
 				'<span class="posb-pkg-item-price">' + money(line) + '</span>' +
 			'</li>';
 		});

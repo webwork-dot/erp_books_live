@@ -201,13 +201,25 @@ class Order_model extends CI_Model
 		if ($type === 'at_stall' || $type === 'at-stall') {
 			$type = 'stall';
 		}
-		if (!in_array($type, array('store', 'school', 'home', 'stall'), true)) {
+		if (!in_array($type, array('store', 'school', 'home', 'stall', 'deliver_later'), true)) {
 			return '';
 		}
 
 		$a = preg_replace('/[^a-zA-Z0-9_]/', '', $alias);
 		if ($a === '') {
 			$a = 'd';
+		}
+
+		// Orders with at least one bookset component marked "Deliver Later" (still pending).
+		if ($type === 'deliver_later') {
+			return " AND {$a}.order_status NOT IN ('5') AND EXISTS (
+				SELECT 1 FROM tbl_order_items oi_dl
+				WHERE oi_dl.order_id = {$a}.id
+					AND oi_dl.bookset_packages_json IS NOT NULL
+					AND oi_dl.bookset_packages_json LIKE '%deliver_later_products%'
+					AND oi_dl.bookset_packages_json NOT LIKE '%\"deliver_later_products\":[]%'
+					AND oi_dl.bookset_packages_json NOT LIKE '%\"deliver_later_products\": []%'
+			)";
 		}
 
 		$has_delivery_type = $this->db->field_exists('delivery_type', 'tbl_order_details');
@@ -948,11 +960,12 @@ class Order_model extends CI_Model
 		$order_status = isset($filter_data['order_status']) ? $filter_data['order_status'] : 'pending';
 		$raw_delivery_type = isset($filter_data['delivery_type']) ? strtolower(trim((string)$filter_data['delivery_type'])) : '';
 		$is_pickup_flow = in_array($raw_delivery_type, array('store', 'stall', 'school'), true);
+		$is_deliver_later_list = ($raw_delivery_type === 'deliver_later');
 		$has_is_refund = $this->db->field_exists('is_refund', 'tbl_order_details');
 		$is_paid_sql = "LOWER(TRIM(COALESCE(d.payment_status, ''))) IN ('success', 'paid', 'captured')";
 		$is_unpaid_sql = "LOWER(TRIM(COALESCE(d.payment_status, ''))) NOT IN ('success', 'paid', 'captured')";
 		$is_cancelled_refunded_sql = $has_is_refund ? "(d.order_status='5' OR d.is_refund=1)" : "d.order_status='5'";
-		$use_pickup_where = $is_pickup_flow || in_array($order_status, array('payment_pending', 'paid_pending_delivery', 'cancelled_refunded'), true);
+		$use_pickup_where = $is_pickup_flow || $is_deliver_later_list || in_array($order_status, array('payment_pending', 'paid_pending_delivery', 'cancelled_refunded'), true);
 
 		if ($use_pickup_where) {
 			if ($order_status == 'all' || $order_status == '') {
@@ -1135,11 +1148,12 @@ class Order_model extends CI_Model
 		$order_status = isset($filter_data['order_status']) ? $filter_data['order_status'] : 'pending';
 		$raw_delivery_type = isset($filter_data['delivery_type']) ? strtolower(trim((string)$filter_data['delivery_type'])) : '';
 		$is_pickup_flow = in_array($raw_delivery_type, array('store', 'stall', 'school'), true);
+		$is_deliver_later_list = ($raw_delivery_type === 'deliver_later');
 		$has_is_refund = $this->db->field_exists('is_refund', 'tbl_order_details');
 		$is_paid_sql = "LOWER(TRIM(COALESCE(d.payment_status, ''))) IN ('success', 'paid', 'captured')";
 		$is_unpaid_sql = "LOWER(TRIM(COALESCE(d.payment_status, ''))) NOT IN ('success', 'paid', 'captured')";
 		$is_cancelled_refunded_sql = $has_is_refund ? "(d.order_status='5' OR d.is_refund=1)" : "d.order_status='5'";
-		$use_pickup_where = $is_pickup_flow || in_array($order_status, array('payment_pending', 'paid_pending_delivery', 'cancelled_refunded'), true);
+		$use_pickup_where = $is_pickup_flow || $is_deliver_later_list || in_array($order_status, array('payment_pending', 'paid_pending_delivery', 'cancelled_refunded'), true);
 
 		if ($use_pickup_where) {
 			if ($order_status == 'all' || $order_status == '') {
@@ -1348,7 +1362,11 @@ class Order_model extends CI_Model
 			$courier_names = array();
 
 			if (!empty($order_ids)) {
-				$oi_rows = $this->db->select('order_id, product_id, product_price, product_sku, hsn, product_title')
+				$oi_select = 'order_id, product_id, product_price, product_sku, hsn, product_title';
+				if ($is_deliver_later_list && $this->db->field_exists('bookset_packages_json', 'tbl_order_items')) {
+					$oi_select .= ', bookset_packages_json';
+				}
+				$oi_rows = $this->db->select($oi_select)
 					->from('tbl_order_items')
 					->where_in('order_id', $order_ids)
 					->get()
@@ -1448,6 +1466,39 @@ class Order_model extends CI_Model
 				$sku = (count($sku) > 0) ? implode(', ', $sku) : '-';
 				$hsn = (count($hsn) > 0) ? implode(', ', $hsn) : '-';
 				$product_name = (count($product_names) > 0) ? implode(', ', $product_names) : '-';
+
+				if ($is_deliver_later_list && !empty($items_by_order[$oid])) {
+					$dl_names = array();
+					foreach ($items_by_order[$oid] as $t_item) {
+						if (empty($t_item['bookset_packages_json'])) {
+							continue;
+						}
+						$decoded = json_decode((string) $t_item['bookset_packages_json'], true);
+						if (!is_array($decoded) || empty($decoded['packages']) || !is_array($decoded['packages'])) {
+							continue;
+						}
+						foreach ($decoded['packages'] as $pkg) {
+							if (empty($pkg['deliver_later_products']) || !is_array($pkg['deliver_later_products'])) {
+								continue;
+							}
+							foreach ($pkg['deliver_later_products'] as $dl) {
+								$n = !empty($dl['display_name']) ? (string) $dl['display_name'] : (!empty($dl['product_name']) ? (string) $dl['product_name'] : '');
+								$n = trim($n);
+								if ($n === '') {
+									continue;
+								}
+								$qty = isset($dl['quantity']) ? max(1, (int) $dl['quantity']) : 1;
+								$label = $qty > 1 ? ($n . ' ×' . $qty) : $n;
+								if (!in_array($label, $dl_names, true)) {
+									$dl_names[] = $label;
+								}
+							}
+						}
+					}
+					if (!empty($dl_names)) {
+						$product_name = implode(', ', $dl_names);
+					}
+				}
 
 				// Get address (Store Pickup / school placeholders → "-")
 				$addr_fmt = $this->format_order_list_address($item['id']);
@@ -1638,6 +1689,311 @@ class Order_model extends CI_Model
 			}
 		}
 		return $resultdata;
+	}
+
+	/**
+	 * Flatten "Deliver Later" bookset components across orders (pending and/or handed over).
+	 *
+	 * @param	int	$vendor_id
+	 * @param	array	$filter_data	Same filters as order list (type scope, keywords, school…)
+	 * @param	int	$limit
+	 * @param	bool	$include_delivered	Include already handed-over items
+	 * @return	array
+	 */
+	public function get_deliver_later_pending_products($vendor_id, $filter_data = array(), $limit = 300, $include_delivered = true)
+	{
+		$limit = max(1, min(1000, (int) $limit));
+		$type_scope_filter = $this->build_order_type_scope_sql(isset($filter_data['order_type_scope']) ? $filter_data['order_type_scope'] : 'bookset', 'd');
+
+		$keyword_filter = '';
+		if (!empty($filter_data['keywords'])) {
+			$kw = $this->db->escape_like_str(trim((string) $filter_data['keywords']));
+			$keyword_filter = " AND (d.order_unique_id LIKE '%{$kw}%' OR d.user_name LIKE '%{$kw}%' OR d.user_phone LIKE '%{$kw}%' OR d.invoice_no LIKE '%{$kw}%')";
+		}
+		$school_filter = '';
+		if (!empty($filter_data['school'])) {
+			$sid = (int) $filter_data['school'];
+			if ($this->db->field_exists('school_id', 'tbl_order_items')) {
+				$school_filter = ' AND oi.school_id = ' . $sid;
+			} elseif ($this->db->field_exists('school_id', 'tbl_order_details')) {
+				$school_filter = ' AND d.school_id = ' . $sid;
+			}
+		}
+
+		$remark_col = $this->db->field_exists('remark', 'tbl_order_details') ? ', d.remark' : '';
+		$payment_resp_col = $this->db->field_exists('payment_response', 'tbl_order_details') ? ', d.payment_response' : '';
+
+		// Match pending OR already-handed-over deliver-later snapshots.
+		$sql = "
+			SELECT d.id AS order_id, d.order_unique_id, d.user_name, d.user_phone, d.order_date, d.order_status,
+				d.payment_status, oi.id AS order_item_id, oi.bookset_packages_json, oi.school_id
+				{$remark_col}{$payment_resp_col}
+			FROM tbl_order_details d
+			INNER JOIN tbl_order_items oi ON oi.order_id = d.id
+			WHERE d.order_status NOT IN ('5')
+				AND oi.bookset_packages_json IS NOT NULL
+				AND (
+					oi.bookset_packages_json LIKE '%deliver_later_products%'
+					OR oi.bookset_packages_json LIKE '%deliver_later_delivered%'
+				)
+				{$type_scope_filter}
+				{$keyword_filter}
+				{$school_filter}
+			ORDER BY d.id DESC
+			LIMIT {$limit}
+		";
+		$query = $this->db->query($sql);
+		$rows = $query ? $query->result_array() : array();
+
+		$school_names = array();
+		if (!empty($rows) && $this->db->table_exists('erp_schools')) {
+			$sids = array();
+			foreach ($rows as $r) {
+				if (!empty($r['school_id'])) {
+					$sids[(int) $r['school_id']] = (int) $r['school_id'];
+				}
+			}
+			if (!empty($sids)) {
+				$sq = $this->db->select('id, school_name')->from('erp_schools')->where_in('id', array_values($sids))->get();
+				if ($sq) {
+					foreach ($sq->result_array() as $s) {
+						$school_names[(int) $s['id']] = (string) $s['school_name'];
+					}
+				}
+			}
+		}
+
+		$out = array();
+		$seen = array();
+		foreach ($rows as $row) {
+			$decoded = json_decode((string) $row['bookset_packages_json'], true);
+			if (!is_array($decoded) || empty($decoded['packages']) || !is_array($decoded['packages'])) {
+				continue;
+			}
+			$note = $this->_extract_deliver_later_note($row);
+			$bookset_name = !empty($decoded['bookset_name']) ? (string) $decoded['bookset_name'] : '';
+			$school_name = '';
+			if (!empty($row['school_id']) && isset($school_names[(int) $row['school_id']])) {
+				$school_name = $school_names[(int) $row['school_id']];
+			}
+			foreach ($decoded['packages'] as $pkg_idx => $pkg) {
+				$pkg_name = !empty($pkg['package_name']) ? (string) $pkg['package_name'] : '';
+				$pkg_id = isset($pkg['package_id']) ? (int) $pkg['package_id'] : 0;
+				$buckets = array(
+					'pending' => (!empty($pkg['deliver_later_products']) && is_array($pkg['deliver_later_products'])) ? $pkg['deliver_later_products'] : array(),
+					'delivered' => (!empty($pkg['deliver_later_delivered']) && is_array($pkg['deliver_later_delivered'])) ? $pkg['deliver_later_delivered'] : array(),
+				);
+				foreach ($buckets as $bucket => $list) {
+					if ($bucket === 'delivered' && !$include_delivered) {
+						continue;
+					}
+					foreach ($list as $dl_idx => $dl) {
+						$name = !empty($dl['display_name']) ? (string) $dl['display_name'] : (!empty($dl['product_name']) ? (string) $dl['product_name'] : '');
+						if ($name === '') {
+							continue;
+						}
+						$qty = isset($dl['quantity']) ? max(1, (int) $dl['quantity']) : 1;
+						$unit = isset($dl['unit_price']) ? (float) $dl['unit_price'] : 0.0;
+						$erp_id = isset($dl['erp_product_id']) ? (int) $dl['erp_product_id'] : 0;
+						$pid = isset($dl['product_id']) ? (int) $dl['product_id'] : 0;
+						$item_key = $this->build_deliver_later_item_key((int) $row['order_item_id'], $pkg_id, $pkg_idx, $dl_idx, $erp_id, $pid, $name, $bucket);
+						$key = $item_key;
+						if (isset($seen[$key])) {
+							continue;
+						}
+						$seen[$key] = true;
+						$is_delivered = ($bucket === 'delivered') || !empty($dl['delivered_at']) || !empty($dl['delivered']);
+						$out[] = array(
+							'item_key' => $item_key,
+							'order_id' => (int) $row['order_id'],
+							'order_item_id' => (int) $row['order_item_id'],
+							'order_unique_id' => (string) $row['order_unique_id'],
+							'user_name' => (string) $row['user_name'],
+							'user_phone' => (string) $row['user_phone'],
+							'order_date' => (string) $row['order_date'],
+							'order_status' => isset($row['order_status']) ? (string) $row['order_status'] : '',
+							'payment_status' => isset($row['payment_status']) ? (string) $row['payment_status'] : '',
+							'bookset_name' => $bookset_name,
+							'package_name' => $pkg_name,
+							'product_name' => $name,
+							'note' => $note,
+							'quantity' => $qty,
+							'unit_price' => $unit,
+							'line_total' => $unit * $qty,
+							'erp_product_id' => $erp_id,
+							'product_id' => $pid,
+							'school_name' => $school_name,
+							'is_delivered' => $is_delivered ? 1 : 0,
+							'delivered_at' => !empty($dl['delivered_at']) ? (string) $dl['delivered_at'] : '',
+							'delivered_by' => !empty($dl['delivered_by']) ? (string) $dl['delivered_by'] : '',
+							'delivered_by_id' => isset($dl['delivered_by_id']) ? (int) $dl['delivered_by_id'] : 0,
+						);
+					}
+				}
+			}
+		}
+
+		usort($out, function ($a, $b) {
+			if ((int) $a['is_delivered'] !== (int) $b['is_delivered']) {
+				return (int) $a['is_delivered'] - (int) $b['is_delivered'];
+			}
+			return (int) $b['order_id'] - (int) $a['order_id'];
+		});
+
+		return $out;
+	}
+
+	/**
+	 * Stable key for a deliver-later line (used by mark-delivered).
+	 */
+	public function build_deliver_later_item_key($order_item_id, $package_id, $pkg_idx, $dl_idx, $erp_id, $product_id, $name, $bucket = 'pending')
+	{
+		return implode(':', array(
+			(int) $order_item_id,
+			(int) $package_id,
+			(int) $pkg_idx,
+			(int) $dl_idx,
+			(int) $erp_id,
+			(int) $product_id,
+			substr(md5(strtolower(trim((string) $name))), 0, 10),
+			$bucket === 'delivered' ? 'd' : 'p',
+		));
+	}
+
+	/**
+	 * @param	array	$row
+	 * @return	string
+	 */
+	protected function _extract_deliver_later_note($row)
+	{
+		$sources = array();
+		if (!empty($row['remark'])) {
+			$sources[] = (string) $row['remark'];
+		}
+		if (!empty($row['payment_response'])) {
+			$pr = json_decode((string) $row['payment_response'], true);
+			if (is_array($pr) && !empty($pr['notes'])) {
+				$sources[] = (string) $pr['notes'];
+			}
+		}
+		foreach ($sources as $nsrc) {
+			if (preg_match('/Deliver later note:\s*([^|·\n]+)/i', $nsrc, $m)) {
+				return trim($m[1]);
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Mark one deliver-later product as handed over; records who/when in JSON snapshot.
+	 *
+	 * @param	int	$order_id
+	 * @param	string	$item_key
+	 * @param	array	$actor	actor_id, actor_name
+	 * @return	array{ok:bool,message:string,item?:array}
+	 */
+	public function mark_deliver_later_product($order_id, $item_key, $actor = array())
+	{
+		$order_id = (int) $order_id;
+		$item_key = trim((string) $item_key);
+		if ($order_id <= 0 || $item_key === '') {
+			return array('ok' => false, 'message' => 'Invalid request.');
+		}
+		$parts = explode(':', $item_key);
+		if (count($parts) < 8) {
+			return array('ok' => false, 'message' => 'Invalid item key.');
+		}
+		$order_item_id = (int) $parts[0];
+		$package_id = (int) $parts[1];
+		$pkg_idx = (int) $parts[2];
+		$dl_idx = (int) $parts[3];
+		$erp_id = (int) $parts[4];
+		$product_id = (int) $parts[5];
+		$name_hash = (string) $parts[6];
+		$bucket = (isset($parts[7]) && $parts[7] === 'd') ? 'delivered' : 'pending';
+		if ($bucket === 'delivered') {
+			return array('ok' => false, 'message' => 'Item is already marked delivered.');
+		}
+
+		$oi = $this->db->select('id, order_id, bookset_packages_json')
+			->from('tbl_order_items')
+			->where('id', $order_item_id)
+			->where('order_id', $order_id)
+			->get()
+			->row_array();
+		if (empty($oi)) {
+			return array('ok' => false, 'message' => 'Order item not found.');
+		}
+		$decoded = json_decode((string) $oi['bookset_packages_json'], true);
+		if (!is_array($decoded) || empty($decoded['packages']) || !is_array($decoded['packages'])) {
+			return array('ok' => false, 'message' => 'No package snapshot on this item.');
+		}
+		if (!isset($decoded['packages'][$pkg_idx]) || !is_array($decoded['packages'][$pkg_idx])) {
+			return array('ok' => false, 'message' => 'Package not found.');
+		}
+		$pkg = &$decoded['packages'][$pkg_idx];
+		if ($package_id > 0 && isset($pkg['package_id']) && (int) $pkg['package_id'] !== $package_id) {
+			return array('ok' => false, 'message' => 'Package mismatch.');
+		}
+		if (empty($pkg['deliver_later_products']) || !is_array($pkg['deliver_later_products'])) {
+			return array('ok' => false, 'message' => 'No pending deliver-later products.');
+		}
+
+		$found_idx = null;
+		foreach ($pkg['deliver_later_products'] as $i => $dl) {
+			$name = !empty($dl['display_name']) ? (string) $dl['display_name'] : (!empty($dl['product_name']) ? (string) $dl['product_name'] : '');
+			$dl_erp = isset($dl['erp_product_id']) ? (int) $dl['erp_product_id'] : 0;
+			$dl_pid = isset($dl['product_id']) ? (int) $dl['product_id'] : 0;
+			$hash = substr(md5(strtolower(trim($name))), 0, 10);
+			if ($i === $dl_idx && $hash === $name_hash && $dl_erp === $erp_id && $dl_pid === $product_id) {
+				$found_idx = $i;
+				break;
+			}
+			if ($hash === $name_hash && $dl_erp === $erp_id && $dl_pid === $product_id) {
+				$found_idx = $i;
+				break;
+			}
+		}
+		if ($found_idx === null) {
+			return array('ok' => false, 'message' => 'Product not found in pending list.');
+		}
+
+		$actor_name = !empty($actor['actor_name']) ? trim((string) $actor['actor_name']) : 'Staff';
+		$actor_id = isset($actor['actor_id']) ? (int) $actor['actor_id'] : 0;
+		$now = date('Y-m-d H:i:s');
+
+		$moved = $pkg['deliver_later_products'][$found_idx];
+		$moved['delivered'] = 1;
+		$moved['delivered_at'] = $now;
+		$moved['delivered_by'] = $actor_name;
+		$moved['delivered_by_id'] = $actor_id;
+
+		unset($pkg['deliver_later_products'][$found_idx]);
+		$pkg['deliver_later_products'] = array_values($pkg['deliver_later_products']);
+		if (!isset($pkg['deliver_later_delivered']) || !is_array($pkg['deliver_later_delivered'])) {
+			$pkg['deliver_later_delivered'] = array();
+		}
+		$pkg['deliver_later_delivered'][] = $moved;
+		$decoded['packages'][$pkg_idx] = $pkg;
+
+		$json = json_encode($decoded);
+		if ($json === false) {
+			return array('ok' => false, 'message' => 'Failed to encode snapshot.');
+		}
+		$this->db->where('id', $order_item_id)->update('tbl_order_items', array('bookset_packages_json' => $json));
+		if ($this->db->affected_rows() < 0) {
+			return array('ok' => false, 'message' => 'Failed to save.');
+		}
+
+		return array(
+			'ok' => true,
+			'message' => 'Marked as delivered.',
+			'item' => array(
+				'product_name' => !empty($moved['display_name']) ? $moved['display_name'] : (isset($moved['product_name']) ? $moved['product_name'] : ''),
+				'delivered_at' => $now,
+				'delivered_by' => $actor_name,
+			),
+		);
 	}
 
 	/**

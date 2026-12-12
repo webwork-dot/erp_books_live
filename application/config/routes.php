@@ -271,6 +271,7 @@ $route['orders/move_to_delivered'] = 'Vendor/orders/move_to_delivered';
 $route['orders/move_to_processing_single'] = 'Vendor/orders/move_to_processing_single';
 $route['orders/move_to_out_for_delivery_single'] = 'Vendor/orders/move_to_out_for_delivery_single';
 $route['orders/move_to_delivered_single'] = 'Vendor/orders/move_to_delivered_single';
+$route['orders/mark_deliver_later_item'] = 'Vendor/orders/mark_deliver_later_item';
 $route['orders/revert_delivered_single'] = 'Vendor/orders/revert_delivered_single';
 $route['orders/revert_payment_single'] = 'Vendor/orders/revert_payment_single';
 $route['orders/mark_ready_to_ship'] = 'Vendor/orders/mark_ready_to_ship';
