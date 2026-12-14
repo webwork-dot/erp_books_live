@@ -87,6 +87,66 @@ class Orders extends Vendor_base
 		return $result;
 	}
 
+	/**
+	 * Deduct stock for one Deliver Later product when it is handed over.
+	 *
+	 * @param	int	$order_id
+	 * @param	array	$item	from mark_deliver_later_product
+	 * @param	int	$warehouse_id
+	 * @param	array	$actor
+	 * @return	string	short status for timeline
+	 */
+	private function _deduct_deliver_later_stock($order_id, $item, $warehouse_id, $actor = array())
+	{
+		$order_id = (int) $order_id;
+		$warehouse_id = (int) $warehouse_id;
+		$qty = isset($item['quantity']) ? max(1, (int) $item['quantity']) : 1;
+		$erp_id = isset($item['erp_product_id']) ? (int) $item['erp_product_id'] : 0;
+		$legacy_id = isset($item['product_id']) ? (int) $item['product_id'] : 0;
+		$ptype = isset($item['product_type']) ? strtolower(trim((string) $item['product_type'])) : '';
+
+		if ($erp_id <= 0 && $legacy_id > 0) {
+			$erp_id = $this->Inventory_stock_model->resolveLegacyBookProductId(
+				($ptype === 'notebook') ? 'notebook' : 'textbook',
+				$legacy_id
+			);
+			if ($erp_id <= 0 && $ptype !== '' && $ptype !== 'textbook' && $ptype !== 'notebook') {
+				$erp_id = $this->Inventory_stock_model->resolveLegacyBookProductId('textbook', $legacy_id);
+			}
+		}
+		if ($erp_id <= 0) {
+			return 'Stock: skipped (product not in inventory catalog)';
+		}
+
+		$settings = $this->Purchase_in_model->get_settings((int) $this->current_vendor['id']);
+		$mode = isset($settings['stock_deduct_mode']) ? $settings['stock_deduct_mode'] : 'automatic';
+		$meta = array(
+			'movement_type' => 'order_sale_out',
+			'external_ref' => 'deliver_later:' . $order_id . ':' . $erp_id . ':' . md5(isset($item['item_key']) ? (string) $item['item_key'] : uniqid('', true)),
+			'order_id' => $order_id,
+			'actor_type' => isset($actor['actor_type']) ? $actor['actor_type'] : 'vendor_admin',
+			'actor_id' => isset($actor['actor_id']) ? (int) $actor['actor_id'] : (int) $this->current_vendor['id'],
+			'remarks' => 'Deliver Later handover'
+		);
+
+		$ok = false;
+		if ($mode === 'manual' || $warehouse_id > 0) {
+			$loc_id = $this->Inventory_stock_model->getOrCreateWarehouseLocationId($warehouse_id);
+			if ($loc_id <= 0) {
+				return 'Stock: failed (warehouse location missing)';
+			}
+			$ok = $this->Inventory_stock_model->deductFromLocation(
+				$loc_id, 'book', $erp_id, 'default', 0, 0, $qty, $meta
+			);
+		} else {
+			$ok = $this->Inventory_stock_model->deductAutomaticHighest(
+				'book', $erp_id, 'default', 0, 0, $qty, $meta
+			);
+		}
+
+		return $ok ? ('Stock deducted ×' . $qty) : 'Stock: deduction failed or insufficient';
+	}
+
 	private function buildOrderVarsFromRow(array $row, $order_id)
 	{
 		$vendor_id = (int)($this->current_vendor['id'] ?? 0);
@@ -761,8 +821,64 @@ class Orders extends Vendor_base
 			: array();
 
 		$page_data['deliver_later_products'] = array();
+		$page_data['ov_stock_warehouses'] = array();
+		$page_data['ov_selected_stock_wh_id'] = 0;
+		$page_data['ov_stock_by_wh_key'] = array();
 		if ($is_deliver_later_view) {
 			$page_data['deliver_later_products'] = $this->Order_model->get_deliver_later_pending_products($vendor_id, $filter_data, 500, true);
+			// Warehouses + stock map for Deliver Later mark-delivered modal
+			if ($this->db->table_exists('erp_purchase_warehouses') && $this->db->table_exists('inventory_locations') && $this->db->table_exists('inventory_stock_snapshot')) {
+				$is_staff_user = (function_exists('vendor_is_staff') && vendor_is_staff());
+				$staff_wh_ids = $is_staff_user ? $this->getStaffWarehouseIds() : array();
+				$this->db->select('w.id, w.warehouse_name, il.id AS location_id')
+					->from('erp_purchase_warehouses w')
+					->join('inventory_locations il', "il.location_type = 'warehouse' AND il.location_ref_id = w.id", 'left')
+					->where('w.status', 1)
+					->order_by('w.warehouse_name', 'ASC');
+				if ($is_staff_user) {
+					if (!empty($staff_wh_ids)) {
+						$this->db->where_in('w.id', $staff_wh_ids);
+					} else {
+						$this->db->where('1 = 0', null, false);
+					}
+				}
+				$wh_rows = $this->db->get()->result_array();
+				$loc_to_wh = array();
+				foreach ($wh_rows as $wr) {
+					$wid = (int) $wr['id'];
+					$lid = !empty($wr['location_id']) ? (int) $wr['location_id'] : 0;
+					$page_data['ov_stock_warehouses'][] = array(
+						'id' => $wid,
+						'name' => (string) $wr['warehouse_name'],
+						'location_id' => $lid,
+					);
+					$page_data['ov_stock_by_wh_key'][$wid] = array();
+					if ($lid > 0) {
+						$loc_to_wh[$lid] = $wid;
+					}
+				}
+				if (!empty($page_data['ov_stock_warehouses'])) {
+					$page_data['ov_selected_stock_wh_id'] = (int) $page_data['ov_stock_warehouses'][0]['id'];
+					if (!empty($loc_to_wh) && $this->db->table_exists('erp_products')) {
+						$snap_rows = $this->db->select('s.location_id, s.qty_available, p.type, p.legacy_id')
+							->from('inventory_stock_snapshot s')
+							->join('erp_products p', 'p.id = s.item_ref_id', 'inner')
+							->where('s.item_type', 'book')
+							->where_in('s.location_id', array_keys($loc_to_wh))
+							->get()->result_array();
+						foreach ($snap_rows as $sr) {
+							$lid = (int) $sr['location_id'];
+							$wid = isset($loc_to_wh[$lid]) ? $loc_to_wh[$lid] : 0;
+							if ($wid <= 0) continue;
+							$ptype = strtolower(trim((string) $sr['type']));
+							$leg = (int) $sr['legacy_id'];
+							if ($leg > 0) {
+								$page_data['ov_stock_by_wh_key'][$wid][$ptype . ':' . $leg] = (float) $sr['qty_available'];
+							}
+						}
+					}
+				}
+			}
 		}
 
 		// Pagination setup
@@ -5576,13 +5692,26 @@ class Orders extends Vendor_base
 		header('Content-Type: application/json');
 		$order_id = (int) $this->input->post('order_id');
 		$item_key = trim((string) $this->input->post('item_key'));
+		$warehouse_id = (int) $this->input->post('warehouse_id');
 		if ($order_id <= 0 || $item_key === '') {
 			echo json_encode(array('status' => '400', 'message' => 'Order and item are required.'));
 			return;
 		}
 
+		$pi_settings = $this->Purchase_in_model->get_settings((int) $this->current_vendor['id']);
+		$manual_mode = $this->shouldDeductOrderStock()
+			&& isset($pi_settings['stock_deduct_mode'])
+			&& $pi_settings['stock_deduct_mode'] === 'manual';
+		if ($manual_mode && $warehouse_id <= 0) {
+			echo json_encode(array(
+				'status' => '400',
+				'message' => 'Select a warehouse to deduct stock before marking delivered.',
+			));
+			return;
+		}
+
 		$actor = $this->_deliver_later_actor();
-		$result = $this->Order_model->mark_deliver_later_product($order_id, $item_key, $actor);
+		$result = $this->Order_model->mark_deliver_later_product($order_id, $item_key, $actor, $warehouse_id);
 		if (empty($result['ok'])) {
 			echo json_encode(array(
 				'status' => '400',
@@ -5592,6 +5721,11 @@ class Orders extends Vendor_base
 		}
 
 		$item = isset($result['item']) && is_array($result['item']) ? $result['item'] : array();
+		$stock_msg = '';
+		if ($this->shouldDeductOrderStock() && ($warehouse_id > 0 || !$manual_mode)) {
+			$stock_msg = $this->_deduct_deliver_later_stock($order_id, $item, $warehouse_id, $actor);
+		}
+
 		$pname = !empty($item['product_name']) ? (string) $item['product_name'] : 'Product';
 		$pkg = !empty($item['package_name']) ? (string) $item['package_name'] : '';
 		$when = !empty($item['delivered_at']) ? (string) $item['delivered_at'] : date('Y-m-d H:i:s');
@@ -5601,6 +5735,12 @@ class Orders extends Vendor_base
 		);
 		if ($pkg !== '') {
 			$parts[] = 'Package: ' . $pkg;
+		}
+		if ($warehouse_id > 0) {
+			$parts[] = 'Warehouse ID: ' . $warehouse_id;
+		}
+		if ($stock_msg !== '') {
+			$parts[] = $stock_msg;
 		}
 		$parts[] = 'Who: ' . $who;
 		$parts[] = 'When: ' . $when;
@@ -5786,7 +5926,37 @@ class Orders extends Vendor_base
 				if ($wh_for_deduct <= 0 && !empty($order_data->pos_location_id)) {
 					$wh_for_deduct = (int)$order_data->pos_location_id;
 				}
-				$this->applyOrderStockDeduction((int)$order_id, $wh_for_deduct);
+				$pi_settings = $this->Purchase_in_model->get_settings((int)$this->current_vendor['id']);
+				$manual_mode = $this->shouldDeductOrderStock()
+					&& isset($pi_settings['stock_deduct_mode'])
+					&& $pi_settings['stock_deduct_mode'] === 'manual';
+				if ($manual_mode && $wh_for_deduct <= 0) {
+					// Roll back delivered status — warehouse was required
+					$this->db->where('id', $order_id)->update('tbl_order_details', array(
+						'order_status' => $order_data->order_status,
+						'delivery_date' => isset($order_data->delivery_date) ? $order_data->delivery_date : NULL,
+					));
+					echo json_encode([
+						'status' => '400',
+						'message' => 'Select a warehouse to deduct stock before marking delivered.',
+					]);
+					return;
+				}
+				$stock = $this->applyOrderStockDeduction((int)$order_id, $wh_for_deduct);
+				if (empty($stock['ok'])) {
+					$this->db->where('id', $order_id)->update('tbl_order_details', array(
+						'order_status' => $order_data->order_status,
+						'delivery_date' => isset($order_data->delivery_date) ? $order_data->delivery_date : NULL,
+					));
+					$this->db->where('order_id', $order_id)->update('tbl_order_items', array(
+						'pro_order_status' => (string)$order_data->order_status,
+					));
+					echo json_encode([
+						'status' => '400',
+						'message' => isset($stock['message']) ? $stock['message'] : 'Stock deduction failed. Delivery was not marked.',
+					]);
+					return;
+				}
 			}
 
 			$this->sendOrderEventNotifications('order_delivered', [$order_id]);

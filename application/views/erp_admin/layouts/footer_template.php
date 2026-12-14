@@ -10,6 +10,11 @@
 		@media (min-width: 992px) {
 			.footer-responsive {
 				margin-left: 200px;
+				transition: margin-left 0.2s ease;
+			}
+			.mini-sidebar .footer-responsive,
+			.mini-sidebar.expand-menu .footer-responsive {
+				margin-left: 72px;
 			}
 		}
 	</style>
@@ -17,48 +22,68 @@
 </div>
 <!-- End Wrapper -->
 
-	<!-- jQuery -->
-	<script src="<?php echo base_url('assets/template/js/jquery-3.7.1.min.js'); ?>"></script>
-
 	<!-- Bootstrap Core JS -->
 	<script src="<?php echo base_url('assets/template/js/bootstrap.bundle.min.js'); ?>"></script> 
-	
-	<!-- Daterangepikcer JS -->
-	<script src="<?php echo base_url('assets/template/js/moment.min.js'); ?>"></script>
-	<script src="<?php echo base_url('assets/template/plugins/daterangepicker/daterangepicker.js'); ?>"></script>
+
+	<!-- Select2 JS (CDN) -->
+	<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
 	<!-- Simplebar JS -->
 	<script src="<?php echo base_url('assets/template/plugins/simplebar/simplebar.min.js'); ?>"></script>
-
-	<!-- Datetimepicker JS -->
-	<script src="<?php echo base_url('assets/template/js/bootstrap-datetimepicker.min.js'); ?>"></script>
-
-	<!-- Select2 JS -->
-	<script src="<?php echo base_url('assets/template/plugins/select2/js/select2.min.js'); ?>"></script>
-
-	<!-- Chart JS -->
-	<script src="<?php echo base_url('assets/template/plugins/apexchart/apexcharts.min.js'); ?>"></script>
-	<script src="<?php echo base_url('assets/template/plugins/apexchart/chart-data.js'); ?>"></script>
-
-	<!-- Datatable JS -->
-	<script src="<?php echo base_url('assets/template/js/jquery.dataTables.min.js'); ?>"></script>
-    <script src="<?php echo base_url('assets/template/js/dataTables.bootstrap5.min.js'); ?>"></script>
 
 	<!-- Toastr JS + ERP toast wrapper -->
 	<script src="<?php echo base_url('assets/template/plugins/toastr/toastr.min.js'); ?>"></script>
 	<script src="<?php echo base_url('assets/js/erp-toastr.js'); ?>"></script>
 
+	<!-- Datatable JS -->
+	<script src="<?php echo base_url('assets/template/js/jquery.dataTables.min.js'); ?>"></script>
+	<script src="<?php echo base_url('assets/template/js/dataTables.bootstrap5.min.js'); ?>"></script>
+
 	<!-- Custom JS -->
 	<script src="<?php echo base_url('assets/template/js/script.js'); ?>"></script>
 	<script src="<?php echo base_url('assets/template/js/disable-autocomplete.js'); ?>"></script>
+	<script>
+	(function ($) {
+		if (!$ || !$.fn) return;
+		function syncAdminSidebarState() {
+			try {
+				localStorage.setItem('adminSidebarCollapsed', $('body').hasClass('mini-sidebar') ? '1' : '0');
+			} catch (e) {}
+			var btn = document.getElementById('toggle_btn');
+			if (btn) {
+				var collapsed = $('body').hasClass('mini-sidebar');
+				btn.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+				btn.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+				btn.classList.toggle('active', !collapsed);
+			}
+		}
+		// Theme opens mini-sidebar on hover via document mouseover — disable that.
+		$(document).off('mouseover');
+		$(document).on('mouseover.adminNoHoverExpand mouseenter.adminNoHoverExpand', function () {
+			if ($('body').hasClass('expand-menu')) {
+				$('body').removeClass('expand-menu');
+			}
+		});
+		$(document).on('click', '#toggle_btn', function () {
+			$('body').removeClass('expand-menu');
+			setTimeout(syncAdminSidebarState, 120);
+		});
+		$(function () {
+			$('body').removeClass('expand-menu');
+			syncAdminSidebarState();
+		});
+	})(window.jQuery);
+	</script>
 
 	<!-- Initialize Select2 -->
 	<script>
 		$(document).ready(function() {
-			$('.select').select2({
-				theme: 'bootstrap-5',
-				width: '100%'
-			});
+			if ($.fn.select2) {
+				$('.select').select2({
+					theme: 'bootstrap-5',
+					width: '100%'
+				});
+			}
 		});
 		
 		// Toggle password visibility
@@ -77,8 +102,7 @@
 			}
 		}
 		
-		
-		  function isNumberKey(evt, element) {
+		function isNumberKey(evt, element) {
 			var charCode = (evt.which) ? evt.which : event.keyCode
 			if (charCode > 31 && (charCode < 48 || charCode > 57) && !(charCode == 46))
 				return false;
@@ -103,4 +127,3 @@
 
 </body>
 </html>
-

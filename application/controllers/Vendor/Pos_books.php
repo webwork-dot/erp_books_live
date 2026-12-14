@@ -95,9 +95,7 @@ class Pos_books extends Vendor_base
 		$data['pos_shipping_charge'] = $shipping_charge;
 
 		$this->load->library('Pos_payment_gateway');
-		$data['payment_config'] = $this->pos_payment_gateway->public_config(
-			is_array($this->current_vendor) ? $this->current_vendor : NULL
-		);
+		$data['payment_config'] = $this->pos_payment_gateway->public_config();
 
 		$data['breadcrumb'] = array(
 			array('label' => 'POS for Books', 'url' => '#'),
@@ -393,17 +391,15 @@ class Pos_books extends Vendor_base
 				? $prefixes['pos_order_prefix']
 				: $this->Pos_books_model->get_order_unique_prefix($this->current_vendor);
 		}
-		$payload['payment_config_fallback'] = is_array($this->current_vendor) ? $this->current_vendor : NULL;
 		$result = $this->Pos_books_model->checkout($this->ownerId(), $this->actorId(), $payload);
 		if (isset($result['status']) && $result['status'] === 'success'
 			&& !empty($result['awaiting_online_payment']) && !empty($result['order_id'])) {
 			$this->load->library('Pos_payment_gateway');
 			$order = $this->db->where('id', (int)$result['order_id'])->get('tbl_order_details')->row_array();
 			if (!empty($order)) {
-				$cfg = $this->pos_payment_gateway->config($this->current_vendor);
+				$cfg = $this->pos_payment_gateway->config();
 				$method = !empty($cfg['checkout_method']) ? $cfg['checkout_method'] : '';
 				$init = $this->pos_payment_gateway->initiate($order, array(
-					'fallback_vendor' => $this->current_vendor,
 					'return_url' => ($method === 'hdfc')
 						? site_url('pos-books/hdfc-return')
 						: site_url('pos-books/ccavenue-return'),
@@ -576,10 +572,9 @@ class Pos_books extends Vendor_base
 
 		$this->load->library('Pos_payment_gateway');
 		$method = '';
-		$cfg = $this->pos_payment_gateway->config($this->current_vendor);
+		$cfg = $this->pos_payment_gateway->config();
 		$method = !empty($cfg['checkout_method']) ? $cfg['checkout_method'] : '';
 		$opts = array(
-			'fallback_vendor' => $this->current_vendor,
 			'return_url' => ($method === 'hdfc')
 				? site_url('pos-books/hdfc-return')
 				: site_url('pos-books/ccavenue-return'),

@@ -14,10 +14,10 @@ class Pos_payment_gateway
 		$this->CI =& get_instance();
 	}
 
-	public function config($fallback_row = NULL)
+	public function config()
 	{
 		if (function_exists('get_vendor_payment_config')) {
-			return get_vendor_payment_config($fallback_row);
+			return get_vendor_payment_config();
 		}
 		return array(
 			'gateway' => '',
@@ -39,9 +39,9 @@ class Pos_payment_gateway
 	/**
 	 * Public-safe config for counter JS (no secrets).
 	 */
-	public function public_config($fallback_row = NULL)
+	public function public_config()
 	{
-		$cfg = $this->config($fallback_row);
+		$cfg = $this->config();
 		return array(
 			'configured' => !empty($cfg['configured']),
 			'checkout_method' => isset($cfg['checkout_method']) ? $cfg['checkout_method'] : '',
@@ -61,7 +61,7 @@ class Pos_payment_gateway
 	 */
 	public function initiate($order, $opts = array())
 	{
-		$cfg = $this->config(isset($opts['fallback_vendor']) ? $opts['fallback_vendor'] : NULL);
+		$cfg = $this->config();
 		if (empty($cfg['configured']) || empty($cfg['checkout_method'])) {
 			return array('success' => FALSE, 'message' => 'Online payment gateway is not configured. Set it in Admin → Vendor → Payment Gateway.');
 		}

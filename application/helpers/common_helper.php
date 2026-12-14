@@ -2042,15 +2042,14 @@ if (!function_exists('clean_recipient_name')) {
 
 if (!function_exists('get_vendor_payment_config')) {
 	/**
-	 * Payment gateway credentials from tenant erp_clients (ERP Admin → Payment Gateway).
-	 * Optional $fallback_row (e.g. current_vendor from master) fills blanks.
+	 * Payment gateway credentials from the active tenant erp_clients row
+	 * (switched DB for the logged-in vendor URL). No master fallback.
 	 *
-	 * @param array|null $fallback_row
 	 * @return array
 	 */
-	function get_vendor_payment_config($fallback_row = NULL) {
+	function get_vendor_payment_config() {
 		static $cached = NULL;
-		if (is_array($cached) && $fallback_row === NULL) {
+		if (is_array($cached)) {
 			return $cached;
 		}
 
@@ -2092,7 +2091,11 @@ if (!function_exists('get_vendor_payment_config')) {
 					}
 				}
 				if (!empty($select)) {
-					$found = $CI->db->select(implode(',', $select))->from('erp_clients')->limit(1)->get()->row_array();
+					$found = $CI->db->select(implode(',', $select))
+						->from('erp_clients')
+						->limit(1)
+						->get()
+						->row_array();
 					if (!empty($found)) {
 						$row = $found;
 					}
@@ -2100,20 +2103,6 @@ if (!function_exists('get_vendor_payment_config')) {
 			}
 		} catch (Exception $e) {
 			log_message('error', 'get_vendor_payment_config: ' . $e->getMessage());
-		}
-
-		if (is_array($fallback_row)) {
-			foreach (array(
-				'payment_gateway',
-				'razorpay_key_id', 'razorpay_key_secret',
-				'ccavenue_merchant_id', 'ccavenue_access_code', 'ccavenue_working_key',
-				'hdfc_merchant_id', 'hdfc_api_key', 'hdfc_reseller_id', 'hdfc_session_url'
-			) as $k) {
-				$cur = isset($row[$k]) ? trim((string)$row[$k]) : '';
-				if ($cur === '' && isset($fallback_row[$k]) && trim((string)$fallback_row[$k]) !== '') {
-					$row[$k] = $fallback_row[$k];
-				}
-			}
 		}
 
 		$cfg['gateway'] = strtolower(trim((string)(isset($row['payment_gateway']) ? $row['payment_gateway'] : '')));
@@ -2162,9 +2151,7 @@ if (!function_exists('get_vendor_payment_config')) {
 			$cfg['label'] = 'Pay Online (Razorpay)';
 		}
 
-		if ($fallback_row === NULL) {
-			$cached = $cfg;
-		}
+		$cached = $cfg;
 		return $cfg;
 	}
 }

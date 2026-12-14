@@ -1808,6 +1808,14 @@ class Order_model extends CI_Model
 						}
 						$seen[$key] = true;
 						$is_delivered = ($bucket === 'delivered') || !empty($dl['delivered_at']) || !empty($dl['delivered']);
+						$ptype = isset($dl['product_type']) ? strtolower(trim((string) $dl['product_type'])) : '';
+						if ($ptype === '' && !empty($dl['type'])) {
+							$ptype = strtolower(trim((string) $dl['type']));
+						}
+						if ($ptype !== 'notebook' && $ptype !== 'textbook') {
+							$ptype = ($ptype === '') ? 'stationery' : $ptype;
+						}
+						$stock_key = ($pid > 0) ? ($ptype . ':' . $pid) : '';
 						$out[] = array(
 							'item_key' => $item_key,
 							'order_id' => (int) $row['order_id'],
@@ -1827,6 +1835,8 @@ class Order_model extends CI_Model
 							'line_total' => $unit * $qty,
 							'erp_product_id' => $erp_id,
 							'product_id' => $pid,
+							'product_type' => $ptype,
+							'stock_key' => $stock_key,
 							'school_name' => $school_name,
 							'is_delivered' => $is_delivered ? 1 : 0,
 							'delivered_at' => !empty($dl['delivered_at']) ? (string) $dl['delivered_at'] : '',
@@ -1897,10 +1907,11 @@ class Order_model extends CI_Model
 	 * @param	array	$actor	actor_id, actor_name
 	 * @return	array{ok:bool,message:string,item?:array}
 	 */
-	public function mark_deliver_later_product($order_id, $item_key, $actor = array())
+	public function mark_deliver_later_product($order_id, $item_key, $actor = array(), $warehouse_id = 0)
 	{
 		$order_id = (int) $order_id;
 		$item_key = trim((string) $item_key);
+		$warehouse_id = (int) $warehouse_id;
 		if ($order_id <= 0 || $item_key === '') {
 			return array('ok' => false, 'message' => 'Invalid request.');
 		}
@@ -1972,6 +1983,17 @@ class Order_model extends CI_Model
 		$moved['delivered_at'] = $now;
 		$moved['delivered_by'] = $actor_name;
 		$moved['delivered_by_id'] = $actor_id;
+		if ($warehouse_id > 0) {
+			$moved['delivered_warehouse_id'] = $warehouse_id;
+		}
+
+		$qty = isset($moved['quantity']) ? max(1, (int) $moved['quantity']) : 1;
+		$ptype = isset($moved['product_type']) ? strtolower(trim((string) $moved['product_type'])) : '';
+		if ($ptype === '' && !empty($moved['type'])) {
+			$ptype = strtolower(trim((string) $moved['type']));
+		}
+		$legacy_pid = isset($moved['product_id']) ? (int) $moved['product_id'] : $product_id;
+		$erp_for_stock = $erp_id > 0 ? $erp_id : 0;
 
 		unset($pkg['deliver_later_products'][$found_idx]);
 		$pkg['deliver_later_products'] = array_values($pkg['deliver_later_products']);
@@ -2013,6 +2035,11 @@ class Order_model extends CI_Model
 				'item_key' => $new_key,
 				'is_delivered' => 1,
 				'package_name' => !empty($pkg['package_name']) ? (string) $pkg['package_name'] : '',
+				'quantity' => $qty,
+				'erp_product_id' => $erp_for_stock,
+				'product_id' => $legacy_pid,
+				'product_type' => $ptype,
+				'warehouse_id' => $warehouse_id,
 			),
 		);
 	}

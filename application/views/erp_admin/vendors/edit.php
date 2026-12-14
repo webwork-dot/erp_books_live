@@ -1,86 +1,22 @@
-<!-- Start Breadcrumb -->
-<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
-  <div>
-    <h6><a href="<?php echo base_url('erp-admin/vendors'); ?>"><i class="isax isax-arrow-left me-2"></i>Edit Vendor</a>
-    </h6>
-  </div>
-</div>
-<!-- End Breadcrumb -->
+<?php
+$vendor_name = isset($vendor['name']) ? $vendor['name'] : 'Vendor';
+$this->load->view('erp_admin/layouts/partials/page_topbar', array(
+	'title' => 'Edit Vendor',
+	'subtitle' => $vendor_name . ' · Configure tenant settings',
+	'back_url' => base_url('erp-admin/vendors'),
+	'actions_html' => ''
+));
+?>
 
-<?php echo form_open_multipart('erp-admin/vendors/edit/' . $vendor['id']); ?>
+<link rel="stylesheet" href="<?php echo base_url('assets/css/site-settings.css'); ?>?v=<?php echo @filemtime(FCPATH . 'assets/css/site-settings.css') ?: time(); ?>">
+
+<?php echo form_open_multipart('erp-admin/vendors/edit/' . $vendor['id'], array('id' => 'vendor-edit-form')); ?>
 <div id="emailTemplatesDeletedWrap"></div>
 
-<!-- Vendor Edit Tabs -->
 <style>
-.vendor-edit-tabs-wrapper {
-  background: #ffffff;
-  border-bottom: 1px solid #dee2e6;
-  margin-bottom: 1.5rem;
-  padding: 0;
+.vendor-edit-shell {
+	--erp-accent: #7539ff;
 }
-
-.vendor-edit-tabs {
-  border-bottom: 1px solid #dee2e6;
-  margin-bottom: 0;
-  padding-left: 0;
-  padding-right: 0;
-}
-
-.vendor-edit-tabs .nav-link {
-  color: #6c757d;
-  font-weight: 500;
-  font-size: 0.875rem;
-  padding: 0.75rem 1.25rem;
-  border: 1px solid transparent;
-  border-top-left-radius: 0.375rem;
-  border-top-right-radius: 0.375rem;
-  border-bottom: none;
-  margin-bottom: -1px;
-  transition: all 0.2s ease;
-  background: transparent;
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  white-space: nowrap;
-}
-
-.vendor-edit-tabs .nav-link:hover {
-  color: #495057;
-  background: #f8f9fa;
-  border-color: #dee2e6 #dee2e6 transparent;
-}
-
-.vendor-edit-tabs .nav-link.active {
-  color: rgb(255, 255, 255);
-  background: #3550dc;
-  border-color: #dee2e6 #dee2e6 #ffffff;
-  font-weight: 600;
-  z-index: 1;
-}
-
-.vendor-edit-tabs .nav-link.active::after {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: #ffffff;
-}
-
-.vendor-edit-tabs .nav-link i {
-  font-size: 1em;
-}
-
-.vendor-edit-tabs .nav-link.active i {
-  color: #ffffff;
-}
-
-.vendor-edit-tabs .nav-item {
-  margin-bottom: 0;
-}
-
 .sidebar-preview {
   position: relative;
   transition: background-color 0.3s ease;
@@ -109,127 +45,98 @@
 }
 
 
-.notif-sidebar .list-group-item {
-  border: 1px solid transparent;
-  border-radius: 0.75rem;
-  padding: 0.8rem 0.9rem;
-  color: #495057;
-  font-weight: 600;
-  background: #ffffff;
-  box-shadow: 0 1px 0 rgba(16, 24, 40, 0.04);
+.ve-notif-channels {
   display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  transition: all 0.15s ease;
+  flex-wrap: wrap;
+  gap: 0;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid #e8ecf2;
 }
-.notif-sidebar .list-group {
-  display: flex;
-  flex-direction: row !important;
-  gap: 0.6rem;
-}
-.notif-sidebar .list-group-item {
-  width: 33.33%;
-  flex: 0 0 auto;
-}
-.notif-sidebar .list-group-item span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.65rem;
-}
-.notif-sidebar .list-group-item .small {
-  display: none; /* keep tabs compact in horizontal mode */
-}
-.notif-sidebar .list-group-item.active {
-  background: #3550dc;
-  color: #ffffff;
-  box-shadow: 0 10px 25px rgba(53, 80, 220, 0.25);
-}
-.notif-sidebar .list-group-item:hover {
-  background: #f8f9ff;
-  border-color: rgba(53, 80, 220, 0.18);
-}
-.notif-sidebar .list-group-item.active:hover {
-  background: #3550dc;
-  border-color: transparent;
-}
-.notif-shell {
-  background: linear-gradient(180deg, rgba(53, 80, 220, 0.06) 0%, rgba(53, 80, 220, 0.00) 100%);
-  border: 1px solid #eef2ff;
-  border-radius: 1rem;
-}
-.notif-shell .notif-left {
-  border-right: none;
-  border-bottom: 1px solid #eef2ff;
-  background: rgba(255,255,255,0.65);
-  border-top-left-radius: 1rem;
-  border-top-right-radius: 1rem;
-  border-bottom-left-radius: 0;
-}
-.notif-shell .notif-right {
-  background: #ffffff;
-  border-top-right-radius: 1rem;
-  border-bottom-right-radius: 1rem;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 1rem;
-}
-.notif-kicker {
-  font-size: 0.8rem;
+.ve-notif-channels [data-channel] {
+  border: 0;
+  background: transparent;
   color: #6c757d;
-}
-.notif-title {
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-.notif-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(53, 80, 220, 0.10);
-  color: #3550dc;
-}
-.list-group-item.active .notif-icon {
-  background: rgba(255,255,255,0.18);
-  color: #ffffff;
-}
-.notif-panel-card {
-  border: 1px solid #eef2ff;
-  border-radius: 0.9rem;
-  padding: 1rem;
-}
-.notif-panel-card .form-label {
   font-weight: 600;
+  font-size: 0.9rem;
+  padding: 0.55rem 1rem;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.ve-notif-channels [data-channel]:hover {
+  color: #7539ff;
+}
+.ve-notif-channels [data-channel].active {
+  color: #7539ff;
+  border-bottom-color: #7539ff;
 }
 .notif-panel-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  margin-bottom: 1rem;
 }
-.notif-switch {
-  background: #f8f9fa;
-  border: 1px solid #eef2ff;
-  padding: 0.35rem 0.6rem;
-  border-radius: 999px;
+.notif-panel-head h6 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.ve-notif-block {
+  border-top: 1px solid #eef0f4;
+  padding-top: 1rem;
+  margin-top: 1.15rem;
+}
+.ve-notif-block-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6c757d;
+  margin-bottom: 0.65rem;
+}
+.ve-notif-tpl-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+.ve-notif-tpl-card {
+  border: 1px solid #e8ecf2;
+  border-radius: 0.65rem;
+  background: #fff;
+  padding: 0.9rem 1rem;
+}
+.ve-notif-tpl-card .row.g-2 {
+  margin: 0;
+}
+.ve-notif-tpl-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+}
+.ve-notif-tpl-card-head .title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #6c757d;
 }
 .notif-table {
-  border: 1px solid #eef2ff;
-  border-radius: 0.85rem;
+  border: 1px solid #e8ecf2;
+  border-radius: 0.65rem;
   overflow: hidden;
 }
 .notif-table table {
   margin-bottom: 0;
 }
 .notif-table thead th {
-  background: #f8f9ff;
-  font-size: 0.8rem;
+  background: #f7f8fb;
+  font-size: 0.78rem;
   color: #495057;
-  border-bottom: 1px solid #eef2ff;
+  border-bottom: 1px solid #e8ecf2;
 }
 .notif-table tbody td {
-  border-top: 1px solid #f1f3ff;
+  border-top: 1px solid #f1f3f7;
 }
 .kv-table {
   border: 1px dashed #dfe3ff;
@@ -420,134 +327,329 @@
     grid-template-columns: 1fr;
   }
 }
+
+.vendor-edit-shell .erp-settings-nav .nav-link.active {
+	background: color-mix(in srgb, #7539ff 10%, #fff) !important;
+	border-left-color: #7539ff !important;
+}
+.vendor-edit-shell .erp-settings-nav .nav-link.active i { color: #7539ff; }
+.vendor-edit-shell .erp-settings-panel-kicker { color: #7539ff; }
+.vendor-edit-shell .erp-settings-section-icon {
+	color: #7539ff;
+	background: color-mix(in srgb, #7539ff 12%, #fff);
+}
+.vendor-edit-shell .erp-settings-panel {
+	background:
+		radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, #7539ff 7%, transparent), transparent 55%),
+		#fff;
+}
+.erp-settings-nav-group {
+	font-size: 0.65rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--erp-muted, #8B93A1);
+	padding: 0.75rem 0.75rem 0.25rem;
+	margin: 0;
+	list-style: none;
+}
+.erp-settings-nav-group:first-of-type { padding-top: 0.15rem; }
+.vendor-edit-shell .tab-pane > .row > .col-12 > .card {
+	border: 1px solid var(--erp-border, #E6E8EC);
+	border-radius: 12px;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+.vendor-edit-shell .tab-pane > .row > .col-12 > .card > .card-body > h6:first-child {
+	display: none; /* panel head replaces duplicate titles */
+}
+.vendor-edit-shell .erp-settings-footer {
+	position: sticky;
+	bottom: 0;
+	z-index: 5;
+}
+.vendor-edit-shell .erp-settings-panel-head {
+	margin-bottom: 1rem;
+}
+.vendor-edit-shell .tab-pane .row.gx-3 > [class*="col-"],
+.vendor-edit-shell .tab-pane .row.g-3 > [class*="col-"],
+.vendor-edit-shell .tab-pane .row.gx-4 > [class*="col-"] {
+	margin-bottom: 0.25rem;
+}
+.ve-feature-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0.75rem;
+}
+@media (max-width: 991.98px) {
+	.ve-feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 575.98px) {
+	.ve-feature-grid { grid-template-columns: 1fr; }
+}
+.ve-feature-tile {
+	display: flex;
+	align-items: center;
+	gap: 0.7rem;
+	min-height: 52px;
+	height: 52px;
+	border: 1px solid var(--erp-border, #E6E8EC);
+	border-radius: 10px;
+	background: #fff;
+	padding: 0 0.85rem;
+	transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.ve-feature-tile.is-on {
+	border-color: color-mix(in srgb, #7539ff 35%, #E6E8EC);
+	background: color-mix(in srgb, #7539ff 6%, #fff);
+	box-shadow: 0 0 0 1px color-mix(in srgb, #7539ff 12%, transparent);
+}
+.ve-feature-tile .form-check-input {
+	width: 2rem;
+	height: 1.1rem;
+	margin: 0;
+	flex-shrink: 0;
+	cursor: pointer;
+}
+.ve-feature-tile .form-check {
+	display: flex;
+	align-items: center;
+	gap: 0.65rem;
+	min-height: 0;
+	padding-left: 0;
+	margin: 0;
+	width: 100%;
+}
+.ve-feature-tile .form-check-label {
+	cursor: pointer;
+	min-width: 0;
+	flex: 1 1 auto;
+	margin: 0;
+}
+.ve-feature-name {
+	display: block;
+	font-size: 0.875rem;
+	font-weight: 650;
+	color: #0f172a;
+	line-height: 1.2;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	text-transform: capitalize;
+}
+.ve-stock-row {
+	margin-top: 0.85rem;
+	padding: 0.85rem 1rem;
+	border: 1px solid var(--erp-border, #E6E8EC);
+	border-radius: 10px;
+	background: #f8fafc;
+}
+.ve-stock-row .form-check-label {
+	font-size: 0.85rem;
+	font-weight: 650;
+	color: #334155;
+}
+.ve-brand-box {
+	border: 1px solid #e8ecf2;
+	border-radius: 0.65rem;
+	padding: 0.9rem 1rem;
+	background: #fff;
+	height: 100%;
+}
 </style>
 
-<div class="vendor-edit-tabs-wrapper">
-  <ul class="nav nav-tabs vendor-edit-tabs" id="vendorEditTabs" role="tablist">
-    <li class="nav-item" role="presentation">
-      <a class="nav-link active" id="basic-info-tab" data-bs-toggle="tab" href="#basic-info" role="tab"
-        aria-controls="basic-info" aria-selected="true">
-        <i class="isax isax-information"></i>
-        <span>Basic Information</span>
-      </a>
-    </li>
-    <li class="nav-item" role="presentation">
-      <a class="nav-link" id="branding-tab" data-bs-toggle="tab" href="#branding" role="tab" aria-controls="branding"
-        aria-selected="false">
-        <i class="isax isax-gallery"></i>
-        <span>Logo & Branding</span>
-      </a>
-    </li>
-    <li class="nav-item" role="presentation">
-      <a class="nav-link" id="features-tab" data-bs-toggle="tab" href="#features" role="tab" aria-controls="features"
-        aria-selected="false">
-        <i class="isax isax-setting-2"></i>
-        <span>Features & Permissions</span>
-      </a>
-    </li>
-    <li class="nav-item" role="presentation">
-      <a class="nav-link" id="payment-tab" data-bs-toggle="tab" href="#payment" role="tab" aria-controls="payment"
-        aria-selected="false">
-        <i class="isax isax-card"></i>
-        <span>Payment Gateway</span>
-      </a>
-    </li>  
+<div class="erp-settings-shell vendor-edit-shell">
+	<aside class="erp-settings-nav" aria-label="Vendor settings">
+		<p class="erp-settings-nav-title">Vendor</p>
+		<ul class="nav" id="vendorEditTabs" role="tablist">
+			<li class="erp-settings-nav-group" aria-hidden="true">Account</li>
+			<li class="nav-item" role="presentation">
+				<button class="nav-link active" id="basic-info-tab" data-bs-toggle="tab" data-bs-target="#basic-info" type="button" role="tab" aria-controls="basic-info" aria-selected="true">
+					<i class="isax isax-information"></i><span>Basic Info</span>
+				</button>
+			</li>
+			<li class="nav-item" role="presentation">
+				<button class="nav-link" id="branding-tab" data-bs-toggle="tab" data-bs-target="#branding" type="button" role="tab" aria-controls="branding" aria-selected="false">
+					<i class="isax isax-gallery"></i><span>Branding</span>
+				</button>
+			</li>
+			<li class="nav-item" role="presentation">
+				<button class="nav-link" id="features-tab" data-bs-toggle="tab" data-bs-target="#features" type="button" role="tab" aria-controls="features" aria-selected="false">
+					<i class="isax isax-setting-2"></i><span>Features</span>
+				</button>
+			</li>
 
-	<li class="nav-item" role="presentation">
-      <a class="nav-link" id="payment-tab" data-bs-toggle="tab" href="#shipping" role="tab" aria-controls="payment"
-        aria-selected="false">
-        <i class="isax isax-bus"></i>
-        <span>Shipping</span>
-      </a>
-    </li>
-    <li class="nav-item" role="presentation">
-      <a class="nav-link" id="seo-tab" data-bs-toggle="tab" href="#seo" role="tab" aria-controls="seo"
-        aria-selected="false">
-        <i class="isax isax-search-normal"></i>
-        <span>SEO & Meta</span>
-      </a>
-    </li>
-    <li class="nav-item" role="presentation">
-      <a class="nav-link" id="notifications-tab" data-bs-toggle="tab" href="#notifications" role="tab" aria-controls="notifications"
-        aria-selected="false">
-        <i class="isax isax-notification"></i>
-        <span>Notifications</span>
-      </a>
-    </li>
-    <li class="nav-item" role="presentation">
-      <a class="nav-link" id="wa-support-tab" data-bs-toggle="tab" href="#wa-support" role="tab" aria-controls="wa-support"
-        aria-selected="false">
-        <i class="isax isax-message-text"></i>
-        <span>WhatsApp Support API</span>
-      </a>
-    </li>
-  </ul>
-</div>
+			<li class="erp-settings-nav-group" aria-hidden="true">Commerce</li>
+			<li class="nav-item" role="presentation">
+				<button class="nav-link" id="payment-tab" data-bs-toggle="tab" data-bs-target="#payment" type="button" role="tab" aria-controls="payment" aria-selected="false">
+					<i class="isax isax-card"></i><span>Payment</span>
+				</button>
+			</li>
+			<li class="nav-item" role="presentation">
+				<button class="nav-link" id="shipping-tab" data-bs-toggle="tab" data-bs-target="#shipping" type="button" role="tab" aria-controls="shipping" aria-selected="false">
+					<i class="isax isax-bus"></i><span>Shipping</span>
+				</button>
+			</li>
 
-<div class="tab-content" id="vendorEditTabContent">
+			<li class="erp-settings-nav-group" aria-hidden="true">Storefront</li>
+			<li class="nav-item" role="presentation">
+				<button class="nav-link" id="seo-tab" data-bs-toggle="tab" data-bs-target="#seo" type="button" role="tab" aria-controls="seo" aria-selected="false">
+					<i class="isax isax-search-normal"></i><span>SEO & Meta</span>
+				</button>
+			</li>
+
+			<li class="erp-settings-nav-group" aria-hidden="true">Communications</li>
+			<li class="nav-item" role="presentation">
+				<button class="nav-link" id="notifications-tab" data-bs-toggle="tab" data-bs-target="#notifications" type="button" role="tab" aria-controls="notifications" aria-selected="false">
+					<i class="isax isax-notification"></i><span>Notifications</span>
+				</button>
+			</li>
+			<li class="nav-item" role="presentation">
+				<button class="nav-link" id="wa-support-tab" data-bs-toggle="tab" data-bs-target="#wa-support" type="button" role="tab" aria-controls="wa-support" aria-selected="false">
+					<i class="isax isax-message-text"></i><span>WhatsApp API</span>
+				</button>
+			</li>
+		</ul>
+	</aside>
+
+	<div class="erp-settings-main">
+		<div class="tab-content erp-settings-panel" id="vendorEditTabContent">
   <!-- Basic Information Tab -->
   <div class="tab-pane fade show active" id="basic-info" role="tabpanel" aria-labelledby="basic-info-tab">
-    <div class="row">
-      <div class="col-12">
-        <div class="card">
-          <div class="card-body">
-            <h6 class="mb-3">Basic Details</h6>
+    <div class="erp-settings-panel-head">
+      <div class="erp-settings-panel-head-main">
+        <h4>Basic Information</h4>
+        <p>Name, domain, and login credentials.</p>
+      </div>
+    </div>
 
-            <?php if (validation_errors()): ?>
-            <div class="alert alert-danger alert-dismissible fade show" role="alert">
-              <strong>Please fix the following errors:</strong>
-              <ul class="mb-0 mt-2">
-                <?php echo validation_errors('<li>', '</li>'); ?>
-              </ul>
-              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    <?php if (validation_errors()): ?>
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+      <strong>Please fix the following errors:</strong>
+      <ul class="mb-0 mt-2">
+        <?php echo validation_errors('<li>', '</li>'); ?>
+      </ul>
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    <?php endif; ?>
+
+    <?php
+      $db_name = isset($vendor['database_name']) ? $vendor['database_name'] : '';
+      $status = isset($vendor['status']) ? $vendor['status'] : '';
+      $vss = isset($vendor_site_settings) && is_array($vendor_site_settings) ? $vendor_site_settings : [];
+      $v_reset_month = isset($vss['invoice_reset_month']) && (int)$vss['invoice_reset_month'] >= 1 && (int)$vss['invoice_reset_month'] <= 12
+        ? (int)$vss['invoice_reset_month']
+        : 4;
+      $v_reset_locked = !empty($vss['invoice_reset_month_locked']);
+      $v_custom_months = array(
+        1  => 'January (Jan – Dec)',
+        2  => 'February (Feb – Jan)',
+        3  => 'March (Mar – Feb)',
+        5  => 'May (May – Apr)',
+        6  => 'June (Jun – May)',
+        7  => 'July (Jul – Jun)',
+        8  => 'August (Aug – Jul)',
+        9  => 'September (Sep – Aug)',
+        10 => 'October (Oct – Sep)',
+        11 => 'November (Nov – Oct)',
+        12 => 'December (Dec – Nov)',
+      );
+    ?>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="form-group mb-0">
+          <label for="name" class="form-label">Vendor Name <span class="text-danger">*</span></label>
+          <input type="text" name="name" id="name" class="form-control"
+            value="<?php echo set_value('name', $vendor['name']); ?>"
+            placeholder="e.g. Kirti Book Agency" required autocomplete="organization">
+          <?php echo form_error('name', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group mb-0">
+          <label for="domain" class="form-label">Domain <span class="text-danger">*</span></label>
+          <div class="input-group erp-settings-input-group">
+            <span class="input-group-text">https://</span>
+            <input type="text" name="domain" id="domain" class="form-control"
+              value="<?php echo set_value('domain', $vendor['domain']); ?>"
+              placeholder="kirtibook.in" required autocomplete="url">
+          </div>
+          <?php echo form_error('domain', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group mb-0">
+          <label for="username" class="form-label">Username <span class="text-danger">*</span></label>
+          <input type="text" name="username" id="username" class="form-control"
+            value="<?php echo set_value('username', isset($vendor['username']) ? $vendor['username'] : ''); ?>"
+            placeholder="vendor.login" required autocomplete="username">
+          <?php echo form_error('username', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group mb-0">
+          <label for="password" class="form-label erp-settings-label-with-tip">
+            Password
+            <span class="erp-settings-tip" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top" title="Leave blank to keep the current password.">
+              <i class="isax isax-info-circle" aria-hidden="true"></i>
+            </span>
+          </label>
+          <div class="position-relative">
+            <input type="password" name="password" id="password" class="form-control pe-5"
+              value="" placeholder="••••••••" autocomplete="new-password">
+            <button type="button" class="btn btn-link position-absolute end-0 top-50 translate-middle-y text-muted p-0 pe-3"
+              style="line-height:1;" onclick="togglePassword('password')" title="Show password" aria-label="Show password">
+              <i class="isax isax-eye" id="password-eye"></i>
+            </button>
+          </div>
+          <?php echo form_error('password', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+        </div>
+      </div>
+      <?php if ($db_name !== ''): ?>
+      <div class="col-md-6">
+        <div class="form-group mb-0">
+          <label class="form-label">Database</label>
+          <input type="text" class="form-control" value="<?php echo htmlspecialchars($db_name); ?>" readonly>
+        </div>
+      </div>
+      <?php endif; ?>
+      <div class="col-md-6">
+        <div class="form-group mb-0">
+          <label class="form-label" for="vendor_status">Status</label>
+          <div class="d-flex align-items-center gap-2" style="min-height:2.55rem;">
+            <div class="form-check form-switch mb-0">
+              <input type="checkbox" class="form-check-input" name="status" id="vendor_status" value="active"
+                <?php echo set_checkbox('status', 'active', $status === 'active' || $status === ''); ?>>
+              <label class="form-check-label" for="vendor_status" id="vendor_status_label">
+                <?php echo ($status === 'active' || $status === '') ? 'Active' : 'Suspended'; ?>
+              </label>
             </div>
-            <?php endif; ?>
-            <div class="row gx-3">
-              <div class="col-lg-6 col-md-6">
-                <div class="mb-3">
-                  <label class="form-label">Vendor Name <span class="text-danger">*</span></label>
-                  <input type="text" name="name" id="name" class="form-control"
-                    value="<?php echo set_value('name', $vendor['name']); ?>" required>
-                  <?php echo form_error('name', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                </div>
-              </div>
-              <div class="col-lg-6 col-md-6">
-                <div class="mb-3">
-                  <label class="form-label">Domain <span class="text-danger">*</span></label>
-                  <input type="text" name="domain" id="domain" class="form-control"
-                    value="<?php echo set_value('domain', $vendor['domain']); ?>" placeholder="varitty.in" required>
-                  <small class="text-muted fs-13">Domain name (e.g., varitty.in or vendor-name)</small>
-                  <?php echo form_error('domain', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                </div>
-              </div>
-              <div class="col-lg-6 col-md-6">
-                <div class="mb-3">
-                  <label class="form-label">Username <span class="text-danger">*</span></label>
-                  <input type="text" name="username" id="username" class="form-control"
-                    value="<?php echo set_value('username', isset($vendor['username']) ? $vendor['username'] : ''); ?>"
-                    required>
-                  <small class="text-muted fs-13">Vendor login username</small>
-                  <?php echo form_error('username', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                </div>
-              </div>
-              <div class="col-lg-6 col-md-6">
-                <div class="mb-3">
-                  <label class="form-label">Password</label>
-                  <div class="position-relative">
-                    <input type="password" name="password" id="password" class="form-control" value="">
-                    <span class="position-absolute end-0 top-50 translate-middle-y pe-3" style="cursor: pointer;"
-                      onclick="togglePassword('password')">
-                      <i class="isax isax-eye" id="password-eye"></i>
-                    </span>
-                  </div>
-                  <small class="text-muted fs-13">Leave blank to keep current password</small>
-                  <?php echo form_error('password', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                </div>
-              </div>
-            </div>
+          </div>
+        </div>
+      </div>
+    </div>
 
-           
-
+    <div class="border-top pt-3 mt-3">
+      <div class="small text-muted fw-semibold text-uppercase mb-2" style="letter-spacing:.04em;">Invoice series</div>
+      <div class="row g-3 align-items-end">
+        <div class="col-md-6">
+          <div class="form-group mb-0">
+            <label for="invoice_reset_month" class="form-label">Accounting year reset month</label>
+            <select name="invoice_reset_month" id="invoice_reset_month" class="form-select">
+              <option value="4" <?php echo $v_reset_month === 4 ? 'selected' : ''; ?>>Financial Year (Apr – Mar)</option>
+              <optgroup label="Custom Reset Month">
+                <?php foreach ($v_custom_months as $m_val => $m_label): ?>
+                  <option value="<?php echo $m_val; ?>" <?php echo $v_reset_month === $m_val ? 'selected' : ''; ?>><?php echo htmlspecialchars($m_label); ?></option>
+                <?php endforeach; ?>
+              </optgroup>
+            </select>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="form-check mb-0">
+            <input class="form-check-input" type="checkbox" name="invoice_reset_month_locked" id="invoice_reset_month_locked" value="1" <?php echo $v_reset_locked ? 'checked' : ''; ?>>
+            <label class="form-check-label" for="invoice_reset_month_locked">
+              Lock in vendor site settings
+            </label>
           </div>
         </div>
       </div>
@@ -556,183 +658,111 @@
 
   <!-- Branding Tab -->
   <div class="tab-pane fade" id="branding" role="tabpanel" aria-labelledby="branding-tab">
-    <div class="row">
-      <div class="col-12">
-        <div class="card">
-          <div class="card-body">
-            <h6 class="mb-4">Logo & Branding</h6>
+    <div class="erp-settings-panel-head">
+      <div class="erp-settings-panel-head-main">
+        <h4>Logo & Branding</h4>
+        <p>Logo, favicon, and sidebar color.</p>
+      </div>
+    </div>
 
-            <!-- Logo Section -->
-            <div class="row gx-4 mb-4">
-              <div class="col-lg-8 col-md-7">
-                <div class="card border-0 bg-light">
-                  <div class="card-body p-4">
-                    <h6 class="mb-3">
-                      <i class="isax isax-gallery me-2 text-primary"></i>
-                      Vendor Logo
-                    </h6>
-                    <div class="row">
-                      <div class="col-md-6">
-                        <div class="mb-3">
-                          <label class="form-label fw-medium">Upload New Logo</label>
-                          <input type="file" name="logo" id="logo" class="form-control" accept="image/*">
-                          <small class="text-muted fs-13">Recommended: PNG, JPG, or SVG. Max size: 2MB</small>
-                          <?php echo form_error('logo', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                        </div>
-                      </div>
-                      <div class="col-md-6">
-                        <?php if (!empty($vendor['logo'])): ?>
-                        <div class="mb-3">
-                          <label class="form-label fw-medium">Current Logo</label>
-                          <div class="d-flex align-items-start gap-3">
-                            <div class="border rounded p-2 bg-white">
-                              <img src="<?php echo 'https://' . $vendor['domain'] . '/' . ltrim($vendor['logo'], '/'); ?>" alt="Vendor Logo" style="max-width: 120px; max-height: 60px; object-fit: contain;">
-                            </div>
-                            <div class="flex-grow-1">
-                              <small class="text-muted d-block">Current logo</small>
-                              <label class="form-check mt-2">
-                                <input type="checkbox" name="remove_logo" value="1" class="form-check-input">
-                                <span class="form-check-label fs-13">Remove current logo</span>
-                              </label>
-                            </div>
-                          </div>
-                        </div>
-                        <?php else: ?>
-                        <div class="mb-3">
-                          <label class="form-label fw-medium">Current Logo</label>
-                          <div class="text-center py-4 border rounded bg-white">
-                            <i class="isax isax-gallery text-muted" style="font-size: 32px;"></i>
-                            <p class="text-muted fs-13 mt-2 mb-0">No logo uploaded<br><small>Default logo will be
-                                used</small></p>
-                          </div>
-                        </div>
-                        <?php endif; ?>
-                      </div>
-                    </div>
-                  </div>
+    <?php
+      $current_color = isset($vendor['sidebar_color']) ? $vendor['sidebar_color'] : '#7539ff';
+      $theme_to_hex = array(
+        'sidebarbg1' => '#7539ff',
+        'sidebarbg2' => '#3550DC',
+        'sidebarbg3' => '#22C55E',
+        'sidebarbg4' => '#F59E0B',
+        'sidebarbg5' => '#DC2626',
+        'sidebarbg6' => '#1F2937'
+      );
+      if (isset($theme_to_hex[$current_color])) {
+        $current_color = $theme_to_hex[$current_color];
+      }
+      if (!preg_match('/^#[0-9A-Fa-f]{6}$/', $current_color)) {
+        $current_color = '#7539ff';
+      }
+      $display_color = set_value('sidebar_color', $current_color);
+
+      $logo_url = '';
+      if (!empty($vendor['logo'])) {
+        $logo_url = (!empty($vendor['logo']) && file_exists(FCPATH . $vendor['logo']))
+          ? base_url($vendor['logo'])
+          : ('https://' . $vendor['domain'] . '/' . ltrim($vendor['logo'], '/'));
+      }
+      $favicon_url = '';
+      if (!empty($vendor['favicon'])) {
+        $favicon_url = file_exists(FCPATH . $vendor['favicon'])
+          ? base_url($vendor['favicon'])
+          : ('https://' . $vendor['domain'] . '/' . ltrim($vendor['favicon'], '/'));
+      }
+    ?>
+
+    <div class="row g-3 align-items-stretch">
+      <div class="col-md-6">
+        <div class="ve-brand-box">
+          <div class="form-group mb-0">
+            <label for="logo" class="form-label">Logo <small class="text-muted fw-normal">PNG, JPG, SVG · Max 2MB</small></label>
+            <input type="file" name="logo" id="logo" class="form-control" accept="image/*">
+            <?php echo form_error('logo', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+            <div class="d-flex align-items-center gap-2 mt-2">
+              <?php if ($logo_url !== ''): ?>
+                <div class="border rounded-2 p-1 bg-light d-flex align-items-center justify-content-center" style="width:72px;height:40px;">
+                  <img src="<?php echo htmlspecialchars($logo_url); ?>" alt="Logo"
+                    style="max-width:100%;max-height:32px;object-fit:contain;"
+                    onerror="this.style.display='none';">
                 </div>
-              </div>
-
-
-              
-
-              <!-- Sidebar Color Section -->
-              <div class="col-lg-4 col-md-5">
-                <div class="card border-0 bg-light">
-                  <div class="card-body p-4">
-                    <h6 class="mb-3">
-                      <i class="isax isax-color-swatch me-2 text-primary"></i>
-                      Sidebar Theme
-                    </h6>
-                    <?php 
-								// Get current color value - if it's a predefined theme, convert to hex, otherwise use as-is
-								$current_color = isset($vendor['sidebar_color']) ? $vendor['sidebar_color'] : '#7539ff';
-								$theme_to_hex = array(
-									'sidebarbg1' => '#7539ff',
-									'sidebarbg2' => '#3550DC',
-									'sidebarbg3' => '#22C55E',
-									'sidebarbg4' => '#F59E0B',
-									'sidebarbg5' => '#DC2626',
-									'sidebarbg6' => '#1F2937'
-								);
-								if (isset($theme_to_hex[$current_color])) {
-									$current_color = $theme_to_hex[$current_color];
-								}
-								// If it's not a hex code, default to purple
-								if (!preg_match('/^#[0-9A-Fa-f]{6}$/', $current_color)) {
-									$current_color = '#7539ff';
-								}
-								$display_color = set_value('sidebar_color', $current_color);
-								?>
-                    <div class="mb-3">
-                      <label class="form-label fw-medium">Sidebar Color</label>
-                      <div class="d-flex align-items-center gap-3 mb-2">
-                        <div class="d-flex align-items-center gap-2 flex-grow-1">
-                          <input type="color" id="sidebar_color_picker"
-                            class="form-control form-control-color border-0 p-1"
-                            value="<?php echo htmlspecialchars($display_color); ?>"
-                            style="width: 50px; height: 40px; cursor: pointer; border-radius: 6px;">
-                          <input type="text" name="sidebar_color" id="sidebar_color" class="form-control"
-                            value="<?php echo htmlspecialchars($display_color); ?>" placeholder="#7539ff"
-                            pattern="^#[0-9A-Fa-f]{6}$" maxlength="7" style="font-family: monospace;">
-                        </div>
-                      </div>
-                      <small class="text-muted fs-13">Choose a hex color for the sidebar theme</small>
-                      <?php echo form_error('sidebar_color', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                    </div>
-
-                    <!-- Color Preview -->
-                    <div class="mt-3">
-                      <label class="form-label fw-medium mb-2">Preview</label>
-                      <div class="d-flex align-items-center gap-2">
-                        <div class="sidebar-preview border rounded"
-                          style="width: 40px; height: 60px; background: <?php echo htmlspecialchars($display_color); ?>; border-radius: 4px 0 0 4px;">
-                        </div>
-                        <div class="flex-grow-1">
-                          <small class="text-muted">Sidebar appearance</small>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-               <!-- Favicon Upload -->
-              <div class="row gx-4 mb-4"> 
-                <div class="col-12">
-                  <div class="card border-0 bg-light">
-                    <div class="card-body p-4">
-                      <h6 class="mb-3">
-                        <i class="isax isax-gallery me-2 text-primary"></i>
-                        Favicon
-                      </h6>
-                      <div class="row">
-                        <div class="col-md-6">
-                          <div class="mb-3">
-                            <label class="form-label fw-medium">Upload Favicon</label>
-                            <input type="file" name="favicon" id="favicon" class="form-control" accept="image/png">
-                            <small class="text-muted fs-13">Recommended: ICO, PNG (16x16 or 32x32). Max size: 500KB</small>
-                            <?php echo form_error('favicon', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                          </div>
-                        </div>
-                        <div class="col-md-6">
-                          <?php if (!empty($vendor['favicon'])): ?>
-                          <div class="mb-3">
-                            <label class="form-label fw-medium">Current Favicon</label>
-                            <div class="d-flex align-items-start gap-3">
-                              <div class="border rounded p-2 bg-white">
-                                <img 
-                                  src="<?php echo 'https://' . $vendor['domain'] . '/' . ltrim($vendor['favicon'], '/'); ?>" 
-                                  alt="Favicon"
-                                  style="max-width: 32px; max-height: 32px; object-fit: contain;"
-                                >
-                              </div>
-                              <div class="flex-grow-1">
-                                <small class="text-muted d-block">Current favicon</small>
-                                <label class="form-check mt-2">
-                                  <input type="checkbox" name="remove_favicon" value="1" class="form-check-input">
-                                  <span class="form-check-label fs-13">Remove current favicon</span>
-                                </label>
-                              </div>
-                            </div>
-                          </div>
-                          <?php else: ?>
-                          <div class="mb-3">
-                            <label class="form-label fw-medium">Current Favicon</label>
-                            <div class="text-center py-4 border rounded bg-white">
-                              <i class="isax isax-gallery text-muted" style="font-size: 24px;"></i>
-                              <p class="text-muted fs-13 mt-2 mb-0">No favicon uploaded<br><small>Default favicon will be used</small></p>
-                            </div>
-                          </div>
-                          <?php endif; ?>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+                <label class="form-check mb-0">
+                  <input type="checkbox" name="remove_logo" value="1" class="form-check-input">
+                  <span class="form-check-label small">Remove</span>
+                </label>
+              <?php else: ?>
+                <small class="text-muted">No logo uploaded</small>
+              <?php endif; ?>
             </div>
           </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="ve-brand-box">
+          <div class="form-group mb-0">
+            <label for="favicon" class="form-label">Favicon <small class="text-muted fw-normal">PNG/ICO · 16×16 or 32×32</small></label>
+            <input type="file" name="favicon" id="favicon" class="form-control" accept="image/png,image/x-icon,image/vnd.microsoft.icon">
+            <?php echo form_error('favicon', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+            <div class="d-flex align-items-center gap-2 mt-2">
+              <?php if ($favicon_url !== ''): ?>
+                <div class="border rounded-2 p-1 bg-light d-flex align-items-center justify-content-center" style="width:36px;height:36px;">
+                  <img src="<?php echo htmlspecialchars($favicon_url); ?>" alt="Favicon"
+                    style="max-width:22px;max-height:22px;object-fit:contain;"
+                    onerror="this.style.display='none';">
+                </div>
+                <label class="form-check mb-0">
+                  <input type="checkbox" name="remove_favicon" value="1" class="form-check-input">
+                  <span class="form-check-label small">Remove</span>
+                </label>
+              <?php else: ?>
+                <small class="text-muted">No favicon uploaded</small>
+              <?php endif; ?>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group mb-0">
+          <label for="sidebar_color" class="form-label">Sidebar color</label>
+          <div class="d-flex align-items-center gap-2">
+            <input type="color" id="sidebar_color_picker"
+              class="form-control form-control-color border p-1"
+              value="<?php echo htmlspecialchars($display_color); ?>"
+              style="width:42px;height:38px;cursor:pointer;border-radius:8px;flex-shrink:0;"
+              title="Pick color">
+            <input type="text" name="sidebar_color" id="sidebar_color" class="form-control"
+              value="<?php echo htmlspecialchars($display_color); ?>" placeholder="#7539ff"
+              pattern="^#[0-9A-Fa-f]{6}$" maxlength="7" style="font-family:ui-monospace,Menlo,Consolas,monospace;">
+            <div class="sidebar-preview flex-shrink-0 border"
+              style="width:38px;height:38px;background:<?php echo htmlspecialchars($display_color); ?>;border-radius:8px;"
+              title="Preview"></div>
+          </div>
+          <?php echo form_error('sidebar_color', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
         </div>
       </div>
     </div>
@@ -740,382 +770,240 @@
 
   <!-- Features Tab -->
   <div class="tab-pane fade" id="features" role="tabpanel" aria-labelledby="features-tab">
-    <div class="row">
-      <div class="col-12">
-        <div class="card">
-          <div class="card-body">
-            <h6 class="mb-3">Features & Permissions</h6>
-
-            <!-- Features Section -->
-            <div class="row g-2">
-              <?php if (!empty($all_features)): ?>
-              <?php 
-								// Get enabled feature IDs (ensure integers for consistent comparison)
-								$enabled_feature_ids = array();
-								if (!empty($vendor_features)) {
-									foreach ($vendor_features as $vf) {
-										if (isset($vf['is_enabled']) && $vf['is_enabled'] == 1) {
-											$enabled_feature_ids[] = (int)$vf['id'];
-										}
-									}
-								}
-								?>
-              <?php foreach ($all_features as $feature): ?>
-              <?php 
-									$feature_id = (int)$feature['id'];
-									$has_subcategories = isset($all_subcategories[$feature_id]) && !empty($all_subcategories[$feature_id]);
-									$is_enabled = in_array($feature_id, $enabled_feature_ids, true);
-									$enabled_subcat_ids = isset($subcategory_map[$feature_id]) ? $subcategory_map[$feature_id] : array();
-									?>
-              <?php
-									$feature_slug = isset($feature['slug']) ? strtolower(trim((string)$feature['slug'])) : '';
-									$is_stock_mgmt = ($feature_slug === 'stock_management' || $feature_slug === 'stock-management');
-									?>
-              <div class="col-lg-4 col-md-6 mb-2">
-                <div class="border rounded p-2 bg-light">
-                  <div class="form-check mb-1">
-                    <input type="checkbox" name="features[<?php echo $feature_id; ?>]" value="1"
-                      id="feature_<?php echo $feature_id; ?>" class="form-check-input feature-checkbox"
-                      data-feature-id="<?php echo $feature_id; ?>" <?php echo $is_enabled ? 'checked' : ''; ?>>
-                    <label class="form-check-label fw-medium small" for="feature_<?php echo $feature_id; ?>">
-                      <?php echo htmlspecialchars($feature['name']); ?>
-                    </label>
-                  </div>
-
-                  <?php if ($is_stock_mgmt): ?>
-                  <div class="ms-3 mt-2">
-                    <div class="form-check form-check-sm mb-1">
-                      <input type="checkbox" name="stock_maintain" value="1" id="stock_maintain"
-                        class="form-check-input" <?php echo !empty($stock_maintain) ? 'checked' : ''; ?>>
-                      <label class="form-check-label" for="stock_maintain" style="font-size: 11px;">
-                        Stock Maintain (enforce qty / deduct)
-                      </label>
-                    </div>
-                    <small class="text-muted d-block" style="font-size: 10px; line-height: 1.3;">
-                      Super-admin only. Off = access screens but no cart checks or order deduct.
-                    </small>
-                  </div>
-                  <?php endif; ?>
-
-                  <?php if ($has_subcategories): ?>
-                  <div class="subcategories-container ms-3 mt-2" id="subcategories_<?php echo $feature_id; ?>"
-                    style="display: <?php echo $is_enabled ? 'block' : 'none'; ?>;">
-                    <small class="text-muted d-block mb-1 fw-medium" style="font-size: 11px;">Sub-features:</small>
-                    <?php foreach ($all_subcategories[$feature_id] as $subcat): ?>
-                    <div class="form-check form-check-sm mb-1">
-                      <input type="checkbox" name="subcategories[<?php echo $feature_id; ?>][]"
-                        value="<?php echo $subcat['id']; ?>"
-                        id="subcat_<?php echo $feature_id; ?>_<?php echo $subcat['id']; ?>" class="form-check-input"
-                        <?php echo in_array((int)$subcat['id'], $enabled_subcat_ids, true) ? 'checked' : ''; ?>>
-                      <label class="form-check-label"
-                        for="subcat_<?php echo $feature_id; ?>_<?php echo $subcat['id']; ?>" style="font-size: 11px;">
-                        <?php echo htmlspecialchars($subcat['name']); ?>
-                      </label>
-                    </div>
-                    <?php endforeach; ?>
-                  </div>
-                  <?php endif; ?>
-                </div>
-              </div>
-              <?php endforeach; ?>
-              <?php else: ?>
-              <div class="col-12">
-                <div class="text-center py-4 border rounded bg-light">
-                  <i class="isax isax-setting-2 text-muted" style="font-size: 32px;"></i>
-                  <p class="text-muted mt-2 mb-0 small">No features available</p>
-                </div>
-              </div>
-              <?php endif; ?>
-            </div>
-          </div>
-        </div>
+    <div class="erp-settings-panel-head">
+      <div class="erp-settings-panel-head-main">
+        <span class="erp-settings-panel-kicker">Access</span>
+        <h4>Features & Permissions</h4>
+        <p>Enable modules available to this vendor.</p>
       </div>
     </div>
+
+    <?php
+      $enabled_feature_ids = array();
+      if (!empty($vendor_features)) {
+        foreach ($vendor_features as $vf) {
+          if (isset($vf['is_enabled']) && $vf['is_enabled'] == 1) {
+            $enabled_feature_ids[] = (int)$vf['id'];
+          }
+        }
+      }
+    ?>
+
+    <?php if (!empty($all_features)): ?>
+      <?php
+        $has_stock_mgmt_feature = false;
+        $stock_mgmt_enabled = false;
+      ?>
+      <div class="ve-feature-grid">
+        <?php foreach ($all_features as $feature): ?>
+          <?php
+            $feature_id = (int)$feature['id'];
+            $is_enabled = in_array($feature_id, $enabled_feature_ids, true);
+            $feature_slug = isset($feature['slug']) ? strtolower(trim((string)$feature['slug'])) : '';
+            $is_stock_mgmt = ($feature_slug === 'stock_management' || $feature_slug === 'stock-management');
+            if ($is_stock_mgmt) {
+              $has_stock_mgmt_feature = true;
+              $stock_mgmt_enabled = $is_enabled;
+            }
+            $feature_desc = !empty($feature['description']) ? (string)$feature['description'] : '';
+            $feature_label = htmlspecialchars($feature['name']);
+          ?>
+          <div class="ve-feature-tile <?php echo $is_enabled ? 'is-on' : ''; ?>"<?php echo $feature_desc !== '' ? ' title="' . htmlspecialchars($feature_desc) . '"' : ''; ?>>
+            <div class="form-check form-switch mb-0">
+              <input type="checkbox" name="features[<?php echo $feature_id; ?>]" value="1"
+                id="feature_<?php echo $feature_id; ?>"
+                class="form-check-input feature-checkbox"
+                data-feature-id="<?php echo $feature_id; ?>"
+                data-is-stock="<?php echo $is_stock_mgmt ? '1' : '0'; ?>"
+                <?php echo $is_enabled ? 'checked' : ''; ?>>
+              <label class="form-check-label" for="feature_<?php echo $feature_id; ?>">
+                <span class="ve-feature-name"><?php echo $feature_label; ?></span>
+              </label>
+            </div>
+          </div>
+        <?php endforeach; ?>
+      </div>
+
+      <?php if ($has_stock_mgmt_feature): ?>
+        <div class="ve-stock-row" id="veStockMaintainRow" style="<?php echo $stock_mgmt_enabled ? '' : 'display:none;'; ?>">
+          <div class="form-check mb-1">
+            <input type="checkbox" name="stock_maintain" value="1" id="stock_maintain"
+              class="form-check-input" <?php echo !empty($stock_maintain) ? 'checked' : ''; ?>>
+            <label class="form-check-label" for="stock_maintain">
+              Stock Maintain (enforce qty / deduct)
+            </label>
+          </div>
+          <small class="text-muted d-block">Super-admin only. Off = screens available, but no cart checks or order deduct.</small>
+        </div>
+      <?php endif; ?>
+    <?php else: ?>
+      <div class="text-center py-4">
+        <p class="text-muted mb-0 small">No features available</p>
+      </div>
+    <?php endif; ?>
   </div>
 
   <!-- Payment Gateway Tab -->
   <div class="tab-pane fade" id="payment" role="tabpanel" aria-labelledby="payment-tab">
-    <div class="row">
+    <div class="erp-settings-panel-head">
+      <div class="erp-settings-panel-head-main">
+        <h4>Payment Gateway</h4>
+        <p>Razorpay, CCAvenue, or HDFC credentials.</p>
+      </div>
+    </div>
+
+    <?php
+      $current_gateway = isset($vendor['payment_gateway']) ? $vendor['payment_gateway'] : '';
+      $razorpay_key_id = isset($vendor['razorpay_key_id']) ? $vendor['razorpay_key_id'] : '';
+      $razorpay_key_secret = isset($vendor['razorpay_key_secret']) ? $vendor['razorpay_key_secret'] : '';
+      $ccavenue_merchant_id = isset($vendor['ccavenue_merchant_id']) ? $vendor['ccavenue_merchant_id'] : '';
+      $ccavenue_access_code = isset($vendor['ccavenue_access_code']) ? $vendor['ccavenue_access_code'] : '';
+      $ccavenue_working_key = isset($vendor['ccavenue_working_key']) ? $vendor['ccavenue_working_key'] : '';
+      $hdfc_merchant_id = isset($vendor['hdfc_merchant_id']) ? $vendor['hdfc_merchant_id'] : '';
+      $hdfc_api_key = isset($vendor['hdfc_api_key']) ? $vendor['hdfc_api_key'] : '';
+      $hdfc_reseller_id = isset($vendor['hdfc_reseller_id']) ? $vendor['hdfc_reseller_id'] : 'hdfc_reseller';
+      $hdfc_session_url = isset($vendor['hdfc_session_url']) ? $vendor['hdfc_session_url'] : 'https://smartgateway.hdfc.bank.in/session';
+    ?>
+
+    <div class="row g-3">
       <div class="col-12">
-        <div class="card">
-          <div class="card-body">
-            <h6 class="mb-3">Payment Gateway</h6>
+        <label class="form-label">Provider</label>
+        <div class="d-flex flex-wrap gap-3">
+          <div class="form-check mb-0">
+            <input class="form-check-input payment-gateway-radio" type="radio" name="payment_gateway"
+              id="gateway_razorpay" value="razorpay"
+              <?php echo ($current_gateway == 'razorpay') ? 'checked' : ''; ?>>
+            <label class="form-check-label" for="gateway_razorpay">Razorpay</label>
+          </div>
+          <div class="form-check mb-0">
+            <input class="form-check-input payment-gateway-radio" type="radio" name="payment_gateway"
+              id="gateway_ccavenue" value="ccavenue"
+              <?php echo ($current_gateway == 'ccavenue') ? 'checked' : ''; ?>>
+            <label class="form-check-label" for="gateway_ccavenue">CCAvenue</label>
+          </div>
+          <div class="form-check mb-0">
+            <input class="form-check-input payment-gateway-radio" type="radio" name="payment_gateway"
+              id="gateway_hdfc" value="hdfc"
+              <?php echo ($current_gateway == 'hdfc') ? 'checked' : ''; ?>>
+            <label class="form-check-label" for="gateway_hdfc">HDFC</label>
+          </div>
+        </div>
+        <?php echo form_error('payment_gateway', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+      </div>
+    </div>
 
-            <?php
-						$current_gateway = isset($vendor['payment_gateway']) ? $vendor['payment_gateway'] : '';
-						$razorpay_key_id = isset($vendor['razorpay_key_id']) ? $vendor['razorpay_key_id'] : '';
-						$razorpay_key_secret = isset($vendor['razorpay_key_secret']) ? $vendor['razorpay_key_secret'] : '';
-						$ccavenue_merchant_id = isset($vendor['ccavenue_merchant_id']) ? $vendor['ccavenue_merchant_id'] : '';
-						$ccavenue_access_code = isset($vendor['ccavenue_access_code']) ? $vendor['ccavenue_access_code'] : '';
-						$ccavenue_working_key = isset($vendor['ccavenue_working_key']) ? $vendor['ccavenue_working_key'] : '';
-						$hdfc_merchant_id = isset($vendor['hdfc_merchant_id']) ? $vendor['hdfc_merchant_id'] : '';
-						$hdfc_api_key = isset($vendor['hdfc_api_key']) ? $vendor['hdfc_api_key'] : '';
-						$hdfc_reseller_id = isset($vendor['hdfc_reseller_id']) ? $vendor['hdfc_reseller_id'] : 'hdfc_reseller';
-						$hdfc_session_url = isset($vendor['hdfc_session_url']) ? $vendor['hdfc_session_url'] : 'https://smartgateway.hdfc.bank.in/session';
-						$zepto_mail_api_key = isset($vendor['zepto_mail_api_key']) ? $vendor['zepto_mail_api_key'] : '';
-						$zepto_mail_from_email = isset($vendor['zepto_mail_from_email']) ? $vendor['zepto_mail_from_email'] : '';
-						$zepto_mail_from_name = isset($vendor['zepto_mail_from_name']) ? $vendor['zepto_mail_from_name'] : '';
-						$firebase_api_key = isset($vendor['firebase_api_key']) ? $vendor['firebase_api_key'] : '';
-						$firebase_auth_domain = isset($vendor['firebase_auth_domain']) ? $vendor['firebase_auth_domain'] : '';
-						$firebase_project_id = isset($vendor['firebase_project_id']) ? $vendor['firebase_project_id'] : '';
-						$firebase_storage_bucket = isset($vendor['firebase_storage_bucket']) ? $vendor['firebase_storage_bucket'] : '';
-						$firebase_messaging_sender_id = isset($vendor['firebase_messaging_sender_id']) ? $vendor['firebase_messaging_sender_id'] : '';
-						$firebase_app_id = isset($vendor['firebase_app_id']) ? $vendor['firebase_app_id'] : '';
-						?>
-
-            <!-- Payment Gateway Selection -->
-            <div class="mb-3">
-              <label class="form-label">Payment Gateway Provider</label>
-              <div class="d-flex gap-4">
-                <div class="form-check">
-                  <input class="form-check-input payment-gateway-radio" type="radio" name="payment_gateway"
-                    id="gateway_razorpay" value="razorpay"
-                    <?php echo ($current_gateway == 'razorpay') ? 'checked' : ''; ?>>
-                  <label class="form-check-label" for="gateway_razorpay">Razorpay</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input payment-gateway-radio" type="radio" name="payment_gateway"
-                    id="gateway_ccavenue" value="ccavenue"
-                    <?php echo ($current_gateway == 'ccavenue') ? 'checked' : ''; ?>>
-                  <label class="form-check-label" for="gateway_ccavenue">CCAvenue</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input payment-gateway-radio" type="radio" name="payment_gateway"
-                    id="gateway_hdfc" value="hdfc"
-                    <?php echo ($current_gateway == 'hdfc') ? 'checked' : ''; ?>>
-                  <label class="form-check-label" for="gateway_hdfc">HDFC SmartGateway</label>
-                </div>
-              </div>
-              <?php echo form_error('payment_gateway', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+    <div class="razorpay-config mt-3" id="razorpay_config"
+      style="display: <?php echo ($current_gateway == 'razorpay') ? 'block' : 'none'; ?>;">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div class="form-group mb-0">
+            <label class="form-label" for="razorpay_key_id">Key ID <span class="text-danger">*</span></label>
+            <input type="text" name="razorpay_key_id" id="razorpay_key_id" class="form-control"
+              value="<?php echo set_value('razorpay_key_id', $razorpay_key_id); ?>"
+              placeholder="rzp_live_xxxxxxxxxxxxx">
+            <?php echo form_error('razorpay_key_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="form-group mb-0">
+            <label class="form-label" for="razorpay_key_secret">Key Secret <span class="text-danger">*</span></label>
+            <div class="position-relative">
+              <input type="password" name="razorpay_key_secret" id="razorpay_key_secret" class="form-control pe-5"
+                value="<?php echo set_value('razorpay_key_secret', $razorpay_key_secret); ?>"
+                placeholder="Enter Key Secret">
+              <button type="button" class="btn btn-link position-absolute end-0 top-50 translate-middle-y text-muted p-0 pe-3"
+                style="line-height:1;" onclick="togglePassword('razorpay_key_secret')" aria-label="Show password">
+                <i class="isax isax-eye" id="razorpay_key_secret-eye"></i>
+              </button>
             </div>
+            <?php echo form_error('razorpay_key_secret', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+          </div>
+        </div>
+      </div>
+    </div>
 
-            <!-- Razorpay Configuration -->
-            <div class="razorpay-config border-top pt-3 mt-3" id="razorpay_config"
-              style="display: <?php echo ($current_gateway == 'razorpay') ? 'block' : 'none'; ?>;">
-              <div class="row gx-3">
-                <div class="col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label">Key ID <span class="text-danger">*</span></label>
-                    <input type="text" name="razorpay_key_id" id="razorpay_key_id" class="form-control"
-                      value="<?php echo set_value('razorpay_key_id', $razorpay_key_id); ?>"
-                      placeholder="rzp_live_xxxxxxxxxxxxx">
-                    <?php echo form_error('razorpay_key_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-                <div class="col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label">Key Secret <span class="text-danger">*</span></label>
-                    <div class="position-relative">
-                      <input type="password" name="razorpay_key_secret" id="razorpay_key_secret" class="form-control"
-                        value="<?php echo set_value('razorpay_key_secret', $razorpay_key_secret); ?>"
-                        placeholder="Enter Key Secret">
-                      <span class="position-absolute end-0 top-50 translate-middle-y pe-3" style="cursor: pointer;"
-                        onclick="togglePassword('razorpay_key_secret')">
-                        <i class="isax isax-eye" id="razorpay_key_secret-eye"></i>
-                      </span>
-                    </div>
-                    <?php echo form_error('razorpay_key_secret', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-              </div>
+    <div class="ccavenue-config mt-3" id="ccavenue_config"
+      style="display: <?php echo ($current_gateway == 'ccavenue') ? 'block' : 'none'; ?>;">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <div class="form-group mb-0">
+            <label class="form-label" for="ccavenue_merchant_id">Merchant ID <span class="text-danger">*</span></label>
+            <input type="text" name="ccavenue_merchant_id" id="ccavenue_merchant_id" class="form-control"
+              value="<?php echo set_value('ccavenue_merchant_id', $ccavenue_merchant_id); ?>"
+              placeholder="Merchant ID">
+            <?php echo form_error('ccavenue_merchant_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="form-group mb-0">
+            <label class="form-label" for="ccavenue_access_code">Access Code <span class="text-danger">*</span></label>
+            <input type="text" name="ccavenue_access_code" id="ccavenue_access_code" class="form-control"
+              value="<?php echo set_value('ccavenue_access_code', $ccavenue_access_code); ?>"
+              placeholder="Access Code">
+            <?php echo form_error('ccavenue_access_code', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="form-group mb-0">
+            <label class="form-label" for="ccavenue_working_key">Working Key <span class="text-danger">*</span></label>
+            <div class="position-relative">
+              <input type="password" name="ccavenue_working_key" id="ccavenue_working_key" class="form-control pe-5"
+                value="<?php echo set_value('ccavenue_working_key', $ccavenue_working_key); ?>"
+                placeholder="Working Key">
+              <button type="button" class="btn btn-link position-absolute end-0 top-50 translate-middle-y text-muted p-0 pe-3"
+                style="line-height:1;" onclick="togglePassword('ccavenue_working_key')" aria-label="Show password">
+                <i class="isax isax-eye" id="ccavenue_working_key-eye"></i>
+              </button>
             </div>
+            <?php echo form_error('ccavenue_working_key', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+          </div>
+        </div>
+      </div>
+    </div>
 
-            <!-- CCAvenue Configuration -->
-            <div class="ccavenue-config border-top pt-3 mt-3" id="ccavenue_config"
-              style="display: <?php echo ($current_gateway == 'ccavenue') ? 'block' : 'none'; ?>;">
-              <div class="row gx-3">
-                <div class="col-md-4">
-                  <div class="mb-3">
-                    <label class="form-label">Merchant ID <span class="text-danger">*</span></label>
-                    <input type="text" name="ccavenue_merchant_id" id="ccavenue_merchant_id" class="form-control"
-                      value="<?php echo set_value('ccavenue_merchant_id', $ccavenue_merchant_id); ?>"
-                      placeholder="Enter Merchant ID">
-                    <?php echo form_error('ccavenue_merchant_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-                <div class="col-md-4">
-                  <div class="mb-3">
-                    <label class="form-label">Access Code <span class="text-danger">*</span></label>
-                    <input type="text" name="ccavenue_access_code" id="ccavenue_access_code" class="form-control"
-                      value="<?php echo set_value('ccavenue_access_code', $ccavenue_access_code); ?>"
-                      placeholder="Enter Access Code">
-                    <?php echo form_error('ccavenue_access_code', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-                <div class="col-md-4">
-                  <div class="mb-3">
-                    <label class="form-label">Working Key <span class="text-danger">*</span></label>
-                    <div class="position-relative">
-                      <input type="password" name="ccavenue_working_key" id="ccavenue_working_key" class="form-control"
-                        value="<?php echo set_value('ccavenue_working_key', $ccavenue_working_key); ?>"
-                        placeholder="Enter Working Key">
-                      <span class="position-absolute end-0 top-50 translate-middle-y pe-3" style="cursor: pointer;"
-                        onclick="togglePassword('ccavenue_working_key')">
-                        <i class="isax isax-eye" id="ccavenue_working_key-eye"></i>
-                      </span>
-                    </div>
-                    <?php echo form_error('ccavenue_working_key', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-              </div>
+    <div class="hdfc-config mt-3" id="hdfc_config"
+      style="display: <?php echo ($current_gateway == 'hdfc') ? 'block' : 'none'; ?>;">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div class="form-group mb-0">
+            <label class="form-label" for="hdfc_merchant_id">Merchant ID <span class="text-danger">*</span></label>
+            <input type="text" name="hdfc_merchant_id" id="hdfc_merchant_id" class="form-control"
+              value="<?php echo set_value('hdfc_merchant_id', $hdfc_merchant_id); ?>"
+              placeholder="HDFC Merchant ID">
+            <?php echo form_error('hdfc_merchant_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="form-group mb-0">
+            <label class="form-label" for="hdfc_api_key">API Key <span class="text-danger">*</span></label>
+            <div class="position-relative">
+              <input type="password" name="hdfc_api_key" id="hdfc_api_key" class="form-control pe-5"
+                value="<?php echo set_value('hdfc_api_key', $hdfc_api_key); ?>"
+                placeholder="API Key">
+              <button type="button" class="btn btn-link position-absolute end-0 top-50 translate-middle-y text-muted p-0 pe-3"
+                style="line-height:1;" onclick="togglePassword('hdfc_api_key')" aria-label="Show password">
+                <i class="isax isax-eye" id="hdfc_api_key-eye"></i>
+              </button>
             </div>
-
-            <!-- HDFC SmartGateway Configuration -->
-            <div class="hdfc-config border-top pt-3 mt-3" id="hdfc_config"
-              style="display: <?php echo ($current_gateway == 'hdfc') ? 'block' : 'none'; ?>;">
-              <div class="row gx-3">
-                <div class="col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label">Merchant ID <span class="text-danger">*</span></label>
-                    <input type="text" name="hdfc_merchant_id" id="hdfc_merchant_id" class="form-control"
-                      value="<?php echo set_value('hdfc_merchant_id', $hdfc_merchant_id); ?>"
-                      placeholder="HDFC Merchant ID">
-                    <?php echo form_error('hdfc_merchant_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-                <div class="col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label">API Key <span class="text-danger">*</span></label>
-                    <div class="position-relative">
-                      <input type="password" name="hdfc_api_key" id="hdfc_api_key" class="form-control"
-                        value="<?php echo set_value('hdfc_api_key', $hdfc_api_key); ?>"
-                        placeholder="Enter API Key">
-                      <span class="position-absolute end-0 top-50 translate-middle-y pe-3" style="cursor: pointer;"
-                        onclick="togglePassword('hdfc_api_key')">
-                        <i class="isax isax-eye" id="hdfc_api_key-eye"></i>
-                      </span>
-                    </div>
-                    <?php echo form_error('hdfc_api_key', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-                <div class="col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label">Reseller ID</label>
-                    <input type="text" name="hdfc_reseller_id" id="hdfc_reseller_id" class="form-control"
-                      value="<?php echo set_value('hdfc_reseller_id', $hdfc_reseller_id); ?>"
-                      placeholder="hdfc_reseller">
-                    <?php echo form_error('hdfc_reseller_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-                <div class="col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label">Session URL <span class="text-danger">*</span></label>
-                    <input type="text" name="hdfc_session_url" id="hdfc_session_url" class="form-control"
-                      value="<?php echo set_value('hdfc_session_url', $hdfc_session_url); ?>"
-                      placeholder="https://smartgateway.hdfc.bank.in/session">
-                    <?php echo form_error('hdfc_session_url', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Email Configuration (Zepto Mail) -->
-            <div class="border-top pt-3 mt-3">
-              <h6 class="mb-3">Email Configuration (Zepto Mail)</h6>
-              <div class="row gx-3">
-                <div class="col-md-4">
-                  <div class="mb-3">
-                    <label class="form-label">API Key <span class="text-danger">*</span></label>
-                    <div class="position-relative">
-                      <input type="password" name="zepto_mail_api_key" id="zepto_mail_api_key" class="form-control"
-                        value="<?php echo set_value('zepto_mail_api_key', $zepto_mail_api_key); ?>"
-                        placeholder="Enter Zepto Mail API Key">
-                      <span class="position-absolute end-0 top-50 translate-middle-y pe-3" style="cursor: pointer;"
-                        onclick="togglePassword('zepto_mail_api_key')">
-                        <i class="isax isax-eye" id="zepto_mail_api_key-eye"></i>
-                      </span>
-                    </div>
-                    <?php echo form_error('zepto_mail_api_key', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-                <div class="col-md-4">
-                  <div class="mb-3">
-                    <label class="form-label">From Email <span class="text-danger">*</span></label>
-                    <input type="email" name="zepto_mail_from_email" id="zepto_mail_from_email" class="form-control"
-                      value="<?php echo set_value('zepto_mail_from_email', $zepto_mail_from_email); ?>"
-                      placeholder="noreply@example.com">
-                    <?php echo form_error('zepto_mail_from_email', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-                <div class="col-md-4">
-                  <div class="mb-3">
-                    <label class="form-label">From Name</label>
-                    <input type="text" name="zepto_mail_from_name" id="zepto_mail_from_name" class="form-control"
-                      value="<?php echo set_value('zepto_mail_from_name', $zepto_mail_from_name); ?>"
-                      placeholder="Your Company Name">
-                    <?php echo form_error('zepto_mail_from_name', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Firebase Configuration -->
-            <div class="border-top pt-3 mt-3">
-              <h6 class="mb-3">Firebase Configuration</h6>
-              <div class="row gx-3">
-                <div class="col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label">API Key <span class="text-danger">*</span></label>
-                    <div class="position-relative">
-                      <input type="password" name="firebase_api_key" id="firebase_api_key" class="form-control"
-                        value="<?php echo set_value('firebase_api_key', $firebase_api_key); ?>"
-                        placeholder="Enter Firebase API Key">
-                      <span class="position-absolute end-0 top-50 translate-middle-y pe-3" style="cursor: pointer;"
-                        onclick="togglePassword('firebase_api_key')">
-                        <i class="isax isax-eye" id="firebase_api_key-eye"></i>
-                      </span>
-                    </div>
-                    <?php echo form_error('firebase_api_key', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-                <div class="col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label">Auth Domain <span class="text-danger">*</span></label>
-                    <input type="text" name="firebase_auth_domain" id="firebase_auth_domain" class="form-control"
-                      value="<?php echo set_value('firebase_auth_domain', $firebase_auth_domain); ?>"
-                      placeholder="project-id.firebaseapp.com">
-                    <?php echo form_error('firebase_auth_domain', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-                <div class="col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label">Project ID <span class="text-danger">*</span></label>
-                    <input type="text" name="firebase_project_id" id="firebase_project_id" class="form-control"
-                      value="<?php echo set_value('firebase_project_id', $firebase_project_id); ?>"
-                      placeholder="Enter Project ID">
-                    <?php echo form_error('firebase_project_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-                <div class="col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label">Storage Bucket <span class="text-danger">*</span></label>
-                    <input type="text" name="firebase_storage_bucket" id="firebase_storage_bucket" class="form-control"
-                      value="<?php echo set_value('firebase_storage_bucket', $firebase_storage_bucket); ?>"
-                      placeholder="project-id.appspot.com">
-                    <?php echo form_error('firebase_storage_bucket', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-                <div class="col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label">Messaging Sender ID <span class="text-danger">*</span></label>
-                    <input type="text" name="firebase_messaging_sender_id" id="firebase_messaging_sender_id"
-                      class="form-control"
-                      value="<?php echo set_value('firebase_messaging_sender_id', $firebase_messaging_sender_id); ?>"
-                      placeholder="Enter Messaging Sender ID">
-                    <?php echo form_error('firebase_messaging_sender_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-                <div class="col-md-6">
-                  <div class="mb-3">
-                    <label class="form-label">App ID <span class="text-danger">*</span></label>
-                    <input type="text" name="firebase_app_id" id="firebase_app_id" class="form-control"
-                      value="<?php echo set_value('firebase_app_id', $firebase_app_id); ?>"
-                      placeholder="1:123456789:web:abcdef">
-                    <?php echo form_error('firebase_app_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <?php echo form_error('hdfc_api_key', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="form-group mb-0">
+            <label class="form-label" for="hdfc_reseller_id">Reseller ID</label>
+            <input type="text" name="hdfc_reseller_id" id="hdfc_reseller_id" class="form-control"
+              value="<?php echo set_value('hdfc_reseller_id', $hdfc_reseller_id); ?>"
+              placeholder="hdfc_reseller">
+            <?php echo form_error('hdfc_reseller_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="form-group mb-0">
+            <label class="form-label" for="hdfc_session_url">Session URL <span class="text-danger">*</span></label>
+            <input type="text" name="hdfc_session_url" id="hdfc_session_url" class="form-control"
+              value="<?php echo set_value('hdfc_session_url', $hdfc_session_url); ?>"
+              placeholder="https://smartgateway.hdfc.bank.in/session">
+            <?php echo form_error('hdfc_session_url', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
           </div>
         </div>
       </div>
@@ -1123,427 +1011,310 @@
   </div>
 
 
-  <div class="tab-pane fade" id="shipping" role="tabpanel" aria-labelledby="payment-tab">
-    <div class="row">
+  <div class="tab-pane fade" id="shipping" role="tabpanel" aria-labelledby="shipping-tab">
+    <div class="erp-settings-panel-head">
+      <div class="erp-settings-panel-head-main">
+        <h4>Shipping</h4>
+        <p>Courier providers and API credentials.</p>
+      </div>
+    </div>
+
+    <?php
+      $current_shipping = !empty($vendor['shipping_providers'])
+        ? explode(',', $vendor['shipping_providers'])
+        : [];
+      $provider_data = isset($provider_data) ? $provider_data : [];
+      $shiprocket = isset($provider_data['shiprocket']) ? $provider_data['shiprocket'] : [];
+      $bigship = isset($provider_data['bigship']) ? $provider_data['bigship'] : [];
+      $velocity = isset($provider_data['velocity']) ? $provider_data['velocity'] : [];
+    ?>
+
+    <div class="row g-3">
       <div class="col-12">
-        <div class="card">
-          <div class="card-body">
-            <h6 class="mb-3">Shipping Gateway</h6>
-			
-<?php
-$current_shipping = !empty($vendor['shipping_providers'])
-    ? explode(',', $vendor['shipping_providers'])
-    : [];
-
-$provider_data = isset($provider_data) ? $provider_data : [];
-
-/* Shiprocket */
-$shiprocket = isset($provider_data['shiprocket']) ? $provider_data['shiprocket'] : [];
-
-/* Bigship */
-$bigship = isset($provider_data['bigship']) ? $provider_data['bigship'] : [];
-
-/* Velocity */
-$velocity = isset($provider_data['velocity']) ? $provider_data['velocity'] : [];
-?>
-
-<!-- Shipping Providers Selection -->
-<div class="border-top pt-3 mt-3">
-  <h6 class="mb-3">Shipping Providers</h6>
-<div class="d-flex gap-4 flex-wrap">
-
-  <div class="form-check">
-    <input class="form-check-input shipping-provider-checkbox"
-           type="checkbox"
-           name="shipping_providers[]"
-           value="shiprocket"
-           id="shiprocket"
-           <?php echo in_array('shiprocket', $current_shipping) ? 'checked' : ''; ?>>
-    <label class="form-check-label" for="shiprocket">Shiprocket</label>
-  </div>
-
-  <div class="form-check">
-    <input class="form-check-input shipping-provider-checkbox"
-           type="checkbox"
-           name="shipping_providers[]"
-           value="bigship"
-           id="bigship"
-           <?php echo in_array('bigship', $current_shipping) ? 'checked' : ''; ?>>
-    <label class="form-check-label" for="bigship">Bigship</label>
-  </div>
-
-  <div class="form-check">
-    <input class="form-check-input shipping-provider-checkbox"
-           type="checkbox"
-           name="shipping_providers[]"
-           value="velocity"
-           id="velocity"
-           <?php echo in_array('velocity', $current_shipping) ? 'checked' : ''; ?>>
-    <label class="form-check-label" for="velocity">Velocity</label>
-  </div>
-
-</div>
-</div>
-
-<div id="shiprocket_config" class="shipping-config border-top pt-3 mt-3"
-     style="display: <?php echo in_array('shiprocket', $current_shipping) ? 'block' : 'none'; ?>;">
-
-  <h6 class="mb-3">Shiprocket Configuration</h6>
-
-  <div class="row">
-    <div class="col-md-4">
-      <label>Name <span class="text-danger required-star">*</span></label>
-      <input type="text" name="shiprocket_name"
-        class="form-control shiprocket-required"
-        value="<?php echo set_value('shiprocket_name', $shiprocket['name'] ?? ''); ?>">
+        <label class="form-label">Providers</label>
+        <div class="d-flex flex-wrap gap-3">
+          <div class="form-check mb-0">
+            <input class="form-check-input shipping-provider-checkbox" type="checkbox"
+              name="shipping_providers[]" value="shiprocket" id="shiprocket"
+              <?php echo in_array('shiprocket', $current_shipping) ? 'checked' : ''; ?>>
+            <label class="form-check-label" for="shiprocket">Shiprocket</label>
+          </div>
+          <div class="form-check mb-0">
+            <input class="form-check-input shipping-provider-checkbox" type="checkbox"
+              name="shipping_providers[]" value="bigship" id="bigship"
+              <?php echo in_array('bigship', $current_shipping) ? 'checked' : ''; ?>>
+            <label class="form-check-label" for="bigship">Bigship</label>
+          </div>
+          <div class="form-check mb-0">
+            <input class="form-check-input shipping-provider-checkbox" type="checkbox"
+              name="shipping_providers[]" value="velocity" id="velocity"
+              <?php echo in_array('velocity', $current_shipping) ? 'checked' : ''; ?>>
+            <label class="form-check-label" for="velocity">Velocity</label>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <div class="col-md-4">
-      <label>Email <span class="text-danger required-star">*</span></label>
-      <input type="email" name="shiprocket_email"
-        class="form-control shiprocket-required"
-        value="<?php echo set_value('shiprocket_email', $shiprocket['email'] ?? ''); ?>">
-    </div>
+          <div id="shiprocket_config" class="shipping-config border-top pt-3 mt-3"
+            style="display: <?php echo in_array('shiprocket', $current_shipping) ? 'block' : 'none'; ?>;">
+            <div class="small text-muted fw-semibold text-uppercase mb-2" style="letter-spacing:.04em;">Shiprocket</div>
+            <div class="row g-3">
+              <div class="col-md-4">
+                <div class="form-group mb-0">
+                  <label class="form-label">Name <span class="text-danger required-star">*</span></label>
+                  <input type="text" name="shiprocket_name" class="form-control shiprocket-required"
+                    value="<?php echo set_value('shiprocket_name', $shiprocket['name'] ?? ''); ?>">
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-group mb-0">
+                  <label class="form-label">Email <span class="text-danger required-star">*</span></label>
+                  <input type="email" name="shiprocket_email" class="form-control shiprocket-required"
+                    value="<?php echo set_value('shiprocket_email', $shiprocket['email'] ?? ''); ?>">
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-group mb-0">
+                  <label class="form-label">Password <span class="text-danger required-star">*</span></label>
+                  <input type="password" name="shiprocket_password" class="form-control shiprocket-required"
+                    value="<?php echo set_value('shiprocket_password', $shiprocket['password'] ?? ''); ?>">
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-group mb-0">
+                  <label class="form-label">Pickup location <small class="text-muted fw-normal">(optional)</small></label>
+                  <input type="text" name="shiprocket_pickup_location" class="form-control"
+                    placeholder="Shiprocket dashboard pickup name"
+                    value="<?php echo set_value('shiprocket_pickup_location', $shiprocket['pickup_name'] ?? ''); ?>">
+                </div>
+              </div>
+            </div>
+          </div>
 
-    <div class="col-md-4">
-      <label>Password <span class="text-danger required-star">*</span></label>
-      <input type="password" name="shiprocket_password"
-        class="form-control shiprocket-required"
-        value="<?php echo set_value('shiprocket_password', $shiprocket['password'] ?? ''); ?>">
-    </div>
+          <div id="bigship_config" class="shipping-config border-top pt-3 mt-3"
+            style="display: <?php echo in_array('bigship', $current_shipping) ? 'block' : 'none'; ?>;">
+            <div class="small text-muted fw-semibold text-uppercase mb-2" style="letter-spacing:.04em;">Bigship</div>
+            <div class="row g-3">
+              <div class="col-md-3">
+                <div class="form-group mb-0">
+                  <label class="form-label">User Name <span class="text-danger required-star">*</span></label>
+                  <input type="text" name="bigship_user_name" class="form-control bigship-required"
+                    value="<?php echo set_value('bigship_user_name', $bigship['name'] ?? ''); ?>">
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="form-group mb-0">
+                  <label class="form-label">Email <span class="text-danger required-star">*</span></label>
+                  <input type="text" name="bigship_email" class="form-control bigship-required"
+                    value="<?php echo set_value('bigship_email', $bigship['email'] ?? ''); ?>">
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="form-group mb-0">
+                  <label class="form-label">Password <span class="text-danger required-star">*</span></label>
+                  <input type="text" name="bigship_password" class="form-control bigship-required"
+                    value="<?php echo set_value('bigship_password', $bigship['password'] ?? ''); ?>">
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="form-group mb-0">
+                  <label class="form-label">Access Key <span class="text-danger required-star">*</span></label>
+                  <input type="text" name="bigship_access_key" class="form-control bigship-required"
+                    value="<?php echo set_value('bigship_access_key', $bigship['company_id'] ?? ''); ?>">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="velocity_config" class="shipping-config border-top pt-3 mt-3"
+            style="display: <?php echo in_array('velocity', $current_shipping) ? 'block' : 'none'; ?>;">
+            <div class="small text-muted fw-semibold text-uppercase mb-2" style="letter-spacing:.04em;">Velocity</div>
+            <div class="row g-3">
+              <div class="col-md-4">
+                <div class="form-group mb-0">
+                  <label class="form-label">Customer Name <span class="text-danger required-star">*</span></label>
+                  <input type="text" name="velocity_username" class="form-control velocity-required"
+                    value="<?php echo set_value('velocity_username', $velocity['name'] ?? ''); ?>">
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-group mb-0">
+                  <label class="form-label">Username <span class="text-danger required-star">*</span></label>
+                  <input type="text" name="velocity_email" class="form-control velocity-required"
+                    value="<?php echo set_value('velocity_email', $velocity['email'] ?? ''); ?>">
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-group mb-0">
+                  <label class="form-label">Password <span class="text-danger required-star">*</span></label>
+                  <input type="text" name="velocity_password" class="form-control velocity-required"
+                    value="<?php echo set_value('velocity_password', $velocity['password'] ?? ''); ?>">
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-group mb-0">
+                  <label class="form-label">Account No <span class="text-danger required-star">*</span></label>
+                  <input type="text" name="velocity_accno" class="form-control velocity-required"
+                    value="<?php echo set_value('velocity_accno', $velocity['company_id'] ?? ''); ?>">
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-group mb-0">
+                  <label class="form-label">Secret Code <span class="text-danger required-star">*</span></label>
+                  <input type="text" name="velocity_secret_code" class="form-control velocity-required"
+                    value="<?php echo set_value('velocity_secret_code', $velocity['channel_id'] ?? ''); ?>">
+                </div>
+              </div>
+            </div>
+
+            <div class="small text-muted fw-semibold text-uppercase mb-2 mt-3" style="letter-spacing:.04em;">Pickup</div>
+            <div class="row g-3">
+              <div class="col-md-4">
+                <div class="form-group mb-0">
+                  <label class="form-label">Name <span class="text-danger required-star d-none">*</span></label>
+                  <input type="text" name="velocity_pickup_name" class="form-control velocity-required"
+                    value="<?php echo set_value('velocity_pickup_name', $velocity['pickup_name'] ?? ''); ?>">
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-group mb-0">
+                  <label class="form-label">Email <span class="text-danger required-star d-none">*</span></label>
+                  <input type="email" name="velocity_pickup_emailid" class="form-control velocity-required"
+                    maxlength="150" pattern="^[^\s@]+@[^\s@]+\.[^\s@]+$"
+                    value="<?php echo set_value('velocity_pickup_emailid', $velocity['pickup_emailid'] ?? ''); ?>">
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-group mb-0">
+                  <label class="form-label">Phone <span class="text-danger required-star d-none">*</span></label>
+                  <input type="text" name="velocity_pickup_phoneno" class="form-control velocity-required"
+                    onkeypress="return isNumberKey(event,this)" minlength="10" maxlength="10" inputmode="numeric"
+                    value="<?php echo set_value('velocity_pickup_phoneno', $velocity['pickup_phoneno'] ?? ''); ?>">
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-group mb-0">
+                  <label class="form-label">Alternate phone</label>
+                  <input type="text" name="velocity_pickup_alt_phoneno" class="form-control"
+                    onkeypress="return isNumberKey(event,this)" minlength="10" maxlength="10" inputmode="numeric"
+                    value="<?php echo set_value('velocity_pickup_alt_phoneno', $velocity['pickup_alt_phoneno'] ?? ''); ?>">
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-group mb-0">
+                  <label class="form-label">City <span class="text-danger required-star d-none">*</span></label>
+                  <input type="text" name="velocity_pickup_city" class="form-control velocity-required"
+                    value="<?php echo set_value('velocity_pickup_city', $velocity['pickup_city'] ?? ''); ?>">
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-group mb-0">
+                  <label class="form-label">State <span class="text-danger required-star d-none">*</span></label>
+                  <select name="velocity_pickup_state" class="form-select velocity-required">
+                    <option value="">Select State</option>
+                    <?php
+                      $selected_state = set_value('velocity_pickup_state', $velocity['pickup_state'] ?? '');
+                      if (!empty($states)):
+                        foreach ($states as $state):
+                          $state_name = $state['name'];
+                    ?>
+                    <option value="<?php echo htmlspecialchars($state_name); ?>" <?php echo ($selected_state == $state_name) ? 'selected' : ''; ?>><?php echo htmlspecialchars($state_name); ?></option>
+                    <?php endforeach; endif; ?>
+                  </select>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-group mb-0">
+                  <label class="form-label">Address <span class="text-danger required-star d-none">*</span></label>
+                  <textarea name="velocity_pickup_address" class="form-control velocity-required" rows="2"><?php echo set_value('velocity_pickup_address', $velocity['pickup_address'] ?? ''); ?></textarea>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-group mb-0">
+                  <label class="form-label">Landmark <span class="text-danger required-star d-none">*</span></label>
+                  <input type="text" name="velocity_pickup_landmark" class="form-control velocity-required"
+                    value="<?php echo set_value('velocity_pickup_landmark', $velocity['pickup_landmark'] ?? ''); ?>">
+                </div>
+              </div>
+              <div class="col-md-2">
+                <div class="form-group mb-0">
+                  <label class="form-label">Pincode <span class="text-danger required-star d-none">*</span></label>
+                  <input type="text" name="velocity_pickup_pincode" class="form-control velocity-required"
+                    minlength="6" maxlength="6" onkeypress="return isNumberKey(event,this)" inputmode="numeric"
+                    value="<?php echo set_value('velocity_pickup_pincode', $velocity['pickup_pincode'] ?? ''); ?>">
+                </div>
+              </div>
+            </div>
+          </div>
   </div>
-  <div class="row mt-2">
-    <div class="col-md-6">
-      <label>Pickup Location Name</label>
-      <input type="text" name="shiprocket_pickup_location"
-        class="form-control"
-        placeholder="Optional - name of pickup in Shiprocket dashboard"
-        value="<?php echo set_value('shiprocket_pickup_location', $shiprocket['pickup_name'] ?? ''); ?>">
-      <small class="text-muted">Leave empty to use default from Shiprocket</small>
-    </div>
-  </div>
-
-</div>
-<div id="bigship_config" class="shipping-config border-top pt-3 mt-3"
-     style="display: <?php echo in_array('bigship', $current_shipping) ? 'block' : 'none'; ?>;">
-
-  <h6 class="mb-3">Bigship Configuration</h6>
-
-  <div class="row">
-    <div class="col-md-3">
-      <label>User Name <span class="text-danger required-star">*</span></label>
-      <input type="text" name="bigship_user_name"
-        class="form-control bigship-required"
-        value="<?php echo set_value('bigship_user_name', $bigship['name'] ?? ''); ?>">
-    </div>  
-
-	<div class="col-md-3">
-      <label>Email <span class="text-danger required-star">*</span></label>
-      <input type="text" name="bigship_email"
-        class="form-control bigship-required"
-        value="<?php echo set_value('bigship_email', $bigship['email'] ?? ''); ?>">
-    </div>
-
-
-    <div class="col-md-3">
-      <label>Password <span class="text-danger required-star">*</span></label>
-      <input type="text" name="bigship_password"
-        class="form-control bigship-required"
-        value="<?php echo set_value('bigship_password', $bigship['password'] ?? ''); ?>">
-    </div>
-
-    <div class="col-md-3">
-      <label>Access Key <span class="text-danger required-star">*</span></label>
-      <input type="text" name="bigship_access_key"
-        class="form-control bigship-required"
-        value="<?php echo set_value('bigship_access_key', $bigship['company_id'] ?? ''); ?>">
-    </div>
-  </div>
-
-</div>
-
-<div id="velocity_config" class="shipping-config border-top pt-3 mt-3"
-     style="display: <?php echo in_array('velocity', $current_shipping) ? 'block' : 'none'; ?>;">
-
-  <h6 class="mb-3">Velocity Configuration</h6>
-
-  <div class="row"> 
-  <div class="col-md-3">
-      <label>CustomerName <span class="text-danger required-star">*</span></label>
-      <input type="text" name="velocity_username"
-        class="form-control velocity-required"
-        value="<?php echo set_value('velocity_username', $velocity['name'] ?? ''); ?>">
-    </div>
-	
-    <div class="col-md-3">
-      <label>Username <span class="text-danger required-star">*</span></label>
-      <input type="text" name="velocity_email"
-        class="form-control velocity-required"
-        value="<?php echo set_value('velocity_email', $velocity['email'] ?? ''); ?>">
-    </div>
-
-    <div class="col-md-3">
-      <label>Password <span class="text-danger required-star">*</span></label>
-      <input type="text" name="velocity_password"
-        class="form-control velocity-required"
-        value="<?php echo set_value('velocity_password', $velocity['password'] ?? ''); ?>">
-    </div>
-
-    <div class="col-md-3">
-      <label>Account No <span class="text-danger required-star">*</span></label>
-      <input type="text" name="velocity_accno"
-        class="form-control velocity-required"
-        value="<?php echo set_value('velocity_accno', $velocity['company_id'] ?? ''); ?>">
-    </div>
-
-    <div class="col-md-3">
-      <label>Secret Code <span class="text-danger required-star">*</span></label>
-      <input type="text" name="velocity_secret_code"
-        class="form-control velocity-required"
-        value="<?php echo set_value('velocity_secret_code', $velocity['channel_id'] ?? ''); ?>">
-    </div>
-  </div>
-   
-
-<h6 class="mb-3 mt-4">Pickup Details</h6>
-
-<div class="row g-3">
-
-  <div class="col-md-4">
-    <label>Pickup Name <span class="text-danger required-star d-none">*</span></label>
-    <input type="text" name="velocity_pickup_name"
-      class="form-control velocity-required"
-      value="<?php echo set_value('velocity_pickup_name', $velocity['pickup_name'] ?? ''); ?>">
-  </div>
-
-  <div class="col-md-4">
-    <label>Pickup Email <span class="text-danger required-star d-none">*</span></label>
-<input type="email"
-       name="velocity_pickup_emailid"
-       class="form-control velocity-required"
-       maxlength="150"
-       pattern="^[^\s@]+@[^\s@]+\.[^\s@]+$"
-       value="<?php echo set_value('velocity_pickup_emailid', $velocity['pickup_emailid'] ?? ''); ?>">
-  </div>
-
-  <div class="col-md-4">
-    <label>Pickup Phone <span class="text-danger required-star d-none">*</span></label>
-	<input type="text"
-       name="velocity_pickup_phoneno"
-       class="form-control velocity-required" 
-	   onkeypress="return isNumberKey(event,this)" minlength="10" maxlength="10" inputmode="numeric"
-       value="<?php echo set_value('velocity_pickup_phoneno', $velocity['pickup_phoneno'] ?? ''); ?>"
-       required>
-<small class="text-muted">10 digit mobile starting with 6-9</small>
-  </div>
-
-  <div class="col-md-4">
-    <label>Alternate Phone</label>
-	<input type="text"
-       name="velocity_pickup_alt_phoneno"
-       class="form-control" onkeypress="return isNumberKey(event,this)" minlength="10" maxlength="10" inputmode="numeric"
-       value="<?php echo set_value('velocity_pickup_alt_phoneno', $velocity['pickup_alt_phoneno'] ?? ''); ?>">
-  </div>
-
-  <div class="col-md-4">
-    <label>Pickup City <span class="text-danger required-star d-none">*</span></label>
-    <input type="text" name="velocity_pickup_city"
-      class="form-control velocity-required"
-      value="<?php echo set_value('velocity_pickup_city', $velocity['pickup_city'] ?? ''); ?>">
-  </div>
- 
-  
-  <div class="col-md-4">
-	  <label> Pickup State <span class="text-danger required-star d-none">*</span> </label>
-
-	  <select name="velocity_pickup_state" class="form-select velocity-required">
-		<option value="">Select State</option>
-		<?php 
-		  $selected_state = set_value('velocity_pickup_state',$velocity['pickup_state'] ?? '');
-		  if (!empty($states)):
-		  foreach ($states as $state):
-		  $state_name = $state['name'];  ?>
-			<option value="<?php echo htmlspecialchars($state_name); ?>" <?php echo ($selected_state == $state_name) ? 'selected' : ''; ?>><?php echo htmlspecialchars($state_name); ?> </option>
-		 <?php endforeach; endif;?>
-	  </select>
-	</div>
-
-  <div class="col-md-6">
-    <label>Pickup Address <span class="text-danger required-star d-none">*</span></label>
-    <textarea name="velocity_pickup_address"
-      class="form-control velocity-required"
-      rows="2"><?php echo set_value('velocity_pickup_address', $velocity['pickup_address'] ?? ''); ?></textarea>
-  </div>
-
-  <div class="col-md-6">
-    <label>Landmark <span class="text-danger required-star d-none">*</span></label>
-    <input type="text" name="velocity_pickup_landmark"
-      class="form-control velocity-required"
-      value="<?php echo set_value('velocity_pickup_landmark', $velocity['pickup_landmark'] ?? ''); ?>">
-  </div>
-
-  <div class="col-md-4">
-    <label>Pincode <span class="text-danger required-star d-none">*</span></label>
-<input type="text"
-       name="velocity_pickup_pincode"
-       class="form-control velocity-required"
-		minlength="6" maxlength="6" onkeypress="return isNumberKey(event,this)"   
-       inputmode="numeric"
-       value="<?php echo set_value('velocity_pickup_pincode', $velocity['pickup_pincode'] ?? ''); ?>"
-       required>
-<small class="text-muted">6 digit Indian pincode</small>
-  </div>
-
-</div>
-
-</div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-
-    const checkboxes = document.querySelectorAll('.shipping-provider-checkbox');
-
-    function toggleProvider(provider, isChecked) {
-
-        const configDiv = document.getElementById(provider + '_config');
-
-        if (configDiv) {
-            configDiv.style.display = isChecked ? 'block' : 'none';
-        }
-
-        // Toggle required fields
-        const requiredFields = document.querySelectorAll('.' + provider + '-required');
-        const stars = document.querySelectorAll('#' + provider + '_config .required-star');
-
-        requiredFields.forEach(function (field) {
-            if (isChecked) {
-                field.setAttribute('required', 'required');
-            } else {
-                field.removeAttribute('required');
-            }
-        });
-
-        // Toggle red stars
-        stars.forEach(function (star) {
-            if (isChecked) {
-                star.classList.remove('d-none');
-            } else {
-                star.classList.add('d-none');
-            }
-        });
-    }
-
-    // ON LOAD — apply for already checked providers
-    checkboxes.forEach(function (checkbox) {
-        toggleProvider(checkbox.value, checkbox.checked);
+  var checkboxes = document.querySelectorAll('.shipping-provider-checkbox');
+  function toggleProvider(provider, isChecked) {
+    var configDiv = document.getElementById(provider + '_config');
+    if (configDiv) configDiv.style.display = isChecked ? 'block' : 'none';
+    document.querySelectorAll('.' + provider + '-required').forEach(function (field) {
+      if (isChecked) field.setAttribute('required', 'required');
+      else field.removeAttribute('required');
     });
-
-    // ON CHANGE
-    checkboxes.forEach(function (checkbox) {
-        checkbox.addEventListener('change', function () {
-            toggleProvider(this.value, this.checked);
-        });
+    document.querySelectorAll('#' + provider + '_config .required-star').forEach(function (star) {
+      if (isChecked) star.classList.remove('d-none');
+      else star.classList.add('d-none');
     });
-
+  }
+  checkboxes.forEach(function (checkbox) {
+    toggleProvider(checkbox.value, checkbox.checked);
+    checkbox.addEventListener('change', function () {
+      toggleProvider(this.value, this.checked);
+    });
+  });
 });
 </script>
 
 
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-
   <!-- SEO & Meta Tab -->
   <div class="tab-pane fade" id="seo" role="tabpanel" aria-labelledby="seo-tab">
-    <div class="row">
+    <div class="erp-settings-panel-head">
+      <div class="erp-settings-panel-head-main">
+        <h4>SEO & Meta</h4>
+        <p>Titles, descriptions, and search metadata.</p>
+      </div>
+    </div>
+
+    <?php
+      $site_title = isset($vendor['site_title']) ? $vendor['site_title'] : '';
+      $meta_description = isset($vendor['meta_description']) ? $vendor['meta_description'] : '';
+      $meta_keywords = isset($vendor['meta_keywords']) ? $vendor['meta_keywords'] : '';
+    ?>
+
+    <div class="row g-3">
       <div class="col-12">
-        <div class="card">
-          <div class="card-body">
-            <h6 class="mb-4">SEO & Meta Information</h6>
-
-            <?php
-            $site_title = isset($vendor['site_title']) ? $vendor['site_title'] : '';
-            $meta_description = isset($vendor['meta_description']) ? $vendor['meta_description'] : '';
-            $meta_keywords = isset($vendor['meta_keywords']) ? $vendor['meta_keywords'] : '';
-            ?>
-
-            <!-- Site Title -->
-            <div class="mb-4">
-              <label class="form-label fw-medium">Site Title</label>
-              <input type="text" name="site_title" id="site_title" class="form-control"
-                value="<?php echo set_value('site_title', $site_title); ?>"
-                placeholder="Enter site title (e.g., Vendor Name - Online Store)">
-              <small class="text-muted fs-13">This will be used as the page title in browser tabs and search results</small>
-              <?php echo form_error('site_title', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-            </div>
-
-            <!-- Meta Description -->
-            <div class="mb-4">
-              <label class="form-label fw-medium">Meta Description</label>
-              <textarea name="meta_description" id="meta_description" class="form-control" rows="3"
-                placeholder="Enter meta description (recommended: 150-160 characters)"><?php echo set_value('meta_description', $meta_description); ?></textarea>
-              <small class="text-muted fs-13">Brief description of your site for search engines (recommended: 150-160 characters)</small>
-              <div class="mt-1">
-                <span class="badge badge-sm" id="meta_desc_count">0</span> characters
-              </div>
-              <?php echo form_error('meta_description', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-            </div>
-
-            <!-- Meta Keywords -->
-            <div class="mb-4">
-              <label class="form-label fw-medium">Meta Keywords</label>
-              <textarea name="meta_keywords" id="meta_keywords" class="form-control" rows="2"
-                placeholder="Enter keywords separated by commas (e.g., books, stationery, uniforms)"><?php echo set_value('meta_keywords', $meta_keywords); ?></textarea>
-              <small class="text-muted fs-13">Comma-separated keywords relevant to your site</small>
-              <?php echo form_error('meta_keywords', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
-            </div>
-
-            <hr class="my-4">
-            <?php
-            $vss = isset($vendor_site_settings) && is_array($vendor_site_settings) ? $vendor_site_settings : [];
-            $v_reset_month = isset($vss['invoice_reset_month']) && (int)$vss['invoice_reset_month'] >= 1 && (int)$vss['invoice_reset_month'] <= 12
-              ? (int)$vss['invoice_reset_month']
-              : 4;
-            $v_reset_locked = !empty($vss['invoice_reset_month_locked']);
-            $v_custom_months = array(
-              1  => 'January (Jan – Dec)',
-              2  => 'February (Feb – Jan)',
-              3  => 'March (Mar – Feb)',
-              5  => 'May (May – Apr)',
-              6  => 'June (Jun – May)',
-              7  => 'July (Jul – Jun)',
-              8  => 'August (Aug – Jul)',
-              9  => 'September (Sep – Aug)',
-              10 => 'October (Oct – Sep)',
-              11 => 'November (Nov – Oct)',
-              12 => 'December (Dec – Nov)',
-            );
-            ?>
-            <!-- Accounting / Invoice Series Reset Month (Super Admin Control) -->
-            <div class="mb-3">
-              <label for="invoice_reset_month" class="form-label fw-medium">Accounting Year / Invoice Series Reset Month</label>
-              <select name="invoice_reset_month" id="invoice_reset_month" class="form-select">
-                <option value="4" <?php echo $v_reset_month === 4 ? 'selected' : ''; ?>>Financial Year (Apr – Mar)</option>
-                <optgroup label="Custom Reset Month">
-                  <?php foreach ($v_custom_months as $m_val => $m_label): ?>
-                    <option value="<?php echo $m_val; ?>" <?php echo $v_reset_month === $m_val ? 'selected' : ''; ?>><?php echo htmlspecialchars($m_label); ?></option>
-                  <?php endforeach; ?>
-                </optgroup>
-              </select>
-              <small class="text-muted fs-13">Controls when this vendor's accounting year and invoice number series reset. Vendors cannot modify this once locked.</small>
-            </div>
-            <div class="form-check mb-4">
-              <input class="form-check-input" type="checkbox" name="invoice_reset_month_locked" id="invoice_reset_month_locked" value="1" <?php echo $v_reset_locked ? 'checked' : ''; ?>>
-              <label class="form-check-label" for="invoice_reset_month_locked">
-                Lock reset month in Vendor Site Settings (uncheck to let vendor set it once)
-              </label>
-            </div>
-
-
-          </div>
+        <div class="form-group mb-0">
+          <label for="site_title" class="form-label">Site Title</label>
+          <input type="text" name="site_title" id="site_title" class="form-control"
+            value="<?php echo set_value('site_title', $site_title); ?>"
+            placeholder="Vendor Name - Online Store">
+          <?php echo form_error('site_title', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group mb-0">
+          <label for="meta_description" class="form-label">
+            Meta Description
+            <small class="text-muted fw-normal"><span id="meta_desc_count">0</span>/160</small>
+          </label>
+          <textarea name="meta_description" id="meta_description" class="form-control" rows="3"
+            placeholder="150–160 characters for search results"><?php echo set_value('meta_description', $meta_description); ?></textarea>
+          <?php echo form_error('meta_description', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group mb-0">
+          <label for="meta_keywords" class="form-label">Meta Keywords</label>
+          <textarea name="meta_keywords" id="meta_keywords" class="form-control" rows="3"
+            placeholder="books, stationery, uniforms"><?php echo set_value('meta_keywords', $meta_keywords); ?></textarea>
+          <?php echo form_error('meta_keywords', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
         </div>
       </div>
     </div>
@@ -1551,6 +1322,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
   <!-- Notifications Tab -->
   <div class="tab-pane fade" id="notifications" role="tabpanel" aria-labelledby="notifications-tab">
+    <div class="erp-settings-panel-head">
+      <div class="erp-settings-panel-head-main">
+        <h4>Notifications</h4>
+        <p>Email, WhatsApp, and SMS for this vendor.</p>
+      </div>
+    </div>
+
     <?php
       $notif = isset($notification_settings) && is_array($notification_settings) ? $notification_settings : [];
       $email_templates = isset($email_templates) && is_array($email_templates) ? $email_templates : [];
@@ -1561,7 +1339,7 @@ document.addEventListener('DOMContentLoaded', function () {
       $wa_enabled = !empty($notif['whatsapp_enabled']);
       $sms_enabled = !empty($notif['sms_enabled']);
 
-      $event_options = [['value' => '', 'label' => '-- Select Type --']];
+      $event_options = [['value' => '', 'label' => '-- Select event --']];
       foreach ($notification_events as $ev) {
         $event_options[] = [
           'value' => (string)($ev['event_key'] ?? ''),
@@ -1570,252 +1348,198 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     ?>
 
-    <div class="row">
-      <div class="col-12">
-        <div class="card">
-          <div class="card-body">
-            <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
-              <div>
-                <div class="notif-kicker">Vendor communication settings</div>
-                <div class="notif-title">Notifications</div>
-                <small class="text-muted">Configure Email (SMTP), WhatsApp templates, and SMS gateway for this vendor.</small>
+    <div class="ve-notif-channels" id="notifChannelList" role="tablist">
+      <button type="button" class="active" data-channel="email">Email</button>
+      <button type="button" data-channel="whatsapp">WhatsApp</button>
+      <button type="button" data-channel="sms">SMS</button>
+    </div>
+
+          <!-- Email panel -->
+          <div class="notif-panel active" id="notif_email">
+            <div class="notif-panel-head">
+              <h6 class="mb-0">SMTP settings</h6>
+              <div class="form-check form-switch mb-0">
+                <input class="form-check-input notif-toggle" type="checkbox" id="email_enabled" name="notif[email_enabled]" value="1"
+                  <?php echo set_checkbox('notif[email_enabled]', '1', $email_enabled); ?>>
+                <label class="form-check-label" for="email_enabled">Enabled</label>
               </div>
             </div>
 
-            <div class="notif-shell">
-              <div class="row g-0">
-                <div class="col-12 notif-left p-3">
-                  <div class="notif-sidebar">
-                    <div class="list-group" id="notifChannelList">
-                      <button type="button" class="list-group-item list-group-item-action active" data-channel="email">
-                        <span class="notif-icon"><i class="isax isax-sms"></i></span>
-                        <span>
-                          <div class="fw-semibold">Email</div>
-                          <div class="small opacity-75">SMTP settings</div>
-                        </span>
-                      </button>
-                      <button type="button" class="list-group-item list-group-item-action" data-channel="whatsapp">
-                        <span class="notif-icon"><i class="isax isax-message-text"></i></span>
-                        <span>
-                          <div class="fw-semibold">WhatsApp</div>
-                          <div class="small opacity-75">Templates + API</div>
-                        </span>
-                      </button>
-                      <button type="button" class="list-group-item list-group-item-action" data-channel="sms">
-                        <span class="notif-icon"><i class="isax isax-mobile"></i></span>
-                        <span>
-                          <div class="fw-semibold">SMS</div>
-                          <div class="small opacity-75">Gateway config</div>
-                        </span>
+            <div class="notif-section" data-toggle-id="email_enabled"
+              style="display: <?php echo $email_enabled ? 'block' : 'none'; ?>;">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <div class="form-group mb-0">
+                    <label class="form-label">Host <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control notif-required-email" name="notif[email_smtp_host]"
+                      value="<?php echo set_value('notif[email_smtp_host]', $notif['email_smtp_host'] ?? ''); ?>"
+                      placeholder="smtp.example.com">
+                  </div>
+                </div>
+                <div class="col-md-3">
+                  <div class="form-group mb-0">
+                    <label class="form-label">Port <span class="text-danger">*</span></label>
+                    <input type="number" class="form-control notif-required-email" name="notif[email_smtp_port]"
+                      value="<?php echo set_value('notif[email_smtp_port]', $notif['email_smtp_port'] ?? ''); ?>"
+                      placeholder="587">
+                  </div>
+                </div>
+                <div class="col-md-3">
+                  <div class="form-group mb-0">
+                    <label class="form-label">Crypto</label>
+                    <?php $crypto = set_value('notif[email_smtp_crypto]', $notif['email_smtp_crypto'] ?? ''); ?>
+                    <select class="form-select" name="notif[email_smtp_crypto]">
+                      <option value="" <?php echo ($crypto === '' ? 'selected' : ''); ?>>None</option>
+                      <option value="tls" <?php echo ($crypto === 'tls' ? 'selected' : ''); ?>>TLS</option>
+                      <option value="ssl" <?php echo ($crypto === 'ssl' ? 'selected' : ''); ?>>SSL</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="form-group mb-0">
+                    <label class="form-label">Username <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control notif-required-email" name="notif[email_smtp_user]"
+                      value="<?php echo set_value('notif[email_smtp_user]', $notif['email_smtp_user'] ?? ''); ?>">
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="form-group mb-0">
+                    <label class="form-label">Password <span class="text-danger">*</span></label>
+                    <div class="position-relative">
+                      <input type="password" class="form-control notif-required-email pe-5" name="notif[email_smtp_pass]" id="notif_email_smtp_pass"
+                        value="<?php echo set_value('notif[email_smtp_pass]', $notif['email_smtp_pass'] ?? ''); ?>">
+                      <button type="button" class="btn btn-link position-absolute end-0 top-50 translate-middle-y text-muted p-0 pe-3"
+                        style="line-height:1;" onclick="togglePassword('notif_email_smtp_pass')" aria-label="Show password">
+                        <i class="isax isax-eye" id="notif_email_smtp_pass-eye"></i>
                       </button>
                     </div>
                   </div>
                 </div>
-
-                <div class="col-12 notif-right p-3 p-md-4">
-                <!-- Email panel -->
-                <div class="notif-panel active" id="notif_email">
-                  <div class="notif-panel-card">
-                  <div class="notif-panel-head mb-2">
-                    <div>
-                      <h6 class="mb-0">Email (SMTP)</h6>
-                      <small class="text-muted">Used for order confirmation, alerts, and transactional emails.</small>
-                    </div>
-                    <div class="notif-switch">
-                    <div class="form-check form-switch mb-0">
-                      <input class="form-check-input notif-toggle" type="checkbox" id="email_enabled" name="notif[email_enabled]" value="1"
-                        <?php echo set_checkbox('notif[email_enabled]', '1', $email_enabled); ?>>
-                      <label class="form-check-label" for="email_enabled">Enabled</label>
-                    </div>
-                    </div>
+                <div class="col-md-6">
+                  <div class="form-group mb-0">
+                    <label class="form-label">From name</label>
+                    <input type="text" class="form-control" name="notif[email_from_name]"
+                      value="<?php echo set_value('notif[email_from_name]', $notif['email_from_name'] ?? ''); ?>">
                   </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="form-group mb-0">
+                    <label class="form-label">From email</label>
+                    <input type="email" class="form-control" name="notif[email_from_email]"
+                      value="<?php echo set_value('notif[email_from_email]', $notif['email_from_email'] ?? ''); ?>">
+                  </div>
+                </div>
+              </div>
 
-                  <div class="border-top pt-3 mt-2 notif-section" data-toggle-id="email_enabled"
-                    style="display: <?php echo $email_enabled ? 'block' : 'none'; ?>;">
-                    <div class="card mb-3" style="border: 1px solid #e9ecef;">
-                      <div class="card-body">
-                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                          <div>
-                            <h6 class="mb-0">Email Templates</h6>
-                            <small class="text-muted">Select a Type (event) and write Subject/HTML with tokens like <code>{{order_unique_id}}</code>.</small>
+              <div class="ve-notif-block">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                  <div class="ve-notif-block-title mb-0">Templates</div>
+                  <button type="button" class="btn btn-link btn-sm text-decoration-none px-0" id="emailAddRow">+ Add</button>
+                </div>
+
+                <?php $email_rows = !empty($email_templates) ? $email_templates : [[]]; ?>
+                <div class="ve-notif-tpl-cards" id="emailTemplateRows">
+                  <?php foreach ($email_rows as $idx => $t): ?>
+                    <?php
+                      $sel = isset($_POST['email_templates'][$idx]['event_key'])
+                        ? (string)$_POST['email_templates'][$idx]['event_key']
+                        : (string)($t['event_key'] ?? '');
+                      $aud = isset($_POST['email_templates'][$idx]['audience'])
+                        ? strtolower((string)$_POST['email_templates'][$idx]['audience'])
+                        : strtolower((string)($t['audience'] ?? 'user'));
+                      if ($aud !== 'vendor') $aud = 'user';
+                      $active = isset($t['is_active']) ? (int)$t['is_active'] : 1;
+                      $event_label = 'Template';
+                      foreach ($event_options as $opt) {
+                        if ($sel !== '' && $sel === $opt['value']) {
+                          $event_label = $opt['label'];
+                          break;
+                        }
+                      }
+                    ?>
+                    <div class="ve-notif-tpl-card email-tpl-row">
+                      <div class="ve-notif-tpl-card-head">
+                        <span class="title"><?php echo htmlspecialchars($event_label !== '' ? $event_label : 'New template'); ?></span>
+                        <div class="d-flex align-items-center gap-3">
+                          <div class="form-check form-switch mb-0">
+                            <input type="checkbox" class="form-check-input" name="email_templates[<?php echo $idx; ?>][is_active]" value="1" id="email_active_<?php echo $idx; ?>"
+                              <?php echo set_checkbox('email_templates['.$idx.'][is_active]', '1', $active === 1); ?>>
+                            <label class="form-check-label small" for="email_active_<?php echo $idx; ?>">Active</label>
                           </div>
-                          <button type="button" class="btn btn-outline-secondary btn-sm" id="emailAddRow">Add Template</button>
-                        </div>
-
-                        <?php $email_rows = !empty($email_templates) ? $email_templates : [[]]; ?>
-                        <div class="table-responsive">
-                          <table class="table table-sm align-middle">
-                            <thead>
-                              <tr>
-                                <th style="min-width: 220px;">Type (Event)</th>
-                                <th style="min-width: 120px;">Audience</th>
-                                <th style="min-width: 240px;">To (Vendor)</th>
-                                <th style="min-width: 240px;">CC</th>
-                                <th style="min-width: 260px;">Subject</th>
-                                <th style="min-width: 360px;">HTML</th>
-                                <th style="width: 80px;">Active</th>
-                                <th style="width: 80px;"></th>
-                              </tr>
-                            </thead>
-                            <tbody id="emailTemplateRows">
-                              <?php foreach ($email_rows as $idx => $t): ?>
-                                <tr>
-                                  <td>
-                                    <?php
-                                      $sel = isset($_POST['email_templates'][$idx]['event_key'])
-                                        ? (string)$_POST['email_templates'][$idx]['event_key']
-                                        : (string)($t['event_key'] ?? '');
-                                    ?>
-                                    <select class="form-select form-select-sm" name="email_templates[<?php echo $idx; ?>][event_key]">
-                                      <?php foreach ($event_options as $opt): ?>
-                                        <option value="<?php echo htmlspecialchars($opt['value']); ?>" <?php echo ($sel !== '' && $sel === $opt['value']) ? 'selected' : ''; ?>>
-                                          <?php echo htmlspecialchars($opt['label']); ?>
-                                        </option>
-                                      <?php endforeach; ?>
-                                    </select>
-                                  </td>
-                                  <td>
-                                    <?php
-                                      $aud = isset($_POST['email_templates'][$idx]['audience'])
-                                        ? strtolower((string)$_POST['email_templates'][$idx]['audience'])
-                                        : strtolower((string)($t['audience'] ?? 'user'));
-                                      if ($aud !== 'vendor') $aud = 'user';
-                                    ?>
-                                    <select class="form-select form-select-sm email-audience" name="email_templates[<?php echo $idx; ?>][audience]">
-                                      <option value="user" <?php echo ($aud === 'user') ? 'selected' : ''; ?>>User</option>
-                                      <option value="vendor" <?php echo ($aud === 'vendor') ? 'selected' : ''; ?>>Vendor</option>
-                                    </select>
-                                  </td>
-                                  <td>
-                                    <input type="text" class="form-control form-control-sm email-to-vendor" name="email_templates[<?php echo $idx; ?>][to_emails]"
-                                      value="<?php echo set_value('email_templates['.$idx.'][to_emails]', $t['to_emails'] ?? ''); ?>"
-                                      placeholder="vendor@example.com, ops@example.com">
-                                    <small class="text-muted">Used only for Audience=Vendor.</small>
-                                  </td>
-                                  <td>
-                                    <input type="text" class="form-control form-control-sm" name="email_templates[<?php echo $idx; ?>][cc_emails]"
-                                      value="<?php echo set_value('email_templates['.$idx.'][cc_emails]', $t['cc_emails'] ?? ''); ?>"
-                                      placeholder="cc1@example.com, cc2@example.com">
-                                  </td>
-                                  <td>
-                                    <input type="text" class="form-control form-control-sm" name="email_templates[<?php echo $idx; ?>][email_subject]"
-                                      value="<?php echo set_value('email_templates['.$idx.'][email_subject]', $t['email_subject'] ?? ''); ?>" placeholder="Your order {{order_unique_id}} placed">
-                                  </td>
-                                  <td>
-                                    <textarea class="form-control form-control-sm" rows="2" name="email_templates[<?php echo $idx; ?>][email_html]"
-                                      placeholder="<p>Hello {{customer_name}}</p>"><?php echo set_value('email_templates['.$idx.'][email_html]', $t['email_html'] ?? ''); ?></textarea>
-                                  </td>
-                                  <td class="text-center">
-                                    <?php $active = isset($t['is_active']) ? (int)$t['is_active'] : 1; ?>
-                                    <input type="checkbox" class="form-check-input" name="email_templates[<?php echo $idx; ?>][is_active]" value="1"
-                                      <?php echo set_checkbox('email_templates['.$idx.'][is_active]', '1', $active === 1); ?>>
-                                  </td>
-                                  <td class="text-end">
-                                    <button type="button" class="btn btn-sm btn-outline-danger email-remove-row">Remove</button>
-                                  </td>
-                                </tr>
-                              <?php endforeach; ?>
-                            </tbody>
-                          </table>
+                          <button type="button" class="btn btn-sm btn-link text-danger text-decoration-none email-remove-row px-0">Remove</button>
                         </div>
                       </div>
-                    </div>
-                    <div class="row gx-3">
-                      <div class="col-md-6">
-                        <div class="mb-3">
-                          <label class="form-label">SMTP Host <span class="text-danger">*</span></label>
-                          <input type="text" class="form-control notif-required-email" name="notif[email_smtp_host]"
-                            value="<?php echo set_value('notif[email_smtp_host]', $notif['email_smtp_host'] ?? ''); ?>">
-                        </div>
-                      </div>
-                      <div class="col-md-3">
-                        <div class="mb-3">
-                          <label class="form-label">SMTP Port <span class="text-danger">*</span></label>
-                          <input type="number" class="form-control notif-required-email" name="notif[email_smtp_port]"
-                            value="<?php echo set_value('notif[email_smtp_port]', $notif['email_smtp_port'] ?? ''); ?>">
-                        </div>
-                      </div>
-                      <div class="col-md-3">
-                        <div class="mb-3">
-                          <label class="form-label">Crypto</label>
-                          <?php $crypto = set_value('notif[email_smtp_crypto]', $notif['email_smtp_crypto'] ?? ''); ?>
-                          <select class="form-select" name="notif[email_smtp_crypto]">
-                            <option value="" <?php echo ($crypto === '' ? 'selected' : ''); ?>>None</option>
-                            <option value="tls" <?php echo ($crypto === 'tls' ? 'selected' : ''); ?>>TLS</option>
-                            <option value="ssl" <?php echo ($crypto === 'ssl' ? 'selected' : ''); ?>>SSL</option>
+                      <div class="row g-2">
+                        <div class="col-md-6">
+                          <label class="form-label mb-1">Event</label>
+                          <select class="form-select form-select-sm email-event-select" name="email_templates[<?php echo $idx; ?>][event_key]">
+                            <?php foreach ($event_options as $opt): ?>
+                              <option value="<?php echo htmlspecialchars($opt['value']); ?>" <?php echo ($sel !== '' && $sel === $opt['value']) ? 'selected' : ''; ?>>
+                                <?php echo htmlspecialchars($opt['label']); ?>
+                              </option>
+                            <?php endforeach; ?>
                           </select>
                         </div>
-                      </div>
-                      <div class="col-md-6">
-                        <div class="mb-3">
-                          <label class="form-label">SMTP Username <span class="text-danger">*</span></label>
-                          <input type="text" class="form-control notif-required-email" name="notif[email_smtp_user]"
-                            value="<?php echo set_value('notif[email_smtp_user]', $notif['email_smtp_user'] ?? ''); ?>">
+                        <div class="col-md-6">
+                          <label class="form-label mb-1">Audience</label>
+                          <select class="form-select form-select-sm email-audience" name="email_templates[<?php echo $idx; ?>][audience]">
+                            <option value="user" <?php echo ($aud === 'user') ? 'selected' : ''; ?>>Customer</option>
+                            <option value="vendor" <?php echo ($aud === 'vendor') ? 'selected' : ''; ?>>Vendor</option>
+                          </select>
                         </div>
-                      </div>
-                      <div class="col-md-6">
-                        <div class="mb-3">
-                          <label class="form-label">SMTP Password <span class="text-danger">*</span></label>
-                          <div class="position-relative">
-                            <input type="password" class="form-control notif-required-email" name="notif[email_smtp_pass]" id="notif_email_smtp_pass"
-                              value="<?php echo set_value('notif[email_smtp_pass]', $notif['email_smtp_pass'] ?? ''); ?>">
-                            <span class="position-absolute end-0 top-50 translate-middle-y pe-3" style="cursor:pointer;"
-                              onclick="togglePassword('notif_email_smtp_pass')">
-                              <i class="isax isax-eye" id="notif_email_smtp_pass-eye"></i>
-                            </span>
-                          </div>
+                        <div class="col-md-6 email-to-wrap" style="<?php echo ($aud !== 'vendor') ? 'display:none;' : ''; ?>">
+                          <label class="form-label mb-1">To</label>
+                          <input type="text" class="form-control form-control-sm email-to-vendor" name="email_templates[<?php echo $idx; ?>][to_emails]"
+                            value="<?php echo set_value('email_templates['.$idx.'][to_emails]', $t['to_emails'] ?? ''); ?>"
+                            placeholder="ops@example.com" <?php echo ($aud !== 'vendor') ? 'disabled' : ''; ?>>
                         </div>
-                      </div>
-                      <div class="col-md-6">
-                        <div class="mb-3">
-                          <label class="form-label">From Name</label>
-                          <input type="text" class="form-control" name="notif[email_from_name]"
-                            value="<?php echo set_value('notif[email_from_name]', $notif['email_from_name'] ?? ''); ?>">
+                        <div class="col-md-6">
+                          <label class="form-label mb-1">CC</label>
+                          <input type="text" class="form-control form-control-sm" name="email_templates[<?php echo $idx; ?>][cc_emails]"
+                            value="<?php echo set_value('email_templates['.$idx.'][cc_emails]', $t['cc_emails'] ?? ''); ?>"
+                            placeholder="optional">
                         </div>
-                      </div>
-                      <div class="col-md-6">
-                        <div class="mb-3">
-                          <label class="form-label">From Email</label>
-                          <input type="email" class="form-control" name="notif[email_from_email]"
-                            value="<?php echo set_value('notif[email_from_email]', $notif['email_from_email'] ?? ''); ?>">
+                        <div class="col-12">
+                          <label class="form-label mb-1">Subject</label>
+                          <input type="text" class="form-control form-control-sm" name="email_templates[<?php echo $idx; ?>][email_subject]"
+                            value="<?php echo set_value('email_templates['.$idx.'][email_subject]', $t['email_subject'] ?? ''); ?>"
+                            placeholder="Order {{order_unique_id}} placed">
+                        </div>
+                        <div class="col-12">
+                          <label class="form-label mb-1">Body</label>
+                          <textarea class="form-control form-control-sm" rows="2" name="email_templates[<?php echo $idx; ?>][email_html]"
+                            placeholder="<p>Hello {{customer_name}}</p>"><?php echo set_value('email_templates['.$idx.'][email_html]', $t['email_html'] ?? ''); ?></textarea>
                         </div>
                       </div>
                     </div>
+                  <?php endforeach; ?>
+                </div>
+              </div>
 
-                    <div class="border-top pt-3 mt-2">
-                      <div class="row gx-3 align-items-end">
-                        <div class="col-md-8">
-                          <label class="form-label">Test Recipient Email</label>
-                          <input type="email" class="form-control" name="notif_test[email_to]" value="">
-                        </div>
-                        <div class="col-md-4">
-                          <button type="button" class="btn btn-primary w-100 notif-test-btn" data-test="email">
-                            Send Test Email
-                          </button>
-                        </div>
-                      </div>
-                      <small class="text-muted d-block mt-2">Test sending uses saved settings for this vendor.</small>
-                    </div>
+              <div class="ve-notif-block">
+                <div class="row g-2 align-items-end">
+                  <div class="col-md-8">
+                    <label class="form-label mb-1">Test recipient</label>
+                    <input type="email" class="form-control" name="notif_test[email_to]" value="" placeholder="you@example.com">
                   </div>
+                  <div class="col-md-4">
+                    <button type="button" class="btn btn-outline-primary w-100 notif-test-btn" data-test="email">Send test</button>
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>
 
-                <!-- WhatsApp panel -->
-                <div class="notif-panel" id="notif_whatsapp">
-                  <div class="notif-panel-card">
-                  <div class="notif-panel-head mb-2">
-                    <div>
-                      <h6 class="mb-0">WhatsApp</h6>
-                      <small class="text-muted">Provider-agnostic endpoint with multiple templates.</small>
-                    </div>
-                    <div class="notif-switch">
-                    <div class="form-check form-switch mb-0">
-                      <input class="form-check-input notif-toggle" type="checkbox" id="whatsapp_enabled" name="notif[whatsapp_enabled]" value="1"
-                        <?php echo set_checkbox('notif[whatsapp_enabled]', '1', $wa_enabled); ?>>
-                      <label class="form-check-label" for="whatsapp_enabled">Enabled</label>
-                    </div>
-                    </div>
-                  </div>
+          <!-- WhatsApp panel -->
+          <div class="notif-panel" id="notif_whatsapp">
+            <div class="notif-panel-head">
+              <h6 class="mb-0">WhatsApp API</h6>
+              <div class="form-check form-switch mb-0">
+                <input class="form-check-input notif-toggle" type="checkbox" id="whatsapp_enabled" name="notif[whatsapp_enabled]" value="1"
+                  <?php echo set_checkbox('notif[whatsapp_enabled]', '1', $wa_enabled); ?>>
+                <label class="form-check-label" for="whatsapp_enabled">Enabled</label>
+              </div>
+            </div>
 
                   <div class="border-top pt-3 mt-2 notif-section" data-toggle-id="whatsapp_enabled"
                     style="display: <?php echo $wa_enabled ? 'block' : 'none'; ?>;">
@@ -1985,29 +1709,22 @@ document.addEventListener('DOMContentLoaded', function () {
                         <small class="text-muted d-block mt-2">Test sending uses saved settings + template by key.</small>
                       </div>
                     </div>
-                  </div>
-                  </div>
-                </div>
+            </div>
+          </div>
 
-                <!-- SMS panel -->
-                <div class="notif-panel" id="notif_sms">
-                  <div class="notif-panel-card">
-                  <div class="notif-panel-head mb-2">
-                    <div>
-                      <h6 class="mb-0">SMS</h6>
-                      <small class="text-muted">Gateway + tracking templates (OFD / Delivered).</small>
-                    </div>
-                    <div class="notif-switch">
-                    <div class="form-check form-switch mb-0">
-                      <input class="form-check-input notif-toggle" type="checkbox" id="sms_enabled" name="notif[sms_enabled]" value="1"
-                        <?php echo set_checkbox('notif[sms_enabled]', '1', $sms_enabled); ?>>
-                      <label class="form-check-label" for="sms_enabled">Enabled</label>
-                    </div>
-                    </div>
-                  </div>
+          <!-- SMS panel -->
+          <div class="notif-panel" id="notif_sms">
+            <div class="notif-panel-head">
+              <h6 class="mb-0">SMS gateway</h6>
+              <div class="form-check form-switch mb-0">
+                <input class="form-check-input notif-toggle" type="checkbox" id="sms_enabled" name="notif[sms_enabled]" value="1"
+                  <?php echo set_checkbox('notif[sms_enabled]', '1', $sms_enabled); ?>>
+                <label class="form-check-label" for="sms_enabled">Enabled</label>
+              </div>
+            </div>
 
-                  <div class="border-top pt-3 mt-2 notif-section" data-toggle-id="sms_enabled"
-                    style="display: <?php echo $sms_enabled ? 'block' : 'none'; ?>;">
+            <div class="notif-section" data-toggle-id="sms_enabled"
+              style="display: <?php echo $sms_enabled ? 'block' : 'none'; ?>;">
 
                     <p class="sms-mini-hint">
                       BhashSMS example: endpoint <code>https://bhashsms.com/api/sendmsg.php</code>,
@@ -2235,22 +1952,22 @@ document.addEventListener('DOMContentLoaded', function () {
                         </div>
                       </details>
                     </div>
-                  </div>
-                  </div>
-                </div>
-
-                <div class="alert alert-info mt-3 mb-0" id="notifTestResult" style="display:none;"></div>
-                </div>
-              </div>
             </div>
           </div>
-        </div>
-      </div>
-    </div>
+
+          <div class="alert alert-info mt-3 mb-0" id="notifTestResult" style="display:none;"></div>
   </div>
 
   <!-- WhatsApp Support API Tab -->
   <div class="tab-pane fade" id="wa-support" role="tabpanel" aria-labelledby="wa-support-tab">
+    <div class="erp-settings-panel-head">
+      <div class="erp-settings-panel-head-main">
+        <span class="erp-settings-panel-kicker">Communications</span>
+        <h4>WhatsApp Support API</h4>
+        <p>API token and integration endpoints.</p>
+      </div>
+    </div>
+
     <?php
       $wa_meta = isset($wa_support_token) && is_array($wa_support_token) ? $wa_support_token : array();
       $wa_api_base = isset($wa_support_api_base) ? $wa_support_api_base : '';
@@ -2336,20 +2053,36 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>
       </div>
     </div>
-  </div>
-</div>
+  </div>		</div>
 
-<!-- Form Actions -->
-<div class="card mt-4">
-  <div class="card-body">
-    <div class="d-flex align-items-center justify-content-end gap-2">
-      <a href="<?php echo base_url('erp-admin/vendors'); ?>" class="btn btn-outline">Cancel</a>
-      <button type="submit" class="btn btn-primary">Save Changes</button>
-    </div>
-  </div>
+		<div class="erp-settings-footer justify-content-end">
+			<a href="<?php echo base_url('erp-admin/vendors'); ?>" class="btn btn-outline-secondary">Cancel</a>
+			<button type="submit" class="btn btn-primary">Save Changes</button>
+		</div>
+	</div>
 </div>
-
 <?php echo form_close(); ?>
+<script>
+(function () {
+	function activateTabFromHash() {
+		var hash = (window.location.hash || '').replace(/^#/, '');
+		if (!hash) return;
+		var trigger = document.querySelector('#vendorEditTabs [data-bs-target="#' + hash + '"]');
+		if (!trigger || typeof bootstrap === 'undefined') return;
+		bootstrap.Tab.getOrCreateInstance(trigger).show();
+	}
+	document.querySelectorAll('#vendorEditTabs [data-bs-toggle="tab"]').forEach(function (btn) {
+		btn.addEventListener('shown.bs.tab', function (e) {
+			var target = e.target.getAttribute('data-bs-target');
+			if (target && history.replaceState) {
+				history.replaceState(null, '', target);
+			}
+		});
+	});
+	activateTabFromHash();
+	window.addEventListener('hashchange', activateTabFromHash);
+})();
+</script>
 
 <script>
 (function () {
@@ -2433,23 +2166,34 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-  // Handle main feature checkbox changes to show/hide subcategories
-  var featureCheckboxes = document.querySelectorAll('.feature-checkbox');
-  featureCheckboxes.forEach(function(checkbox) {
-    checkbox.addEventListener('change', function() {
-      var featureId = this.getAttribute('data-feature-id');
-      var subcategoriesContainer = document.getElementById('subcategories_' + featureId);
+  if (typeof bootstrap !== 'undefined' && bootstrap.Tooltip) {
+    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function(el) {
+      bootstrap.Tooltip.getOrCreateInstance(el);
+    });
+  }
 
-      if (subcategoriesContainer) {
-        if (this.checked) {
-          subcategoriesContainer.style.display = 'block';
-        } else {
-          subcategoriesContainer.style.display = 'none';
-          // Uncheck all subcategories when main feature is unchecked
-          var subcatCheckboxes = subcategoriesContainer.querySelectorAll('input[type="checkbox"]');
-          subcatCheckboxes.forEach(function(subcat) {
-            subcat.checked = false;
-          });
+  var statusToggle = document.getElementById('vendor_status');
+  var statusLabel = document.getElementById('vendor_status_label');
+  if (statusToggle && statusLabel) {
+    statusToggle.addEventListener('change', function() {
+      statusLabel.textContent = this.checked ? 'Active' : 'Suspended';
+    });
+  }
+
+  document.querySelectorAll('.feature-checkbox').forEach(function(checkbox) {
+    checkbox.addEventListener('change', function() {
+      var tile = this.closest('.ve-feature-tile');
+      if (tile) {
+        tile.classList.toggle('is-on', this.checked);
+      }
+      if (this.getAttribute('data-is-stock') === '1') {
+        var stockRow = document.getElementById('veStockMaintainRow');
+        if (stockRow) {
+          stockRow.style.display = this.checked ? '' : 'none';
+          if (!this.checked) {
+            var stockCb = document.getElementById('stock_maintain');
+            if (stockCb) stockCb.checked = false;
+          }
         }
       }
     });
@@ -3148,34 +2892,47 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
-  // Email templates add/remove
+  // Email templates add/remove (card layout)
   var emailAddRowBtn = document.getElementById('emailAddRow');
   var emailRows = document.getElementById('emailTemplateRows');
   var emailDeletedWrap = document.getElementById('emailTemplatesDeletedWrap');
   function emailNextIndex() {
     if (!emailRows) return 0;
-    var inputs = emailRows.querySelectorAll('input[name^=\"email_templates[\"]');
+    var inputs = emailRows.querySelectorAll('input[name^="email_templates["], select[name^="email_templates["], textarea[name^="email_templates["]');
     var max = -1;
     inputs.forEach(function(i) {
-      var m = i.name.match(/^email_templates\\[(\\d+)\\]/);
+      var m = i.name.match(/^email_templates\[(\d+)\]/);
       if (m && m[1]) max = Math.max(max, parseInt(m[1], 10));
     });
     return max + 1;
+  }
+  function emailSyncTitle(card) {
+    if (!card) return;
+    var title = card.querySelector('.ve-notif-tpl-card-head .title');
+    var sel = card.querySelector('.email-event-select');
+    if (!title || !sel) return;
+    var opt = sel.options[sel.selectedIndex];
+    var label = opt && opt.value ? opt.text : 'New template';
+    title.textContent = label;
+  }
+  function emailRenumberCards() {
+    if (!emailRows) return;
+    emailRows.querySelectorAll('.email-tpl-row').forEach(function(card) {
+      emailSyncTitle(card);
+    });
   }
   function emailBindRemove() {
     if (!emailRows) return;
     emailRows.querySelectorAll('.email-remove-row').forEach(function(btn) {
       btn.onclick = function() {
-        var tr = this.closest('tr');
-        if (tr && emailDeletedWrap) {
-          var sel = tr.querySelector('select[name^="email_templates["][name$="[event_key]"]');
+        var card = this.closest('.email-tpl-row');
+        if (card && emailDeletedWrap) {
+          var sel = card.querySelector('select[name^="email_templates["][name$="[event_key]"]');
           var eventKey = sel ? (sel.value || '').trim() : '';
-          var audSel = tr.querySelector('select[name^="email_templates["][name$="[audience]"]');
+          var audSel = card.querySelector('select[name^="email_templates["][name$="[audience]"]');
           var audience = audSel ? (audSel.value || '').trim().toLowerCase() : 'user';
           if (audience !== 'vendor') audience = 'user';
           if (eventKey !== '') {
-            // IMPORTANT: keep event_key + audience paired in ONE array item.
-            // Otherwise PHP parses them as separate array elements and deletion becomes unsafe.
             var hid = document.createElement('input');
             hid.type = 'hidden';
             hid.name = 'email_templates_deleted[]';
@@ -3183,7 +2940,8 @@ document.addEventListener('DOMContentLoaded', function() {
             emailDeletedWrap.appendChild(hid);
           }
         }
-        if (tr) tr.remove();
+        if (card) card.remove();
+        emailRenumberCards();
       };
     });
   }
@@ -3191,43 +2949,51 @@ document.addEventListener('DOMContentLoaded', function() {
   if (emailAddRowBtn && emailRows) {
     emailAddRowBtn.addEventListener('click', function() {
       var idx = emailNextIndex();
-      var tr = document.createElement('tr');
-      tr.innerHTML = ''
-        + '<td><?php echo str_replace("\n", "", addslashes("<select class=\"form-select form-select-sm\" name=\"email_templates[__IDX__][event_key]\">".implode("", array_map(function($o){ return "<option value=\\\"".htmlspecialchars($o["value"], ENT_QUOTES)."\\\">".htmlspecialchars($o["label"], ENT_QUOTES)."</option>"; }, $event_options))."</select>")); ?>'.replace('__IDX__', idx) + '</td>'
-        + '<td><select class=\"form-select form-select-sm email-audience\" name=\"email_templates[' + idx + '][audience]\"><option value=\"user\" selected>User</option><option value=\"vendor\">Vendor</option></select></td>'
-        + '<td><input type=\"text\" class=\"form-control form-control-sm email-to-vendor\" name=\"email_templates[' + idx + '][to_emails]\" placeholder=\"vendor@example.com, ops@example.com\"><small class=\"text-muted\">Used only for Audience=Vendor.</small></td>'
-        + '<td><input type=\"text\" class=\"form-control form-control-sm\" name=\"email_templates[' + idx + '][cc_emails]\" placeholder=\"cc1@example.com, cc2@example.com\"></td>'
-        + '<td><input type=\"text\" class=\"form-control form-control-sm\" name=\"email_templates[' + idx + '][email_subject]\" placeholder=\"Your order {{order_unique_id}} placed\"></td>'
-        + '<td><textarea class=\"form-control form-control-sm\" rows=\"2\" name=\"email_templates[' + idx + '][email_html]\" placeholder=\"<p>Hello {{customer_name}}</p>\"></textarea></td>'
-        + '<td class=\"text-center\"><input type=\"checkbox\" class=\"form-check-input\" name=\"email_templates[' + idx + '][is_active]\" value=\"1\" checked></td>'
-        + '<td class=\"text-end\"><button type=\"button\" class=\"btn btn-sm btn-outline-danger email-remove-row\">Remove</button></td>';
-      emailRows.appendChild(tr);
+      var card = document.createElement('div');
+      card.className = 've-notif-tpl-card email-tpl-row';
+      card.innerHTML = ''
+        + '<div class="ve-notif-tpl-card-head"><span class="title">New template</span>'
+        + '<div class="d-flex align-items-center gap-3">'
+        + '<div class="form-check form-switch mb-0"><input type="checkbox" class="form-check-input" name="email_templates[' + idx + '][is_active]" value="1" id="email_active_' + idx + '" checked><label class="form-check-label small" for="email_active_' + idx + '">Active</label></div>'
+        + '<button type="button" class="btn btn-sm btn-link text-danger text-decoration-none email-remove-row px-0">Remove</button></div></div>'
+        + '<div class="row g-2">'
+        + '<div class="col-md-6"><label class="form-label mb-1">Event</label><?php echo str_replace("\n", "", addslashes("<select class=\"form-select form-select-sm email-event-select\" name=\"email_templates[__IDX__][event_key]\">".implode("", array_map(function($o){ return "<option value=\\\"".htmlspecialchars($o["value"], ENT_QUOTES)."\\\">".htmlspecialchars($o["label"], ENT_QUOTES)."</option>"; }, $event_options))."</select>")); ?>'.replace('__IDX__', idx) + '</div>'
+        + '<div class="col-md-6"><label class="form-label mb-1">Audience</label><select class="form-select form-select-sm email-audience" name="email_templates[' + idx + '][audience]"><option value="user" selected>Customer</option><option value="vendor">Vendor</option></select></div>'
+        + '<div class="col-md-6 email-to-wrap" style="display:none;"><label class="form-label mb-1">To</label><input type="text" class="form-control form-control-sm email-to-vendor" name="email_templates[' + idx + '][to_emails]" placeholder="ops@example.com" disabled></div>'
+        + '<div class="col-md-6"><label class="form-label mb-1">CC</label><input type="text" class="form-control form-control-sm" name="email_templates[' + idx + '][cc_emails]" placeholder="optional"></div>'
+        + '<div class="col-12"><label class="form-label mb-1">Subject</label><input type="text" class="form-control form-control-sm" name="email_templates[' + idx + '][email_subject]" placeholder="Order {{order_unique_id}} placed"></div>'
+        + '<div class="col-12"><label class="form-label mb-1">Body</label><textarea class="form-control form-control-sm" rows="2" name="email_templates[' + idx + '][email_html]" placeholder="<p>Hello {{customer_name}}</p>"></textarea></div>'
+        + '</div>';
+      emailRows.appendChild(card);
       emailBindRemove();
+      emailRenumberCards();
     });
   }
 
-  // Toggle vendor To field visibility based on audience
   document.addEventListener('change', function(e){
-    if (!e.target || !e.target.classList || !e.target.classList.contains('email-audience')) return;
-    var tr = e.target.closest('tr');
-    if (!tr) return;
-    var toBox = tr.querySelector('.email-to-vendor');
-    if (!toBox) return;
-    var isVendor = (String(e.target.value || '').toLowerCase() === 'vendor');
-    toBox.disabled = !isVendor;
-    if (!isVendor) {
-      toBox.value = toBox.value; // keep value but disable
+    if (!e.target || !e.target.classList) return;
+    var card = e.target.closest('.email-tpl-row');
+    if (!card) return;
+    if (e.target.classList.contains('email-audience')) {
+      var toBox = card.querySelector('.email-to-vendor');
+      var toWrap = card.querySelector('.email-to-wrap');
+      var isVendor = (String(e.target.value || '').toLowerCase() === 'vendor');
+      if (toBox) toBox.disabled = !isVendor;
+      if (toWrap) toWrap.style.display = isVendor ? '' : 'none';
+    }
+    if (e.target.classList.contains('email-event-select')) {
+      emailSyncTitle(card);
     }
   });
 
-  // Initialize state on load
   document.querySelectorAll('.email-audience').forEach(function(sel){
-    var tr = sel.closest('tr');
-    if (!tr) return;
-    var toBox = tr.querySelector('.email-to-vendor');
-    if (!toBox) return;
+    var card = sel.closest('.email-tpl-row');
+    if (!card) return;
+    var toBox = card.querySelector('.email-to-vendor');
+    var toWrap = card.querySelector('.email-to-wrap');
     var isVendor = (String(sel.value || '').toLowerCase() === 'vendor');
-    toBox.disabled = !isVendor;
+    if (toBox) toBox.disabled = !isVendor;
+    if (toWrap) toWrap.style.display = isVendor ? '' : 'none';
   });
 
   // WhatsApp template params per-row

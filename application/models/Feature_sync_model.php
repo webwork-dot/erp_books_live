@@ -166,7 +166,7 @@ class Feature_sync_model extends CI_Model
 		if ($stock_management_enabled)
 		{
 			$this->load->model('Tenant_model');
-			if (!$this->Tenant_model->ensureStockManagementTables($vendor_db))
+			if (!$this->Tenant_model->ensureStockManagementTables($vendor_db, (int)$vendor_id))
 			{
 				$success = FALSE;
 				log_message('error', 'Failed to provision stock tables for vendor ID: ' . $vendor_id);
@@ -177,7 +177,7 @@ class Feature_sync_model extends CI_Model
 		if ($purchase_in_enabled)
 		{
 			$this->load->model('Tenant_model');
-			if (!$this->Tenant_model->ensurePurchaseInTables($vendor_db))
+			if (!$this->Tenant_model->ensurePurchaseInTables($vendor_db, (int)$vendor_id))
 			{
 				$success = FALSE;
 				log_message('error', 'Failed to provision Purchase In tables for vendor ID: ' . $vendor_id);
@@ -188,7 +188,7 @@ class Feature_sync_model extends CI_Model
 		if ($pos_books_enabled)
 		{
 			$this->load->model('Tenant_model');
-			if (!$this->Tenant_model->ensureStockManagementTables($vendor_db))
+			if (!$this->Tenant_model->ensureStockManagementTables($vendor_db, (int)$vendor_id))
 			{
 				$success = FALSE;
 				log_message('error', 'Failed to provision stock tables for POS Books vendor ID: ' . $vendor_id);
@@ -264,7 +264,7 @@ class Feature_sync_model extends CI_Model
 			$this->load->model('Tenant_model');
 			if ($slug === 'stock_management')
 			{
-				if (!$this->Tenant_model->ensureStockManagementTables($vendor_db))
+				if (!$this->Tenant_model->ensureStockManagementTables($vendor_db, (int)$vendor_id))
 				{
 					$success = FALSE;
 					log_message('error', 'Failed to provision stock tables on syncFeature for vendor ID: ' . $vendor_id);
@@ -272,7 +272,7 @@ class Feature_sync_model extends CI_Model
 			}
 			elseif (in_array($slug, array('purchase-in', 'purchase-in-category', 'purchase_in'), TRUE))
 			{
-				if (!$this->Tenant_model->ensurePurchaseInTables($vendor_db))
+				if (!$this->Tenant_model->ensurePurchaseInTables($vendor_db, (int)$vendor_id))
 				{
 					$success = FALSE;
 					log_message('error', 'Failed to provision Purchase In tables on syncFeature for vendor ID: ' . $vendor_id);
@@ -280,7 +280,7 @@ class Feature_sync_model extends CI_Model
 			}
 			elseif (in_array($slug, array('pos-books', 'pos_books'), TRUE))
 			{
-				if (!$this->Tenant_model->ensureStockManagementTables($vendor_db))
+				if (!$this->Tenant_model->ensureStockManagementTables($vendor_db, (int)$vendor_id))
 				{
 					$success = FALSE;
 					log_message('error', 'Failed to provision stock tables on syncFeature for POS Books vendor ID: ' . $vendor_id);

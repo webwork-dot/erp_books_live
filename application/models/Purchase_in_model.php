@@ -256,6 +256,226 @@ class Purchase_in_model extends CI_Model
 	}
 
 	/**
+	 * Ensure the vendor has exactly one usable warehouse for stock.
+	 * - If none active: create a single "Main Warehouse" (prefer id=1 when free).
+	 * - Never creates a second default when any active warehouse already exists.
+	 * - Moves leftover Main Admin stock onto that warehouse once.
+	 * Name remains editable under Purchase In → Warehouses.
+	 *
+	 * @param	int	$owner_vendor_id	erp_clients.id / warehouse.vendor_id
+	 * @return	int	warehouse id (0 on failure)
+	 */
+	public function ensure_default_main_warehouse($owner_vendor_id)
+	{
+		$owner_vendor_id = (int)$owner_vendor_id;
+		if ($owner_vendor_id <= 0) {
+			return 0;
+		}
+		$this->ensureTables();
+		if (!$this->db->table_exists('erp_purchase_warehouses')) {
+			return 0;
+		}
+
+		$existing = $this->db
+			->select('id, warehouse_name')
+			->from('erp_purchase_warehouses')
+			->where('vendor_id', $owner_vendor_id)
+			->where('status', 1)
+			->order_by('id', 'ASC')
+			->limit(1)
+			->get()
+			->row_array();
+
+		if (!empty($existing['id'])) {
+			$wid = (int)$existing['id'];
+			$name = trim((string)$existing['warehouse_name']);
+			if ($name === '') {
+				$name = 'Main Warehouse';
+			}
+		} else {
+			// Prefer id=1 only when that primary key is free (first warehouse ever).
+			$id1_taken = $this->db->select('id')->from('erp_purchase_warehouses')->where('id', 1)->limit(1)->get()->row_array();
+			$data = array(
+				'vendor_id' => $owner_vendor_id,
+				'warehouse_name' => 'Main Warehouse',
+				'status' => 1,
+			);
+			if (empty($id1_taken)) {
+				$data['id'] = 1;
+			}
+			if ($this->db->field_exists('is_stall', 'erp_purchase_warehouses')) {
+				$data['is_stall'] = 0;
+			}
+			$this->db->insert('erp_purchase_warehouses', $data);
+			$wid = (int)$this->db->insert_id();
+			if ($wid <= 0 && !empty($data['id'])) {
+				$wid = (int)$data['id'];
+			}
+			if ($wid <= 0) {
+				return 0;
+			}
+			$name = 'Main Warehouse';
+			// Reset AUTO_INCREMENT so next manual warehouse continues from 2+
+			if ($wid === 1) {
+				@$this->db->query('ALTER TABLE `erp_purchase_warehouses` AUTO_INCREMENT = 2');
+			}
+		}
+
+		$location_id = $this->ensure_warehouse_inventory_location($wid, $name);
+		// Assign legacy admin stock to this warehouse (idempotent; no-op if none left).
+		if ($location_id > 0) {
+			$this->reassign_admin_stock_to_warehouse_location($location_id);
+		}
+		return $wid;
+	}
+
+	/**
+	 * Ensure inventory_locations row for a purchase warehouse.
+	 *
+	 * @param	int		$warehouse_id
+	 * @param	string	$warehouse_name
+	 * @return	int		location id
+	 */
+	public function ensure_warehouse_inventory_location($warehouse_id, $warehouse_name = '')
+	{
+		$warehouse_id = (int)$warehouse_id;
+		if ($warehouse_id <= 0 || !$this->db->table_exists('inventory_locations')) {
+			return 0;
+		}
+		$row = $this->db
+			->select('id')
+			->from('inventory_locations')
+			->where('location_type', 'warehouse')
+			->where('location_ref_id', $warehouse_id)
+			->order_by('id', 'ASC')
+			->limit(1)
+			->get()
+			->row_array();
+		if (!empty($row['id'])) {
+			return (int)$row['id'];
+		}
+		$name = trim((string)$warehouse_name);
+		if ($name === '') {
+			$name = 'Main Warehouse';
+		}
+		$this->db->insert('inventory_locations', array(
+			'location_type' => 'warehouse',
+			'location_ref_id' => $warehouse_id,
+			'name' => $name,
+			'is_active' => 1,
+		));
+		return (int)$this->db->insert_id();
+	}
+
+	/**
+	 * Move all inventory_stock_snapshot (+ movements) from admin locations onto one warehouse location.
+	 * Safe to call repeatedly: skips when no admin stock remains.
+	 *
+	 * @param	int	$warehouse_location_id	inventory_locations.id (location_type=warehouse)
+	 * @return	bool
+	 */
+	public function reassign_admin_stock_to_warehouse_location($warehouse_location_id)
+	{
+		$warehouse_location_id = (int)$warehouse_location_id;
+		if ($warehouse_location_id <= 0
+			|| !$this->db->table_exists('inventory_stock_snapshot')
+			|| !$this->db->table_exists('inventory_locations')) {
+			return FALSE;
+		}
+
+		$admin_ids = array();
+		foreach ($this->db->select('id')->from('inventory_locations')->where('location_type', 'admin')->get()->result_array() as $r) {
+			$aid = (int)$r['id'];
+			if ($aid > 0 && $aid !== $warehouse_location_id) {
+				$admin_ids[] = $aid;
+			}
+		}
+		if (empty($admin_ids)) {
+			return TRUE;
+		}
+
+		$has_admin_stock = (int)$this->db
+			->where_in('location_id', $admin_ids)
+			->count_all_results('inventory_stock_snapshot');
+		if ($has_admin_stock <= 0) {
+			// Still retarget any admin movements that linger with no snapshot.
+			if ($this->db->table_exists('inventory_stock_movements')) {
+				$this->db->where_in('location_id', $admin_ids)
+					->update('inventory_stock_movements', array('location_id' => $warehouse_location_id));
+			}
+			return TRUE;
+		}
+
+		// Aggregate admin qty by stock key
+		$rows = $this->db
+			->select('item_type, item_ref_id, variation_key, school_id, branch_id, SUM(qty_available) AS qty_available', FALSE)
+			->from('inventory_stock_snapshot')
+			->where_in('location_id', $admin_ids)
+			->group_by(array('item_type', 'item_ref_id', 'variation_key', 'school_id', 'branch_id'))
+			->get()
+			->result_array();
+
+		foreach ($rows as $row) {
+			$item_type = (string)$row['item_type'];
+			$item_ref_id = (int)$row['item_ref_id'];
+			$variation_key = trim((string)$row['variation_key']);
+			if ($variation_key === '') {
+				$variation_key = 'default';
+			}
+			$school_id = ($row['school_id'] === null || $row['school_id'] === '') ? 0 : (int)$row['school_id'];
+			$branch_id = ($row['branch_id'] === null || $row['branch_id'] === '') ? 0 : (int)$row['branch_id'];
+			$qty = (float)$row['qty_available'];
+
+			$qb = $this->db
+				->select('id, qty_available')
+				->from('inventory_stock_snapshot')
+				->where('location_id', $warehouse_location_id)
+				->where('item_type', $item_type)
+				->where('item_ref_id', $item_ref_id)
+				->where('variation_key', $variation_key);
+			if ($school_id > 0) {
+				$qb->where('school_id', $school_id);
+			} else {
+				$qb->group_start()->where('school_id', 0)->or_where('school_id IS NULL', null, FALSE)->group_end();
+			}
+			if ($branch_id > 0) {
+				$qb->where('branch_id', $branch_id);
+			} else {
+				$qb->group_start()->where('branch_id', 0)->or_where('branch_id IS NULL', null, FALSE)->group_end();
+			}
+			$wh_row = $qb->limit(1)->get()->row_array();
+
+			if (!empty($wh_row['id'])) {
+				$this->db->where('id', (int)$wh_row['id'])->update('inventory_stock_snapshot', array(
+					'qty_available' => (float)$wh_row['qty_available'] + $qty,
+					'school_id' => $school_id,
+					'branch_id' => $branch_id,
+					'variation_key' => $variation_key,
+				));
+			} else {
+				$this->db->insert('inventory_stock_snapshot', array(
+					'location_id' => $warehouse_location_id,
+					'item_type' => $item_type,
+					'item_ref_id' => $item_ref_id,
+					'variation_key' => $variation_key,
+					'school_id' => $school_id,
+					'branch_id' => $branch_id,
+					'qty_available' => $qty,
+				));
+			}
+		}
+
+		$this->db->where_in('location_id', $admin_ids)->delete('inventory_stock_snapshot');
+
+		if ($this->db->table_exists('inventory_stock_movements')) {
+			$this->db->where_in('location_id', $admin_ids)
+				->update('inventory_stock_movements', array('location_id' => $warehouse_location_id));
+		}
+
+		return TRUE;
+	}
+
+	/**
 	 * Stall metadata on warehouses (does not change stock/warehouse behaviour).
 	 *
 	 * @return void

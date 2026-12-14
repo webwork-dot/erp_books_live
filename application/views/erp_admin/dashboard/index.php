@@ -1,37 +1,15 @@
-				<!-- Start Breadcrumb -->
-				<div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
-					<div>
-						<h6>Dashboard</h6>
-					</div>
-				</div>
-				<!-- End Breadcrumb -->
-
-			<!-- Welcome Section -->
 			<?php
-			// Set timezone to IST
 			date_default_timezone_set('Asia/Kolkata');
 			$ist_date = date('l, d M Y');
 			$ist_time = date('h:i A');
 			$user_name = isset($current_user['username']) ? htmlspecialchars($current_user['username']) : 'Admin';
+			$this->load->view('erp_admin/layouts/partials/page_topbar', array(
+				'title' => 'Dashboard',
+				'subtitle' => 'Welcome, ' . $user_name . ' · ' . $ist_date . ' · ' . $ist_time . ' IST',
+				'back_url' => '',
+				'actions_html' => ''
+			));
 			?>
-			<div class="card mb-3">
-				<div class="card-body py-2">
-					<div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-						<div class="d-flex align-items-center flex-wrap gap-3">
-							<span class="text-muted">Welcome,</span>
-							<span class="fw-semibold"><?php echo $user_name; ?></span>
-						</div>
-						<div class="d-flex align-items-center flex-wrap gap-3">
-							<span class="d-flex align-items-center text-muted fs-13">
-								<i class="isax isax-calendar5 me-1"></i><?php echo $ist_date; ?>
-							</span>
-							<span class="d-flex align-items-center text-muted fs-13">
-								<i class="isax isax-clock5 me-1"></i><?php echo $ist_time; ?> IST
-							</span>
-						</div>
-					</div>
-				</div>
-			</div>
 
 				<!-- Statistics Cards -->
 				<div class="row">

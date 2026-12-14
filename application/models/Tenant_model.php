@@ -1607,7 +1607,7 @@ class Tenant_model extends CI_Model
 	 * @param	string	$database_name	Vendor database name
 	 * @return	bool
 	 */
-	public function ensureStockManagementTablesForDatabase($database_name)
+	public function ensureStockManagementTablesForDatabase($database_name, $vendor_id = 0)
 	{
 		$hostname = $this->db->hostname;
 		$username = $this->db->username;
@@ -1620,7 +1620,7 @@ class Tenant_model extends CI_Model
 			return FALSE;
 		}
 
-		$result = $this->ensureStockManagementTables($connection);
+		$result = $this->ensureStockManagementTables($connection, (int)$vendor_id);
 		$connection->close();
 		return $result;
 	}
@@ -1631,7 +1631,7 @@ class Tenant_model extends CI_Model
 	 * @param	mysqli	$connection
 	 * @return	bool
 	 */
-	public function ensureStockManagementTables($connection)
+	public function ensureStockManagementTables($connection, $vendor_id = 0)
 	{
 		$queries = array(
 			"CREATE TABLE IF NOT EXISTS `inventory_locations` (
@@ -1716,8 +1716,258 @@ class Tenant_model extends CI_Model
 			return FALSE;
 		}
 
+		// Stock UI is warehouse-compulsory: seed editable "Main Warehouse" when vendor_id known.
+		if ((int)$vendor_id > 0) {
+			$this->seedDefaultMainWarehouse($connection, (int)$vendor_id);
+		}
+
 		log_message('info', 'Ensured stock management tables in vendor database.');
 		return TRUE;
+	}
+
+	/**
+	 * Seed default "Main Warehouse" + inventory_locations link if vendor has none.
+	 * Name is editable later under Purchase In → Warehouses.
+	 *
+	 * @param	mysqli	$connection
+	 * @param	int		$vendor_id
+	 * @return	int		warehouse id (0 on skip/failure)
+	 */
+	public function seedDefaultMainWarehouse($connection, $vendor_id)
+	{
+		$vendor_id = (int)$vendor_id;
+		if ($vendor_id <= 0 || !$connection || !($connection instanceof mysqli)) {
+			return 0;
+		}
+
+		$wh_table = @$connection->query("SHOW TABLES LIKE 'erp_purchase_warehouses'");
+		if (!$wh_table || $wh_table->num_rows === 0) {
+			// Create minimal warehouses table if stock provisioned without Purchase In yet.
+			$create_wh = "CREATE TABLE IF NOT EXISTS `erp_purchase_warehouses` (
+				`id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+				`vendor_id` INT UNSIGNED NOT NULL,
+				`warehouse_name` VARCHAR(200) NOT NULL,
+				`is_stall` TINYINT(1) NOT NULL DEFAULT 0,
+				`school_id` INT UNSIGNED DEFAULT NULL,
+				`address_1` TEXT DEFAULT NULL,
+				`address_2` TEXT DEFAULT NULL,
+				`address_3` TEXT DEFAULT NULL,
+				`state_id` INT UNSIGNED DEFAULT NULL,
+				`city_id` INT UNSIGNED DEFAULT NULL,
+				`pincode` VARCHAR(20) DEFAULT NULL,
+				`status` TINYINT(1) NOT NULL DEFAULT 1,
+				`created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+				`updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+				PRIMARY KEY (`id`),
+				KEY `idx_vendor_id` (`vendor_id`),
+				KEY `idx_status` (`status`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+			if (!$connection->query($create_wh)) {
+				log_message('error', 'Failed creating erp_purchase_warehouses for default seed: ' . $connection->error);
+				return 0;
+			}
+		}
+
+		$vid = (int)$vendor_id;
+		$existing = $connection->query(
+			"SELECT id, warehouse_name FROM erp_purchase_warehouses
+			 WHERE vendor_id = {$vid} AND status = 1
+			 ORDER BY id ASC LIMIT 1"
+		);
+		$warehouse_id = 0;
+		$warehouse_name = 'Main Warehouse';
+		if ($existing && $existing->num_rows > 0) {
+			$row = $existing->fetch_assoc();
+			$warehouse_id = (int)$row['id'];
+			if (!empty($row['warehouse_name'])) {
+				$warehouse_name = (string)$row['warehouse_name'];
+			}
+		} else {
+			// Only one default: prefer explicit id=1 when free.
+			$id1 = $connection->query("SELECT id FROM erp_purchase_warehouses WHERE id = 1 LIMIT 1");
+			$use_id1 = !($id1 && $id1->num_rows > 0);
+			$name_esc = $connection->real_escape_string($warehouse_name);
+			$ok = FALSE;
+			if ($use_id1) {
+				$ok = $connection->query(
+					"INSERT INTO erp_purchase_warehouses (id, vendor_id, warehouse_name, status, is_stall, created_at, updated_at)
+					 VALUES (1, {$vid}, '{$name_esc}', 1, 0, NOW(), NOW())"
+				);
+				if (!$ok) {
+					$ok = $connection->query(
+						"INSERT INTO erp_purchase_warehouses (id, vendor_id, warehouse_name, status, created_at, updated_at)
+						 VALUES (1, {$vid}, '{$name_esc}', 1, NOW(), NOW())"
+					);
+				}
+				if ($ok) {
+					$warehouse_id = 1;
+					@$connection->query('ALTER TABLE `erp_purchase_warehouses` AUTO_INCREMENT = 2');
+				}
+			}
+			if (!$ok) {
+				$ok = $connection->query(
+					"INSERT INTO erp_purchase_warehouses (vendor_id, warehouse_name, status, is_stall, created_at, updated_at)
+					 VALUES ({$vid}, '{$name_esc}', 1, 0, NOW(), NOW())"
+				);
+				if (!$ok) {
+					$ok = $connection->query(
+						"INSERT INTO erp_purchase_warehouses (vendor_id, warehouse_name, status, created_at, updated_at)
+						 VALUES ({$vid}, '{$name_esc}', 1, NOW(), NOW())"
+					);
+				}
+				if ($ok) {
+					$warehouse_id = (int)$connection->insert_id;
+				}
+			}
+			if (!$ok || $warehouse_id <= 0) {
+				log_message('error', 'Failed seeding Main Warehouse: ' . $connection->error);
+				return 0;
+			}
+		}
+		if ($warehouse_id <= 0) {
+			return 0;
+		}
+
+		$wh_location_id = 0;
+		$loc_table = @$connection->query("SHOW TABLES LIKE 'inventory_locations'");
+		if ($loc_table && $loc_table->num_rows > 0) {
+			$check_loc = $connection->query(
+				"SELECT id FROM inventory_locations
+				 WHERE location_type = 'warehouse' AND location_ref_id = {$warehouse_id}
+				 ORDER BY id ASC LIMIT 1"
+			);
+			if ($check_loc && $check_loc->num_rows > 0) {
+				$loc_row = $check_loc->fetch_assoc();
+				$wh_location_id = (int)$loc_row['id'];
+			} else {
+				$name_esc = $connection->real_escape_string($warehouse_name);
+				if ($connection->query(
+					"INSERT INTO inventory_locations (location_type, location_ref_id, school_id, branch_id, name, is_active)
+					 VALUES ('warehouse', {$warehouse_id}, NULL, NULL, '{$name_esc}', 1)"
+				)) {
+					$wh_location_id = (int)$connection->insert_id;
+				}
+			}
+		}
+
+		if ($wh_location_id > 0) {
+			$this->reassignAdminStockToWarehouseLocation($connection, $wh_location_id);
+		}
+
+		return $warehouse_id;
+	}
+
+	/**
+	 * Move leftover admin-location stock onto a warehouse location (mysqli connection).
+	 *
+	 * @param	mysqli	$connection
+	 * @param	int		$warehouse_location_id
+	 * @return	void
+	 */
+	protected function reassignAdminStockToWarehouseLocation($connection, $warehouse_location_id)
+	{
+		$warehouse_location_id = (int)$warehouse_location_id;
+		if ($warehouse_location_id <= 0 || !$connection || !($connection instanceof mysqli)) {
+			return;
+		}
+		$snap = @$connection->query("SHOW TABLES LIKE 'inventory_stock_snapshot'");
+		$loc = @$connection->query("SHOW TABLES LIKE 'inventory_locations'");
+		if (!$snap || $snap->num_rows === 0 || !$loc || $loc->num_rows === 0) {
+			return;
+		}
+
+		$admin_res = $connection->query(
+			"SELECT id FROM inventory_locations WHERE location_type = 'admin'"
+		);
+		$admin_ids = array();
+		if ($admin_res) {
+			while ($r = $admin_res->fetch_assoc()) {
+				$aid = (int)$r['id'];
+				if ($aid > 0 && $aid !== $warehouse_location_id) {
+					$admin_ids[] = $aid;
+				}
+			}
+		}
+		if (empty($admin_ids)) {
+			return;
+		}
+		$in = implode(',', $admin_ids);
+
+		$count_res = $connection->query(
+			"SELECT COUNT(*) AS c FROM inventory_stock_snapshot WHERE location_id IN ({$in})"
+		);
+		$count_row = $count_res ? $count_res->fetch_assoc() : null;
+		if (empty($count_row['c'])) {
+			$mov = @$connection->query("SHOW TABLES LIKE 'inventory_stock_movements'");
+			if ($mov && $mov->num_rows > 0) {
+				$connection->query(
+					"UPDATE inventory_stock_movements SET location_id = {$warehouse_location_id}
+					 WHERE location_id IN ({$in})"
+				);
+			}
+			return;
+		}
+
+		// Merge admin qty into warehouse rows, then delete admin snapshots.
+		$connection->query(
+			"UPDATE inventory_stock_snapshot wh
+			 INNER JOIN (
+				SELECT item_type, item_ref_id,
+					COALESCE(NULLIF(TRIM(variation_key), ''), 'default') AS variation_key,
+					COALESCE(school_id, 0) AS school_id,
+					COALESCE(branch_id, 0) AS branch_id,
+					SUM(qty_available) AS qty_available
+				FROM inventory_stock_snapshot
+				WHERE location_id IN ({$in})
+				GROUP BY item_type, item_ref_id,
+					COALESCE(NULLIF(TRIM(variation_key), ''), 'default'),
+					COALESCE(school_id, 0), COALESCE(branch_id, 0)
+			 ) a ON wh.location_id = {$warehouse_location_id}
+				AND wh.item_type = a.item_type
+				AND wh.item_ref_id = a.item_ref_id
+				AND COALESCE(NULLIF(TRIM(wh.variation_key), ''), 'default') = a.variation_key
+				AND COALESCE(wh.school_id, 0) = a.school_id
+				AND COALESCE(wh.branch_id, 0) = a.branch_id
+			 SET wh.qty_available = wh.qty_available + a.qty_available,
+				 wh.updated_at = NOW()"
+		);
+
+		$connection->query(
+			"INSERT INTO inventory_stock_snapshot
+				(location_id, item_type, item_ref_id, variation_key, school_id, branch_id, qty_available, created_at, updated_at)
+			 SELECT {$warehouse_location_id}, a.item_type, a.item_ref_id, a.variation_key, a.school_id, a.branch_id, a.qty_available, NOW(), NOW()
+			 FROM (
+				SELECT item_type, item_ref_id,
+					COALESCE(NULLIF(TRIM(variation_key), ''), 'default') AS variation_key,
+					COALESCE(school_id, 0) AS school_id,
+					COALESCE(branch_id, 0) AS branch_id,
+					SUM(qty_available) AS qty_available
+				FROM inventory_stock_snapshot
+				WHERE location_id IN ({$in})
+				GROUP BY item_type, item_ref_id,
+					COALESCE(NULLIF(TRIM(variation_key), ''), 'default'),
+					COALESCE(school_id, 0), COALESCE(branch_id, 0)
+			 ) a
+			 WHERE NOT EXISTS (
+				SELECT 1 FROM inventory_stock_snapshot wh
+				WHERE wh.location_id = {$warehouse_location_id}
+				  AND wh.item_type = a.item_type
+				  AND wh.item_ref_id = a.item_ref_id
+				  AND COALESCE(NULLIF(TRIM(wh.variation_key), ''), 'default') = a.variation_key
+				  AND COALESCE(wh.school_id, 0) = a.school_id
+				  AND COALESCE(wh.branch_id, 0) = a.branch_id
+			 )"
+		);
+
+		$connection->query("DELETE FROM inventory_stock_snapshot WHERE location_id IN ({$in})");
+
+		$mov = @$connection->query("SHOW TABLES LIKE 'inventory_stock_movements'");
+		if ($mov && $mov->num_rows > 0) {
+			$connection->query(
+				"UPDATE inventory_stock_movements SET location_id = {$warehouse_location_id}
+				 WHERE location_id IN ({$in})"
+			);
+		}
 	}
 
 	/**
@@ -1726,7 +1976,7 @@ class Tenant_model extends CI_Model
 	 * @param	string	$database_name
 	 * @return	bool
 	 */
-	public function ensurePurchaseInTablesForDatabase($database_name)
+	public function ensurePurchaseInTablesForDatabase($database_name, $vendor_id = 0)
 	{
 		$hostname = $this->db->hostname;
 		$username = $this->db->username;
@@ -1739,7 +1989,7 @@ class Tenant_model extends CI_Model
 			return FALSE;
 		}
 
-		$result = $this->ensurePurchaseInTables($connection);
+		$result = $this->ensurePurchaseInTables($connection, (int)$vendor_id);
 		$connection->close();
 		return $result;
 	}
@@ -1748,9 +1998,10 @@ class Tenant_model extends CI_Model
 	 * Create Purchase In tables inside an open vendor DB connection (mysqli).
 	 *
 	 * @param	mysqli	$connection
+	 * @param	int		$vendor_id	Optional; seeds default Main Warehouse when > 0
 	 * @return	bool
 	 */
-	public function ensurePurchaseInTables($connection)
+	public function ensurePurchaseInTables($connection, $vendor_id = 0)
 	{
 		$queries = array(
 			"CREATE TABLE IF NOT EXISTS `erp_purchase_vendors` (
@@ -1981,6 +2232,10 @@ class Tenant_model extends CI_Model
 
 		// Extra columns used by PO invoice / site settings (safe if already present).
 		$this->ensurePurchaseInExtraColumns($connection);
+
+		if ((int)$vendor_id > 0) {
+			$this->seedDefaultMainWarehouse($connection, (int)$vendor_id);
+		}
 
 		log_message('info', 'Ensured Purchase In tables in vendor database.');
 		return TRUE;

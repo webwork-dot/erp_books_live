@@ -147,6 +147,7 @@ class Products extends Vendor_base
 		$data['search_q'] = trim((string)$this->input->get('q', TRUE));
 		$data['filter_school_id'] = (int)$this->input->get('school_id', TRUE);
 		$data['filter_board_id'] = (int)$this->input->get('board_id', TRUE);
+		$data['filter_publisher_id'] = (int)$this->input->get('publisher_id', TRUE);
 		$data['filter_warehouse_id'] = (int)$this->input->get('warehouse_id', TRUE);
 		$data['filter_product_type'] = strtolower(trim((string)$this->input->get('product_type', TRUE)));
 		$data['stock_filter'] = strtoupper(trim((string)$this->input->get('stock_filter', TRUE))); // ALL / IN / OUT
@@ -288,6 +289,9 @@ class Products extends Vendor_base
 				if ($data['filter_board_id'] > 0 && (int)$row['board_id'] !== (int)$data['filter_board_id']) {
 					continue;
 				}
+				if (!empty($data['filter_publisher_id']) && (int)(isset($row['publisher_id']) ? $row['publisher_id'] : 0) !== (int)$data['filter_publisher_id']) {
+					continue;
+				}
 				if ($data['search_q'] !== '') {
 					$haystack = strtolower(
 						(string)$row['product_name'] . ' ' .
@@ -302,6 +306,8 @@ class Products extends Vendor_base
 						(string)(isset($row['category_name']) ? $row['category_name'] : '') . ' ' .
 						(string)(isset($row['brand_name']) ? $row['brand_name'] : '') . ' ' .
 						(string)(isset($row['colour_name']) ? $row['colour_name'] : '') . ' ' .
+						(string)(isset($row['sku']) ? $row['sku'] : '') . ' ' .
+						(string)(isset($row['isbn']) ? $row['isbn'] : '') . ' ' .
 						(string)$row['item_ref_id'] . ' ' .
 						(string)$row['item_type'] . ' ' .
 						(string)(isset($row['product_type']) ? $row['product_type'] : '')
@@ -510,6 +516,7 @@ class Products extends Vendor_base
 		$search_q = trim((string)$this->input->get('q', TRUE));
 		$filter_school_id = (int)$this->input->get('school_id', TRUE);
 		$filter_board_id = (int)$this->input->get('board_id', TRUE);
+		$filter_publisher_id = (int)$this->input->get('publisher_id', TRUE);
 		$filter_product_type = strtolower(trim((string)$this->input->get('product_type', TRUE)));
 		$stock_filter = strtoupper(trim((string)$this->input->get('stock_filter', TRUE)));
 		if (!in_array($stock_filter, array('IN', 'OUT'), TRUE)) {
@@ -569,6 +576,9 @@ class Products extends Vendor_base
 			if ($filter_board_id > 0 && (int)$row['board_id'] !== $filter_board_id) {
 				continue;
 			}
+			if ($filter_publisher_id > 0 && (int)(isset($row['publisher_id']) ? $row['publisher_id'] : 0) !== $filter_publisher_id) {
+				continue;
+			}
 			if ($search_q !== '') {
 				$haystack = strtolower(
 					(string)$row['product_name'] . ' ' .
@@ -583,6 +593,8 @@ class Products extends Vendor_base
 					(string)(isset($row['category_name']) ? $row['category_name'] : '') . ' ' .
 					(string)(isset($row['brand_name']) ? $row['brand_name'] : '') . ' ' .
 					(string)(isset($row['colour_name']) ? $row['colour_name'] : '') . ' ' .
+					(string)(isset($row['sku']) ? $row['sku'] : '') . ' ' .
+					(string)(isset($row['isbn']) ? $row['isbn'] : '') . ' ' .
 					(string)$row['item_ref_id'] . ' ' .
 					(string)$row['item_type'] . ' ' .
 					$row_ptype
@@ -2405,6 +2417,8 @@ class Products extends Vendor_base
 					(string)(isset($row['category_name']) ? $row['category_name'] : '') . ' ' .
 					(string)(isset($row['brand_name']) ? $row['brand_name'] : '') . ' ' .
 					(string)(isset($row['colour_name']) ? $row['colour_name'] : '') . ' ' .
+					(string)(isset($row['sku']) ? $row['sku'] : '') . ' ' .
+					(string)(isset($row['isbn']) ? $row['isbn'] : '') . ' ' .
 					(string)$row['item_ref_id'] . ' ' .
 					(string)$row['item_type'] . ' ' .
 					(string)(isset($row['product_type']) ? $row['product_type'] : '')
@@ -3477,10 +3491,14 @@ class Products extends Vendor_base
 	private function getActiveWarehousesForVendor()
 	{
 		$out = array();
+		$this->load->model('Purchase_in_model');
+		// Always ensure a default editable "Main Warehouse" so stock adjust/import work.
+		if ($this->isVendorOwner()) {
+			$this->Purchase_in_model->ensure_default_main_warehouse((int)$this->current_vendor['id']);
+		}
 		if (!$this->db->table_exists('erp_purchase_warehouses')) {
 			return $out;
 		}
-		$this->load->model('Purchase_in_model');
 		$staff_scoped = !$this->isVendorOwner();
 		$staff_wh_ids = $staff_scoped ? $this->getStaffWarehouseIds() : array();
 		if ($staff_scoped) {
@@ -4575,9 +4593,17 @@ class Products extends Vendor_base
 
 		if ($this->db->table_exists('erp_uniforms') && $this->db->table_exists('erp_uniform_size_prices')) {
 			$has_pk = $this->db->field_exists('product_kind', 'erp_uniforms');
+			$has_u_sku = $this->db->field_exists('sku', 'erp_uniforms');
+			$has_u_isbn = $this->db->field_exists('isbn', 'erp_uniforms');
 			$u_select = 'u.id AS product_id,u.product_name,u.gender,u.class_id,u.school_id,u.branch_id,u.board_id,ut.name AS uniform_type_name,sch.school_name,br.branch_name,bo.board_name,ui.image_path AS image_path,s.name AS size_name';
 			if ($has_pk) {
 				$u_select .= ',u.product_kind';
+			}
+			if ($has_u_sku) {
+				$u_select .= ',u.sku';
+			}
+			if ($has_u_isbn) {
+				$u_select .= ',u.isbn';
 			}
 			$uniform_rows = $this->db
 				->select($u_select)
@@ -4648,6 +4674,8 @@ class Products extends Vendor_base
 					'brand_name' => '',
 					'colour_id' => 0,
 					'colour_name' => '',
+					'sku' => ($has_u_sku && !empty($u['sku'])) ? (string)$u['sku'] : '',
+					'isbn' => ($has_u_isbn && !empty($u['isbn'])) ? (string)$u['isbn'] : '',
 					'variation_key' => $variation_key,
 					'qty_available' => isset($snapshot_map[$key]) ? (float)$snapshot_map[$key] : 0.0,
 					'last_stock_update' => isset($movement_map[$key]) ? $movement_map[$key] : NULL
@@ -4657,6 +4685,12 @@ class Products extends Vendor_base
 
 		if ($this->db->table_exists('erp_products')) {
 			$select_cols = 'id,product_name,type,legacy_table,legacy_id,board_id,brand_id,category_id,color_id';
+			if ($this->db->field_exists('sku', 'erp_products')) {
+				$select_cols .= ',sku';
+			}
+			if ($this->db->field_exists('isbn', 'erp_products')) {
+				$select_cols .= ',isbn';
+			}
 			if ($this->db->field_exists('grade_age_type', 'erp_products')) {
 				$select_cols .= ',grade_age_type';
 			}
@@ -4733,7 +4767,14 @@ class Products extends Vendor_base
 			}
 
 			if (!empty($textbook_legacy_ids) && $this->db->table_exists('erp_textbooks')) {
-				$tb_rows = $this->db->select('id,publisher_id,board_id,grade_age_type')->from('erp_textbooks')->where_in('id', $textbook_legacy_ids)->get()->result_array();
+				$tb_select = 'id,publisher_id,board_id,grade_age_type';
+				if ($this->db->field_exists('sku', 'erp_textbooks')) {
+					$tb_select .= ',sku';
+				}
+				if ($this->db->field_exists('isbn', 'erp_textbooks')) {
+					$tb_select .= ',isbn';
+				}
+				$tb_rows = $this->db->select($tb_select)->from('erp_textbooks')->where_in('id', $textbook_legacy_ids)->get()->result_array();
 				foreach ($tb_rows as $tb) {
 					$textbook_meta[(int)$tb['id']] = $tb;
 				}
@@ -4760,14 +4801,28 @@ class Products extends Vendor_base
 			}
 
 			if (!empty($notebook_legacy_ids) && $this->db->table_exists('erp_notebooks')) {
-				$nb_rows = $this->db->select('id,brand_id')->from('erp_notebooks')->where_in('id', $notebook_legacy_ids)->get()->result_array();
+				$nb_select = 'id,brand_id';
+				if ($this->db->field_exists('sku', 'erp_notebooks')) {
+					$nb_select .= ',sku';
+				}
+				if ($this->db->field_exists('isbn', 'erp_notebooks')) {
+					$nb_select .= ',isbn';
+				}
+				$nb_rows = $this->db->select($nb_select)->from('erp_notebooks')->where_in('id', $notebook_legacy_ids)->get()->result_array();
 				foreach ($nb_rows as $nb) {
 					$notebook_meta[(int)$nb['id']] = $nb;
 				}
 			}
 
 			if (!empty($stationery_legacy_ids) && $this->db->table_exists('erp_stationery')) {
-				$st_rows = $this->db->select('id,category_id,brand_id,colour_id')->from('erp_stationery')->where_in('id', $stationery_legacy_ids)->get()->result_array();
+				$st_select = 'id,category_id,brand_id,colour_id';
+				if ($this->db->field_exists('sku', 'erp_stationery')) {
+					$st_select .= ',sku';
+				}
+				if ($this->db->field_exists('isbn', 'erp_stationery')) {
+					$st_select .= ',isbn';
+				}
+				$st_rows = $this->db->select($st_select)->from('erp_stationery')->where_in('id', $stationery_legacy_ids)->get()->result_array();
 				foreach ($st_rows as $st) {
 					$stationery_meta[(int)$st['id']] = $st;
 				}
@@ -4830,6 +4885,8 @@ class Products extends Vendor_base
 				$category_name = '';
 				$brand_name = '';
 				$colour_name = '';
+				$sku = isset($p['sku']) ? trim((string)$p['sku']) : '';
+				$isbn = isset($p['isbn']) ? trim((string)$p['isbn']) : '';
 
 				$is_textbook = ($ptype === 'textbook' || $legacy_table === 'erp_textbooks');
 				$is_notebook = ($ptype === 'notebook' || $legacy_table === 'erp_notebooks');
@@ -4870,6 +4927,12 @@ class Products extends Vendor_base
 					if ($grade_age_type === '' && isset($tb['grade_age_type'])) {
 						$grade_age_type = (string) $tb['grade_age_type'];
 					}
+					if ($sku === '' && !empty($tb['sku'])) {
+						$sku = trim((string)$tb['sku']);
+					}
+					if ($isbn === '' && !empty($tb['isbn'])) {
+						$isbn = trim((string)$tb['isbn']);
+					}
 					if (empty($textbook_grade_ids) && isset($textbook_grade_map[$legacy_id])) {
 						$textbook_grade_ids = $textbook_grade_map[$legacy_id];
 					}
@@ -4881,6 +4944,12 @@ class Products extends Vendor_base
 					if ($brand_id <= 0) {
 						$brand_id = (int) $nb['brand_id'];
 					}
+					if ($sku === '' && !empty($nb['sku'])) {
+						$sku = trim((string)$nb['sku']);
+					}
+					if ($isbn === '' && !empty($nb['isbn'])) {
+						$isbn = trim((string)$nb['isbn']);
+					}
 				} elseif ($is_stationery && $legacy_id > 0 && isset($stationery_meta[$legacy_id])) {
 					$st = $stationery_meta[$legacy_id];
 					if ($category_id <= 0) {
@@ -4891,6 +4960,12 @@ class Products extends Vendor_base
 					}
 					if ($colour_id <= 0) {
 						$colour_id = (int) $st['colour_id'];
+					}
+					if ($sku === '' && !empty($st['sku'])) {
+						$sku = trim((string)$st['sku']);
+					}
+					if ($isbn === '' && !empty($st['isbn'])) {
+						$isbn = trim((string)$st['isbn']);
 					}
 				}
 
@@ -4948,6 +5023,8 @@ class Products extends Vendor_base
 					'brand_name' => $brand_name,
 					'colour_id' => $colour_id,
 					'colour_name' => $colour_name,
+					'sku' => $sku,
+					'isbn' => $isbn,
 					'variation_key' => 'default',
 					'qty_available' => isset($snapshot_map[$key]) ? (float)$snapshot_map[$key] : 0.0,
 					'last_stock_update' => isset($movement_map[$key]) ? $movement_map[$key] : NULL

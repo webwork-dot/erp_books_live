@@ -1797,6 +1797,18 @@ CREATE TABLE `erp_purchase_warehouses` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Default warehouse seed (per-tenant vendor_id filled at provision / first stock page load).
+-- Runtime: Purchase_in_model::ensure_default_main_warehouse() + Tenant_model seedDefaultMainWarehouse().
+-- Creates only ONE warehouse when none exist (prefer id=1), moves leftover admin stock onto it.
+-- Name "Main Warehouse" is editable under Purchase In → Warehouses.
+--
+-- INSERT INTO `erp_purchase_warehouses` (`id`,`vendor_id`,`warehouse_name`,`is_stall`,`status`)
+-- VALUES (1, @vendor_id, 'Main Warehouse', 0, 1);
+-- INSERT INTO `inventory_locations` (`location_type`,`location_ref_id`,`name`,`is_active`)
+-- VALUES ('warehouse', 1, 'Main Warehouse', 1);
+--
+
+--
 -- Table structure for table `erp_school_boards`
 --
 

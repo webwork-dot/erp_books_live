@@ -1816,7 +1816,7 @@ class Pos_books_model extends CI_Model
 		$online_gateway = '';
 		if ($sale_mode !== 'order_only' && $payment_channel === 'online') {
 			$pay_cfg = function_exists('get_vendor_payment_config')
-				? get_vendor_payment_config(isset($payload['payment_config_fallback']) ? $payload['payment_config_fallback'] : NULL)
+				? get_vendor_payment_config()
 				: array('configured' => FALSE);
 			if (empty($pay_cfg['configured']) || empty($pay_cfg['checkout_method'])) {
 				return array('status' => 'error', 'message' => 'Online payment gateway is not configured. Set it in Admin → Vendor → Payment Gateway.');
@@ -1838,7 +1838,8 @@ class Pos_books_model extends CI_Model
 
 		$customer_phone = $this->normalize_phone($customer_phone);
 
-		$needs_student_delivery = ($sale_mode === 'order_only' || $sale_mode === 'order_deliver_pay');
+		// order_pay = pay now, deliver later — still must choose store/school/stall/home
+		$needs_student_delivery = ($sale_mode === 'order_only' || $sale_mode === 'order_deliver_pay' || $sale_mode === 'order_pay');
 		$cart_has_bookset = false;
 		$payload_items = isset($payload['items']) && is_array($payload['items']) ? $payload['items'] : array();
 		foreach ($payload_items as $pi) {
@@ -2254,7 +2255,7 @@ class Pos_books_model extends CI_Model
 		$remark_map = array(
 			'order_deliver_pay' => 'POS for Books: order + deliver + payment · delivery=' . ($delivery_mode !== '' ? $delivery_mode : 'store'),
 			'order_only' => 'POS for Books: order only · delivery=' . $delivery_mode . ' · payment pending',
-			'order_pay' => 'POS for Books: order + payment (deliver later)'
+			'order_pay' => 'POS for Books: order + payment (deliver later) · delivery=' . ($delivery_mode !== '' ? $delivery_mode : 'pending')
 		);
 		$status_title_map = array(
 			'order_deliver_pay' => $mark_delivered ? 'Delivered' : 'Pending',

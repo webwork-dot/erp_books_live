@@ -13,8 +13,8 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  */
 class Reports_model extends CI_Model
 {
-    /** Payment status filter for valid orders */
-    protected $payment_filter = "(d.payment_status IN ('success','cod','payment_at_school') OR d.payment_method IN ('cod','payment_at_school'))";
+    /** Paid / recognised sales only (excludes unpaid online + cancelled) */
+    protected $payment_filter = "(d.payment_status IN ('success','cod','payment_at_school','payment_at_scho') OR d.payment_method IN ('cod','payment_at_school','payment_at_scho'))";
 
     public function __construct()
     {
@@ -22,7 +22,7 @@ class Reports_model extends CI_Model
     }
 
     /**
-     * Build base date filter for order queries
+     * Index-friendly date range on order_date (avoid DATE() wrapping).
      */
     protected function _date_filter($from, $to)
     {
@@ -31,99 +31,99 @@ class Reports_model extends CI_Model
         }
         $from = $this->db->escape_str($from);
         $to = $this->db->escape_str($to);
-        return " AND (DATE(d.order_date) BETWEEN '{$from}' AND '{$to}')";
+        return " AND d.order_date >= '{$from} 00:00:00' AND d.order_date < DATE_ADD('{$to}', INTERVAL 1 DAY)";
     }
 
     /**
-     * Build base where clause for valid paid orders (exclude cancelled)
+     * Paid, non-cancelled orders + optional EXISTS filters (no item JOIN).
      */
-    protected function _base_where($date_filter = '')
+    protected function _base_where($date_filter = '', $filters = array())
     {
-        return "d.id <> '' AND {$this->payment_filter} AND (d.order_status IS NULL OR d.order_status != '5') {$date_filter}";
+        return "{$this->payment_filter}
+            AND (d.order_status IS NULL OR d.order_status != 5)
+            {$date_filter}" . $this->_build_filters($filters);
     }
 
     /**
-     * Sales summary report - total revenue, order count, average order value
+     * Sales summary — single table scan on tbl_order_details.
      */
     public function get_sales_summary($from = null, $to = null, $filters = array())
     {
-        $date_filter = $this->_date_filter($from, $to);
-        $extra = $this->_build_filters($filters);
-        $where = $this->_base_where($date_filter) . $extra;
-
+        $where = $this->_base_where($this->_date_filter($from, $to), $filters);
         $sql = "SELECT
-            COUNT(DISTINCT d.id) as order_count,
-            COALESCE(SUM(d.payable_amt), 0) as total_revenue,
-            COALESCE(AVG(d.payable_amt), 0) as avg_order_value
+            COUNT(*) AS order_count,
+            COALESCE(SUM(d.payable_amt), 0) AS total_revenue,
+            COALESCE(AVG(d.payable_amt), 0) AS avg_order_value
             FROM tbl_order_details d
-            INNER JOIN tbl_order_items oi ON oi.order_id = d.id
             WHERE {$where}";
-        $q = $this->db->query($sql);
-        return $q->row_array();
+        $row = $this->db->query($sql)->row_array();
+        return $row ? $row : array('order_count' => 0, 'total_revenue' => 0, 'avg_order_value' => 0);
     }
 
     /**
-     * Orders by school (for bookset vendors)
+     * Orders by school — one light join; COUNT(DISTINCT) + revenue via order-level SUM using MIN(payable).
      */
     public function get_orders_by_school($from = null, $to = null, $filters = array())
     {
-        $date_filter = $this->_date_filter($from, $to);
-        $extra = $this->_build_filters($filters);
-        $where = $this->_base_where($date_filter) . $extra;
-
-        $school_filter = " AND oi.school_id IS NOT NULL AND oi.school_id > 0 AND oi.order_type = 'bookset'";
-
+        $where = $this->_base_where($this->_date_filter($from, $to), $filters);
+        // Pick one school_id per order (MIN) so payable is not multiplied by line count
         $sql = "SELECT
-            oi.school_id,
+            t.school_id,
             s.school_name,
-            COUNT(DISTINCT d.id) as order_count,
-            COALESCE(SUM(d.payable_amt), 0) as total_revenue
-            FROM tbl_order_details d
-            INNER JOIN tbl_order_items oi ON oi.order_id = d.id
-            LEFT JOIN erp_schools s ON s.id = oi.school_id
-            WHERE {$where} {$school_filter}
-            GROUP BY oi.school_id, s.school_name
-            ORDER BY order_count DESC, total_revenue DESC";
-        $q = $this->db->query($sql);
-        return $q->result_array();
+            COUNT(*) AS order_count,
+            COALESCE(SUM(t.payable_amt), 0) AS total_revenue
+            FROM (
+                SELECT d.id, d.payable_amt, MIN(oi.school_id) AS school_id
+                FROM tbl_order_details d
+                INNER JOIN tbl_order_items oi
+                    ON oi.order_id = d.id AND oi.order_type = 'bookset' AND oi.school_id > 0
+                WHERE {$where}
+                GROUP BY d.id, d.payable_amt
+            ) t
+            LEFT JOIN erp_schools s ON s.id = t.school_id
+            GROUP BY t.school_id, s.school_name
+            ORDER BY order_count DESC
+            LIMIT 50";
+        return $this->db->query($sql)->result_array();
     }
 
     /**
-     * Orders by location (city/state from tbl_order_address or tbl_order_details)
+     * Orders by state/city — order header columns first (no address join unless needed).
      */
     public function get_orders_by_location($from = null, $to = null, $filters = array(), $group_by = 'state')
     {
-        $date_filter = $this->_date_filter($from, $to);
-        $extra = $this->_build_filters($filters);
-        $where = $this->_base_where($date_filter) . $extra;
+        $where = $this->_base_where($this->_date_filter($from, $to), $filters);
+        $has_del_state = $this->db->field_exists('del_state', 'tbl_order_details');
+        $has_del_city = $this->db->field_exists('del_city', 'tbl_order_details');
 
-        $loc_col = ($group_by === 'city') ? 'COALESCE(oa.city, d.del_city, "Unknown")' : 'COALESCE(oa.state, d.del_state, "Unknown")';
-        $loc_alias = ($group_by === 'city') ? 'location_name' : 'location_name';
+        if ($group_by === 'city') {
+            $loc = $has_del_city
+                ? "COALESCE(NULLIF(TRIM(d.del_city), ''), 'Unknown')"
+                : "'Unknown'";
+        } else {
+            $loc = $has_del_state
+                ? "COALESCE(NULLIF(TRIM(d.del_state), ''), 'Unknown')"
+                : "'Unknown'";
+        }
 
         $sql = "SELECT
-            {$loc_col} as {$loc_alias},
-            COUNT(DISTINCT d.id) as order_count,
-            COALESCE(SUM(d.payable_amt), 0) as total_revenue
+            {$loc} AS location_name,
+            COUNT(*) AS order_count,
+            COALESCE(SUM(d.payable_amt), 0) AS total_revenue
             FROM tbl_order_details d
-            INNER JOIN tbl_order_items oi ON oi.order_id = d.id
-            LEFT JOIN tbl_order_address oa ON oa.order_id = d.id
             WHERE {$where}
-            GROUP BY {$loc_col}
-            ORDER BY order_count DESC, total_revenue DESC";
-        $q = $this->db->query($sql);
-        return $q->result_array();
+            GROUP BY location_name
+            ORDER BY order_count DESC
+            LIMIT 50";
+        return $this->db->query($sql)->result_array();
     }
 
     /**
-     * Delivery / Courier performance report
-     * Groups by courier type: manual (erp_master_courier), shiprocket, SELF, 3rd_party
+     * Courier performance — header only (+ optional courier name join).
      */
     public function get_delivery_performance($from = null, $to = null, $filters = array())
     {
-        $date_filter = $this->_date_filter($from, $to);
-        $extra = $this->_build_filters($filters);
-        $where = $this->_base_where($date_filter) . $extra;
-
+        $where = $this->_base_where($this->_date_filter($from, $to), $filters);
         $has_erp_courier = $this->db->field_exists('erp_courier_id', 'tbl_order_details');
         $has_third_party = $this->db->field_exists('third_party_provider', 'tbl_order_details');
 
@@ -143,50 +143,143 @@ class Reports_model extends CI_Model
             ELSE COALESCE(d.courier, 'Unknown')
         END";
 
-        $erp_courier_join = $has_erp_courier
-            ? "LEFT JOIN erp_master_courier c ON c.id = d.erp_courier_id"
-            : "";
+        $join = $has_erp_courier ? "LEFT JOIN erp_master_courier c ON c.id = d.erp_courier_id" : "";
 
         $sql = "SELECT
-            {$courier_select} as courier_name,
-            COUNT(DISTINCT d.id) as order_count,
-            COALESCE(SUM(d.payable_amt), 0) as total_revenue,
-            SUM(CASE WHEN d.order_status = '4' THEN 1 ELSE 0 END) as delivered_count,
-            SUM(CASE WHEN d.order_status = '7' THEN 1 ELSE 0 END) as return_count
+            {$courier_select} AS courier_name,
+            COUNT(*) AS order_count,
+            COALESCE(SUM(d.payable_amt), 0) AS total_revenue,
+            SUM(CASE WHEN d.order_status = 4 THEN 1 ELSE 0 END) AS delivered_count,
+            SUM(CASE WHEN d.order_status = 7 THEN 1 ELSE 0 END) AS return_count
             FROM tbl_order_details d
-            INNER JOIN tbl_order_items oi ON oi.order_id = d.id
-            {$erp_courier_join}
+            {$join}
             WHERE {$where}
-            GROUP BY 1
-            ORDER BY order_count DESC";
-        $q = $this->db->query($sql);
-        return $q->result_array();
+            GROUP BY courier_name
+            ORDER BY order_count DESC
+            LIMIT 30";
+        return $this->db->query($sql)->result_array();
     }
 
     /**
-     * Orders by order type (bookset, individual, uniform)
+     * Orders by type — uses type_order on header (no item join).
      */
     public function get_orders_by_type($from = null, $to = null, $filters = array())
     {
-        $date_filter = $this->_date_filter($from, $to);
-        $extra = $this->_build_filters($filters);
-        $where = $this->_base_where($date_filter) . $extra;
-
+        $where = $this->_base_where($this->_date_filter($from, $to), $filters);
         $type_col = $this->db->field_exists('type_order', 'tbl_order_details')
-            ? "COALESCE(d.type_order, oi.order_type, 'individual')"
-            : "COALESCE(oi.order_type, 'individual')";
+            ? "COALESCE(NULLIF(TRIM(d.type_order), ''), 'individual')"
+            : "'individual'";
 
         $sql = "SELECT
-            {$type_col} as order_type,
-            COUNT(DISTINCT d.id) as order_count,
-            COALESCE(SUM(d.payable_amt), 0) as total_revenue
+            {$type_col} AS order_type,
+            COUNT(*) AS order_count,
+            COALESCE(SUM(d.payable_amt), 0) AS total_revenue
             FROM tbl_order_details d
-            INNER JOIN tbl_order_items oi ON oi.order_id = d.id
             WHERE {$where}
             GROUP BY order_type
+            ORDER BY order_count DESC
+            LIMIT 20";
+        return $this->db->query($sql)->result_array();
+    }
+
+    /**
+     * POS vs Website — header only.
+     */
+    public function get_sales_by_source($from = null, $to = null, $filters = array())
+    {
+        if (!$this->db->field_exists('source', 'tbl_order_details')) {
+            return array();
+        }
+        $where = $this->_base_where($this->_date_filter($from, $to), $filters);
+        $sql = "SELECT
+            CASE
+                WHEN LOWER(TRIM(COALESCE(d.source,''))) = 'pos' THEN 'POS'
+                WHEN LOWER(TRIM(COALESCE(d.source,''))) IN ('web','website','') THEN 'Website'
+                ELSE 'Other'
+            END AS channel,
+            COUNT(*) AS order_count,
+            COALESCE(SUM(d.payable_amt), 0) AS total_revenue
+            FROM tbl_order_details d
+            WHERE {$where}
+            GROUP BY channel
             ORDER BY order_count DESC";
-        $q = $this->db->query($sql);
-        return $q->result_array();
+        return $this->db->query($sql)->result_array();
+    }
+
+    /**
+     * Payment method / gateway — header only.
+     */
+    public function get_sales_by_payment($from = null, $to = null, $filters = array())
+    {
+        $where = $this->_base_where($this->_date_filter($from, $to), $filters);
+        $sql = "SELECT
+            CASE
+                WHEN LOWER(TRIM(COALESCE(d.payment_method,''))) IN ('ccavenue','razorpay','hdfc','cash_free','cashfree')
+                    THEN CONCAT('Online · ', UPPER(TRIM(d.payment_method)))
+                WHEN LOWER(TRIM(COALESCE(d.payment_method,''))) IN ('payment_at_school','payment_at_scho')
+                    THEN 'Payment at school'
+                WHEN TRIM(COALESCE(d.payment_method,'')) = '' THEN 'Unspecified'
+                ELSE LOWER(TRIM(d.payment_method))
+            END AS payment_label,
+            COUNT(*) AS order_count,
+            COALESCE(SUM(d.payable_amt), 0) AS total_revenue
+            FROM tbl_order_details d
+            WHERE {$where}
+            GROUP BY payment_label
+            ORDER BY order_count DESC
+            LIMIT 20";
+        return $this->db->query($sql)->result_array();
+    }
+
+    /**
+     * Delivery place — header columns only.
+     */
+    public function get_orders_by_delivery_place($from = null, $to = null, $filters = array())
+    {
+        $where = $this->_base_where($this->_date_filter($from, $to), $filters);
+        $has_dt = $this->db->field_exists('delivery_type', 'tbl_order_details');
+        $has_dm = $this->db->field_exists('delivery_mode', 'tbl_order_details');
+        $has_sch = $this->db->field_exists('is_deliver_at_school', 'tbl_order_details');
+
+        $dm = $has_dm ? "LOWER(TRIM(COALESCE(d.delivery_mode,'')))" : "''";
+        $dt = $has_dt ? "LOWER(TRIM(COALESCE(d.delivery_type,'')))" : "''";
+        $sch = $has_sch ? "COALESCE(d.is_deliver_at_school,0)=1" : "0";
+
+        $sql = "SELECT
+            CASE
+                WHEN {$sch} OR {$dm}='school' OR {$dt}='school' THEN 'At school'
+                WHEN {$dm} IN ('stall','at_stall','at-stall') OR {$dt} IN ('stall','at_stall','at-stall') THEN 'At stall'
+                WHEN {$dm}='store' OR {$dt} IN ('pickup','store') THEN 'At store'
+                WHEN {$dm}='home' OR {$dt} IN ('delivery','home') THEN 'At home'
+                ELSE 'Unspecified'
+            END AS delivery_place,
+            COUNT(*) AS order_count,
+            COALESCE(SUM(d.payable_amt), 0) AS total_revenue
+            FROM tbl_order_details d
+            WHERE {$where}
+            GROUP BY delivery_place
+            ORDER BY order_count DESC";
+        return $this->db->query($sql)->result_array();
+    }
+
+    /**
+     * Unpaid online gateway orders — not in revenue.
+     */
+    public function get_online_awaiting_summary($from = null, $to = null, $filters = array())
+    {
+        $date_filter = $this->_date_filter($from, $to);
+        $extra = $this->_build_filters($filters);
+        $sql = "SELECT COUNT(*) AS order_count, COALESCE(SUM(d.payable_amt), 0) AS total_amount
+            FROM tbl_order_details d
+            WHERE (d.order_status IS NULL OR d.order_status != 5)
+              AND d.payment_status IN ('pending','failed','')
+              AND d.payment_method IN ('ccavenue','razorpay','hdfc','cash_free','cashfree')
+              {$date_filter}{$extra}";
+        $row = $this->db->query($sql)->row_array();
+        return array(
+            'order_count' => isset($row['order_count']) ? (int)$row['order_count'] : 0,
+            'total_amount' => isset($row['total_amount']) ? (float)$row['total_amount'] : 0,
+        );
     }
 
     /**
@@ -194,9 +287,7 @@ class Reports_model extends CI_Model
      */
     public function get_gst_report($from = null, $to = null, $filters = array())
     {
-        $date_filter = $this->_date_filter($from, $to);
-        $extra = $this->_build_filters($filters);
-        $where = $this->_base_where($date_filter) . $extra;
+        $where = $this->_base_where($this->_date_filter($from, $to), $filters);
 
         // 1. Get vendor details (including GSTIN and address)
         $vendor_state = 'Maharashtra'; // Default fallback
@@ -432,69 +523,23 @@ class Reports_model extends CI_Model
         if (empty($from) || empty($to)) {
             return array();
         }
-        $from = $this->db->escape_str($from);
-        $to = $this->db->escape_str($to);
-        $extra = $this->_build_filters($filters);
-
         $days = (strtotime($to) - strtotime($from)) / 86400 + 1;
         $use_monthly = ($days > 30);
-        $date_format = $use_monthly ? "%Y-%m" : "%Y-%m-%d";
-        $date_expr = "DATE_FORMAT(d.order_date, '{$date_format}')";
+        $date_format = $use_monthly ? '%Y-%m' : '%Y-%m-%d';
+        $where = $this->_base_where($this->_date_filter($from, $to), $filters);
 
+        // Only periods that have sales (no zero-fill loop — keeps PHP + SQL light)
         $sql = "SELECT
-            {$date_expr} as period,
-            COUNT(DISTINCT d.id) as order_count,
-            COALESCE(SUM(d.payable_amt), 0) as total_revenue
+            DATE_FORMAT(d.order_date, '{$date_format}') AS period,
+            COUNT(*) AS order_count,
+            COALESCE(SUM(d.payable_amt), 0) AS total_revenue
             FROM tbl_order_details d
-            INNER JOIN tbl_order_items oi ON oi.order_id = d.id
-            WHERE {$this->payment_filter} AND (d.order_status IS NULL OR d.order_status != '5')
-            AND (DATE(d.order_date) BETWEEN '{$from}' AND '{$to}')
-            {$extra}
+            WHERE {$where}
             GROUP BY period
-            ORDER BY period ASC";
-        $q = $this->db->query($sql);
-        $db_result = $q->result_array();
-        $by_period = array();
-        $total_orders = 0;
-        foreach ($db_result as $row) {
-            $by_period[$row['period']] = $row;
-            $total_orders += (int)$row['order_count'];
-        }
-
-        // When filters result in 0 orders, return empty (no zero bars)
-        if ($total_orders === 0) {
-            return array();
-        }
-
-        $result = array();
-        if ($use_monthly) {
-            $start = new DateTime($from);
-            $start->modify('first day of this month');
-            $end = new DateTime($to);
-            $end->modify('first day of this month');
-            $current = clone $start;
-            while ($current <= $end) {
-                $p = $current->format('Y-m');
-                $result[] = array(
-                    'period' => $p,
-                    'order_count' => isset($by_period[$p]) ? $by_period[$p]['order_count'] : 0,
-                    'total_revenue' => isset($by_period[$p]) ? $by_period[$p]['total_revenue'] : 0
-                );
-                $current->modify('+1 month');
-            }
-        } else {
-            $start = strtotime($from);
-            $end = strtotime($to);
-            for ($t = $start; $t <= $end; $t += 86400) {
-                $p = date('Y-m-d', $t);
-                $result[] = array(
-                    'period' => $p,
-                    'order_count' => isset($by_period[$p]) ? $by_period[$p]['order_count'] : 0,
-                    'total_revenue' => isset($by_period[$p]) ? $by_period[$p]['total_revenue'] : 0
-                );
-            }
-        }
-        return $result;
+            ORDER BY period ASC
+            LIMIT 62";
+        $rows = $this->db->query($sql)->result_array();
+        return !empty($rows) ? $rows : array();
     }
 
     /**
@@ -561,7 +606,19 @@ class Reports_model extends CI_Model
         }
         if (isset($filters['order_type']) && trim($filters['order_type']) !== '') {
             $ot = $this->db->escape_str(trim($filters['order_type']));
-            $sql .= " AND EXISTS (SELECT 1 FROM tbl_order_items oi2 WHERE oi2.order_id = d.id AND oi2.order_type = '{$ot}')";
+            if ($this->db->field_exists('type_order', 'tbl_order_details')) {
+                $sql .= " AND d.type_order = '{$ot}'";
+            } else {
+                $sql .= " AND EXISTS (SELECT 1 FROM tbl_order_items oi2 WHERE oi2.order_id = d.id AND oi2.order_type = '{$ot}')";
+            }
+        }
+        if (isset($filters['source']) && trim($filters['source']) !== '' && $this->db->field_exists('source', 'tbl_order_details')) {
+            $src = strtolower(trim((string)$filters['source']));
+            if ($src === 'pos') {
+                $sql .= " AND d.source = 'pos'";
+            } elseif ($src === 'web') {
+                $sql .= " AND (d.source = 'web' OR d.source = 'website' OR d.source IS NULL OR d.source = '')";
+            }
         }
         return $sql;
     }

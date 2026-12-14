@@ -334,8 +334,14 @@ class Vendor_sync_model extends CI_Model
 		// List of columns that should exist in erp_clients table
 		$columns = array(
 			'shop_2_address' => "ALTER TABLE erp_clients ADD COLUMN shop_2_address TEXT NULL AFTER address",
+			'out_of_stock_msg' => "ALTER TABLE erp_clients ADD COLUMN out_of_stock_msg VARCHAR(500) NULL AFTER gstin",
+			'db_password' => "ALTER TABLE erp_clients ADD COLUMN db_password VARCHAR(100) NULL AFTER db_username",
 			'logo' => "ALTER TABLE erp_clients ADD COLUMN logo VARCHAR(255) NULL AFTER status",
 			'sidebar_color' => "ALTER TABLE erp_clients ADD COLUMN sidebar_color VARCHAR(50) NULL AFTER logo",
+			'favicon' => "ALTER TABLE erp_clients ADD COLUMN favicon VARCHAR(255) NULL AFTER logo",
+			'site_title' => "ALTER TABLE erp_clients ADD COLUMN site_title VARCHAR(255) NULL AFTER favicon",
+			'meta_description' => "ALTER TABLE erp_clients ADD COLUMN meta_description TEXT NULL AFTER site_title",
+			'meta_keywords' => "ALTER TABLE erp_clients ADD COLUMN meta_keywords TEXT NULL AFTER meta_description",
 			'payment_gateway' => "ALTER TABLE erp_clients ADD COLUMN payment_gateway VARCHAR(50) NULL AFTER sidebar_color",
 			'razorpay_key_id' => "ALTER TABLE erp_clients ADD COLUMN razorpay_key_id VARCHAR(255) NULL AFTER payment_gateway",
 			'razorpay_key_secret' => "ALTER TABLE erp_clients ADD COLUMN razorpay_key_secret VARCHAR(255) NULL AFTER razorpay_key_id",
@@ -599,13 +605,60 @@ class Vendor_sync_model extends CI_Model
 			'updated_at'
 		);
 
-		// Always take non-empty master values; keep existing tenant values when master value is empty
+		// Only write columns that actually exist on this tenant table
+		$existing_cols = array();
+		$col_res = $vendor_db->query('SHOW COLUMNS FROM erp_clients');
+		if ($col_res)
+		{
+			while ($col_row = $col_res->fetch_assoc())
+			{
+				if (!empty($col_row['Field']))
+				{
+					$existing_cols[$col_row['Field']] = TRUE;
+				}
+			}
+		}
+		$fields = array_values(array_filter($fields, function ($field) use ($existing_cols) {
+			return isset($existing_cols[$field]);
+		}));
+		if (empty($fields))
+		{
+			log_message('error', 'No syncable erp_clients columns found for vendor ID: ' . $vendor_id);
+			return FALSE;
+		}
+
+		// Prefer non-empty master values. For SEO / branding / gateway fields, always
+		// mirror master (including NULL) so admin clears propagate to the tenant DB.
+		$mirror_blank_fields = array(
+			'site_title' => true,
+			'meta_description' => true,
+			'meta_keywords' => true,
+			'logo' => true,
+			'favicon' => true,
+			'sidebar_color' => true,
+			'payment_gateway' => true,
+			'razorpay_key_id' => true,
+			'razorpay_key_secret' => true,
+			'ccavenue_merchant_id' => true,
+			'ccavenue_access_code' => true,
+			'ccavenue_working_key' => true,
+			'hdfc_merchant_id' => true,
+			'hdfc_api_key' => true,
+			'hdfc_reseller_id' => true,
+			'hdfc_session_url' => true,
+			'status' => true,
+		);
+
 		$final = array('id' => $vendor_id);
 		foreach ($fields as $field)
 		{
 			$incoming = array_key_exists($field, $vendor_data) ? $vendor_data[$field] : NULL;
 			$current = ($existing && array_key_exists($field, $existing)) ? $existing[$field] : NULL;
-			if ($incoming !== NULL && $incoming !== '')
+			if (isset($mirror_blank_fields[$field]) && array_key_exists($field, $vendor_data))
+			{
+				$final[$field] = $incoming;
+			}
+			elseif ($incoming !== NULL && $incoming !== '')
 			{
 				$final[$field] = $incoming;
 			}

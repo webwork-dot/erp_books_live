@@ -4811,7 +4811,8 @@
 	function needsStudentDeliverySteps() {
 		if (isEditMode() || isCollectMode()) return true;
 		var mode = getSaleMode();
-		return mode === 'order_only' || mode === 'order_deliver_pay';
+		// Pay now (order_pay) also needs where-to-deliver so the order lands in the right Bookset Orders bucket.
+		return mode === 'order_only' || mode === 'order_deliver_pay' || mode === 'order_pay';
 	}
 
 	function needsPaymentStep() {
@@ -6103,7 +6104,7 @@
 			} else {
 				hint.textContent = mode === 'order_only'
 					? 'Place order only — payment + delivery pending'
-					: (mode === 'order_pay' ? 'Pay now — delivery pending' : 'Delivery + pay now — store delivery only, then payment');
+					: (mode === 'order_pay' ? 'Pay now — choose delivery place, then collect payment' : 'Delivery + pay now — store delivery only, then payment');
 				hint.className = 'posb-mode-hint is-ok';
 				hint.hidden = false;
 			}

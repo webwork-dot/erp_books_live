@@ -14,11 +14,14 @@
 	$stock_colspan = $has_uniform_feature ? 7 : 4;
 	$sr_start = ((isset($current_page) ? (int)$current_page : 1) - 1) * (isset($per_page) ? (int)$per_page : 20);
 	$total_rows_n = isset($total_rows) ? (int)$total_rows : 0;
+	$filter_publisher_id = isset($filter_publisher_id) ? (int)$filter_publisher_id : 0;
+	$textbook_publishers = isset($textbook_publishers) && is_array($textbook_publishers) ? $textbook_publishers : array();
 	$export_params = array_filter(array(
 		'q' => isset($search_q) ? $search_q : '',
 		'product_type' => $filter_product_type,
 		'school_id' => isset($filter_school_id) ? (int)$filter_school_id : 0,
 		'board_id' => isset($filter_board_id) ? (int)$filter_board_id : 0,
+		'publisher_id' => $filter_publisher_id,
 		'stock_filter' => isset($stock_filter) ? $stock_filter : 'ALL',
 		'low_stock' => isset($low_stock_threshold) ? (int)$low_stock_threshold : 5
 	), function ($v) {
@@ -59,6 +62,7 @@
 	if ($filter_product_type !== '') $stock_extra++;
 	if (!empty($filter_school_id)) $stock_extra++;
 	if (!empty($filter_board_id)) $stock_extra++;
+	if (!empty($filter_publisher_id)) $stock_extra++;
 	if (isset($stock_filter) && (string)$stock_filter !== 'ALL') $stock_extra++;
 ?>
 <style>
@@ -294,7 +298,7 @@
 			<label class="erp-filter-label">Search</label>
 			<div class="erp-filter-search">
 				<i class="isax isax-search-normal-1"></i>
-				<input type="text" name="q" id="stockFilterSearch" class="form-control" value="<?php echo htmlspecialchars((string)$search_q); ?>" placeholder="Product, size, type, id" autocomplete="off">
+				<input type="text" name="q" id="stockFilterSearch" class="form-control" value="<?php echo htmlspecialchars((string)$search_q); ?>" placeholder="Name, SKU, ISBN, publisher…" autocomplete="off">
 			</div>
 		</div>
 		<div class="erp-filter-field">
@@ -305,6 +309,19 @@
 				<option value="OUT" <?php echo ((string)$stock_filter === 'OUT') ? 'selected' : ''; ?>>Out of Stock</option>
 			</select>
 		</div>
+		<?php if (!empty($show_book_stock_filters) && !empty($textbook_publishers)): ?>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Publisher</label>
+			<select name="publisher_id" id="stockFilterPublisher" class="form-select">
+				<option value="">All Publishers</option>
+				<?php foreach ($textbook_publishers as $pub): ?>
+					<option value="<?php echo (int)$pub['id']; ?>" <?php echo ((int)$filter_publisher_id === (int)$pub['id']) ? 'selected' : ''; ?>>
+						<?php echo htmlspecialchars((string)$pub['name']); ?>
+					</option>
+				<?php endforeach; ?>
+			</select>
+		</div>
+		<?php endif; ?>
 		<div class="erp-filter-actions">
 			<button type="button" class="erp-filter-more">
 				<i class="isax isax-filter"></i>
@@ -423,7 +440,6 @@
 					}
 					$meta_parts = array();
 					$product_type = strtolower((string)(isset($row['product_type']) ? $row['product_type'] : ''));
-					$type_label = $product_type !== '' ? ucfirst($product_type) : 'Product';
 					$candidates = array();
 					if ($product_type === 'uniform' || $product_type === 'shoe') {
 						$candidates[] = ($product_type === 'shoe') ? 'Shoe' : 'Uniform';
@@ -431,26 +447,19 @@
 						$candidates[] = isset($row['board_name']) ? $row['board_name'] : '';
 						$candidates[] = isset($row['grade_name']) ? $row['grade_name'] : '';
 					} elseif ($product_type === 'textbook') {
-						$candidates[] = isset($row['publisher_name']) ? $row['publisher_name'] : '';
 						$candidates[] = isset($row['board_name']) ? $row['board_name'] : '';
 						$candidates[] = isset($row['grade_name']) ? $row['grade_name'] : '';
 					} elseif ($product_type === 'notebook') {
-						$nb_brand = isset($row['brand_name']) ? trim((string)$row['brand_name']) : '';
-						if ($nb_brand === '' && !empty($row['publisher_name'])) {
-							$nb_brand = (string)$row['publisher_name'];
-						}
-						$candidates[] = $nb_brand;
+						// Publisher/brand shown in code line (SKU / ISBN / Publisher)
 					} elseif ($product_type === 'stationery') {
 						$candidates[] = isset($row['category_name']) ? $row['category_name'] : '';
 						$candidates[] = isset($row['brand_name']) ? $row['brand_name'] : '';
 						$candidates[] = isset($row['colour_name']) ? $row['colour_name'] : '';
 					} else {
 						$candidates[] = isset($row['uniform_type_name']) ? $row['uniform_type_name'] : '';
-						$candidates[] = isset($row['publisher_name']) ? $row['publisher_name'] : '';
 						$candidates[] = isset($row['board_name']) ? $row['board_name'] : '';
 						$candidates[] = isset($row['grade_name']) ? $row['grade_name'] : '';
 						$candidates[] = isset($row['category_name']) ? $row['category_name'] : '';
-						$candidates[] = isset($row['brand_name']) ? $row['brand_name'] : '';
 						$candidates[] = isset($row['colour_name']) ? $row['colour_name'] : '';
 					}
 					foreach ($candidates as $cand) {
@@ -470,6 +479,16 @@
 					$variant_label = trim((string)(isset($row['variation_key']) ? $row['variation_key'] : ''));
 					if ($variant_label === '' || $variant_label === '-') { $variant_label = '-'; }
 					$gender_label = trim((string)(isset($row['gender']) ? $row['gender'] : ''));
+					$row_sku = trim((string)(isset($row['sku']) ? $row['sku'] : ''));
+					$row_isbn = trim((string)(isset($row['isbn']) ? $row['isbn'] : ''));
+					$row_publisher = trim((string)(isset($row['publisher_name']) ? $row['publisher_name'] : ''));
+					if ($row_publisher === '' && !empty($row['brand_name'])) {
+						$row_publisher = trim((string)$row['brand_name']);
+					}
+					$code_parts = array();
+					if ($row_sku !== '') { $code_parts[] = 'SKU ' . $row_sku; }
+					if ($row_isbn !== '') { $code_parts[] = 'ISBN ' . $row_isbn; }
+					if ($row_publisher !== '' && $row_publisher !== '-') { $code_parts[] = $row_publisher; }
 				?>
 				<div class="stock-card" data-stock-card>
 					<div class="stock-card-head<?php echo !empty($has_uniform_feature) ? ' is-uniform' : ''; ?>" data-bs-toggle="collapse" data-bs-target="#<?php echo htmlspecialchars($acc_id); ?>" aria-expanded="false" aria-controls="<?php echo htmlspecialchars($acc_id); ?>">
@@ -481,8 +500,10 @@
 								data-vendor-logo="<?php echo htmlspecialchars($vendor_logo_img); ?>"
 								onerror="<?php echo vendor_product_img_fallback_onerror(); ?>">
 							<div class="min-w-0">
-								<span class="stock-meta-label">#<?php echo (int)($sr_start + $i + 1); ?> · <?php echo htmlspecialchars($type_label); ?></span>
 								<span class="stock-meta-value" title="<?php echo htmlspecialchars((string)$row['product_name']); ?>"><?php echo htmlspecialchars((string)$row['product_name']); ?></span>
+								<?php if (!empty($code_parts)): ?>
+									<span class="stock-product-meta" title="<?php echo htmlspecialchars(implode(' · ', $code_parts)); ?>"><?php echo htmlspecialchars(implode(' · ', $code_parts)); ?></span>
+								<?php endif; ?>
 								<?php if (!empty($meta_parts)): ?>
 									<span class="stock-product-meta"><?php echo htmlspecialchars(implode(' · ', $meta_parts)); ?></span>
 								<?php endif; ?>
@@ -625,6 +646,7 @@
 			'product_type' => $filter_product_type,
 			'school_id' => $filter_school_id,
 			'board_id' => $filter_board_id,
+			'publisher_id' => $filter_publisher_id,
 			'low_stock' => $low_stock_threshold,
 			'stock_filter' => $stock_filter,
 			'per_page' => $per_page_val

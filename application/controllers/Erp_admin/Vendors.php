@@ -77,6 +77,9 @@ class Vendors extends Erp_base
 		}
 		unset($vendor);
 		$data['total_vendors'] = $total_vendors;
+		$data['stats_total'] = $this->Erp_client_model->getTotalClients(array());
+		$data['stats_active'] = $this->Erp_client_model->getTotalClients(array('status' => 'active'));
+		$data['stats_suspended'] = $this->Erp_client_model->getTotalClients(array('status' => 'suspended'));
 		$data['per_page'] = $per_page;
 		$data['current_page'] = $page;
 		$data['total_pages'] = ceil($total_vendors / $per_page);
@@ -592,8 +595,7 @@ class Vendors extends Erp_base
 				'name' => $this->input->post('name'),
 				'domain' => $this->input->post('domain'),
 				'username' => $this->input->post('username'),
-				// Preserve existing status when editing (no status field in edit form)
-				'status' => $vendor['status'],
+				'status' => ($this->input->post('status') === 'active') ? 'active' : 'suspended',
 				'sidebar_color' => $this->input->post('sidebar_color') ? $this->input->post('sidebar_color') : 'sidebarbg1',
 				'payment_gateway' => $this->input->post('payment_gateway') ? $this->input->post('payment_gateway') : '',
 				// SEO fields
@@ -646,18 +648,34 @@ class Vendors extends Erp_base
 				$vendor_data['hdfc_session_url'] = NULL;
 			}
 			
-			// Handle Email (Zepto Mail) fields
-			$vendor_data['zepto_mail_api_key'] = $this->input->post('zepto_mail_api_key') ? $this->input->post('zepto_mail_api_key') : NULL;
-			$vendor_data['zepto_mail_from_email'] = $this->input->post('zepto_mail_from_email') ? $this->input->post('zepto_mail_from_email') : NULL;
-			$vendor_data['zepto_mail_from_name'] = $this->input->post('zepto_mail_from_name') ? $this->input->post('zepto_mail_from_name') : NULL;
-			
-			// Handle Firebase fields
-			$vendor_data['firebase_api_key'] = $this->input->post('firebase_api_key') ? $this->input->post('firebase_api_key') : NULL;
-			$vendor_data['firebase_auth_domain'] = $this->input->post('firebase_auth_domain') ? $this->input->post('firebase_auth_domain') : NULL;
-			$vendor_data['firebase_project_id'] = $this->input->post('firebase_project_id') ? $this->input->post('firebase_project_id') : NULL;
-			$vendor_data['firebase_storage_bucket'] = $this->input->post('firebase_storage_bucket') ? $this->input->post('firebase_storage_bucket') : NULL;
-			$vendor_data['firebase_messaging_sender_id'] = $this->input->post('firebase_messaging_sender_id') ? $this->input->post('firebase_messaging_sender_id') : NULL;
-			$vendor_data['firebase_app_id'] = $this->input->post('firebase_app_id') ? $this->input->post('firebase_app_id') : NULL;
+			// Zepto Mail / Firebase: update only when form fields are present (not on Payment tab)
+			if (array_key_exists('zepto_mail_api_key', $_POST)) {
+				$vendor_data['zepto_mail_api_key'] = $this->input->post('zepto_mail_api_key') ?: NULL;
+			}
+			if (array_key_exists('zepto_mail_from_email', $_POST)) {
+				$vendor_data['zepto_mail_from_email'] = $this->input->post('zepto_mail_from_email') ?: NULL;
+			}
+			if (array_key_exists('zepto_mail_from_name', $_POST)) {
+				$vendor_data['zepto_mail_from_name'] = $this->input->post('zepto_mail_from_name') ?: NULL;
+			}
+			if (array_key_exists('firebase_api_key', $_POST)) {
+				$vendor_data['firebase_api_key'] = $this->input->post('firebase_api_key') ?: NULL;
+			}
+			if (array_key_exists('firebase_auth_domain', $_POST)) {
+				$vendor_data['firebase_auth_domain'] = $this->input->post('firebase_auth_domain') ?: NULL;
+			}
+			if (array_key_exists('firebase_project_id', $_POST)) {
+				$vendor_data['firebase_project_id'] = $this->input->post('firebase_project_id') ?: NULL;
+			}
+			if (array_key_exists('firebase_storage_bucket', $_POST)) {
+				$vendor_data['firebase_storage_bucket'] = $this->input->post('firebase_storage_bucket') ?: NULL;
+			}
+			if (array_key_exists('firebase_messaging_sender_id', $_POST)) {
+				$vendor_data['firebase_messaging_sender_id'] = $this->input->post('firebase_messaging_sender_id') ?: NULL;
+			}
+			if (array_key_exists('firebase_app_id', $_POST)) {
+				$vendor_data['firebase_app_id'] = $this->input->post('firebase_app_id') ?: NULL;
+			}
 			
 			// Update password only if provided
 			$password = $this->input->post('password');
@@ -2038,6 +2056,7 @@ class Vendors extends Erp_base
 			if (!$this->Vendor_sync_model->syncVendorData($vendor_id))
 			{
 				$errors[] = 'vendor profile';
+				log_message('error', 'repair_sync: vendor profile sync returned FALSE for vendor ID ' . $vendor_id);
 			}
 		}
 		catch (Exception $e)

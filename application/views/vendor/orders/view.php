@@ -4201,7 +4201,9 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       style="border-bottom:1px dashed #bfdbfe;"
                       data-order-id="<?= (int) $_dli['order_id'] ?>"
                       data-item-key="<?= htmlspecialchars((string) $_dli['item_key']) ?>"
-                      data-product-name="<?= htmlspecialchars(isset($_dli['product_name']) ? $_dli['product_name'] : '') ?>">
+                      data-product-name="<?= htmlspecialchars(isset($_dli['product_name']) ? $_dli['product_name'] : '') ?>"
+                      data-need="<?= (int) (isset($_dli['quantity']) ? $_dli['quantity'] : 1) ?>"
+                      data-stock-key="<?= htmlspecialchars(isset($_dli['stock_key']) ? (string) $_dli['stock_key'] : '') ?>">
                     <div class="flex-grow-1">
                       <div class="fw-semibold dl-product-name" style="color:#1e3a8a;"><?= htmlspecialchars(isset($_dli['product_name']) ? $_dli['product_name'] : '') ?></div>
                       <?php if (!empty($_dli['package_name'])): ?>
@@ -4241,8 +4243,59 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
             <?php endif; ?>
           </div>
         </div>
-        <?php $this->load->view('vendor/orders/_deliver_later_confirm'); ?>
+        <script>
+          window.ovStockWarehouses = <?= json_encode(array_map(function ($w) {
+            return array('id' => (int) $w['id'], 'name' => (string) $w['name']);
+          }, !empty($ov_stock_warehouses) ? $ov_stock_warehouses : array())); ?>;
+          window.ovStockByWhKey = <?= json_encode(!empty($ov_stock_by_wh_key) ? $ov_stock_by_wh_key : new stdClass()); ?>;
+          window.ovSelectedStockWhId = <?= (int) (!empty($ov_selected_stock_wh_id) ? $ov_selected_stock_wh_id : 0) ?>;
+        </script>
+        <?php $this->load->view('vendor/orders/_deliver_later_confirm', array(
+          'ov_stock_warehouses' => !empty($ov_stock_warehouses) ? $ov_stock_warehouses : array(),
+          'ov_selected_stock_wh_id' => !empty($ov_selected_stock_wh_id) ? $ov_selected_stock_wh_id : 0,
+          'ov_stock_by_wh_key' => !empty($ov_stock_by_wh_key) ? $ov_stock_by_wh_key : array(),
+        )); ?>
       <?php endif; ?>
+
+<!-- Mark Delivered · warehouse + stock preview -->
+<div class="modal fade" id="ovMarkDeliveredModal" tabindex="-1" aria-labelledby="ovMarkDeliveredModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="ovMarkDeliveredModalLabel">
+          <i class="fa fa-check-circle text-success me-1"></i> Mark Delivered
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-3 text-muted">Confirm handover and choose which warehouse stock will be deducted from.</p>
+        <label class="form-label fw-semibold" for="ovDeliverWhSelect">
+          <i class="fa fa-warehouse me-1"></i> Warehouse
+        </label>
+        <select id="ovDeliverWhSelect" class="form-select mb-3"></select>
+        <div class="table-responsive border rounded">
+          <table class="table table-sm mb-0 align-middle" style="font-size:0.85rem;">
+            <thead class="table-light">
+              <tr>
+                <th>Product</th>
+                <th class="text-center" style="width:80px;">Need</th>
+                <th class="text-center" style="width:110px;">In stock</th>
+              </tr>
+            </thead>
+            <tbody id="ovDeliverWhStockBody"></tbody>
+          </table>
+        </div>
+        <p class="small text-muted mb-0 mt-2">Changing warehouse updates the stock preview above. Deduction uses this warehouse when you confirm.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-success" id="ovDeliverWhConfirmBtn">
+          <i class="fa fa-check me-1"></i> Confirm Mark Delivered
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
 
       <!-- SOURCE INFO CARD -->
       <?php if (isset($order_data[0]->source) && $order_data[0]->source == 'app'): ?>
@@ -4685,18 +4738,99 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
     });
   }
 
-  function moveToDelivered(orderUniqueId, btnElement) {
-    // Disable button and show loading state
+  function collectOrderStockLines() {
+    var lines = [];
+    var seen = {};
+    document.querySelectorAll('.ov-bs-stock-badge[data-stock-key]').forEach(function (b) {
+      var key = b.getAttribute('data-stock-key') || '';
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      var card = b.closest('.ov-bs-leaf-card') || b.closest('.ov-bs-leaf') || b.parentElement;
+      var titleEl = card ? card.querySelector('.ov-bs-leaf-title') : null;
+      var name = titleEl ? titleEl.textContent.trim() : key;
+      var need = parseFloat(b.getAttribute('data-need') || '1') || 1;
+      lines.push({ key: key, name: name, need: need });
+    });
+    return lines;
+  }
+
+  function stockQtyForWh(whId, key) {
+    var map = window.ovStockByWhKey || {};
+    var wh = map[whId] || map[String(whId)] || {};
+    return parseFloat(wh[key] || 0) || 0;
+  }
+
+  function renderOvDeliverStockPreview() {
+    var body = document.getElementById('ovDeliverWhStockBody');
+    var sel = document.getElementById('ovDeliverWhSelect');
+    if (!body || !sel) return;
+    var whId = sel.value;
+    var lines = window.__ovDeliverPendingLines || collectOrderStockLines();
+    if (!lines.length) {
+      body.innerHTML = '<tr><td colspan="3" class="text-muted text-center py-2">No tracked stock lines on this order.</td></tr>';
+      return;
+    }
+    var html = '';
+    lines.forEach(function (ln) {
+      var have = stockQtyForWh(whId, ln.key);
+      var ok = have >= ln.need;
+      var warn = have > 0 && !ok;
+      var color = ok ? '#047857' : (warn ? '#b45309' : '#b91c1c');
+      var bg = ok ? '#ecfdf5' : (warn ? '#fffbeb' : '#fef2f2');
+      html += '<tr>' +
+        '<td>' + $('<div>').text(ln.name || ln.key).html() + '</td>' +
+        '<td class="text-center fw-semibold">×' + ln.need + '</td>' +
+        '<td class="text-center"><span style="display:inline-block;padding:2px 8px;border-radius:999px;font-weight:600;background:' + bg + ';color:' + color + ';">' +
+          (Math.round(have * 100) / 100) +
+        '</span></td></tr>';
+    });
+    body.innerHTML = html;
+  }
+
+  function openMarkDeliveredModal(orderUniqueId, btnElement) {
+    var warehouses = window.ovStockWarehouses || [];
     var $btn = $(btnElement);
+    window.__ovDeliverPending = { orderUniqueId: orderUniqueId, btn: $btn, original: $btn.html() };
+    window.__ovDeliverPendingLines = collectOrderStockLines();
+
+    if (!warehouses.length) {
+      submitMarkDelivered(orderUniqueId, $btn, 0);
+      return;
+    }
+
+    var sel = document.getElementById('ovDeliverWhSelect');
+    var pageWh = document.getElementById('ovStockWarehouseSelect');
+    var pref = (pageWh && pageWh.value) ? pageWh.value : String(window.ovSelectedStockWhId || warehouses[0].id);
+    if (sel) {
+      sel.innerHTML = '';
+      warehouses.forEach(function (w) {
+        var opt = document.createElement('option');
+        opt.value = String(w.id);
+        opt.textContent = w.name || ('Warehouse #' + w.id);
+        if (String(w.id) === String(pref)) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      if (!sel.value) sel.value = String(warehouses[0].id);
+    }
+    renderOvDeliverStockPreview();
+    var modalEl = document.getElementById('ovMarkDeliveredModal');
+    if (modalEl && window.bootstrap && bootstrap.Modal) {
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    } else {
+      var whId = sel ? (parseInt(sel.value || '0', 10) || 0) : 0;
+      submitMarkDelivered(orderUniqueId, $btn, whId);
+    }
+  }
+
+  function submitMarkDelivered(orderUniqueId, $btn, warehouseId) {
     var originalText = $btn.html();
     $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Processing...');
-
     $.ajax({
       url: '<?php echo base_url("orders/move_to_delivered_single"); ?>',
       type: 'POST',
       data: {
         order_unique_id: orderUniqueId,
-        warehouse_id: ($('#ovStockWarehouseSelect').length ? ($('#ovStockWarehouseSelect').val() || 0) : 0)
+        warehouse_id: warehouseId || 0
       },
       dataType: 'json',
       success: function (response) {
@@ -4712,6 +4846,10 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
         $btn.prop('disabled', false).html(originalText);
       }
     });
+  }
+
+  function moveToDelivered(orderUniqueId, btnElement) {
+    openMarkDeliveredModal(orderUniqueId, btnElement);
   }
 
   // 3rd Party Shipping Modal (single order reuses bulk_save_third_party_shipping)
@@ -5452,15 +5590,22 @@ jQuery(function($) {
 </script>
 <?php endif; ?>
 
+<script>
+window.ovStockWarehouses = window.ovStockWarehouses || <?= json_encode(array_map(function ($w) {
+  return array('id' => (int) $w['id'], 'name' => (string) $w['name']);
+}, !empty($ov_stock_warehouses) ? $ov_stock_warehouses : array())); ?>;
+window.ovStockByWhKey = window.ovStockByWhKey || <?= json_encode(!empty($ov_stock_by_wh_key) ? $ov_stock_by_wh_key : new stdClass()); ?>;
+window.ovSelectedStockWhId = window.ovSelectedStockWhId || <?= (int) (!empty($ov_selected_stock_wh_id) ? $ov_selected_stock_wh_id : 0) ?>;
+</script>
 <?php if (!empty($ov_stock_warehouses)): ?>
 <script>
 (function() {
-  var stockMap = <?= json_encode($ov_stock_by_wh_key) ?>;
+  var stockMap = window.ovStockByWhKey || {};
   var sel = document.getElementById('ovStockWarehouseSelect');
   if (!sel) return;
   function refreshBadges() {
     var whId = sel.value;
-    var whStock = stockMap[whId] || {};
+    var whStock = stockMap[whId] || stockMap[String(whId)] || {};
     var badges = document.querySelectorAll('.ov-bs-stock-badge[data-stock-key]');
     for (var i = 0; i < badges.length; i++) {
       var b = badges[i];
@@ -5490,3 +5635,37 @@ jQuery(function($) {
 })();
 </script>
 <?php endif; ?>
+<script>
+(function () {
+  var deliverSel = document.getElementById('ovDeliverWhSelect');
+  if (deliverSel) {
+    deliverSel.addEventListener('change', function () {
+      if (typeof renderOvDeliverStockPreview === 'function') renderOvDeliverStockPreview();
+      var pageWh = document.getElementById('ovStockWarehouseSelect');
+      if (pageWh && pageWh.tagName === 'SELECT') {
+        pageWh.value = deliverSel.value;
+        pageWh.dispatchEvent(new Event('change'));
+      }
+      window.ovSelectedStockWhId = parseInt(deliverSel.value || '0', 10) || 0;
+    });
+  }
+  var confirmBtn = document.getElementById('ovDeliverWhConfirmBtn');
+  if (confirmBtn) {
+    confirmBtn.addEventListener('click', function () {
+      var pending = window.__ovDeliverPending;
+      if (!pending || !pending.orderUniqueId) return;
+      var whId = deliverSel ? (parseInt(deliverSel.value || '0', 10) || 0) : 0;
+      if (!whId && (window.ovStockWarehouses || []).length) {
+        alert('Select a warehouse to deduct stock from.');
+        return;
+      }
+      var modalEl = document.getElementById('ovMarkDeliveredModal');
+      if (modalEl && window.bootstrap && bootstrap.Modal) {
+        var inst = bootstrap.Modal.getInstance(modalEl);
+        if (inst) inst.hide();
+      }
+      submitMarkDelivered(pending.orderUniqueId, pending.btn, whId);
+    });
+  }
+})();
+</script>

@@ -640,7 +640,9 @@
                         <tr class="dl-product-row <?php echo $is_dl_done ? 'table-success' : ''; ?>"
                             data-order-id="<?php echo (int) $dlp['order_id']; ?>"
                             data-item-key="<?php echo htmlspecialchars((string) $dlp['item_key']); ?>"
-                            data-product-name="<?php echo htmlspecialchars(isset($dlp['product_name']) ? $dlp['product_name'] : ''); ?>">
+                            data-product-name="<?php echo htmlspecialchars(isset($dlp['product_name']) ? $dlp['product_name'] : ''); ?>"
+                            data-need="<?php echo (int) (isset($dlp['quantity']) ? $dlp['quantity'] : 1); ?>"
+                            data-stock-key="<?php echo htmlspecialchars(isset($dlp['stock_key']) ? (string) $dlp['stock_key'] : ''); ?>">
                            <td>
                               <a href="<?php echo htmlspecialchars($view_url); ?>" class="fw-semibold text-decoration-none">
                                  <?php echo htmlspecialchars($ouid !== '' ? $ouid : ('#' . (int) $dlp['order_id'])); ?>
@@ -694,7 +696,11 @@
          </div>
       </div>
    </div>
-   <?php $this->load->view('vendor/orders/_deliver_later_confirm'); ?>
+   <?php $this->load->view('vendor/orders/_deliver_later_confirm', array(
+      'ov_stock_warehouses' => !empty($ov_stock_warehouses) ? $ov_stock_warehouses : array(),
+      'ov_selected_stock_wh_id' => !empty($ov_selected_stock_wh_id) ? $ov_selected_stock_wh_id : 0,
+      'ov_stock_by_wh_key' => !empty($ov_stock_by_wh_key) ? $ov_stock_by_wh_key : array(),
+   )); ?>
    <?php else: ?>
 
    <div class="row">
@@ -1832,29 +1838,50 @@
          });
       }
 
-      // Pickup flow (Store / Stall / School) - single Mark Delivered action
+      // Pickup flow (Store / Stall / School) - Mark Delivered with optional warehouse
+      var pickupWarehouses = <?php echo json_encode(!empty($stock_warehouses) ? array_map(function ($w) {
+         return array('id' => (int) $w['id'], 'name' => isset($w['warehouse_name']) ? (string) $w['warehouse_name'] : (isset($w['name']) ? (string) $w['name'] : ''));
+      }, $stock_warehouses) : array()); ?>;
       $(document).on('click', '.btn-pickup-mark-delivered', function(e) {
          e.preventDefault();
          var $btn = $(this);
          var orderId = $btn.data('order-id');
          if (!orderId) return;
-         Swal.fire({
+
+         var swalOpts = {
             title: 'Mark Order as Delivered?',
-            text: 'Confirm that order ' + orderId + ' has been handed over / delivered.',
             icon: 'question',
             showCancelButton: true,
             confirmButtonColor: '#16a34a',
             cancelButtonColor: '#64748b',
             confirmButtonText: 'Yes, Mark Delivered',
             cancelButtonText: 'Cancel'
-         }).then(function(result) {
+         };
+         if (pickupWarehouses.length) {
+            var optsHtml = pickupWarehouses.map(function (w) {
+               return '<option value="' + w.id + '">' + $('<div>').text(w.name || ('#' + w.id)).html() + '</option>';
+            }).join('');
+            swalOpts.html = '<p class="mb-2 text-start">Confirm that order <strong>' + $('<div>').text(orderId).html() + '</strong> has been handed over.</p>' +
+               '<label class="form-label text-start d-block fw-semibold">Warehouse (stock deduct)</label>' +
+               '<select id="swalPickupWh" class="form-select">' + optsHtml + '</select>';
+            swalOpts.focusConfirm = false;
+            swalOpts.preConfirm = function () {
+               var el = document.getElementById('swalPickupWh');
+               return el ? (parseInt(el.value || '0', 10) || 0) : 0;
+            };
+         } else {
+            swalOpts.text = 'Confirm that order ' + orderId + ' has been handed over / delivered.';
+         }
+
+         Swal.fire(swalOpts).then(function(result) {
             if (!result.isConfirmed) return;
+            var warehouseId = (typeof result.value === 'number') ? result.value : 0;
             $btn.prop('disabled', true);
             $.ajax({
                url: '<?php echo base_url("orders/move_to_delivered_single"); ?>',
                type: 'POST',
                dataType: 'json',
-               data: { order_unique_id: orderId },
+               data: { order_unique_id: orderId, warehouse_id: warehouseId },
                success: function(res) {
                   if (res && String(res.status) === '200') {
                      Swal.fire({

@@ -1,51 +1,44 @@
-<style>
-.report-card { transition: all 0.2s ease; }
-.report-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
-.report-table th { font-weight: 600; white-space: nowrap; }
-.report-table td { vertical-align: middle; }
-.currency { font-family: 'Consolas', monospace; font-weight: 600; }
-.report-preset-tab {
-	padding: 10px 16px;
-	background: #f8f9fa;
-	border: 1px solid #dee2e6;
-	border-bottom: none;
-	border-top-left-radius: 8px;
-	border-top-right-radius: 8px;
-	margin-right: 2px;
-	color: #495057;
-	font-size: 13px;
-	font-weight: 500;
-	cursor: pointer;
-	text-decoration: none;
-	display: inline-block;
-	transition: all 0.2s ease;
-}
-.report-preset-tab:hover { background: #e9ecef; color: #495057; }
-.report-preset-tab.active {
-	background: #fff;
-	color: var(--bs-primary, #0d6efd);
-	border-color: #dee2e6;
-	margin-bottom: -1px;
-	padding-bottom: 11px;
-	position: relative;
-	z-index: 1;
-}
-</style>
-
-<div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
-	<div class="w-100 d-flex justify-content-end mb-n2">
-		<a href="<?php echo base_url('reports/stock-ledger'); ?>" class="btn btn-outline-primary btn-sm">
-			<i class="fas fa-boxes me-1"></i> Stock &amp; Bookset Movement Ledger (Month / Year)
-		</a>
-	</div>
-	<div>
-		<h6 class="mb-1">Reports</h6>
-		<p class="text-muted mb-0 fs-13">Sales, orders by school, location & delivery performance</p>
-	</div>
-</div>
-
-<!-- Date Preset Tabs (above filters card) -->
 <?php
+$total_orders = isset($sales_summary['order_count']) ? (int)$sales_summary['order_count'] : 0;
+$total_revenue = isset($sales_summary['total_revenue']) ? (float)$sales_summary['total_revenue'] : 0;
+$avg_order_value = isset($sales_summary['avg_order_value']) ? (float)$sales_summary['avg_order_value'] : 0;
+$await_count = isset($online_awaiting['order_count']) ? (int)$online_awaiting['order_count'] : 0;
+$await_amt = isset($online_awaiting['total_amount']) ? (float)$online_awaiting['total_amount'] : 0;
+
+$pos_orders = 0; $pos_rev = 0; $web_orders = 0; $web_rev = 0;
+if (!empty($sales_by_source)) {
+	foreach ($sales_by_source as $row) {
+		$ch = isset($row['channel']) ? $row['channel'] : '';
+		if ($ch === 'POS') {
+			$pos_orders = (int)$row['order_count'];
+			$pos_rev = (float)$row['total_revenue'];
+		} elseif ($ch === 'Website') {
+			$web_orders = (int)$row['order_count'];
+			$web_rev = (float)$row['total_revenue'];
+		}
+	}
+}
+
+$export_params = 'preset=' . urlencode($preset);
+if ($preset === 'custom' && !empty($date_from) && !empty($date_to)) {
+	$export_params .= '&from=' . urlencode($date_from) . '&to=' . urlencode($date_to);
+}
+$export_params .= '&school=' . urlencode($filters['school_id'] ?? '')
+	. '&state=' . urlencode($filters['state'] ?? '')
+	. '&city=' . urlencode($filters['city'] ?? '')
+	. '&order_type=' . urlencode($filters['order_type'] ?? '')
+	. '&source=' . urlencode($filters['source'] ?? '');
+
+$search_url = base_url('search');
+$params = array();
+if (!empty($date_from)) $params[] = 'date_from=' . urlencode($date_from);
+if (!empty($date_to)) $params[] = 'date_to=' . urlencode($date_to);
+if (!empty($filters['school_id'])) $params[] = 'school_id=' . urlencode($filters['school_id']);
+if (!empty($filters['state'])) $params[] = 'state=' . urlencode($filters['state']);
+if (!empty($filters['city'])) $params[] = 'city=' . urlencode($filters['city']);
+if (!empty($filters['order_type'])) $params[] = 'order_type=' . urlencode($filters['order_type']);
+if (!empty($params)) $search_url .= '?' . implode('&', $params);
+
 $presets = array(
 	'today' => 'Today',
 	'yesterday' => 'Yesterday',
@@ -58,87 +51,419 @@ $presets = array(
 	'custom' => 'Custom'
 );
 $is_custom = ($preset === 'custom');
+$money = function ($n) {
+	return '₹' . number_format((float)$n, 2);
+};
 ?>
-<div class="mb-0">
-	<div class="d-flex flex-wrap gap-0 align-items-end border-bottom border-secondary" style="border-color: #dee2e6 !important;">
-		<?php foreach ($presets as $val => $label): $active = ($preset === $val) ? 'active' : ''; ?>
-		<button type="button" class="report-preset-tab preset-btn <?php echo $active; ?>" data-preset="<?php echo htmlspecialchars($val); ?>"><?php echo htmlspecialchars($label); ?></button>
-		<?php endforeach; ?>
+<style>
+.report-preset-tab {
+	padding: 8px 14px;
+	background: transparent;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	color: #64748b;
+	font-size: 13px;
+	font-weight: 500;
+	cursor: pointer;
+}
+.report-preset-tab:hover { color: #0f172a; }
+.report-preset-tab.active {
+	color: var(--bs-primary, #0d6efd);
+	border-bottom-color: var(--bs-primary, #0d6efd);
+}
+.report-table th { font-weight: 600; white-space: nowrap; font-size: 12px; }
+.report-table td { vertical-align: middle; font-size: 13px; }
+.currency { font-variant-numeric: tabular-nums; font-weight: 600; }
+.erp-kpi-card .erp-kpi-value.is-money { font-size: 1.05rem; }
+.report-section-title {
+	font-size: 13px;
+	font-weight: 600;
+	color: #64748b;
+	text-transform: uppercase;
+	letter-spacing: .04em;
+	margin: 0 0 12px;
+}
+</style>
+
+<div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
+	<div>
+		<h6 class="mb-1">Reports</h6>
+		<p class="text-muted mb-0 fs-13">Paid sales for <?php echo htmlspecialchars($date_from); ?> → <?php echo htmlspecialchars($date_to); ?></p>
+	</div>
+	<a href="<?php echo base_url('reports/stock-ledger'); ?>" class="btn btn-outline-primary btn-sm">
+		<i class="isax isax-box-1 me-1"></i> Stock ledger
+	</a>
+</div>
+
+<!-- Period + filters -->
+<div class="card mb-3">
+	<div class="card-body py-2 px-3">
+		<form method="get" action="<?php echo base_url('reports'); ?>" id="reportFiltersForm">
+			<input type="hidden" name="preset" id="presetInput" value="<?php echo htmlspecialchars($preset); ?>">
+			<div class="d-flex flex-wrap gap-1 align-items-center border-bottom pb-2 mb-2">
+				<?php foreach ($presets as $val => $label): ?>
+				<button type="button" class="report-preset-tab preset-btn <?php echo ($preset === $val) ? 'active' : ''; ?>" data-preset="<?php echo htmlspecialchars($val); ?>"><?php echo htmlspecialchars($label); ?></button>
+				<?php endforeach; ?>
+			</div>
+			<div id="customDateRange" class="row g-2 mb-2 <?php echo $is_custom ? '' : 'd-none'; ?>">
+				<div class="col-auto">
+					<label class="form-label fs-12 mb-0">From</label>
+					<input type="date" name="from" id="dateFrom" class="form-control form-control-sm" value="<?php echo $is_custom && !empty($date_from) ? htmlspecialchars($date_from) : ''; ?>">
+				</div>
+				<div class="col-auto">
+					<label class="form-label fs-12 mb-0">To</label>
+					<input type="date" name="to" id="dateTo" class="form-control form-control-sm" value="<?php echo $is_custom && !empty($date_to) ? htmlspecialchars($date_to) : ''; ?>">
+				</div>
+			</div>
+			<div class="row g-2 align-items-end">
+				<div class="col-6 col-md-2">
+					<label class="form-label fs-12 mb-0">Channel</label>
+					<select name="source" class="form-select form-select-sm">
+						<option value="">All (POS + Web)</option>
+						<option value="pos" <?php echo (isset($filters['source']) && $filters['source'] === 'pos') ? 'selected' : ''; ?>>POS only</option>
+						<option value="web" <?php echo (isset($filters['source']) && $filters['source'] === 'web') ? 'selected' : ''; ?>>Website only</option>
+					</select>
+				</div>
+				<?php if (!empty($schools)): ?>
+				<div class="col-6 col-md-2">
+					<label class="form-label fs-12 mb-0">School</label>
+					<select name="school" class="form-select form-select-sm">
+						<option value="">All</option>
+						<?php foreach ($schools as $s): ?>
+						<option value="<?php echo (int)$s['id']; ?>" <?php echo (isset($filters['school_id']) && $filters['school_id'] == $s['id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($s['school_name']); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</div>
+				<?php endif; ?>
+				<?php if (!empty($states)): ?>
+				<div class="col-6 col-md-2">
+					<label class="form-label fs-12 mb-0">State</label>
+					<select name="state" class="form-select form-select-sm">
+						<option value="">All</option>
+						<?php foreach ($states as $st): ?>
+						<option value="<?php echo htmlspecialchars($st['name']); ?>" <?php echo (isset($filters['state']) && $filters['state'] == $st['name']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($st['name']); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</div>
+				<?php endif; ?>
+				<?php if (!empty($cities)): ?>
+				<div class="col-6 col-md-2">
+					<label class="form-label fs-12 mb-0">City</label>
+					<select name="city" class="form-select form-select-sm">
+						<option value="">All</option>
+						<?php foreach ($cities as $c): ?>
+						<option value="<?php echo htmlspecialchars($c['name']); ?>" <?php echo (isset($filters['city']) && $filters['city'] == $c['name']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($c['name']); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</div>
+				<?php endif; ?>
+				<div class="col-6 col-md-2">
+					<label class="form-label fs-12 mb-0">Type</label>
+					<select name="order_type" class="form-select form-select-sm">
+						<option value="">All</option>
+						<option value="bookset" <?php echo (isset($filters['order_type']) && $filters['order_type'] === 'bookset') ? 'selected' : ''; ?>>Bookset</option>
+						<option value="individual" <?php echo (isset($filters['order_type']) && $filters['order_type'] === 'individual') ? 'selected' : ''; ?>>Individual</option>
+						<option value="uniform" <?php echo (isset($filters['order_type']) && $filters['order_type'] === 'uniform') ? 'selected' : ''; ?>>Uniform</option>
+					</select>
+				</div>
+				<div class="col-auto d-flex gap-2">
+					<button type="submit" class="btn btn-primary btn-sm"><i class="isax isax-filter me-1"></i>Apply</button>
+					<a href="<?php echo base_url('reports'); ?>" class="btn btn-outline-secondary btn-sm">Reset</a>
+				</div>
+			</div>
+		</form>
 	</div>
 </div>
 
-<!-- Filters Card -->
-<div class="card mb-4" style="border-top-left-radius: 0; border-top-right-radius: 0;">
-	<div class="card-body">
-		<form method="get" action="<?php echo base_url('reports'); ?>" id="reportFiltersForm" class="row g-3">
-			<input type="hidden" name="preset" id="presetInput" value="<?php echo htmlspecialchars($preset); ?>">
-			<div id="customDateRange" class="col-12 <?php echo $is_custom ? '' : 'd-none'; ?>">
-				<div class="d-flex flex-wrap gap-3 align-items-end">
-					<div>
-						<label class="form-label fs-13 mb-0">From</label>
-						<input type="date" name="from" id="dateFrom" class="form-control form-control-sm" value="<?php echo $is_custom && !empty($date_from) ? htmlspecialchars($date_from) : ''; ?>" style="width: 140px;">
-					</div>
-					<div>
-						<label class="form-label fs-13 mb-0">To</label>
-						<input type="date" name="to" id="dateTo" class="form-control form-control-sm" value="<?php echo $is_custom && !empty($date_to) ? htmlspecialchars($date_to) : ''; ?>" style="width: 140px;">
-					</div>
+<!-- KPI strip -->
+<div class="erp-kpi-row mb-3">
+	<a href="<?php echo htmlspecialchars($search_url); ?>" class="erp-kpi-card is-blue">
+		<div class="erp-kpi-copy">
+			<div class="erp-kpi-label">Paid orders</div>
+			<div class="erp-kpi-value"><?php echo number_format($total_orders); ?></div>
+		</div>
+		<span class="erp-kpi-icon" aria-hidden="true"><i class="isax isax-shopping-cart"></i></span>
+	</a>
+	<div class="erp-kpi-card is-green">
+		<div class="erp-kpi-copy">
+			<div class="erp-kpi-label">Revenue</div>
+			<div class="erp-kpi-value is-money"><?php echo $money($total_revenue); ?></div>
+		</div>
+		<span class="erp-kpi-icon" aria-hidden="true"><i class="isax isax-dollar-circle"></i></span>
+	</div>
+	<div class="erp-kpi-card is-purple">
+		<div class="erp-kpi-copy">
+			<div class="erp-kpi-label">Avg order</div>
+			<div class="erp-kpi-value is-money"><?php echo $money($avg_order_value); ?></div>
+		</div>
+		<span class="erp-kpi-icon" aria-hidden="true"><i class="isax isax-chart-2"></i></span>
+	</div>
+	<div class="erp-kpi-card is-amber">
+		<div class="erp-kpi-copy">
+			<div class="erp-kpi-label">Online awaiting</div>
+			<div class="erp-kpi-value"><?php echo number_format($await_count); ?></div>
+			<div class="fs-12 text-muted"><?php echo $await_count ? $money($await_amt) . ' not in revenue' : 'None'; ?></div>
+		</div>
+		<span class="erp-kpi-icon" aria-hidden="true"><i class="isax isax-card"></i></span>
+	</div>
+</div>
+
+<div class="row g-3 mb-3">
+	<div class="col-md-6 col-xl-3">
+		<div class="card h-100">
+			<div class="card-body py-3">
+				<div class="fs-12 text-muted mb-1">POS</div>
+				<div class="fw-semibold"><?php echo number_format($pos_orders); ?> orders</div>
+				<div class="currency text-success"><?php echo $money($pos_rev); ?></div>
+			</div>
+		</div>
+	</div>
+	<div class="col-md-6 col-xl-3">
+		<div class="card h-100">
+			<div class="card-body py-3">
+				<div class="fs-12 text-muted mb-1">Website</div>
+				<div class="fw-semibold"><?php echo number_format($web_orders); ?> orders</div>
+				<div class="currency text-success"><?php echo $money($web_rev); ?></div>
+			</div>
+		</div>
+	</div>
+	<div class="col-md-12 col-xl-6">
+		<div class="card h-100">
+			<div class="card-body py-3 d-flex flex-wrap gap-3 align-items-center">
+				<div class="fs-12 text-muted me-1">Quick export</div>
+				<a href="<?php echo base_url('reports/export/sales'); ?>?<?php echo $export_params; ?>" class="btn btn-sm btn-outline-primary">By type</a>
+				<a href="<?php echo base_url('reports/export/delivery'); ?>?<?php echo $export_params; ?>" class="btn btn-sm btn-outline-primary">Courier</a>
+				<a href="<?php echo base_url('reports/export/school'); ?>?<?php echo $export_params; ?>" class="btn btn-sm btn-outline-primary">School</a>
+				<a href="<?php echo base_url('reports/export/gst'); ?>?<?php echo $export_params; ?>" class="btn btn-sm btn-outline-primary">GST CSV</a>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Chart + type -->
+<div class="row g-3 mb-3">
+	<div class="col-lg-8">
+		<div class="card h-100">
+			<div class="card-header py-2 d-flex justify-content-between align-items-center">
+				<h6 class="mb-0 fs-14">Revenue trend</h6>
+				<span class="fs-12 text-muted">Paid only</span>
+			</div>
+			<div class="card-body">
+				<?php if (!empty($sales_trend)): ?>
+				<div id="revenueChart" style="min-height: 260px;"></div>
+				<?php else: ?>
+				<p class="text-muted text-center py-5 mb-0">No paid sales in this period</p>
+				<?php endif; ?>
+			</div>
+		</div>
+	</div>
+	<div class="col-lg-4">
+		<div class="card h-100">
+			<div class="card-header py-2 d-flex justify-content-between align-items-center">
+				<h6 class="mb-0 fs-14">By type</h6>
+				<a href="<?php echo base_url('reports/export/sales'); ?>?<?php echo $export_params; ?>" class="btn btn-sm btn-link py-0">Export</a>
+			</div>
+			<div class="card-body p-0">
+				<div class="table-responsive">
+					<table class="table table-hover report-table mb-0">
+						<thead class="table-light"><tr><th>Type</th><th class="text-end">Orders</th><th class="text-end">Revenue</th></tr></thead>
+						<tbody>
+						<?php if (!empty($orders_by_type)): foreach ($orders_by_type as $row): ?>
+							<tr>
+								<td><?php echo htmlspecialchars(ucfirst($row['order_type'])); ?></td>
+								<td class="text-end"><?php echo number_format($row['order_count']); ?></td>
+								<td class="text-end currency"><?php echo $money($row['total_revenue']); ?></td>
+							</tr>
+						<?php endforeach; else: ?>
+							<tr><td colspan="3" class="text-center text-muted py-4">No data</td></tr>
+						<?php endif; ?>
+						</tbody>
+					</table>
 				</div>
 			</div>
-			<?php if (!empty($schools)): ?>
-			<div class="col-md-2">
-				<label class="form-label fs-13">School</label>
-				<select name="school" class="form-select form-select-sm">
-					<option value="">All Schools</option>
-					<?php foreach ($schools as $s): ?>
-					<option value="<?php echo (int)$s['id']; ?>" <?php echo (isset($filters['school_id']) && $filters['school_id'] == $s['id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($s['school_name']); ?></option>
-					<?php endforeach; ?>
-				</select>
+		</div>
+	</div>
+</div>
+
+<!-- Breakdowns from recent POS / gateway / delivery work -->
+<p class="report-section-title">Channel breakdowns</p>
+<div class="row g-3 mb-3">
+	<div class="col-lg-4">
+		<div class="card h-100">
+			<div class="card-header py-2"><h6 class="mb-0 fs-14">Payment method</h6></div>
+			<div class="card-body p-0">
+				<table class="table table-hover report-table mb-0">
+					<thead class="table-light"><tr><th>Method</th><th class="text-end">Orders</th><th class="text-end">Revenue</th></tr></thead>
+					<tbody>
+					<?php if (!empty($sales_by_payment)): foreach ($sales_by_payment as $row): ?>
+						<tr>
+							<td><?php echo htmlspecialchars($row['payment_label']); ?></td>
+							<td class="text-end"><?php echo number_format($row['order_count']); ?></td>
+							<td class="text-end currency"><?php echo $money($row['total_revenue']); ?></td>
+						</tr>
+					<?php endforeach; else: ?>
+						<tr><td colspan="3" class="text-center text-muted py-3">No data</td></tr>
+					<?php endif; ?>
+					</tbody>
+				</table>
 			</div>
+		</div>
+	</div>
+	<div class="col-lg-4">
+		<div class="card h-100">
+			<div class="card-header py-2"><h6 class="mb-0 fs-14">Delivery place</h6></div>
+			<div class="card-body p-0">
+				<table class="table table-hover report-table mb-0">
+					<thead class="table-light"><tr><th>Place</th><th class="text-end">Orders</th><th class="text-end">Revenue</th></tr></thead>
+					<tbody>
+					<?php if (!empty($orders_by_delivery_place)): foreach ($orders_by_delivery_place as $row): ?>
+						<tr>
+							<td><?php echo htmlspecialchars($row['delivery_place']); ?></td>
+							<td class="text-end"><?php echo number_format($row['order_count']); ?></td>
+							<td class="text-end currency"><?php echo $money($row['total_revenue']); ?></td>
+						</tr>
+					<?php endforeach; else: ?>
+						<tr><td colspan="3" class="text-center text-muted py-3">No data</td></tr>
+					<?php endif; ?>
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+	<div class="col-lg-4">
+		<div class="card h-100">
+			<div class="card-header py-2 d-flex justify-content-between">
+				<h6 class="mb-0 fs-14">Courier</h6>
+				<a href="<?php echo base_url('reports/export/delivery'); ?>?<?php echo $export_params; ?>" class="btn btn-sm btn-link py-0">Export</a>
+			</div>
+			<div class="card-body p-0">
+				<table class="table table-hover report-table mb-0">
+					<thead class="table-light"><tr><th>Courier</th><th class="text-end">Orders</th><th class="text-end">Delivered</th></tr></thead>
+					<tbody>
+					<?php if (!empty($delivery_performance)): foreach ($delivery_performance as $row): ?>
+						<tr>
+							<td><?php echo htmlspecialchars($row['courier_name']); ?></td>
+							<td class="text-end"><?php echo number_format($row['order_count']); ?></td>
+							<td class="text-end text-success"><?php echo number_format($row['delivered_count']); ?></td>
+						</tr>
+					<?php endforeach; else: ?>
+						<tr><td colspan="3" class="text-center text-muted py-3">No data</td></tr>
+					<?php endif; ?>
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+</div>
+
+<?php if (!empty($has_bookset)): ?>
+<div class="card mb-3">
+	<div class="card-header py-2 d-flex justify-content-between align-items-center">
+		<h6 class="mb-0 fs-14">Orders by school</h6>
+		<a href="<?php echo base_url('reports/export/school'); ?>?<?php echo $export_params; ?>" class="btn btn-sm btn-link py-0">Export</a>
+	</div>
+	<div class="card-body p-0">
+		<table class="table table-hover report-table mb-0">
+			<thead class="table-light"><tr><th>School</th><th class="text-end">Orders</th><th class="text-end">Revenue</th></tr></thead>
+			<tbody>
+			<?php if (!empty($orders_by_school)): foreach ($orders_by_school as $row): ?>
+				<tr>
+					<td><?php echo htmlspecialchars($row['school_name'] ?: 'Unknown'); ?></td>
+					<td class="text-end"><?php echo number_format($row['order_count']); ?></td>
+					<td class="text-end currency"><?php echo $money($row['total_revenue']); ?></td>
+				</tr>
+			<?php endforeach; else: ?>
+				<tr><td colspan="3" class="text-center text-muted py-4">No school-wise paid orders</td></tr>
 			<?php endif; ?>
-			<?php if (!empty($states)): ?>
-			<div class="col-md-2">
-				<label class="form-label fs-13">State</label>
-				<select name="state" class="form-select form-select-sm">
-					<option value="">All States</option>
-					<?php foreach ($states as $st): ?>
-					<option value="<?php echo htmlspecialchars($st['name']); ?>" <?php echo (isset($filters['state']) && $filters['state'] == $st['name']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($st['name']); ?></option>
-					<?php endforeach; ?>
-				</select>
+			</tbody>
+		</table>
+	</div>
+</div>
+<?php endif; ?>
+
+<div class="row g-3 mb-3">
+	<div class="col-lg-6">
+		<div class="card h-100">
+			<div class="card-header py-2"><h6 class="mb-0 fs-14">By state</h6></div>
+			<div class="card-body p-0">
+				<table class="table table-hover report-table mb-0">
+					<thead class="table-light"><tr><th>State</th><th class="text-end">Orders</th><th class="text-end">Revenue</th></tr></thead>
+					<tbody>
+					<?php if (!empty($orders_by_location)): foreach ($orders_by_location as $row): ?>
+						<tr>
+							<td><?php echo htmlspecialchars($row['location_name']); ?></td>
+							<td class="text-end"><?php echo number_format($row['order_count']); ?></td>
+							<td class="text-end currency"><?php echo $money($row['total_revenue']); ?></td>
+						</tr>
+					<?php endforeach; else: ?>
+						<tr><td colspan="3" class="text-center text-muted py-3">No data</td></tr>
+					<?php endif; ?>
+					</tbody>
+				</table>
 			</div>
-			<?php endif; ?>
-			<?php if (!empty($cities)): ?>
-			<div class="col-md-2">
-				<label class="form-label fs-13">City</label>
-				<select name="city" class="form-select form-select-sm">
-					<option value="">All Cities</option>
-					<?php foreach ($cities as $c): ?>
-					<option value="<?php echo htmlspecialchars($c['name']); ?>" <?php echo (isset($filters['city']) && $filters['city'] == $c['name']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($c['name']); ?></option>
-					<?php endforeach; ?>
-				</select>
+		</div>
+	</div>
+	<div class="col-lg-6">
+		<div class="card h-100">
+			<div class="card-header py-2"><h6 class="mb-0 fs-14">By city</h6></div>
+			<div class="card-body p-0">
+				<table class="table table-hover report-table mb-0">
+					<thead class="table-light"><tr><th>City</th><th class="text-end">Orders</th><th class="text-end">Revenue</th></tr></thead>
+					<tbody>
+					<?php if (!empty($orders_by_city)): foreach (array_slice($orders_by_city, 0, 15) as $row): ?>
+						<tr>
+							<td><?php echo htmlspecialchars($row['location_name']); ?></td>
+							<td class="text-end"><?php echo number_format($row['order_count']); ?></td>
+							<td class="text-end currency"><?php echo $money($row['total_revenue']); ?></td>
+						</tr>
+					<?php endforeach; else: ?>
+						<tr><td colspan="3" class="text-center text-muted py-3">No data</td></tr>
+					<?php endif; ?>
+					</tbody>
+				</table>
 			</div>
-			<?php endif; ?>
-			<div class="col-md-2">
-				<label class="form-label fs-13">Order Type</label>
-				<select name="order_type" class="form-select form-select-sm">
-					<option value="">All Types</option>
-					<option value="bookset" <?php echo (isset($filters['order_type']) && $filters['order_type'] === 'bookset') ? 'selected' : ''; ?>>Bookset</option>
-					<option value="individual" <?php echo (isset($filters['order_type']) && $filters['order_type'] === 'individual') ? 'selected' : ''; ?>>Individual</option>
-					<option value="uniform" <?php echo (isset($filters['order_type']) && $filters['order_type'] === 'uniform') ? 'selected' : ''; ?>>Uniform</option>
-				</select>
-			</div>
-			<div class="col-md-2 d-flex align-items-end">
-				<button type="submit" class="btn btn-primary btn-sm me-2"><i class="isax isax-filter me-1"></i>Apply</button>
-				<a href="<?php echo base_url('reports'); ?>" class="btn btn-outline-secondary btn-sm">Reset</a>
-			</div>
-		</form>
-		<?php
-		$export_params = 'preset=' . urlencode($preset);
-		if ($preset === 'custom' && !empty($date_from) && !empty($date_to)) {
-			$export_params .= '&from=' . urlencode($date_from) . '&to=' . urlencode($date_to);
-		}
-		$export_params .= '&school=' . urlencode($filters['school_id'] ?? '') . '&state=' . urlencode($filters['state'] ?? '') . '&city=' . urlencode($filters['city'] ?? '') . '&order_type=' . urlencode($filters['order_type'] ?? '');
-		?>
-		<p class="text-muted fs-12 mt-2 mb-0" id="dateRangeLabel"><?php echo $date_from; ?> to <?php echo $date_to; ?></p>
+		</div>
+	</div>
+</div>
+
+<div class="card mb-3">
+	<div class="card-header py-2 d-flex justify-content-between align-items-center">
+		<h6 class="mb-0 fs-14">GST</h6>
+		<a href="<?php echo base_url('reports/export/gst'); ?>?<?php echo $export_params; ?>" class="btn btn-sm btn-outline-primary">Export CSV</a>
+	</div>
+	<div class="card-body p-0">
+		<div class="table-responsive" style="max-height: 360px;">
+			<table class="table table-hover report-table mb-0">
+				<thead class="table-light sticky-top">
+					<tr>
+						<th>Date</th><th>Order</th><th>Customer</th><th>HSN</th>
+						<th class="text-center">Rate</th>
+						<th class="text-end">Taxable</th>
+						<th class="text-end">CGST</th><th class="text-end">SGST</th><th class="text-end">IGST</th>
+						<th class="text-end">Tax</th><th class="text-end">Total</th>
+					</tr>
+				</thead>
+				<tbody>
+				<?php if (!empty($gst_report)): foreach ($gst_report as $row): ?>
+					<tr>
+						<td><?php echo date('d-m-Y', strtotime($row['order_date'])); ?></td>
+						<td><?php echo htmlspecialchars($row['order_unique_id']); ?></td>
+						<td><?php echo htmlspecialchars($row['customer_name']); ?></td>
+						<td><?php echo htmlspecialchars($row['hsn'] ?: '-'); ?></td>
+						<td class="text-center"><?php echo (float)$row['tax_rate']; ?>%</td>
+						<td class="text-end currency"><?php echo $money($row['taxable_value']); ?></td>
+						<td class="text-end currency"><?php echo $money($row['cgst_amt']); ?></td>
+						<td class="text-end currency"><?php echo $money($row['sgst_amt']); ?></td>
+						<td class="text-end currency"><?php echo $money($row['igst_amt']); ?></td>
+						<td class="text-end currency"><?php echo $money($row['total_tax']); ?></td>
+						<td class="text-end currency"><?php echo $money($row['total_amount']); ?></td>
+					</tr>
+				<?php endforeach; else: ?>
+					<tr><td colspan="11" class="text-center text-muted py-4">No GST rows for this period</td></tr>
+				<?php endif; ?>
+				</tbody>
+			</table>
+		</div>
 	</div>
 </div>
 
@@ -155,7 +480,6 @@ document.addEventListener('DOMContentLoaded', function() {
 		btn.addEventListener('click', function() {
 			var preset = this.getAttribute('data-preset');
 			presetInput.value = preset;
-
 			if (preset === 'custom') {
 				presetBtns.forEach(function(b) { b.classList.remove('active'); });
 				this.classList.add('active');
@@ -167,8 +491,7 @@ document.addEventListener('DOMContentLoaded', function() {
 				if (!dateFrom.value || !dateTo.value) {
 					var today = new Date();
 					dateTo.value = today.toISOString().split('T')[0];
-					var first = new Date(today.getFullYear(), today.getMonth(), 1);
-					dateFrom.value = first.toISOString().split('T')[0];
+					dateFrom.value = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0];
 				}
 			} else {
 				customDateRange.classList.add('d-none');
@@ -181,7 +504,6 @@ document.addEventListener('DOMContentLoaded', function() {
 		});
 	});
 
-	// On custom, ensure from/to have name for form submit
 	if (presetInput.value === 'custom') {
 		dateFrom.setAttribute('name', 'from');
 		dateTo.setAttribute('name', 'to');
@@ -199,7 +521,6 @@ document.addEventListener('DOMContentLoaded', function() {
 			if (!dateFrom.value || !dateTo.value) {
 				e.preventDefault();
 				alert('Please select From and To dates for Custom range.');
-				return false;
 			}
 		}
 	});
@@ -213,334 +534,34 @@ document.addEventListener('DOMContentLoaded', function() {
 	var trendData = <?php echo json_encode($sales_trend); ?>;
 	var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 	var categories = trendData.map(function(d) {
-		var p = d.period;
-		if (!p) return '';
+		var p = d.period || '';
 		if (p.length === 10) {
 			var parts = p.split('-');
-			if (parts.length === 3) return parts[2] + ' ' + (months[parseInt(parts[1],10)-1] || '');
+			return parts[2] + ' ' + (months[parseInt(parts[1],10)-1] || '');
 		}
 		if (p.length === 7) {
 			var parts = p.split('-');
-			if (parts.length === 2) return (months[parseInt(parts[1],10)-1] || '') + ' ' + parts[0];
+			return (months[parseInt(parts[1],10)-1] || '') + ' ' + parts[0];
 		}
 		return p;
 	});
 	var revenueData = trendData.map(function(d) { return parseFloat(d.total_revenue) || 0; });
-
-	var options = {
-		series: [{ name: 'Revenue (₹)', data: revenueData }],
-		chart: { type: 'bar', height: 280, toolbar: { show: true }, zoom: { enabled: true } },
-		plotOptions: { bar: { borderRadius: 4, columnWidth: '60%' } },
-		colors: ['#198754'],
-		xaxis: { categories: categories, labels: { rotate: -45, style: { fontSize: '11px' } } },
-		yaxis: {
-			title: { text: 'Revenue (₹)' },
-			labels: { formatter: function(v) { return '₹' + (v >= 1000 ? (v/1000).toFixed(1) + 'k' : Math.round(v)); } }
-		},
-		tooltip: {
-			y: { formatter: function(val) { return '₹' + Number(val).toLocaleString('en-IN', {minimumFractionDigits: 2}); } }
-		},
-		dataLabels: { enabled: false }
-	};
-
 	var chartEl = document.getElementById('revenueChart');
 	if (chartEl && typeof ApexCharts !== 'undefined') {
-		var chart = new ApexCharts(chartEl, options);
-		chart.render();
+		new ApexCharts(chartEl, {
+			series: [{ name: 'Revenue (₹)', data: revenueData }],
+			chart: { type: 'bar', height: 260, toolbar: { show: false } },
+			plotOptions: { bar: { borderRadius: 4, columnWidth: '55%' } },
+			colors: ['#16A34A'],
+			xaxis: { categories: categories, labels: { rotate: -35, style: { fontSize: '11px' } } },
+			yaxis: {
+				labels: { formatter: function(v) { return '₹' + (v >= 1000 ? (v/1000).toFixed(1) + 'k' : Math.round(v)); } }
+			},
+			tooltip: { y: { formatter: function(val) { return '₹' + Number(val).toLocaleString('en-IN', { minimumFractionDigits: 2 }); } } },
+			dataLabels: { enabled: false },
+			grid: { strokeDashArray: 3 }
+		}).render();
 	}
 });
 </script>
 <?php endif; ?>
-
-<?php
-$total_orders = isset($sales_summary['order_count']) ? (int)$sales_summary['order_count'] : 0;
-$total_revenue = isset($sales_summary['total_revenue']) ? (float)$sales_summary['total_revenue'] : 0;
-$avg_order_value = isset($sales_summary['avg_order_value']) ? (float)$sales_summary['avg_order_value'] : 0;
-?>
-<!-- Row 1: Revenue Chart (col-8) + Orders by Type (col-4) -->
-<div class="row">
-	<div class="col-8 mb-4">
-		<div class="card h-100">
-			<div class="card-body">
-				<div class="row mb-3">
-					<div class="col-md-6 mb-2">
-						<div class="card border-primary">
-							<div class="card-body p-0 text-center" style="display: flex; align-items: center;justify-content: center;">
-								<div class="d-flex align-items-center justify-content-center">
-									<i class="ri-shopping-cart-2-fill text-primary me-2" style="font-size: 20px;"></i>
-									<span style="font-size: 14px;">ORDERS: </span>
-								</div>
-								<?php
-								$search_url = base_url('search');
-								$params = array();
-								if (!empty($date_from)) $params[] = 'date_from=' . urlencode($date_from);
-								if (!empty($date_to)) $params[] = 'date_to=' . urlencode($date_to);
-								if (!empty($filters['school_id'])) $params[] = 'school_id=' . urlencode($filters['school_id']);
-								if (!empty($filters['state'])) $params[] = 'state=' . urlencode($filters['state']);
-								if (!empty($filters['city'])) $params[] = 'city=' . urlencode($filters['city']);
-								if (!empty($filters['order_type'])) $params[] = 'order_type=' . urlencode($filters['order_type']);
-								if (!empty($params)) {
-									$search_url .= '?' . implode('&', $params);
-								}
-								?>
-								<a href="<?php echo $search_url; ?>" style="text-decoration: none; color: inherit;">
-									<h4 style="font-size: 20px; margin-left: 5px;" class="fw-bold text-primary mb-0"><?php echo number_format($total_orders); ?></h4>
-								</a>
-							</div>
-						</div>
-					</div>
-					<div class="col-md-6 mb-2">
-						<div class="card border-success ">
-							<div class="card-body p-0 text-center" style="display: flex; align-items: center;justify-content: center;">
-								<div class="d-flex align-items-center justify-content-center">
-									<i class="ri-money-rupee-circle-fill text-success me-2" style="font-size: 20px;"></i>
-									<span style="font-size: 14px;">REVENUE: </span>
-								</div>
-								<h4 style="font-size: 20px; margin-left: 5px;" class="fw-bold text-success mb-0">₹<?php echo number_format($total_revenue, 2); ?></h4>
-							</div>
-						</div>
-					</div>
-				</div>
-				<?php if (!empty($sales_trend)): ?>
-				<div id="revenueChart" style="min-height: 280px;"></div>
-				<?php else: ?>
-				<p class="text-muted text-center py-4 mb-0">No revenue data for this period</p>
-				<?php endif; ?>
-			</div>
-		</div>
-	</div>
-	<div class="col-4 mb-4">
-		<div class="card h-100">
-			<div class="card-header d-flex align-items-center justify-content-between py-2">
-				<h6 class="mb-0"><i class="isax isax-category me-2"></i>Orders by Type</h6>
-				<a href="<?php echo base_url('reports/export/sales'); ?>?<?php echo $export_params; ?>" class="btn btn-sm btn-outline-primary">Export</a>
-			</div>
-			<div class="card-body p-0">
-				<div class="table-responsive">
-					<table class="table table-hover report-table mb-0">
-						<thead class="table-light">
-							<tr>
-								<th>Order Type</th>
-								<th class="text-end">Orders</th>
-								<th class="text-end">Revenue</th>
-							</tr>
-						</thead>
-						<tbody>
-							<?php if (!empty($orders_by_type)): ?>
-								<?php foreach ($orders_by_type as $row): ?>
-								<tr>
-									<td><?php echo htmlspecialchars(ucfirst($row['order_type'])); ?></td>
-									<td class="text-end"><?php echo number_format($row['order_count']); ?></td>
-									<td class="text-end currency">₹<?php echo number_format($row['total_revenue'], 2); ?></td>
-								</tr>
-								<?php endforeach; ?>
-							<?php else: ?>
-								<tr><td colspan="3" class="text-center text-muted py-4">No orders for this period</td></tr>
-							<?php endif; ?>
-						</tbody>
-					</table>
-				</div>
-			</div>
-		</div>
-	</div>
-</div>
-
-<!-- Row 2: Delivery Overview (full width) -->
-<div class="row">
-	<div class="col-12 mb-4">
-		<div class="card">
-			<div class="card-header d-flex align-items-center justify-content-between py-2">
-				<h6 class="mb-0"><i class="isax isax-truck me-2"></i>Delivery Overview</h6>
-				<a href="<?php echo base_url('reports/export/delivery'); ?>?<?php echo $export_params; ?>" class="btn btn-sm btn-outline-primary">Export</a>
-			</div>
-			<div class="card-body p-0">
-				<div class="table-responsive">
-					<table class="table table-hover report-table mb-0">
-						<thead class="table-light">
-							<tr>
-								<th>Courier</th>
-								<th class="text-end">Orders</th>
-								<th class="text-end">Revenue</th>
-								<th class="text-end">Delivered</th>
-								<th class="text-end">Returns</th>
-							</tr>
-						</thead>
-						<tbody>
-							<?php if (!empty($delivery_performance)): ?>
-								<?php foreach ($delivery_performance as $row): ?>
-								<tr>
-									<td><?php echo htmlspecialchars($row['courier_name']); ?></td>
-									<td class="text-end"><?php echo number_format($row['order_count']); ?></td>
-									<td class="text-end currency">₹<?php echo number_format($row['total_revenue'], 2); ?></td>
-									<td class="text-end text-success"><?php echo number_format($row['delivered_count']); ?></td>
-									<td class="text-end text-danger"><?php echo number_format($row['return_count']); ?></td>
-								</tr>
-								<?php endforeach; ?>
-							<?php else: ?>
-								<tr><td colspan="5" class="text-center text-muted py-4">No delivery data for this period</td></tr>
-							<?php endif; ?>
-						</tbody>
-					</table>
-				</div>
-			</div>
-		</div>
-	</div>
-</div>
-
-<!-- Orders by School (Bookset vendors) -->
-<?php if (!empty($has_bookset) && !empty($orders_by_school)): ?>
-<div class="card mb-4">
-	<div class="card-header d-flex align-items-center justify-content-between py-2">
-		<h6 class="mb-0"><i class="isax isax-building-4 me-2"></i>Orders by School</h6>
-		<a href="<?php echo base_url('reports/export/school'); ?>?<?php echo $export_params; ?>" class="btn btn-sm btn-outline-primary">Export</a>
-	</div>
-	<div class="card-body p-0">
-		<div class="table-responsive">
-			<table class="table table-hover report-table mb-0">
-				<thead class="table-light">
-					<tr>
-						<th>School</th>
-						<th class="text-end">Orders</th>
-						<th class="text-end">Revenue</th>
-					</tr>
-				</thead>
-				<tbody>
-					<?php foreach ($orders_by_school as $row): ?>
-					<tr>
-						<td><?php echo htmlspecialchars($row['school_name'] ?: 'Unknown'); ?></td>
-						<td class="text-end"><?php echo number_format($row['order_count']); ?></td>
-						<td class="text-end currency">₹<?php echo number_format($row['total_revenue'], 2); ?></td>
-					</tr>
-					<?php endforeach; ?>
-				</tbody>
-			</table>
-		</div>
-	</div>
-</div>
-<?php elseif (!empty($has_bookset)): ?>
-<div class="card mb-4">
-	<div class="card-header py-2"><h6 class="mb-0"><i class="isax isax-building-4 me-2"></i>Orders by School</h6></div>
-	<div class="card-body text-center text-muted py-4">No school-wise orders for this period</div>
-</div>
-<?php endif; ?>
-
-<!-- Orders by Location -->
-<div class="row">
-	<div class="col-lg-6 mb-4">
-		<div class="card h-100">
-			<div class="card-header d-flex align-items-center justify-content-between py-2">
-				<h6 class="mb-0"><i class="isax isax-map me-2"></i>Orders by State</h6>
-				<a href="<?php echo base_url('reports/export/location'); ?>?<?php echo $export_params; ?>" class="btn btn-sm btn-outline-primary">Export</a>
-			</div>
-			<div class="card-body p-0">
-				<div class="table-responsive">
-					<table class="table table-hover report-table mb-0">
-						<thead class="table-light">
-							<tr>
-								<th>State</th>
-								<th class="text-end">Orders</th>
-								<th class="text-end">Revenue</th>
-							</tr>
-						</thead>
-						<tbody>
-							<?php if (!empty($orders_by_location)): ?>
-								<?php foreach ($orders_by_location as $row): ?>
-								<tr>
-									<td><?php echo htmlspecialchars($row['location_name']); ?></td>
-									<td class="text-end"><?php echo number_format($row['order_count']); ?></td>
-									<td class="text-end currency">₹<?php echo number_format($row['total_revenue'], 2); ?></td>
-								</tr>
-								<?php endforeach; ?>
-							<?php else: ?>
-								<tr><td colspan="3" class="text-center text-muted py-4">No location data</td></tr>
-							<?php endif; ?>
-						</tbody>
-					</table>
-				</div>
-			</div>
-		</div>
-	</div>
-	<div class="col-lg-6 mb-4">
-		<div class="card h-100">
-			<div class="card-header py-2"><h6 class="mb-0"><i class="isax isax-location me-2"></i>Orders by City</h6></div>
-			<div class="card-body p-0">
-				<div class="table-responsive">
-					<table class="table table-hover report-table mb-0">
-						<thead class="table-light">
-							<tr>
-								<th>City</th>
-								<th class="text-end">Orders</th>
-								<th class="text-end">Revenue</th>
-							</tr>
-						</thead>
-						<tbody>
-							<?php if (!empty($orders_by_city)): ?>
-								<?php foreach (array_slice($orders_by_city, 0, 15) as $row): ?>
-								<tr>
-									<td><?php echo htmlspecialchars($row['location_name']); ?></td>
-									<td class="text-end"><?php echo number_format($row['order_count']); ?></td>
-									<td class="text-end currency">₹<?php echo number_format($row['total_revenue'], 2); ?></td>
-								</tr>
-								<?php endforeach; ?>
-								<?php if (count($orders_by_city) > 15): ?>
-								<tr><td colspan="3" class="text-center text-muted fs-12">Showing top 15 of <?php echo count($orders_by_city); ?> cities</td></tr>
-								<?php endif; ?>
-							<?php else: ?>
-								<tr><td colspan="3" class="text-center text-muted py-4">No city data</td></tr>
-							<?php endif; ?>
-						</tbody>
-					</table>
-				</div>
-			</div>
-		</div>
-	</div>
-</div>
-<!-- GST Report Section -->
-<div class="card mb-4">
-	<div class="card-header d-flex align-items-center justify-content-between py-2">
-		<h6 class="mb-0"><i class="isax isax-receipt-21 me-2"></i>GST Report</h6>
-		<a href="<?php echo base_url('reports/export/gst'); ?>?<?php echo $export_params; ?>" class="btn btn-sm btn-outline-primary">Export CSV</a>
-	</div>
-	<div class="card-body p-0">
-		<div class="table-responsive">
-			<table class="table table-hover report-table mb-0">
-				<thead class="table-light">
-					<tr>
-						<th>Date</th>
-						<th>Order No</th>
-						<th>Customer</th>
-						<th>HSN</th>
-						<th class="text-center">Rate</th>
-						<th class="text-end">Taxable Value</th>
-						<th class="text-end">CGST</th>
-						<th class="text-end">SGST</th>
-						<th class="text-end">IGST</th>
-						<th class="text-end">Total Tax</th>
-						<th class="text-end">Total Amount</th>
-					</tr>
-				</thead>
-				<tbody>
-					<?php if (!empty($gst_report)): ?>
-						<?php foreach ($gst_report as $row): ?>
-						<tr>
-							<td><?php echo date('d-m-Y', strtotime($row['order_date'])); ?></td>
-							<td><?php echo htmlspecialchars($row['order_unique_id']); ?></td>
-							<td><?php echo htmlspecialchars($row['customer_name']); ?></td>
-							<td><?php echo htmlspecialchars($row['hsn'] ?: '-'); ?></td>
-							<td class="text-center"><?php echo (float)$row['tax_rate']; ?>%</td>
-							<td class="text-end currency">₹<?php echo number_format($row['taxable_value'], 2); ?></td>
-							<td class="text-end currency">₹<?php echo number_format($row['cgst_amt'], 2); ?></td>
-							<td class="text-end currency">₹<?php echo number_format($row['sgst_amt'], 2); ?></td>
-							<td class="text-end currency">₹<?php echo number_format($row['igst_amt'], 2); ?></td>
-							<td class="text-end currency">₹<?php echo number_format($row['total_tax'], 2); ?></td>
-							<td class="text-end currency fw-bold">₹<?php echo number_format($row['total_amount'], 2); ?></td>
-						</tr>
-						<?php endforeach; ?>
-					<?php else: ?>
-						<tr><td colspan="11" class="text-center text-muted py-4">No data available for this period</td></tr>
-					<?php endif; ?>
-				</tbody>
-			</table>
-		</div>
-	</div>
-</div>

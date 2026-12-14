@@ -47,7 +47,8 @@ class Reports extends Vendor_base
             'school_id' => $this->input->get('school'),
             'state' => $this->input->get('state'),
             'city' => $this->input->get('city'),
-            'order_type' => $this->input->get('order_type')
+            'order_type' => $this->input->get('order_type'),
+            'source' => $this->input->get('source')
         );
         $data['filters'] = $filters;
 
@@ -56,29 +57,26 @@ class Reports extends Vendor_base
         $data['states'] = $this->Reports_model->get_states_for_filter();
         $data['cities'] = $this->Reports_model->get_cities_for_filter();
 
-        // Reports - always show sales summary and delivery performance
+        // Light header-only aggregates
         $data['sales_summary'] = $this->Reports_model->get_sales_summary($from, $to, $filters);
+        $data['sales_by_source'] = $this->Reports_model->get_sales_by_source($from, $to, $filters);
+        $data['sales_by_payment'] = $this->Reports_model->get_sales_by_payment($from, $to, $filters);
+        $data['orders_by_delivery_place'] = $this->Reports_model->get_orders_by_delivery_place($from, $to, $filters);
+        $data['online_awaiting'] = $this->Reports_model->get_online_awaiting_summary($from, $to, $filters);
         $data['delivery_performance'] = $this->Reports_model->get_delivery_performance($from, $to, $filters);
         $data['orders_by_type'] = $this->Reports_model->get_orders_by_type($from, $to, $filters);
 
-        // Feature-based reports (bookset/books = school-wise reports)
         $data['has_bookset'] = $this->_has_feature('bookset') || $this->_has_feature('books');
         $data['has_uniforms'] = $this->_has_feature('uniforms');
-        $data['orders_by_school'] = array();
-        $data['orders_by_location'] = array();
-
-        if ($data['has_bookset']) {
-            $data['orders_by_school'] = $this->Reports_model->get_orders_by_school($from, $to, $filters);
-        }
+        $data['orders_by_school'] = $data['has_bookset']
+            ? $this->Reports_model->get_orders_by_school($from, $to, $filters)
+            : array();
         $data['orders_by_location'] = $this->Reports_model->get_orders_by_location($from, $to, $filters, 'state');
         $data['orders_by_city'] = $this->Reports_model->get_orders_by_location($from, $to, $filters, 'city');
 
-        // Sales trend (full preset range; daily if <=30 days, monthly if >30 days; respects filters)
         $trend_from = $from ?: date('Y-m-d', strtotime('-30 days'));
         $trend_to = $to ?: date('Y-m-d');
         $data['sales_trend'] = $this->Reports_model->get_sales_trend($trend_from, $trend_to, $filters);
-
-        // GST Report
         $data['gst_report'] = $this->Reports_model->get_gst_report($from, $to, $filters);
 
         $data['content'] = $this->load->view('vendor/reports/index', $data, TRUE);
