@@ -639,7 +639,8 @@
                         ?>
                         <tr class="dl-product-row <?php echo $is_dl_done ? 'table-success' : ''; ?>"
                             data-order-id="<?php echo (int) $dlp['order_id']; ?>"
-                            data-item-key="<?php echo htmlspecialchars((string) $dlp['item_key']); ?>">
+                            data-item-key="<?php echo htmlspecialchars((string) $dlp['item_key']); ?>"
+                            data-product-name="<?php echo htmlspecialchars(isset($dlp['product_name']) ? $dlp['product_name'] : ''); ?>">
                            <td>
                               <a href="<?php echo htmlspecialchars($view_url); ?>" class="fw-semibold text-decoration-none">
                                  <?php echo htmlspecialchars($ouid !== '' ? $ouid : ('#' . (int) $dlp['order_id'])); ?>
@@ -651,7 +652,7 @@
                               <div class="small text-muted"><?php echo htmlspecialchars(isset($dlp['user_phone']) ? $dlp['user_phone'] : ''); ?></div>
                            </td>
                            <td>
-                              <div class="fw-semibold"><?php echo htmlspecialchars(isset($dlp['product_name']) ? $dlp['product_name'] : ''); ?></div>
+                              <div class="fw-semibold dl-product-name"><?php echo htmlspecialchars(isset($dlp['product_name']) ? $dlp['product_name'] : ''); ?></div>
                               <?php if (!empty($dlp['bookset_name'])): ?>
                                  <div class="small text-muted"><?php echo htmlspecialchars($dlp['bookset_name']); ?></div>
                               <?php endif; ?>
@@ -677,13 +678,11 @@
                               }
                               ?>
                            </td>
-                           <td class="text-center text-nowrap">
+                           <td class="text-center text-nowrap dl-action">
                               <?php if (!$is_dl_done): ?>
-                                 <button type="button" class="btn btn-sm btn-primary btn-dl-mark-delivered">
-                                    Mark Delivered
-                                 </button>
+                                 <button type="button" class="btn btn-sm btn-primary btn-dl-mark-delivered">Mark Delivered</button>
                               <?php else: ?>
-                                 <span class="text-muted small">Done</span>
+                                 <button type="button" class="btn btn-sm btn-outline-secondary btn-dl-unmark-delivered">Undo</button>
                               <?php endif; ?>
                            </td>
                         </tr>
@@ -695,58 +694,7 @@
          </div>
       </div>
    </div>
-   <script>
-   (function () {
-      var csrfName = <?php echo json_encode($this->security->get_csrf_token_name()); ?>;
-      var csrfHash = <?php echo json_encode($this->security->get_csrf_hash()); ?>;
-      var markUrl = <?php echo json_encode(base_url('orders/mark_deliver_later_item')); ?>;
-      document.querySelectorAll('.btn-dl-mark-delivered').forEach(function (btn) {
-         btn.addEventListener('click', function () {
-            var row = btn.closest('tr');
-            if (!row) return;
-            var orderId = row.getAttribute('data-order-id');
-            var itemKey = row.getAttribute('data-item-key');
-            if (!orderId || !itemKey) return;
-            if (!window.confirm('Mark this product as delivered / handed over?')) return;
-            btn.disabled = true;
-            btn.textContent = 'Saving…';
-            var body = new FormData();
-            body.append('order_id', orderId);
-            body.append('item_key', itemKey);
-            body.append(csrfName, csrfHash);
-            fetch(markUrl, { method: 'POST', body: body, credentials: 'same-origin' })
-               .then(function (r) { return r.json(); })
-               .then(function (res) {
-                  if (res && res.csrf && res.csrf.hash) {
-                     csrfHash = res.csrf.hash;
-                  }
-                  if (!res || String(res.status) !== '200') {
-                     btn.disabled = false;
-                     btn.textContent = 'Mark Delivered';
-                     alert((res && res.message) ? res.message : 'Failed to mark delivered.');
-                     return;
-                  }
-                  row.classList.add('table-success');
-                  var st = row.querySelector('.dl-status');
-                  if (st) st.innerHTML = '<span class="badge bg-success">Delivered</span>';
-                  var by = row.querySelector('.dl-by');
-                  if (by) by.textContent = (res.item && res.item.delivered_by) ? res.item.delivered_by : '—';
-                  var at = row.querySelector('.dl-at');
-                  if (at && res.item && res.item.delivered_at) {
-                     var d = new Date(res.item.delivered_at.replace(/-/g, '/'));
-                     at.textContent = isNaN(d.getTime()) ? res.item.delivered_at : d.toLocaleString();
-                  }
-                  btn.parentNode.innerHTML = '<span class="text-muted small">Done</span>';
-               })
-               .catch(function () {
-                  btn.disabled = false;
-                  btn.textContent = 'Mark Delivered';
-                  alert('Network error. Please try again.');
-               });
-         });
-      });
-   })();
-   </script>
+   <?php $this->load->view('vendor/orders/_deliver_later_confirm'); ?>
    <?php else: ?>
 
    <div class="row">

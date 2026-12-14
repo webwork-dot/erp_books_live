@@ -1719,6 +1719,10 @@ class Order_model extends CI_Model
 				$school_filter = ' AND d.school_id = ' . $sid;
 			}
 		}
+		$order_id_filter = '';
+		if (!empty($filter_data['order_id'])) {
+			$order_id_filter = ' AND d.id = ' . (int) $filter_data['order_id'];
+		}
 
 		$remark_col = $this->db->field_exists('remark', 'tbl_order_details') ? ', d.remark' : '';
 		$payment_resp_col = $this->db->field_exists('payment_response', 'tbl_order_details') ? ', d.payment_response' : '';
@@ -1739,6 +1743,7 @@ class Order_model extends CI_Model
 				{$type_scope_filter}
 				{$keyword_filter}
 				{$school_filter}
+				{$order_id_filter}
 			ORDER BY d.id DESC
 			LIMIT {$limit}
 		";
@@ -1985,13 +1990,159 @@ class Order_model extends CI_Model
 			return array('ok' => false, 'message' => 'Failed to save.');
 		}
 
+		$new_dl_idx = count($pkg['deliver_later_delivered']) - 1;
+		$product_name = !empty($moved['display_name']) ? (string) $moved['display_name'] : (isset($moved['product_name']) ? (string) $moved['product_name'] : '');
+		$new_key = $this->build_deliver_later_item_key(
+			$order_item_id,
+			$package_id,
+			$pkg_idx,
+			max(0, $new_dl_idx),
+			$erp_id,
+			$product_id,
+			$product_name,
+			'delivered'
+		);
+
 		return array(
 			'ok' => true,
 			'message' => 'Marked as delivered.',
 			'item' => array(
-				'product_name' => !empty($moved['display_name']) ? $moved['display_name'] : (isset($moved['product_name']) ? $moved['product_name'] : ''),
+				'product_name' => $product_name,
 				'delivered_at' => $now,
 				'delivered_by' => $actor_name,
+				'item_key' => $new_key,
+				'is_delivered' => 1,
+				'package_name' => !empty($pkg['package_name']) ? (string) $pkg['package_name'] : '',
+			),
+		);
+	}
+
+	/**
+	 * Undo Deliver Later handover — move item back to pending.
+	 *
+	 * @param	int	$order_id
+	 * @param	string	$item_key
+	 * @param	array	$actor
+	 * @return	array{ok:bool,message:string,item?:array}
+	 */
+	public function unmark_deliver_later_product($order_id, $item_key, $actor = array())
+	{
+		$order_id = (int) $order_id;
+		$item_key = trim((string) $item_key);
+		if ($order_id <= 0 || $item_key === '') {
+			return array('ok' => false, 'message' => 'Invalid request.');
+		}
+		$parts = explode(':', $item_key);
+		if (count($parts) < 8) {
+			return array('ok' => false, 'message' => 'Invalid item key.');
+		}
+		$order_item_id = (int) $parts[0];
+		$package_id = (int) $parts[1];
+		$pkg_idx = (int) $parts[2];
+		$dl_idx = (int) $parts[3];
+		$erp_id = (int) $parts[4];
+		$product_id = (int) $parts[5];
+		$name_hash = (string) $parts[6];
+		$bucket = (isset($parts[7]) && $parts[7] === 'd') ? 'delivered' : 'pending';
+		if ($bucket !== 'delivered') {
+			return array('ok' => false, 'message' => 'Item is not marked delivered.');
+		}
+
+		$oi = $this->db->select('id, order_id, bookset_packages_json')
+			->from('tbl_order_items')
+			->where('id', $order_item_id)
+			->where('order_id', $order_id)
+			->get()
+			->row_array();
+		if (empty($oi)) {
+			return array('ok' => false, 'message' => 'Order item not found.');
+		}
+		$decoded = json_decode((string) $oi['bookset_packages_json'], true);
+		if (!is_array($decoded) || empty($decoded['packages']) || !is_array($decoded['packages'])) {
+			return array('ok' => false, 'message' => 'No package snapshot on this item.');
+		}
+		if (!isset($decoded['packages'][$pkg_idx]) || !is_array($decoded['packages'][$pkg_idx])) {
+			return array('ok' => false, 'message' => 'Package not found.');
+		}
+		$pkg = &$decoded['packages'][$pkg_idx];
+		if ($package_id > 0 && isset($pkg['package_id']) && (int) $pkg['package_id'] !== $package_id) {
+			return array('ok' => false, 'message' => 'Package mismatch.');
+		}
+		if (empty($pkg['deliver_later_delivered']) || !is_array($pkg['deliver_later_delivered'])) {
+			return array('ok' => false, 'message' => 'No delivered deliver-later products.');
+		}
+
+		$found_idx = null;
+		foreach ($pkg['deliver_later_delivered'] as $i => $dl) {
+			$name = !empty($dl['display_name']) ? (string) $dl['display_name'] : (!empty($dl['product_name']) ? (string) $dl['product_name'] : '');
+			$dl_erp = isset($dl['erp_product_id']) ? (int) $dl['erp_product_id'] : 0;
+			$dl_pid = isset($dl['product_id']) ? (int) $dl['product_id'] : 0;
+			$hash = substr(md5(strtolower(trim($name))), 0, 10);
+			if ($i === $dl_idx && $hash === $name_hash && $dl_erp === $erp_id && $dl_pid === $product_id) {
+				$found_idx = $i;
+				break;
+			}
+			if ($hash === $name_hash && $dl_erp === $erp_id && $dl_pid === $product_id) {
+				$found_idx = $i;
+				break;
+			}
+		}
+		if ($found_idx === null) {
+			return array('ok' => false, 'message' => 'Product not found in delivered list.');
+		}
+
+		$actor_name = !empty($actor['actor_name']) ? trim((string) $actor['actor_name']) : 'Staff';
+		$now = date('Y-m-d H:i:s');
+
+		$moved = $pkg['deliver_later_delivered'][$found_idx];
+		$prev_by = !empty($moved['delivered_by']) ? (string) $moved['delivered_by'] : '';
+		$prev_at = !empty($moved['delivered_at']) ? (string) $moved['delivered_at'] : '';
+		unset($moved['delivered'], $moved['delivered_at'], $moved['delivered_by'], $moved['delivered_by_id']);
+		$moved['undelivered_at'] = $now;
+		$moved['undelivered_by'] = $actor_name;
+
+		unset($pkg['deliver_later_delivered'][$found_idx]);
+		$pkg['deliver_later_delivered'] = array_values($pkg['deliver_later_delivered']);
+		if (!isset($pkg['deliver_later_products']) || !is_array($pkg['deliver_later_products'])) {
+			$pkg['deliver_later_products'] = array();
+		}
+		$pkg['deliver_later_products'][] = $moved;
+		$decoded['packages'][$pkg_idx] = $pkg;
+
+		$json = json_encode($decoded);
+		if ($json === false) {
+			return array('ok' => false, 'message' => 'Failed to encode snapshot.');
+		}
+		$this->db->where('id', $order_item_id)->update('tbl_order_items', array('bookset_packages_json' => $json));
+		if ($this->db->affected_rows() < 0) {
+			return array('ok' => false, 'message' => 'Failed to save.');
+		}
+
+		$new_dl_idx = count($pkg['deliver_later_products']) - 1;
+		$product_name = !empty($moved['display_name']) ? (string) $moved['display_name'] : (isset($moved['product_name']) ? (string) $moved['product_name'] : '');
+		$new_key = $this->build_deliver_later_item_key(
+			$order_item_id,
+			$package_id,
+			$pkg_idx,
+			max(0, $new_dl_idx),
+			$erp_id,
+			$product_id,
+			$product_name,
+			'pending'
+		);
+
+		return array(
+			'ok' => true,
+			'message' => 'Reverted to pending.',
+			'item' => array(
+				'product_name' => $product_name,
+				'item_key' => $new_key,
+				'is_delivered' => 0,
+				'undelivered_at' => $now,
+				'undelivered_by' => $actor_name,
+				'previous_delivered_by' => $prev_by,
+				'previous_delivered_at' => $prev_at,
+				'package_name' => !empty($pkg['package_name']) ? (string) $pkg['package_name'] : '',
 			),
 		);
 	}

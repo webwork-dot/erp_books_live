@@ -422,6 +422,12 @@
 							$vendor_name = $header_vendor_name;
 							$vendor_email = isset($current_vendor['email']) ? $current_vendor['email'] : '';
 							$logout_url = base_url('logout');
+							$header_staff_id = (int) $this->session->userdata('vendor_staff_id');
+							$header_is_staff = $header_staff_id > 0;
+							$header_staff_name = trim((string) $this->session->userdata('vendor_staff_name'));
+							$header_display_name = $header_is_staff
+								? ($header_staff_name !== '' ? $header_staff_name : 'Staff')
+								: $vendor_name;
 							?>
 							<div class="dropdown profile-dropdown">
 								<button type="button" class="profile-dropdown-toggle dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Account menu">
@@ -433,7 +439,10 @@
 										<?php endif; ?>
 									</span>
 									<span class="profile-dropdown-meta d-none d-md-flex">
-										<span class="profile-dropdown-name"><?php echo htmlspecialchars($vendor_name); ?></span>
+										<span class="profile-dropdown-name"><?php echo htmlspecialchars($header_display_name); ?></span>
+										<?php if ($header_is_staff): ?>
+											<span class="badge bg-info text-dark ms-1" style="font-size:10px;font-weight:600;">Staff</span>
+										<?php endif; ?>
 									</span>
 									<span class="profile-dropdown-caret" aria-hidden="true"></span>
 								</button>
@@ -447,8 +456,15 @@
 											<?php endif; ?>
 										</span>
 										<div class="profile-dropdown-head-text">
-											<div class="profile-dropdown-head-name"><?php echo htmlspecialchars($vendor_name); ?></div>
-											<?php if ($vendor_email !== ''): ?>
+											<div class="profile-dropdown-head-name">
+												<?php echo htmlspecialchars($header_display_name); ?>
+												<?php if ($header_is_staff): ?>
+													<span class="badge bg-info text-dark ms-1" style="font-size:10px;font-weight:600;">Staff login</span>
+												<?php endif; ?>
+											</div>
+											<?php if ($header_is_staff): ?>
+												<div class="profile-dropdown-head-email"><?php echo htmlspecialchars($vendor_name); ?> · Staff</div>
+											<?php elseif ($vendor_email !== ''): ?>
 												<div class="profile-dropdown-head-email"><?php echo htmlspecialchars($vendor_email); ?></div>
 											<?php endif; ?>
 										</div>

@@ -2039,6 +2039,142 @@ if (!function_exists('clean_recipient_name')) {
         return $clean;
     }
 }
+
+if (!function_exists('get_vendor_payment_config')) {
+	/**
+	 * Payment gateway credentials from tenant erp_clients (ERP Admin → Payment Gateway).
+	 * Optional $fallback_row (e.g. current_vendor from master) fills blanks.
+	 *
+	 * @param array|null $fallback_row
+	 * @return array
+	 */
+	function get_vendor_payment_config($fallback_row = NULL) {
+		static $cached = NULL;
+		if (is_array($cached) && $fallback_row === NULL) {
+			return $cached;
+		}
+
+		$cfg = array(
+			'gateway' => '',
+			'configured' => FALSE,
+			'razorpay_key_id' => '',
+			'razorpay_key_secret' => '',
+			'ccavenue_merchant_id' => '',
+			'ccavenue_access_code' => '',
+			'ccavenue_working_key' => '',
+			'hdfc_merchant_id' => '',
+			'hdfc_api_key' => '',
+			'hdfc_reseller_id' => '',
+			'hdfc_session_url' => '',
+			'checkout_method' => '',
+			'label' => 'Pay Online',
+		);
+
+		$row = array();
+		try {
+			$CI =& get_instance();
+			if ($CI->db->table_exists('erp_clients')) {
+				$select = array();
+				foreach (array(
+					'payment_gateway',
+					'razorpay_key_id',
+					'razorpay_key_secret',
+					'ccavenue_merchant_id',
+					'ccavenue_access_code',
+					'ccavenue_working_key',
+					'hdfc_merchant_id',
+					'hdfc_api_key',
+					'hdfc_reseller_id',
+					'hdfc_session_url'
+				) as $col) {
+					if ($CI->db->field_exists($col, 'erp_clients')) {
+						$select[] = $col;
+					}
+				}
+				if (!empty($select)) {
+					$found = $CI->db->select(implode(',', $select))->from('erp_clients')->limit(1)->get()->row_array();
+					if (!empty($found)) {
+						$row = $found;
+					}
+				}
+			}
+		} catch (Exception $e) {
+			log_message('error', 'get_vendor_payment_config: ' . $e->getMessage());
+		}
+
+		if (is_array($fallback_row)) {
+			foreach (array(
+				'payment_gateway',
+				'razorpay_key_id', 'razorpay_key_secret',
+				'ccavenue_merchant_id', 'ccavenue_access_code', 'ccavenue_working_key',
+				'hdfc_merchant_id', 'hdfc_api_key', 'hdfc_reseller_id', 'hdfc_session_url'
+			) as $k) {
+				$cur = isset($row[$k]) ? trim((string)$row[$k]) : '';
+				if ($cur === '' && isset($fallback_row[$k]) && trim((string)$fallback_row[$k]) !== '') {
+					$row[$k] = $fallback_row[$k];
+				}
+			}
+		}
+
+		$cfg['gateway'] = strtolower(trim((string)(isset($row['payment_gateway']) ? $row['payment_gateway'] : '')));
+		$cfg['razorpay_key_id'] = trim((string)(isset($row['razorpay_key_id']) ? $row['razorpay_key_id'] : ''));
+		$cfg['razorpay_key_secret'] = trim((string)(isset($row['razorpay_key_secret']) ? $row['razorpay_key_secret'] : ''));
+		$cfg['ccavenue_merchant_id'] = trim((string)(isset($row['ccavenue_merchant_id']) ? $row['ccavenue_merchant_id'] : ''));
+		$cfg['ccavenue_access_code'] = trim((string)(isset($row['ccavenue_access_code']) ? $row['ccavenue_access_code'] : ''));
+		$cfg['ccavenue_working_key'] = trim((string)(isset($row['ccavenue_working_key']) ? $row['ccavenue_working_key'] : ''));
+		$cfg['hdfc_merchant_id'] = trim((string)(isset($row['hdfc_merchant_id']) ? $row['hdfc_merchant_id'] : ''));
+		$cfg['hdfc_api_key'] = trim((string)(isset($row['hdfc_api_key']) ? $row['hdfc_api_key'] : ''));
+		$cfg['hdfc_reseller_id'] = trim((string)(isset($row['hdfc_reseller_id']) ? $row['hdfc_reseller_id'] : ''));
+		$cfg['hdfc_session_url'] = trim((string)(isset($row['hdfc_session_url']) ? $row['hdfc_session_url'] : ''));
+
+		if ($cfg['gateway'] === '') {
+			if ($cfg['hdfc_merchant_id'] !== '' && $cfg['hdfc_api_key'] !== '' && $cfg['hdfc_session_url'] !== '') {
+				$cfg['gateway'] = 'hdfc';
+			} elseif ($cfg['ccavenue_merchant_id'] !== '' && $cfg['ccavenue_access_code'] !== '' && $cfg['ccavenue_working_key'] !== '') {
+				$cfg['gateway'] = 'ccavenue';
+			} elseif ($cfg['razorpay_key_id'] !== '' && $cfg['razorpay_key_secret'] !== '') {
+				$cfg['gateway'] = 'razorpay';
+			}
+		}
+
+		if ($cfg['gateway'] === 'hdfc'
+			&& $cfg['hdfc_merchant_id'] !== ''
+			&& $cfg['hdfc_api_key'] !== ''
+			&& $cfg['hdfc_session_url'] !== '') {
+			$cfg['configured'] = TRUE;
+			$cfg['checkout_method'] = 'hdfc';
+			$cfg['label'] = 'Pay Online (HDFC)';
+			if ($cfg['hdfc_reseller_id'] === '') {
+				$cfg['hdfc_reseller_id'] = 'hdfc_reseller';
+			}
+		} elseif ($cfg['gateway'] === 'ccavenue'
+			&& $cfg['ccavenue_merchant_id'] !== ''
+			&& $cfg['ccavenue_access_code'] !== ''
+			&& $cfg['ccavenue_working_key'] !== '') {
+			$cfg['configured'] = TRUE;
+			$cfg['checkout_method'] = 'ccavenue';
+			$cfg['label'] = 'Pay Online (CCAvenue)';
+		} elseif ($cfg['gateway'] === 'razorpay'
+			&& $cfg['razorpay_key_id'] !== ''
+			&& $cfg['razorpay_key_secret'] !== '') {
+			$cfg['configured'] = TRUE;
+			$cfg['checkout_method'] = 'razorpay';
+			$cfg['label'] = 'Pay Online (Razorpay)';
+		}
+
+		if ($fallback_row === NULL) {
+			$cached = $cfg;
+		}
+		return $cfg;
+	}
+}
+
+if (!function_exists('is_online_payment_method')) {
+	function is_online_payment_method($method) {
+		$method = strtolower(trim((string)$method));
+		return in_array($method, array('ccavenue', 'cash_free', 'razorpay', 'hdfc', 'free'), TRUE);
+	}
+}
 	
 // ------------------------------------------------------------------------
 /* End of file common_helper.php */

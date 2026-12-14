@@ -1813,10 +1813,17 @@ class Pos_books_model extends CI_Model
 		}
 		$payment_channel = isset($payload['payment_channel']) ? strtolower(trim((string)$payload['payment_channel'])) : '';
 		$payment_info = (isset($payload['payment_info']) && is_array($payload['payment_info'])) ? $payload['payment_info'] : array();
+		$online_gateway = '';
 		if ($sale_mode !== 'order_only' && $payment_channel === 'online') {
-			return array('status' => 'error', 'message' => 'Online payment is not available yet. Choose Mark Payment.');
-		}
-		if ($sale_mode !== 'order_only' && $payment_channel !== 'mark') {
+			$pay_cfg = function_exists('get_vendor_payment_config')
+				? get_vendor_payment_config(isset($payload['payment_config_fallback']) ? $payload['payment_config_fallback'] : NULL)
+				: array('configured' => FALSE);
+			if (empty($pay_cfg['configured']) || empty($pay_cfg['checkout_method'])) {
+				return array('status' => 'error', 'message' => 'Online payment gateway is not configured. Set it in Admin → Vendor → Payment Gateway.');
+			}
+			$online_gateway = strtolower(trim((string)$pay_cfg['checkout_method']));
+			$payment_method = $online_gateway;
+		} elseif ($sale_mode !== 'order_only' && $payment_channel !== 'mark') {
 			// Default older clients to mark-payment when tender is present
 			$payment_channel = 'mark';
 		}
@@ -1899,6 +1906,13 @@ class Pos_books_model extends CI_Model
 		$mark_paid = ($sale_mode !== 'order_only');
 		// Store pickup with pay-now = completed at counter; school/home stay pending delivery
 		$mark_delivered = ($sale_mode === 'order_deliver_pay' && ($delivery_mode === '' || $delivery_mode === 'store'));
+		// Online gateway: create unpaid order first; finalize after payment verify.
+		if ($payment_channel === 'online') {
+			$mark_paid = FALSE;
+			$deduct_stock_now = FALSE;
+			$mark_delivered = FALSE;
+			$payment_method = $online_gateway !== '' ? $online_gateway : $payment_method;
+		}
 		$is_deliver_at_school = ($needs_student_delivery && $delivery_mode === 'school') ? 1 : 0;
 
 		if ($sale_ref === '') {
@@ -2234,6 +2248,9 @@ class Pos_books_model extends CI_Model
 		$order_status = $mark_delivered ? 4 : 1; // 4 delivered, 1 pending
 		$payment_status = $mark_paid ? 'success' : 'pending';
 		$payment_amount = $mark_paid ? $payable : 0;
+		if ($payment_channel === 'online') {
+			$payment_amount = $payable;
+		}
 		$remark_map = array(
 			'order_deliver_pay' => 'POS for Books: order + deliver + payment · delivery=' . ($delivery_mode !== '' ? $delivery_mode : 'store'),
 			'order_only' => 'POS for Books: order only · delivery=' . $delivery_mode . ' · payment pending',
@@ -2272,6 +2289,16 @@ class Pos_books_model extends CI_Model
 				'amount_received' => $pay_amt_received > 0 ? $pay_amt_received : $payable,
 				'reference' => $pay_ref,
 				'notes' => $pay_notes,
+				'recorded_at' => date('Y-m-d H:i:s')
+			));
+		} elseif ($payment_channel === 'online') {
+			$remark_base .= ' · online ' . $payment_method . ' awaiting payment';
+			$payment_response_json = json_encode(array(
+				'channel' => 'online',
+				'gateway' => $payment_method,
+				'sale_mode' => $sale_mode,
+				'delivery_mode' => $delivery_mode !== '' ? $delivery_mode : 'store',
+				'awaiting_payment' => TRUE,
 				'recorded_at' => date('Y-m-d H:i:s')
 			));
 		}
@@ -2688,7 +2715,10 @@ class Pos_books_model extends CI_Model
 
 		$done_msg = 'Sale completed.';
 		$action = 'checkout_order_deliver_pay';
-		if ($sale_mode === 'order_only') {
+		if ($payment_channel === 'online') {
+			$done_msg = 'Order created. Complete online payment.';
+			$action = 'checkout_online_pending';
+		} elseif ($sale_mode === 'order_only') {
 			$done_msg = 'Order placed.';
 			$action = 'checkout_order_only';
 		} elseif ($sale_mode === 'order_pay') {
@@ -2755,8 +2785,221 @@ class Pos_books_model extends CI_Model
 			'payable_amt' => $payable,
 			'invoice_url' => $mark_paid ? site_url('orders/download_invoice/' . $order_unique_id . '?print=1') : '',
 			'customer_user_id' => $order_user_id,
-			'customer_created' => !empty($customer_account['created']) ? 1 : 0
+			'customer_created' => !empty($customer_account['created']) ? 1 : 0,
+			'awaiting_online_payment' => ($payment_channel === 'online') ? 1 : 0,
+			'payment_channel' => $payment_channel,
+			'payment_method' => $payment_method,
+			'delivery_mode' => $delivery_mode
 		);
+	}
+
+	/**
+	 * After gateway success: mark paid, deduct stock / deliver per original sale_mode.
+	 */
+	public function finalize_online_payment($owner_vendor_id, $actor_id, $order_id, $gateway, $payment_id, $raw = array(), $actor_name = '')
+	{
+		$owner_vendor_id = (int)$owner_vendor_id;
+		$actor_id = (int)$actor_id;
+		$order_id = (int)$order_id;
+		$gateway = strtolower(trim((string)$gateway));
+		$payment_id = trim((string)$payment_id);
+		$actor_name = trim((string)$actor_name);
+		if ($actor_name === '') {
+			$actor_name = 'Vendor';
+		}
+		if ($order_id <= 0) {
+			return array('status' => 'error', 'message' => 'Invalid order.');
+		}
+
+		$order = $this->db->where('id', $order_id)->get('tbl_order_details')->row_array();
+		if (empty($order)) {
+			return array('status' => 'error', 'message' => 'Order not found.');
+		}
+		$order_unique_id = (string)$order['order_unique_id'];
+		if (strtolower((string)$order['payment_status']) === 'success') {
+			return array(
+				'status' => 'success',
+				'message' => 'Payment already recorded.',
+				'order_id' => $order_id,
+				'order_unique_id' => $order_unique_id,
+				'already_paid' => 1,
+				'invoice_url' => site_url('orders/download_invoice/' . $order_unique_id . '?print=1')
+			);
+		}
+
+		$sale_mode = 'order_pay';
+		$delivery_mode = 'store';
+		$meta = array();
+		if (!empty($order['payment_response'])) {
+			$decoded = json_decode((string)$order['payment_response'], TRUE);
+			if (is_array($decoded)) {
+				$meta = $decoded;
+				if (!empty($decoded['sale_mode'])) {
+					$sale_mode = strtolower(trim((string)$decoded['sale_mode']));
+				}
+				if (!empty($decoded['delivery_mode'])) {
+					$delivery_mode = strtolower(trim((string)$decoded['delivery_mode']));
+				}
+			}
+		}
+		if (!in_array($sale_mode, array('order_pay', 'order_deliver_pay', 'order_only'), TRUE)) {
+			$sale_mode = 'order_pay';
+		}
+		if (!in_array($delivery_mode, array('school', 'store', 'stall', 'home'), TRUE)) {
+			$delivery_mode = 'store';
+		}
+
+		$deduct_stock_now = ($sale_mode === 'order_deliver_pay' || $sale_mode === 'order_pay');
+		$mark_delivered = ($sale_mode === 'order_deliver_pay' && $delivery_mode === 'store');
+		$location_id = isset($order['pos_location_id']) ? (int)$order['pos_location_id'] : 0;
+		$payable = isset($order['payable_amt']) ? (float)$order['payable_amt'] : 0;
+		$when = date('Y-m-d H:i:s');
+		$ip = isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '';
+
+		$payment_response = array(
+			'channel' => 'online',
+			'gateway' => $gateway,
+			'sale_mode' => $sale_mode,
+			'delivery_mode' => $delivery_mode,
+			'payment_id' => $payment_id,
+			'verified_at' => $when,
+			'raw' => $raw
+		);
+
+		$update = array(
+			'payment_status' => 'success',
+			'payment_method' => $gateway,
+			'payment_amount' => $payable,
+			'is_payment_required' => 0,
+			'payment_response' => json_encode($payment_response)
+		);
+		if ($payment_id !== '' && $this->db->field_exists('payment_id', 'tbl_order_details')) {
+			$update['payment_id'] = substr($payment_id, 0, 80);
+		}
+		if ($mark_delivered) {
+			$update['order_status'] = 4;
+			$update['delivery_date'] = $when;
+			if ($this->db->field_exists('delivered_by_user_id', 'tbl_order_details')) {
+				$update['delivered_by_user_id'] = $actor_id > 0 ? $actor_id : $owner_vendor_id;
+			}
+			if ($this->db->field_exists('delivered_by_name', 'tbl_order_details')) {
+				$update['delivered_by_name'] = $actor_name;
+			}
+		}
+		$remark = isset($order['remark']) ? (string)$order['remark'] : '';
+		$remark = preg_replace('/\s*·\s*online [a-z0-9_]+ awaiting payment/i', '', $remark);
+		$remark .= ' · online ' . $gateway . ' paid · ' . $payment_id . ' at ' . $when;
+		$update['remark'] = $remark;
+
+		foreach (array_keys($update) as $col) {
+			if (!$this->db->field_exists($col, 'tbl_order_details')) {
+				unset($update[$col]);
+			}
+		}
+
+		$this->db->trans_begin();
+		$this->db->where('id', $order_id)->update('tbl_order_details', $update);
+
+		if ($deduct_stock_now && $location_id > 0) {
+			$items = $this->db->where('order_id', $order_id)->get('tbl_order_items')->result_array();
+			$sale_ref = !empty($order['pos_sale_ref']) ? (string)$order['pos_sale_ref'] : $order_unique_id;
+			foreach ($items as $it) {
+				$order_item_id = (int)$it['id'];
+				$product_id = isset($it['product_id']) ? (int)$it['product_id'] : 0;
+				$qty = isset($it['product_qty']) ? (float)$it['product_qty'] : (isset($it['qty']) ? (float)$it['qty'] : 0);
+				$is_bookset = !empty($it['bookset_id']) || (isset($it['product_type']) && stripos((string)$it['product_type'], 'bookset') !== FALSE);
+				if ($is_bookset && $this->db->table_exists('tbl_order_bookset_products')) {
+					$comps = $this->db->where('order_item_id', $order_item_id)->get('tbl_order_bookset_products')->result_array();
+					foreach ($comps as $ci => $c) {
+						$erp_pid = 0;
+						// Resolve ERP product id from component
+						if (!empty($c['product_id']) && $this->db->table_exists('product')) {
+							// product_id here is often legacy storefront id; try erp via sku/name fallbacks in deduct
+						}
+						$erp_pid = $this->resolve_erp_product_id_for_bookset_component($c);
+						if ($erp_pid <= 0) {
+							continue;
+						}
+						$comp_qty = max(1, (float)$c['quantity']) * max(1, $qty);
+						$this->deduct_stock($location_id, $erp_pid, $comp_qty, $order_id, $order_item_id, $sale_ref . ':c' . $ci, $actor_id, $owner_vendor_id);
+					}
+				} elseif ($product_id > 0 && $qty > 0) {
+					$this->deduct_stock($location_id, $product_id, $qty, $order_id, $order_item_id, $sale_ref, $actor_id, $owner_vendor_id);
+				}
+			}
+		}
+
+		if ($this->db->table_exists('tbl_order_status')) {
+			$this->db->insert('tbl_order_status', array(
+				'order_id' => $order_id,
+				'user_id' => isset($order['user_id']) ? (int)$order['user_id'] : 0,
+				'product_id' => 0,
+				'status_title' => 'Online Payment',
+				'status_desc' => 'Who: ' . $actor_name
+					. ' · When: ' . $when
+					. ' · From: POS Online (' . strtoupper($gateway) . ')'
+					. ($ip !== '' ? (' · IP: ' . $ip) : '')
+					. ' · Payment ID: ' . $payment_id
+					. ' · Amount: ₹' . number_format($payable, 2)
+					. ($mark_delivered ? ' · Delivered at store' : ''),
+				'created_at' => $when
+			));
+		}
+
+		if ($this->db->trans_status() === FALSE) {
+			$this->db->trans_rollback();
+			return array('status' => 'error', 'message' => 'Failed to finalize payment.');
+		}
+		$this->db->trans_commit();
+
+		$this->log_activity($owner_vendor_id, $actor_id, 'online_payment_success', 'Online payment success #' . $order_unique_id, array(
+			'sale_mode' => $sale_mode,
+			'gateway' => $gateway,
+			'payment_id' => $payment_id,
+			'order_id' => $order_id,
+			'order_unique_id' => $order_unique_id,
+			'deduct_stock' => $deduct_stock_now ? 1 : 0,
+			'delivered' => $mark_delivered ? 1 : 0,
+			'actor_name' => $actor_name
+		), array('type' => 'order', 'id' => $order_id, 'label' => $order_unique_id));
+
+		return array(
+			'status' => 'success',
+			'message' => 'Payment successful.',
+			'order_id' => $order_id,
+			'order_unique_id' => $order_unique_id,
+			'invoice_url' => site_url('orders/download_invoice/' . $order_unique_id . '?print=1'),
+			'sale_mode' => $sale_mode
+		);
+	}
+
+	/**
+	 * Best-effort map bookset component row → ERP product id.
+	 */
+	private function resolve_erp_product_id_for_bookset_component($c)
+	{
+		if (!is_array($c)) {
+			return 0;
+		}
+		if (!empty($c['erp_product_id'])) {
+			return (int)$c['erp_product_id'];
+		}
+		$ptype = isset($c['product_type']) ? (string)$c['product_type'] : '';
+		$legacy = isset($c['product_id']) ? (int)$c['product_id'] : 0;
+		if ($legacy > 0) {
+			$eid = (int)$this->resolve_erp_product_id($ptype, $legacy);
+			if ($eid > 0) {
+				return $eid;
+			}
+		}
+		$sku = isset($c['product_sku']) ? trim((string)$c['product_sku']) : '';
+		if ($sku !== '' && $this->db->table_exists('erp_products') && $this->db->field_exists('sku', 'erp_products')) {
+			$row = $this->db->select('id')->where('sku', $sku)->limit(1)->get('erp_products')->row_array();
+			if (!empty($row['id'])) {
+				return (int)$row['id'];
+			}
+		}
+		return 0;
 	}
 
 	private function deduct_stock($location_id, $product_id, $qty, $order_id, $order_item_id, $sale_ref, $actor_id, $owner_vendor_id)

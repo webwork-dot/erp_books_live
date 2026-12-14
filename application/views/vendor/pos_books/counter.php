@@ -468,11 +468,39 @@
 						<input type="hidden" id="posPayChannel" value="">
 
 						<div id="posPayOnlinePanel" class="posb-pay-online is-hidden">
-							<div class="posb-pay-online-note">
+							<div class="posb-pay-online-note" id="posPayOnlineNote">
 								<strong>Online payment</strong>
-								<span>Gateway checkout stays as-is for now. Use <em>Offline payment</em> to record cash, UPI scanner, or card machine at the counter.</span>
+								<span id="posPayOnlineHint">Customer will pay via the configured gateway.</span>
 							</div>
 						</div>
+						<form method="post" id="posCcavenueForm" action="<?php echo htmlspecialchars(base_url('pos-books/ccavenue-pay'), ENT_QUOTES, 'UTF-8'); ?>" style="display:none;">
+							<input type="hidden" name="merchant_id" value="">
+							<input type="hidden" name="tid" value="">
+							<input type="hidden" name="order_id" value="">
+							<input type="hidden" name="amount" value="">
+							<input type="hidden" name="currency" value="INR">
+							<input type="hidden" name="redirect_url" value="">
+							<input type="hidden" name="cancel_url" value="">
+							<input type="hidden" name="language" value="EN">
+							<input type="hidden" name="billing_name" value="">
+							<input type="hidden" name="billing_address" value="">
+							<input type="hidden" name="billing_city" value="">
+							<input type="hidden" name="billing_state" value="">
+							<input type="hidden" name="billing_zip" value="">
+							<input type="hidden" name="billing_country" value="India">
+							<input type="hidden" name="billing_tel" value="">
+							<input type="hidden" name="billing_email" value="">
+							<input type="hidden" name="delivery_name" value="">
+							<input type="hidden" name="delivery_address" value="">
+							<input type="hidden" name="delivery_city" value="">
+							<input type="hidden" name="delivery_state" value="">
+							<input type="hidden" name="delivery_zip" value="">
+							<input type="hidden" name="delivery_country" value="India">
+							<input type="hidden" name="delivery_tel" value="">
+							<input type="hidden" name="merchant_param1" value="">
+							<input type="hidden" name="merchant_param2" value="">
+							<input type="hidden" name="customer_identifier" value="">
+						</form>
 
 						<div id="posPayMarkPanel" class="is-hidden">
 							<div class="posb-pay-label">Tender <span class="posb-req">*</span></div>
@@ -3484,6 +3512,12 @@
 .posb-pay-channel-btn.active small {
 	color: #fff;
 }
+.posb-pay-channel-btn.is-disabled,
+.posb-pay-channel-btn:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+	filter: grayscale(0.35);
+}
 .posb-pay-online-note {
 	display: flex;
 	flex-direction: column;
@@ -3809,6 +3843,8 @@
 		checkout: <?php echo json_encode(base_url('pos-books/checkout')); ?>,
 		pendingOrder: <?php echo json_encode(base_url('pos-books/pending-order')); ?>,
 		markPayment: <?php echo json_encode(base_url('pos-books/mark-payment')); ?>,
+		initiateOnline: <?php echo json_encode(base_url('pos-books/initiate-online')); ?>,
+		verifyRazorpay: <?php echo json_encode(base_url('pos-books/verify-razorpay')); ?>,
 		editOrder: <?php echo json_encode(base_url('pos-books/edit-order')); ?>,
 		updateOrder: <?php echo json_encode(base_url('pos-books/update-order')); ?>,
 		salesView: <?php echo json_encode(base_url('orders/view/')); ?>,
@@ -3819,6 +3855,7 @@
 	};
 	var posStates = <?php echo json_encode(isset($pos_states) && is_array($pos_states) ? $pos_states : array()); ?>;
 	var posShippingCharge = <?php echo json_encode(isset($pos_shipping_charge) ? (float)$pos_shipping_charge : 60.0); ?>;
+	var paymentConfig = <?php echo json_encode(isset($payment_config) && is_array($payment_config) ? $payment_config : array('configured' => false, 'checkout_method' => '', 'label' => 'Pay Online', 'razorpay_key_id' => '')); ?>;
 
 	var cart = [];
 	var searchTimer = null;
@@ -5738,7 +5775,10 @@
 		var channel = getPayChannel();
 		if (!channel) return 'Select Online Payment or Offline payment.';
 		if (channel === 'online') {
-			return 'Online payment is not available yet. Choose Offline payment to record cash, UPI scanner, or card machine.';
+			if (!paymentConfig || !paymentConfig.configured) {
+				return 'Online payment gateway is not configured. Set it in Admin → Vendor → Payment Gateway, or use Offline payment.';
+			}
+			return '';
 		}
 		if (channel === 'mark') {
 			var tender = (document.getElementById('posPayment').value || '').trim();
@@ -5748,6 +5788,179 @@
 			syncPayAmountReceived();
 		}
 		return '';
+	}
+
+	function refreshOnlinePayHint() {
+		var onlineBtn = document.querySelector('#posPayChannelChips .posb-pay-ch-online');
+		var hint = document.getElementById('posPayOnlineHint');
+		var configured = !!(paymentConfig && paymentConfig.configured);
+		if (onlineBtn) {
+			onlineBtn.classList.toggle('is-disabled', !configured);
+			onlineBtn.disabled = !configured;
+			onlineBtn.title = configured
+				? (paymentConfig.label || 'Online payment gateway')
+				: 'Configure gateway in Admin → Vendor → Payment Gateway';
+			var small = onlineBtn.querySelector('small');
+			if (small) small.textContent = configured ? (paymentConfig.label || 'Pay via gateway') : 'Not configured';
+		}
+		if (hint) {
+			hint.textContent = configured
+				? ('Customer pays with ' + (paymentConfig.label || paymentConfig.checkout_method || 'gateway') + '. Order is created first, then payment opens.')
+				: 'No gateway configured. Choose Offline payment, or set Razorpay / CCAvenue / HDFC in Admin → Vendor.';
+		}
+	}
+
+	function startOnlinePaymentFlow(payPayload, orderMeta) {
+		var payment = (payPayload && payPayload.payment) ? payPayload.payment : payPayload;
+		var gateway = (payment && payment.gateway) || (payPayload && payPayload.gateway) || '';
+		if (!payment || !gateway) {
+			setMsg('Online payment could not start.', false);
+			return;
+		}
+		if (gateway === 'razorpay') {
+			openPosRazorpay(payment, orderMeta || {});
+			return;
+		}
+		if (gateway === 'ccavenue' && payment.ccavenue_data) {
+			submitPosCcavenue(payment.ccavenue_data);
+			return;
+		}
+		if (gateway === 'hdfc' && payment.url) {
+			window.location.href = payment.url;
+			return;
+		}
+		setMsg('Unsupported online gateway response.', false);
+	}
+
+	function submitPosCcavenue(data) {
+		var form = document.getElementById('posCcavenueForm');
+		if (!form || !data) {
+			setMsg('CCAvenue form missing.', false);
+			return;
+		}
+		Object.keys(data).forEach(function (k) {
+			if (form.elements[k]) form.elements[k].value = data[k] != null ? data[k] : '';
+		});
+		form.submit();
+	}
+
+	function ensureRazorpayScript(cb) {
+		if (window.Razorpay) {
+			cb();
+			return;
+		}
+		var s = document.createElement('script');
+		s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+		s.onload = function () { cb(); };
+		s.onerror = function () { setMsg('Could not load Razorpay checkout.', false); };
+		document.head.appendChild(s);
+	}
+
+	function openPosRazorpay(obj, orderMeta) {
+		var key = obj.razorpay_key_id || (paymentConfig && paymentConfig.razorpay_key_id) || '';
+		if (!key || !obj.razorpay_order_id) {
+			setMsg('Razorpay is not ready for this order.', false);
+			return;
+		}
+		ensureRazorpayScript(function () {
+			var options = {
+				key: key,
+				amount: Math.round((parseFloat(obj.pay_amount) || 0) * 100),
+				currency: (obj.data && obj.data.currency) ? obj.data.currency : 'INR',
+				name: <?php echo json_encode(isset($current_vendor['name']) ? $current_vendor['name'] : 'POS'); ?>,
+				description: 'POS order payment',
+				order_id: obj.razorpay_order_id,
+				prefill: {
+					name: (obj.data && obj.data.username) ? obj.data.username : '',
+					email: (obj.data && obj.data.email) ? obj.data.email : '',
+					contact: (obj.data && obj.data.phone_number) ? obj.data.phone_number : ''
+				},
+				handler: function (response) {
+					setMsg('Verifying Razorpay payment…', true);
+					fetch(urls.verifyRazorpay, {
+						method: 'POST',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify({
+							razorpay_order_id: response.razorpay_order_id,
+							razorpay_payment_id: response.razorpay_payment_id,
+							razorpay_signature: response.razorpay_signature
+						})
+					})
+						.then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+						.then(function (res) {
+							if (!res.body || res.body.status !== 'success') {
+								setMsg((res.body && res.body.message) ? res.body.message : 'Payment verification failed.', false);
+								return;
+							}
+							var ouid = res.body.order_unique_id || (orderMeta && orderMeta.order_unique_id) || '';
+							var oid = res.body.order_id || (orderMeta && orderMeta.order_id) || 0;
+							var viewUrl = urls.ordersView + encodeURIComponent(ouid);
+							var invoiceUrl = res.body.invoice_url || (urls.downloadInvoice + encodeURIComponent(ouid));
+							setMsg('Payment successful: <strong>' + escapeHtml(ouid) + '</strong> · <a href="' + viewUrl + '">View</a> ' + invoiceDownloadBtn(invoiceUrl), true);
+							promptAfterSaveOrder(ouid, viewUrl, invoiceUrl, true, 'placed', false);
+							resetPosCounterAfterSale();
+						})
+						.catch(function () {
+							setMsg('Network error verifying payment.', false);
+						});
+				},
+				modal: {
+					ondismiss: function () {
+						setMsg('Payment window closed. Order is unpaid — use Collect payment or try Online again.', false);
+					}
+				}
+			};
+			var rzp = new window.Razorpay(options);
+			rzp.open();
+		});
+	}
+
+	function resetPosCounterAfterSale() {
+		collectOrder = null;
+		try {
+			var u = new URL(window.location.href);
+			u.searchParams.delete('collect');
+			u.searchParams.delete('order');
+			window.history.replaceState({}, '', u.pathname + (u.search || '') + (u.hash || ''));
+		} catch (e) { /* ignore */ }
+		cart = [];
+		saleRef = 'POSB' + Date.now() + Math.floor(Math.random() * 900 + 100);
+		document.getElementById('posDiscount').value = '';
+		var pctReset = document.getElementById('posDiscountPct');
+		if (pctReset) pctReset.value = '';
+		var descReset = document.getElementById('posDiscountDesc');
+		if (descReset) descReset.value = '';
+		document.getElementById('posDiscountType').value = 'amount';
+		document.getElementById('posCustomerName').value = '';
+		document.getElementById('posCustomerPhone').value = '';
+		var cuid = document.getElementById('posCustomerUserId');
+		if (cuid) cuid.value = '0';
+		hideCustomerSuggest();
+		setCustomerHint('Enter phone to pick an existing customer, or continue to add a new one.');
+		document.getElementById('posSaleMode').value = '';
+		document.querySelectorAll('#posSaleModeChips .posb-mode-btn').forEach(function (b) { b.classList.remove('active'); });
+		['posStuFirst','posStuLast','posStuDob','posStuRoll','posShipName','posShipMobile','posShipPincode','posShipAddressLine','posShipLandmark','posShipAltMobile','posPayAmtReceived'].forEach(function (id) {
+			var el = document.getElementById(id);
+			if (el) el.value = '';
+		});
+		document.getElementById('posPayChannel').value = '';
+		document.querySelectorAll('#posPayChannelChips .posb-pay-channel-btn').forEach(function (b) { b.classList.remove('active'); });
+		document.querySelectorAll('#posPayChips .posb-pay-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-pay') === 'cash'); });
+		var paySel = document.getElementById('posPayment');
+		if (paySel) paySel.value = 'cash';
+		syncPayChannelUI();
+		document.getElementById('posDeliverMode').value = '';
+		document.querySelectorAll('#posDeliverChips .posb-deliver-btn').forEach(function (b) { b.classList.remove('active'); });
+		var stateSel = document.getElementById('posShipState');
+		var citySel = document.getElementById('posShipCity');
+		if (stateSel) stateSel.value = '';
+		if (citySel) { citySel.innerHTML = '<option value="">Select city</option>'; citySel.disabled = true; }
+		resetSavedAddressUi();
+		syncDeliverUI();
+		setCheckoutStep(1);
+		renderCart();
+		var searchEl = document.getElementById('posSearch');
+		if (searchEl) searchEl.focus();
 	}
 
 	function validateStep2Form() {
@@ -7771,6 +7984,7 @@
 			setCheckoutStep(paneKindToStep('payment'), { pane: 'payment' });
 			return;
 		}
+		var payChannel = getPayChannel();
 		var paymentMethod = document.getElementById('posPayment').value || 'cash';
 		var checkoutTotals = computeCartTotals();
 		var shipping = null;
@@ -7787,6 +8001,36 @@
 				alter_mobile_no: (document.getElementById('posShipAltMobile').value || '').trim()
 			};
 		}
+		var btn = document.getElementById('posCheckoutBtn');
+		if (payChannel === 'online') {
+			btn.disabled = true;
+			setMsg('Starting online payment…', true);
+			fetch(urls.initiateOnline, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					order_unique_id: collectOrder.order.order_unique_id,
+					order_id: collectOrder.order.id
+				})
+			})
+				.then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+				.then(function (res) {
+					btn.disabled = false;
+					if (!res.body || res.body.status !== 'success') {
+						setMsg((res.body && res.body.message) ? res.body.message : 'Could not start online payment.', false);
+						return;
+					}
+					startOnlinePaymentFlow(res.body, {
+						order_id: res.body.order_id,
+						order_unique_id: res.body.order_unique_id
+					});
+				})
+				.catch(function () {
+					btn.disabled = false;
+					setMsg('Network error starting online payment.', false);
+				});
+			return;
+		}
 		var payload = {
 			order_unique_id: collectOrder.order.order_unique_id,
 			order_id: collectOrder.order.id,
@@ -7802,7 +8046,6 @@
 			delivery_charge: checkoutTotals.shipping,
 			shipping: shipping
 		};
-		var btn = document.getElementById('posCheckoutBtn');
 		btn.disabled = true;
 		setMsg('Marking payment…', true);
 		fetch(urls.markPayment, {
@@ -7981,7 +8224,9 @@
 		var paymentMethod = 'pending';
 		var paymentInfo = getUnselectedNotesText() ? { notes: getUnselectedNotesText() } : null;
 		if (mode !== 'order_only') {
-			paymentMethod = document.getElementById('posPayment').value || 'cash';
+			paymentMethod = (payChannel === 'online')
+				? ((paymentConfig && paymentConfig.checkout_method) || 'online')
+				: (document.getElementById('posPayment').value || 'cash');
 			syncPayAmountReceived();
 			paymentInfo = {
 				channel: payChannel,
@@ -8048,6 +8293,11 @@
 				}
 				var oid = res.body.order_id;
 				var ouid = res.body.order_unique_id;
+				if (res.body.awaiting_online_payment && res.body.payment) {
+					setMsg('Order <strong>' + escapeHtml(ouid) + '</strong> created — opening online payment…', true);
+					startOnlinePaymentFlow(res.body, { order_id: oid, order_unique_id: ouid });
+					return;
+				}
 				var inv = res.body.invoice_url || '';
 				var doneLabel = mode === 'order_only' ? 'Order placed (payment pending)' : (mode === 'order_pay' ? 'Order paid' : 'Sale completed');
 				var viewUrl = urls.ordersView + encodeURIComponent(ouid);
@@ -8066,43 +8316,7 @@
 					custNote +
 					(payOk ? (' ' + invoiceDownloadBtn(invoiceUrl)) : ''), true);
 				promptAfterSaveOrder(ouid, viewUrl, invoiceUrl, payOk, 'placed', alreadyDelivered);
-				cart = [];
-				saleRef = 'POSB' + Date.now() + Math.floor(Math.random() * 900 + 100);
-				document.getElementById('posDiscount').value = '';
-				var pctReset = document.getElementById('posDiscountPct');
-				if (pctReset) pctReset.value = '';
-				var descReset = document.getElementById('posDiscountDesc');
-				if (descReset) descReset.value = '';
-				document.getElementById('posDiscountType').value = 'amount';
-				document.getElementById('posCustomerName').value = '';
-				document.getElementById('posCustomerPhone').value = '';
-				var cuid = document.getElementById('posCustomerUserId');
-				if (cuid) cuid.value = '0';
-				hideCustomerSuggest();
-				setCustomerHint('Enter phone to pick an existing customer, or continue to add a new one.');
-				document.getElementById('posSaleMode').value = '';
-				document.querySelectorAll('#posSaleModeChips .posb-mode-btn').forEach(function (b) { b.classList.remove('active'); });
-				['posStuFirst','posStuLast','posStuDob','posStuRoll','posShipName','posShipMobile','posShipPincode','posShipAddressLine','posShipLandmark','posShipAltMobile','posPayAmtReceived'].forEach(function (id) {
-					var el = document.getElementById(id);
-					if (el) el.value = '';
-				});
-				document.getElementById('posPayChannel').value = '';
-				document.querySelectorAll('#posPayChannelChips .posb-pay-channel-btn').forEach(function (b) { b.classList.remove('active'); });
-				document.querySelectorAll('#posPayChips .posb-pay-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-pay') === 'cash'); });
-				var paySel = document.getElementById('posPayment');
-				if (paySel) paySel.value = 'cash';
-				syncPayChannelUI();
-				document.getElementById('posDeliverMode').value = '';
-				document.querySelectorAll('#posDeliverChips .posb-deliver-btn').forEach(function (b) { b.classList.remove('active'); });
-				var stateSel = document.getElementById('posShipState');
-				var citySel = document.getElementById('posShipCity');
-				if (stateSel) stateSel.value = '';
-				if (citySel) { citySel.innerHTML = '<option value="">Select city</option>'; citySel.disabled = true; }
-				resetSavedAddressUi();
-				syncDeliverUI();
-				setCheckoutStep(1);
-				renderCart();
-				document.getElementById('posSearch').focus();
+				resetPosCounterAfterSale();
 			})
 			.catch(function () {
 				btn.disabled = false;
@@ -8395,10 +8609,16 @@
 
 	document.querySelectorAll('#posPayChannelChips .posb-pay-channel-btn').forEach(function (btn) {
 		btn.addEventListener('click', function () {
-			document.getElementById('posPayChannel').value = btn.getAttribute('data-pay-channel') || '';
+			var ch = btn.getAttribute('data-pay-channel') || '';
+			if (ch === 'online' && !(paymentConfig && paymentConfig.configured)) {
+				setMsg('Online payment gateway is not configured. Set Razorpay, CCAvenue, or HDFC in Admin → Vendor → Payment Gateway.', false);
+				return;
+			}
+			document.getElementById('posPayChannel').value = ch;
 			syncPayChannelUI();
 		});
 	});
+	refreshOnlinePayHint();
 	document.querySelectorAll('#posPayChips .posb-pay-btn').forEach(function (btn) {
 		btn.addEventListener('click', function () {
 			document.querySelectorAll('#posPayChips .posb-pay-btn').forEach(function (b) { b.classList.remove('active'); });

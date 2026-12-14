@@ -2822,6 +2822,14 @@ class Orders extends Vendor_base
 		$data['pos_activity'] = $pos_activity;
 		$data['timeline_items'] = $timeline_items;
 		$data['order_id'] = isset($order_data[0]->id) ? $order_data[0]->id : 0;
+		$data['deliver_later_products'] = array();
+		if (!empty($data['order_id'])) {
+			$dl_filters = array(
+				'order_id' => (int) $data['order_id'],
+				'order_type_scope' => !empty($data['order_type_scope']) ? $data['order_type_scope'] : 'bookset',
+			);
+			$data['deliver_later_products'] = $this->Order_model->get_deliver_later_pending_products(0, $dl_filters, 100, true);
+		}
 
 		// Parse children_data JSON from order
 		$children_data = array();
@@ -3085,7 +3093,9 @@ class Orders extends Vendor_base
 			'6' => 'Ready for Shipment',
 			'7' => 'Return',
 			'Payment Marked' => 'Payment Marked',
-			'Delivery Updated' => 'Delivery Updated'
+			'Delivery Updated' => 'Delivery Updated',
+			'Deliver Later · Handed Over' => 'Deliver Later · Handed Over',
+			'Deliver Later · Reverted' => 'Deliver Later · Reverted',
 		);
 
 		$timeline_items = array();
@@ -3193,6 +3203,58 @@ class Orders extends Vendor_base
 					'from' => $parsed['from'],
 					'meta' => $parsed['details']
 				);
+			}
+		}
+
+		// Fallback: Deliver Later handovers stored only on bookset JSON (before timeline logging).
+		$has_dl_timeline = false;
+		foreach ($timeline_items as $_ti_dl) {
+			if (stripos((string) $_ti_dl['status'], 'Deliver Later') !== false) {
+				$has_dl_timeline = true;
+				break;
+			}
+		}
+		if (!$has_dl_timeline && !empty($od->id) && $this->db->table_exists('tbl_order_items') && $this->db->field_exists('bookset_packages_json', 'tbl_order_items')) {
+			$oi_dl_rows = $this->db->select('bookset_packages_json')
+				->from('tbl_order_items')
+				->where('order_id', (int) $od->id)
+				->get()
+				->result_array();
+			foreach ($oi_dl_rows as $_oi_dl) {
+				$_dec = json_decode((string) $_oi_dl['bookset_packages_json'], true);
+				if (!is_array($_dec) || empty($_dec['packages']) || !is_array($_dec['packages'])) {
+					continue;
+				}
+				foreach ($_dec['packages'] as $_pkg) {
+					$_pkg_name = !empty($_pkg['package_name']) ? (string) $_pkg['package_name'] : '';
+					if (empty($_pkg['deliver_later_delivered']) || !is_array($_pkg['deliver_later_delivered'])) {
+						continue;
+					}
+					foreach ($_pkg['deliver_later_delivered'] as $_dl) {
+						$_pn = !empty($_dl['display_name']) ? (string) $_dl['display_name'] : (!empty($_dl['product_name']) ? (string) $_dl['product_name'] : '');
+						if ($_pn === '' || empty($_dl['delivered_at'])) {
+							continue;
+						}
+						$_who = !empty($_dl['delivered_by']) ? (string) $_dl['delivered_by'] : '';
+						$_bits = array('Deliver Later item handed over: ' . $_pn);
+						if ($_pkg_name !== '') {
+							$_bits[] = 'Package: ' . $_pkg_name;
+						}
+						if ($_who !== '') {
+							$_bits[] = 'Who: ' . $_who;
+						}
+						$_bits[] = 'When: ' . $_dl['delivered_at'];
+						$timeline_items[] = array(
+							'status' => 'Deliver Later · Handed Over',
+							'date' => $_dl['delivered_at'],
+							'completed' => true,
+							'notes' => implode(' · ', $_bits),
+							'who' => $_who,
+							'from' => '',
+							'meta' => array()
+						);
+					}
+				}
 			}
 		}
 
@@ -5450,6 +5512,61 @@ class Orders extends Vendor_base
 	}
 
 	/**
+	 * Resolve actor for deliver-later mark / unmark.
+	 *
+	 * @return	array{actor_id:int,actor_name:string}
+	 */
+	private function _deliver_later_actor()
+	{
+		$staff_id = (int) $this->session->userdata('vendor_staff_id');
+		$staff_name = trim((string) $this->session->userdata('vendor_staff_name'));
+		if ($staff_id > 0) {
+			return array(
+				'actor_id' => $staff_id,
+				'actor_name' => $staff_name !== '' ? $staff_name : 'Staff',
+			);
+		}
+		$vendor_id = !empty($this->current_vendor['id']) ? (int) $this->current_vendor['id'] : (int) $this->session->userdata('vendor_id');
+		$vendor_name = !empty($this->current_vendor['name']) ? trim((string) $this->current_vendor['name']) : '';
+		if ($vendor_name === '') {
+			$vendor_name = trim((string) ($this->session->userdata('vendor_name') ?: $this->session->userdata('name') ?: $this->session->userdata('username') ?: 'Vendor'));
+		}
+		return array(
+			'actor_id' => $vendor_id,
+			'actor_name' => $vendor_name !== '' ? $vendor_name : 'Vendor',
+		);
+	}
+
+	/**
+	 * Append Deliver Later event to order timeline (tbl_order_status).
+	 *
+	 * @param	int	$order_id
+	 * @param	string	$title
+	 * @param	string	$desc
+	 * @return	void
+	 */
+	private function _log_deliver_later_timeline($order_id, $title, $desc)
+	{
+		$order_id = (int) $order_id;
+		if ($order_id <= 0 || !$this->db->table_exists('tbl_order_status')) {
+			return;
+		}
+		$user_id = 0;
+		$od = $this->db->select('user_id')->from('tbl_order_details')->where('id', $order_id)->limit(1)->get()->row_array();
+		if (!empty($od['user_id'])) {
+			$user_id = (int) $od['user_id'];
+		}
+		$this->db->insert('tbl_order_status', array(
+			'order_id' => $order_id,
+			'user_id' => $user_id,
+			'product_id' => 0,
+			'status_title' => $title,
+			'status_desc' => $desc,
+			'created_at' => date('Y-m-d H:i:s'),
+		));
+	}
+
+	/**
 	 * Mark one Deliver Later product as handed over (who + when stored on item snapshot).
 	 *
 	 * @return	void
@@ -5464,25 +5581,7 @@ class Orders extends Vendor_base
 			return;
 		}
 
-		$staff_id = (int) $this->session->userdata('vendor_staff_id');
-		$staff_name = trim((string) $this->session->userdata('vendor_staff_name'));
-		if ($staff_id > 0) {
-			$actor = array(
-				'actor_id' => $staff_id,
-				'actor_name' => $staff_name !== '' ? $staff_name : 'Staff',
-			);
-		} else {
-			$vendor_id = !empty($this->current_vendor['id']) ? (int) $this->current_vendor['id'] : (int) $this->session->userdata('vendor_id');
-			$vendor_name = !empty($this->current_vendor['name']) ? trim((string) $this->current_vendor['name']) : '';
-			if ($vendor_name === '') {
-				$vendor_name = trim((string) ($this->session->userdata('vendor_name') ?: $this->session->userdata('name') ?: $this->session->userdata('username') ?: 'Vendor'));
-			}
-			$actor = array(
-				'actor_id' => $vendor_id,
-				'actor_name' => $vendor_name !== '' ? $vendor_name : 'Vendor',
-			);
-		}
-
+		$actor = $this->_deliver_later_actor();
 		$result = $this->Order_model->mark_deliver_later_product($order_id, $item_key, $actor);
 		if (empty($result['ok'])) {
 			echo json_encode(array(
@@ -5491,10 +5590,82 @@ class Orders extends Vendor_base
 			));
 			return;
 		}
+
+		$item = isset($result['item']) && is_array($result['item']) ? $result['item'] : array();
+		$pname = !empty($item['product_name']) ? (string) $item['product_name'] : 'Product';
+		$pkg = !empty($item['package_name']) ? (string) $item['package_name'] : '';
+		$when = !empty($item['delivered_at']) ? (string) $item['delivered_at'] : date('Y-m-d H:i:s');
+		$who = !empty($item['delivered_by']) ? (string) $item['delivered_by'] : $actor['actor_name'];
+		$parts = array(
+			'Deliver Later item handed over: ' . $pname,
+		);
+		if ($pkg !== '') {
+			$parts[] = 'Package: ' . $pkg;
+		}
+		$parts[] = 'Who: ' . $who;
+		$parts[] = 'When: ' . $when;
+		$parts[] = 'From: ' . (!empty($this->session->userdata('vendor_staff_id')) ? 'Staff login' : 'Vendor login');
+		$this->_log_deliver_later_timeline($order_id, 'Deliver Later · Handed Over', implode(' · ', $parts));
+
 		echo json_encode(array(
 			'status' => '200',
 			'message' => $result['message'],
-			'item' => isset($result['item']) ? $result['item'] : array(),
+			'item' => $item,
+			'csrf' => array(
+				'name' => $this->security->get_csrf_token_name(),
+				'hash' => $this->security->get_csrf_hash(),
+			),
+		));
+	}
+
+	/**
+	 * Undo Deliver Later handover (move item back to pending) + timeline entry.
+	 *
+	 * @return	void
+	 */
+	public function unmark_deliver_later_item()
+	{
+		header('Content-Type: application/json');
+		$order_id = (int) $this->input->post('order_id');
+		$item_key = trim((string) $this->input->post('item_key'));
+		if ($order_id <= 0 || $item_key === '') {
+			echo json_encode(array('status' => '400', 'message' => 'Order and item are required.'));
+			return;
+		}
+
+		$actor = $this->_deliver_later_actor();
+		$result = $this->Order_model->unmark_deliver_later_product($order_id, $item_key, $actor);
+		if (empty($result['ok'])) {
+			echo json_encode(array(
+				'status' => '400',
+				'message' => !empty($result['message']) ? $result['message'] : 'Could not undo delivery.',
+			));
+			return;
+		}
+
+		$item = isset($result['item']) && is_array($result['item']) ? $result['item'] : array();
+		$pname = !empty($item['product_name']) ? (string) $item['product_name'] : 'Product';
+		$pkg = !empty($item['package_name']) ? (string) $item['package_name'] : '';
+		$when = !empty($item['undelivered_at']) ? (string) $item['undelivered_at'] : date('Y-m-d H:i:s');
+		$who = !empty($item['undelivered_by']) ? (string) $item['undelivered_by'] : $actor['actor_name'];
+		$parts = array(
+			'Deliver Later handover reversed: ' . $pname,
+		);
+		if ($pkg !== '') {
+			$parts[] = 'Package: ' . $pkg;
+		}
+		$parts[] = 'Who: ' . $who;
+		$parts[] = 'When: ' . $when;
+		if (!empty($item['previous_delivered_by'])) {
+			$parts[] = 'Previously by: ' . $item['previous_delivered_by'];
+		}
+		$parts[] = 'From: ' . (!empty($this->session->userdata('vendor_staff_id')) ? 'Staff login' : 'Vendor login');
+		$this->_log_deliver_later_timeline($order_id, 'Deliver Later · Reverted', implode(' · ', $parts));
+
+		echo json_encode(array(
+			'status' => '200',
+			'message' => $result['message'],
+			'item' => $item,
 			'csrf' => array(
 				'name' => $this->security->get_csrf_token_name(),
 				'hash' => $this->security->get_csrf_hash(),

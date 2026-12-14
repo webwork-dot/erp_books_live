@@ -90,6 +90,10 @@ class Vendor_sync_model extends CI_Model
 			'ccavenue_merchant_id' => isset($vendor['ccavenue_merchant_id']) ? $vendor['ccavenue_merchant_id'] : NULL,
 			'ccavenue_access_code' => isset($vendor['ccavenue_access_code']) ? $vendor['ccavenue_access_code'] : NULL,
 			'ccavenue_working_key' => isset($vendor['ccavenue_working_key']) ? $vendor['ccavenue_working_key'] : NULL,
+			'hdfc_merchant_id' => isset($vendor['hdfc_merchant_id']) ? $vendor['hdfc_merchant_id'] : NULL,
+			'hdfc_api_key' => isset($vendor['hdfc_api_key']) ? $vendor['hdfc_api_key'] : NULL,
+			'hdfc_reseller_id' => isset($vendor['hdfc_reseller_id']) ? $vendor['hdfc_reseller_id'] : NULL,
+			'hdfc_session_url' => isset($vendor['hdfc_session_url']) ? $vendor['hdfc_session_url'] : NULL,
 			'zepto_mail_api_key' => isset($vendor['zepto_mail_api_key']) ? $vendor['zepto_mail_api_key'] : NULL,
 			'zepto_mail_from_email' => isset($vendor['zepto_mail_from_email']) ? $vendor['zepto_mail_from_email'] : NULL,
 			'zepto_mail_from_name' => isset($vendor['zepto_mail_from_name']) ? $vendor['zepto_mail_from_name'] : NULL,
@@ -338,7 +342,11 @@ class Vendor_sync_model extends CI_Model
 			'ccavenue_merchant_id' => "ALTER TABLE erp_clients ADD COLUMN ccavenue_merchant_id VARCHAR(255) NULL AFTER razorpay_key_secret",
 			'ccavenue_access_code' => "ALTER TABLE erp_clients ADD COLUMN ccavenue_access_code VARCHAR(255) NULL AFTER ccavenue_merchant_id",
 			'ccavenue_working_key' => "ALTER TABLE erp_clients ADD COLUMN ccavenue_working_key VARCHAR(255) NULL AFTER ccavenue_access_code",
-			'zepto_mail_api_key' => "ALTER TABLE erp_clients ADD COLUMN zepto_mail_api_key TEXT NULL AFTER ccavenue_working_key",
+			'hdfc_merchant_id' => "ALTER TABLE erp_clients ADD COLUMN hdfc_merchant_id VARCHAR(255) NULL AFTER ccavenue_working_key",
+			'hdfc_api_key' => "ALTER TABLE erp_clients ADD COLUMN hdfc_api_key VARCHAR(255) NULL AFTER hdfc_merchant_id",
+			'hdfc_reseller_id' => "ALTER TABLE erp_clients ADD COLUMN hdfc_reseller_id VARCHAR(255) NULL AFTER hdfc_api_key",
+			'hdfc_session_url' => "ALTER TABLE erp_clients ADD COLUMN hdfc_session_url VARCHAR(512) NULL AFTER hdfc_reseller_id",
+			'zepto_mail_api_key' => "ALTER TABLE erp_clients ADD COLUMN zepto_mail_api_key TEXT NULL AFTER hdfc_session_url",
 			'zepto_mail_from_email' => "ALTER TABLE erp_clients ADD COLUMN zepto_mail_from_email VARCHAR(255) NULL AFTER zepto_mail_api_key",
 			'zepto_mail_from_name' => "ALTER TABLE erp_clients ADD COLUMN zepto_mail_from_name VARCHAR(255) NULL AFTER zepto_mail_from_email",
 			'firebase_api_key' => "ALTER TABLE erp_clients ADD COLUMN firebase_api_key TEXT NULL AFTER zepto_mail_from_name",
@@ -368,6 +376,44 @@ class Vendor_sync_model extends CI_Model
 					log_message('error', "Failed to add column '$column_name' to erp_clients in vendor database: " . $vendor_db->error);
 				}
 			}
+		}
+
+		// payment_gateway may still be ENUM('razorpay','ccavenue','') — widen so 'hdfc' is allowed
+		$this->ensurePaymentGatewayAllowsHdfc($vendor_db);
+	}
+
+	/**
+	 * Ensure payment_gateway accepts hdfc (convert restrictive ENUM → VARCHAR).
+	 *
+	 * @param	mysqli	$vendor_db
+	 * @return	void
+	 */
+	private function ensurePaymentGatewayAllowsHdfc($vendor_db)
+	{
+		$col = $vendor_db->query("SHOW COLUMNS FROM erp_clients LIKE 'payment_gateway'");
+		if (!$col || $col->num_rows === 0)
+		{
+			return;
+		}
+		$row = $col->fetch_assoc();
+		$type = isset($row['Type']) ? strtolower((string)$row['Type']) : '';
+		// Already VARCHAR, or ENUM that already lists hdfc
+		if (strpos($type, 'varchar') === 0)
+		{
+			return;
+		}
+		if (strpos($type, 'enum') === 0 && strpos($type, "'hdfc'") !== FALSE)
+		{
+			return;
+		}
+		$sql = "ALTER TABLE erp_clients MODIFY COLUMN payment_gateway VARCHAR(50) NULL DEFAULT '' COMMENT 'Payment gateway: razorpay|ccavenue|hdfc'";
+		if ($vendor_db->query($sql))
+		{
+			log_message('info', 'Widened erp_clients.payment_gateway to VARCHAR(50) for HDFC support');
+		}
+		else
+		{
+			log_message('error', 'Failed to widen payment_gateway for HDFC: ' . $vendor_db->error);
 		}
 	}
 	
@@ -546,6 +592,7 @@ class Vendor_sync_model extends CI_Model
 			'logo', 'favicon', 'site_title', 'meta_description', 'meta_keywords', 'sidebar_color',
 			'payment_gateway', 'razorpay_key_id', 'razorpay_key_secret',
 			'ccavenue_merchant_id', 'ccavenue_access_code', 'ccavenue_working_key',
+			'hdfc_merchant_id', 'hdfc_api_key', 'hdfc_reseller_id', 'hdfc_session_url',
 			'zepto_mail_api_key', 'zepto_mail_from_email', 'zepto_mail_from_name',
 			'firebase_api_key', 'firebase_auth_domain', 'firebase_project_id',
 			'firebase_storage_bucket', 'firebase_messaging_sender_id', 'firebase_app_id',

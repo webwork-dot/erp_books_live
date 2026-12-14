@@ -94,6 +94,11 @@ class Pos_books extends Vendor_base
 		}
 		$data['pos_shipping_charge'] = $shipping_charge;
 
+		$this->load->library('Pos_payment_gateway');
+		$data['payment_config'] = $this->pos_payment_gateway->public_config(
+			is_array($this->current_vendor) ? $this->current_vendor : NULL
+		);
+
 		$data['breadcrumb'] = array(
 			array('label' => 'POS for Books', 'url' => '#'),
 			array('label' => 'Counter', 'active' => TRUE)
@@ -388,7 +393,32 @@ class Pos_books extends Vendor_base
 				? $prefixes['pos_order_prefix']
 				: $this->Pos_books_model->get_order_unique_prefix($this->current_vendor);
 		}
+		$payload['payment_config_fallback'] = is_array($this->current_vendor) ? $this->current_vendor : NULL;
 		$result = $this->Pos_books_model->checkout($this->ownerId(), $this->actorId(), $payload);
+		if (isset($result['status']) && $result['status'] === 'success'
+			&& !empty($result['awaiting_online_payment']) && !empty($result['order_id'])) {
+			$this->load->library('Pos_payment_gateway');
+			$order = $this->db->where('id', (int)$result['order_id'])->get('tbl_order_details')->row_array();
+			if (!empty($order)) {
+				$cfg = $this->pos_payment_gateway->config($this->current_vendor);
+				$method = !empty($cfg['checkout_method']) ? $cfg['checkout_method'] : '';
+				$init = $this->pos_payment_gateway->initiate($order, array(
+					'fallback_vendor' => $this->current_vendor,
+					'return_url' => ($method === 'hdfc')
+						? site_url('pos-books/hdfc-return')
+						: site_url('pos-books/ccavenue-return'),
+					'cancel_url' => site_url('pos-books/ccavenue-cancel')
+				));
+				if (empty($init['success'])) {
+					$result['status'] = 'error';
+					$result['message'] = !empty($init['message']) ? $init['message'] : 'Could not start online payment.';
+					$this->json_out($result, 400);
+					return;
+				}
+				$result['payment'] = isset($init['payment']) ? $init['payment'] : array();
+				$result['gateway'] = isset($init['gateway']) ? $init['gateway'] : '';
+			}
+		}
 		$code = (isset($result['status']) && $result['status'] === 'success') ? 200 : 400;
 		$this->json_out($result, $code);
 	}
@@ -484,5 +514,216 @@ class Pos_books extends Vendor_base
 		$result = $this->Pos_books_model->update_order($this->ownerId(), $this->actorId(), $payload);
 		$code = (isset($result['status']) && $result['status'] === 'success') ? 200 : 400;
 		$this->json_out($result, $code);
+	}
+
+	/**
+	 * Start online payment for an existing unpaid POS order (collect mode).
+	 */
+	public function initiate_online()
+	{
+		if (strtoupper((string)$this->input->method(TRUE)) !== 'POST') {
+			$this->json_out(array('status' => 'error', 'message' => 'POST required.'), 405);
+			return;
+		}
+		$raw = $this->input->raw_input_stream;
+		$payload = json_decode($raw, TRUE);
+		if (!is_array($payload)) {
+			$payload = $this->input->post(NULL, TRUE);
+			if (!is_array($payload)) {
+				$payload = array();
+			}
+		}
+		$ref = '';
+		if (!empty($payload['order_unique_id'])) {
+			$ref = trim((string)$payload['order_unique_id']);
+		} elseif (!empty($payload['order_id'])) {
+			$ref = (string)(int)$payload['order_id'];
+		}
+		$pending = $this->Pos_books_model->get_pending_for_payment($ref);
+		if (empty($pending) || (isset($pending['status']) && $pending['status'] === 'error') || empty($pending['order'])) {
+			$this->json_out(array(
+				'status' => 'error',
+				'message' => !empty($pending['message']) ? $pending['message'] : 'Order not found or not awaiting payment.'
+			), 400);
+			return;
+		}
+		$order = $pending['order'];
+		// Preserve sale_mode intent for finalize
+		$sale_mode = 'order_pay';
+		$delivery_mode = isset($pending['delivery_mode']) ? $pending['delivery_mode'] : 'store';
+		$existing = array();
+		if (!empty($order['payment_response'])) {
+			$decoded = json_decode((string)$order['payment_response'], TRUE);
+			if (is_array($decoded)) {
+				$existing = $decoded;
+				if (!empty($decoded['sale_mode'])) {
+					$sale_mode = $decoded['sale_mode'];
+				}
+			}
+		}
+		$meta = array_merge($existing, array(
+			'channel' => 'online',
+			'sale_mode' => $sale_mode,
+			'delivery_mode' => $delivery_mode,
+			'awaiting_payment' => TRUE
+		));
+		if ($this->db->field_exists('payment_response', 'tbl_order_details')) {
+			$this->db->where('id', (int)$order['id'])->update('tbl_order_details', array(
+				'payment_response' => json_encode($meta)
+			));
+			$order['payment_response'] = json_encode($meta);
+		}
+
+		$this->load->library('Pos_payment_gateway');
+		$method = '';
+		$cfg = $this->pos_payment_gateway->config($this->current_vendor);
+		$method = !empty($cfg['checkout_method']) ? $cfg['checkout_method'] : '';
+		$opts = array(
+			'fallback_vendor' => $this->current_vendor,
+			'return_url' => ($method === 'hdfc')
+				? site_url('pos-books/hdfc-return')
+				: site_url('pos-books/ccavenue-return'),
+			'cancel_url' => site_url('pos-books/ccavenue-cancel')
+		);
+		$init = $this->pos_payment_gateway->initiate($order, $opts);
+		if (empty($init['success'])) {
+			$this->json_out(array(
+				'status' => 'error',
+				'message' => !empty($init['message']) ? $init['message'] : 'Could not start online payment.'
+			), 400);
+			return;
+		}
+		$this->json_out(array(
+			'status' => 'success',
+			'order_id' => (int)$order['id'],
+			'order_unique_id' => (string)$order['order_unique_id'],
+			'payable_amt' => isset($order['payable_amt']) ? (float)$order['payable_amt'] : 0,
+			'gateway' => isset($init['gateway']) ? $init['gateway'] : '',
+			'payment' => isset($init['payment']) ? $init['payment'] : array()
+		));
+	}
+
+	public function verify_razorpay()
+	{
+		if (strtoupper((string)$this->input->method(TRUE)) !== 'POST') {
+			$this->json_out(array('status' => 'error', 'message' => 'POST required.'), 405);
+			return;
+		}
+		$raw = $this->input->raw_input_stream;
+		$payload = json_decode($raw, TRUE);
+		if (!is_array($payload)) {
+			$payload = $this->input->post(NULL, TRUE);
+			if (!is_array($payload)) {
+				$payload = array();
+			}
+		}
+		$this->load->library('Pos_payment_gateway');
+		$verified = $this->pos_payment_gateway->verify_razorpay(
+			isset($payload['razorpay_order_id']) ? $payload['razorpay_order_id'] : '',
+			isset($payload['razorpay_payment_id']) ? $payload['razorpay_payment_id'] : '',
+			isset($payload['razorpay_signature']) ? $payload['razorpay_signature'] : ''
+		);
+		if (empty($verified['success'])) {
+			$this->json_out(array(
+				'status' => 'error',
+				'message' => !empty($verified['message']) ? $verified['message'] : 'Verification failed.'
+			), 400);
+			return;
+		}
+		$result = $this->Pos_books_model->finalize_online_payment(
+			$this->ownerId(),
+			$this->actorId(),
+			(int)$verified['order']['id'],
+			'razorpay',
+			isset($verified['payment_id']) ? $verified['payment_id'] : '',
+			isset($verified['raw']) ? $verified['raw'] : array(),
+			$this->actorName()
+		);
+		$code = (isset($result['status']) && $result['status'] === 'success') ? 200 : 400;
+		$this->json_out($result, $code);
+	}
+
+	public function ccavenue_pay()
+	{
+		$this->load->library('Pos_payment_gateway');
+		$redir = $this->pos_payment_gateway->redirect_ccavenue_from_post($this->input->post(NULL, TRUE));
+		if (empty($redir['success'])) {
+			show_error(!empty($redir['message']) ? $redir['message'] : 'CCAvenue error', 500);
+			return;
+		}
+		redirect($redir['url']);
+	}
+
+	public function ccavenue_return()
+	{
+		$this->load->library('Pos_payment_gateway');
+		$encResp = $this->input->post('encResp');
+		$parsed = $this->pos_payment_gateway->parse_ccavenue_response($encResp);
+		if (empty($parsed['success'])) {
+			$this->session->set_flashdata('error_message', !empty($parsed['message']) ? $parsed['message'] : 'Payment failed.');
+			redirect('pos-books');
+			return;
+		}
+		$result = $this->Pos_books_model->finalize_online_payment(
+			$this->ownerId(),
+			$this->actorId(),
+			(int)$parsed['order']['id'],
+			'ccavenue',
+			isset($parsed['payment_id']) ? $parsed['payment_id'] : '',
+			isset($parsed['raw']) ? $parsed['raw'] : array(),
+			$this->actorName()
+		);
+		if (isset($result['status']) && $result['status'] === 'success') {
+			$this->session->set_flashdata('success_message', 'Online payment successful for #' . $result['order_unique_id']);
+			redirect('pos-books/sales/view/' . (int)$result['order_id']);
+			return;
+		}
+		$this->session->set_flashdata('error_message', !empty($result['message']) ? $result['message'] : 'Could not finalize payment.');
+		redirect('pos-books');
+	}
+
+	public function ccavenue_cancel()
+	{
+		$this->session->set_flashdata('error_message', 'CCAvenue payment was cancelled.');
+		redirect('pos-books');
+	}
+
+	public function hdfc_return()
+	{
+		$order_unique_id = $this->input->get('order_id');
+		if ($order_unique_id === NULL || $order_unique_id === '') {
+			$order_unique_id = $this->input->post('order_id');
+		}
+		$order_unique_id = trim((string)$order_unique_id);
+		if ($order_unique_id === '') {
+			$this->session->set_flashdata('error_message', 'Missing HDFC order reference.');
+			redirect('pos-books');
+			return;
+		}
+		$order = $this->db->where('order_unique_id', $order_unique_id)->get('tbl_order_details')->row_array();
+		$user_id = !empty($order['user_id']) ? (int)$order['user_id'] : 0;
+		$this->load->library('Pos_payment_gateway');
+		$verified = $this->pos_payment_gateway->verify_hdfc_status($order_unique_id, $user_id);
+		if (empty($verified['success'])) {
+			$this->session->set_flashdata('error_message', !empty($verified['message']) ? $verified['message'] : 'HDFC payment not completed.');
+			redirect('pos-books');
+			return;
+		}
+		$result = $this->Pos_books_model->finalize_online_payment(
+			$this->ownerId(),
+			$this->actorId(),
+			(int)$verified['order']['id'],
+			'hdfc',
+			isset($verified['payment_id']) ? $verified['payment_id'] : '',
+			isset($verified['raw']) ? $verified['raw'] : array(),
+			$this->actorName()
+		);
+		if (isset($result['status']) && $result['status'] === 'success') {
+			$this->session->set_flashdata('success_message', 'Online payment successful for #' . $result['order_unique_id']);
+			redirect('pos-books/sales/view/' . (int)$result['order_id']);
+			return;
+		}
+		$this->session->set_flashdata('error_message', !empty($result['message']) ? $result['message'] : 'Could not finalize payment.');
+		redirect('pos-books');
 	}
 }

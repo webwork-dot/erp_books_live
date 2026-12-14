@@ -272,6 +272,7 @@ $route['orders/move_to_processing_single'] = 'Vendor/orders/move_to_processing_s
 $route['orders/move_to_out_for_delivery_single'] = 'Vendor/orders/move_to_out_for_delivery_single';
 $route['orders/move_to_delivered_single'] = 'Vendor/orders/move_to_delivered_single';
 $route['orders/mark_deliver_later_item'] = 'Vendor/orders/mark_deliver_later_item';
+$route['orders/unmark_deliver_later_item'] = 'Vendor/orders/unmark_deliver_later_item';
 $route['orders/revert_delivered_single'] = 'Vendor/orders/revert_delivered_single';
 $route['orders/revert_payment_single'] = 'Vendor/orders/revert_payment_single';
 $route['orders/mark_ready_to_ship'] = 'Vendor/orders/mark_ready_to_ship';
@@ -485,6 +486,12 @@ $route['pos-books/pending-order'] = 'Vendor/pos_books/pending_order';
 $route['pos-books/mark-payment'] = 'Vendor/pos_books/mark_payment';
 $route['pos-books/edit-order'] = 'Vendor/pos_books/edit_order';
 $route['pos-books/update-order'] = 'Vendor/pos_books/update_order';
+$route['pos-books/initiate-online'] = 'Vendor/pos_books/initiate_online';
+$route['pos-books/verify-razorpay'] = 'Vendor/pos_books/verify_razorpay';
+$route['pos-books/ccavenue-pay'] = 'Vendor/pos_books/ccavenue_pay';
+$route['pos-books/ccavenue-return'] = 'Vendor/pos_books/ccavenue_return';
+$route['pos-books/ccavenue-cancel'] = 'Vendor/pos_books/ccavenue_cancel';
+$route['pos-books/hdfc-return'] = 'Vendor/pos_books/hdfc_return';
 
 // Purchase In routes
 $route['purchase-in/vendors'] = 'Vendor/purchase_in/vendors';

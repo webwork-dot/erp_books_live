@@ -63,6 +63,10 @@ class Auth extends CI_Controller
 		// Process login
 		$username = $this->input->post('username');
 		$password = $this->input->post('password');
+		// When host resolves to a vendor (e.g. master.kirtibook.in), only that
+		// vendor (or their staff) may sign in — never another tenant.
+		$domain_vendor = (!empty($resolved['vendor']) && is_array($resolved['vendor'])) ? $resolved['vendor'] : null;
+		$domain_bound = ($domain_vendor && isset($domain_vendor['status']) && $domain_vendor['status'] === 'active');
 		
 		// First, check in erp_users table
 		$user = $this->Erp_user_model->getUserByUsername($username);
@@ -77,6 +81,13 @@ class Auth extends CI_Controller
 				
 				if ($vendor && $vendor['status'] === 'active')
 				{
+					if ($domain_bound && (int) $vendor['id'] !== (int) $domain_vendor['id'])
+					{
+						$data = $this->prepare_login_view_data($resolved);
+						$data['error'] = 'Invalid username or password.';
+						$this->load->view('auth/login', $data);
+						return;
+					}
 					$this->set_vendor_session($vendor, $user);
 					$this->Erp_user_model->updateLastLogin($user['id']);
 					redirect('dashboard', 'refresh');
@@ -89,7 +100,16 @@ class Auth extends CI_Controller
 				return;
 			}
 
-			// Admin / other ERP roles
+			// Super admin / ERP roles: allow on unbound/master hosts only.
+			// On a vendor storefront domain, do not open erp-admin via vendor URL.
+			if ($domain_bound)
+			{
+				$data = $this->prepare_login_view_data($resolved);
+				$data['error'] = 'Admin accounts cannot sign in on a vendor store domain. Use the ERP admin URL.';
+				$this->load->view('auth/login', $data);
+				return;
+			}
+
 			$session_data = array(
 				'erp_user_id' => $user['id'],
 				'erp_username' => $user['username'],
@@ -112,6 +132,13 @@ class Auth extends CI_Controller
 		
 		if ($vendor && $vendor['status'] === 'active' && $this->Erp_client_model->verifyPassword($password, $vendor['password']))
 		{
+			if ($domain_bound && (int) $vendor['id'] !== (int) $domain_vendor['id'])
+			{
+				$data = $this->prepare_login_view_data($resolved);
+				$data['error'] = 'Invalid username or password.';
+				$this->load->view('auth/login', $data);
+				return;
+			}
 			$this->set_vendor_session($vendor);
 			redirect('dashboard', 'refresh');
 			return;
@@ -121,8 +148,8 @@ class Auth extends CI_Controller
 		// - On vendor domain / ?domain=: check that tenant only
 		// - On master (no vendor resolved): scan active vendor tenants
 		$staff_ok = FALSE;
-		if (!empty($resolved['vendor']) && $resolved['vendor']['status'] === 'active') {
-			$staff_ok = $this->try_vendor_staff_login($resolved['vendor'], $username, $password);
+		if ($domain_bound) {
+			$staff_ok = $this->try_vendor_staff_login($domain_vendor, $username, $password);
 		} else {
 			$staff_ok = $this->try_vendor_staff_login_across_tenants($username, $password);
 		}
@@ -400,28 +427,12 @@ class Auth extends CI_Controller
 	 */
 	private function set_vendor_session($vendor, $user = null, $staff = null)
 	{
-		$http_host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
-		if (strpos($http_host, ':') !== false) {
-			$http_host = substr($http_host, 0, strpos($http_host, ':'));
-		}
-
+		// Always bind session domain to the authenticated vendor's own domain —
+		// never overwrite from HTTP_HOST (that leaked other tenants onto this host).
 		$base_domain = $vendor['domain'];
-		if (!empty($http_host) &&
-			strpos($http_host, 'localhost') === false &&
-			strpos($http_host, '127.0.0.1') === false &&
-			strpos($http_host, 'erp-admin') === false) {
-			if (strpos($http_host, '.') !== false) {
-				$parts = explode('.', $http_host);
-				if (count($parts) >= 2) {
-					array_shift($parts);
-					$base_domain = implode('.', $parts);
-				}
-			}
-		} else {
-			$extracted = $this->Erp_client_model->extractBaseDomain($vendor['domain']);
-			if (!empty($extracted)) {
-				$base_domain = $extracted;
-			}
+		$extracted = $this->Erp_client_model->extractBaseDomain($vendor['domain']);
+		if (!empty($extracted)) {
+			$base_domain = $extracted;
 		}
 
 		$session_data = array(
@@ -495,6 +506,11 @@ class Auth extends CI_Controller
 		$staff['_warehouse_ids'] = $this->Vendor_staff_model->get_warehouse_ids((int) $staff['id']);
 		$this->Vendor_staff_model->touch_last_login((int) $staff['id']);
 		$this->set_vendor_session($vendor, null, $staff);
+		$staff_label = !empty($staff['name']) ? trim((string) $staff['name']) : trim((string) $staff['username']);
+		$this->session->set_flashdata(
+			'success',
+			'Staff login' . ($staff_label !== '' ? (': ' . $staff_label) : '') . '.'
+		);
 		return TRUE;
 	}
 

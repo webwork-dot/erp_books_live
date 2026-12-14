@@ -848,6 +848,10 @@
 						$ccavenue_merchant_id = isset($vendor['ccavenue_merchant_id']) ? $vendor['ccavenue_merchant_id'] : '';
 						$ccavenue_access_code = isset($vendor['ccavenue_access_code']) ? $vendor['ccavenue_access_code'] : '';
 						$ccavenue_working_key = isset($vendor['ccavenue_working_key']) ? $vendor['ccavenue_working_key'] : '';
+						$hdfc_merchant_id = isset($vendor['hdfc_merchant_id']) ? $vendor['hdfc_merchant_id'] : '';
+						$hdfc_api_key = isset($vendor['hdfc_api_key']) ? $vendor['hdfc_api_key'] : '';
+						$hdfc_reseller_id = isset($vendor['hdfc_reseller_id']) ? $vendor['hdfc_reseller_id'] : 'hdfc_reseller';
+						$hdfc_session_url = isset($vendor['hdfc_session_url']) ? $vendor['hdfc_session_url'] : 'https://smartgateway.hdfc.bank.in/session';
 						$zepto_mail_api_key = isset($vendor['zepto_mail_api_key']) ? $vendor['zepto_mail_api_key'] : '';
 						$zepto_mail_from_email = isset($vendor['zepto_mail_from_email']) ? $vendor['zepto_mail_from_email'] : '';
 						$zepto_mail_from_name = isset($vendor['zepto_mail_from_name']) ? $vendor['zepto_mail_from_name'] : '';
@@ -874,6 +878,12 @@
                     id="gateway_ccavenue" value="ccavenue"
                     <?php echo ($current_gateway == 'ccavenue') ? 'checked' : ''; ?>>
                   <label class="form-check-label" for="gateway_ccavenue">CCAvenue</label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input payment-gateway-radio" type="radio" name="payment_gateway"
+                    id="gateway_hdfc" value="hdfc"
+                    <?php echo ($current_gateway == 'hdfc') ? 'checked' : ''; ?>>
+                  <label class="form-check-label" for="gateway_hdfc">HDFC SmartGateway</label>
                 </div>
               </div>
               <?php echo form_error('payment_gateway', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
@@ -945,6 +955,55 @@
                       </span>
                     </div>
                     <?php echo form_error('ccavenue_working_key', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- HDFC SmartGateway Configuration -->
+            <div class="hdfc-config border-top pt-3 mt-3" id="hdfc_config"
+              style="display: <?php echo ($current_gateway == 'hdfc') ? 'block' : 'none'; ?>;">
+              <div class="row gx-3">
+                <div class="col-md-6">
+                  <div class="mb-3">
+                    <label class="form-label">Merchant ID <span class="text-danger">*</span></label>
+                    <input type="text" name="hdfc_merchant_id" id="hdfc_merchant_id" class="form-control"
+                      value="<?php echo set_value('hdfc_merchant_id', $hdfc_merchant_id); ?>"
+                      placeholder="HDFC Merchant ID">
+                    <?php echo form_error('hdfc_merchant_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="mb-3">
+                    <label class="form-label">API Key <span class="text-danger">*</span></label>
+                    <div class="position-relative">
+                      <input type="password" name="hdfc_api_key" id="hdfc_api_key" class="form-control"
+                        value="<?php echo set_value('hdfc_api_key', $hdfc_api_key); ?>"
+                        placeholder="Enter API Key">
+                      <span class="position-absolute end-0 top-50 translate-middle-y pe-3" style="cursor: pointer;"
+                        onclick="togglePassword('hdfc_api_key')">
+                        <i class="isax isax-eye" id="hdfc_api_key-eye"></i>
+                      </span>
+                    </div>
+                    <?php echo form_error('hdfc_api_key', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="mb-3">
+                    <label class="form-label">Reseller ID</label>
+                    <input type="text" name="hdfc_reseller_id" id="hdfc_reseller_id" class="form-control"
+                      value="<?php echo set_value('hdfc_reseller_id', $hdfc_reseller_id); ?>"
+                      placeholder="hdfc_reseller">
+                    <?php echo form_error('hdfc_reseller_id', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="mb-3">
+                    <label class="form-label">Session URL <span class="text-danger">*</span></label>
+                    <input type="text" name="hdfc_session_url" id="hdfc_session_url" class="form-control"
+                      value="<?php echo set_value('hdfc_session_url', $hdfc_session_url); ?>"
+                      placeholder="https://smartgateway.hdfc.bank.in/session">
+                    <?php echo form_error('hdfc_session_url', '<div class="text-danger fs-13 mt-1">', '</div>'); ?>
                   </div>
                 </div>
               </div>
@@ -2458,19 +2517,13 @@ document.addEventListener('DOMContentLoaded', function() {
   var paymentGatewayRadios = document.querySelectorAll('.payment-gateway-radio');
   var razorpayConfig = document.getElementById('razorpay_config');
   var ccavenueConfig = document.getElementById('ccavenue_config');
+  var hdfcConfig = document.getElementById('hdfc_config');
 
   paymentGatewayRadios.forEach(function(radio) {
     radio.addEventListener('change', function() {
-      if (this.value === 'razorpay') {
-        if (razorpayConfig) razorpayConfig.style.display = 'block';
-        if (ccavenueConfig) ccavenueConfig.style.display = 'none';
-      } else if (this.value === 'ccavenue') {
-        if (razorpayConfig) razorpayConfig.style.display = 'none';
-        if (ccavenueConfig) ccavenueConfig.style.display = 'block';
-      } else {
-        if (razorpayConfig) razorpayConfig.style.display = 'none';
-        if (ccavenueConfig) ccavenueConfig.style.display = 'none';
-      }
+      if (razorpayConfig) razorpayConfig.style.display = (this.value === 'razorpay') ? 'block' : 'none';
+      if (ccavenueConfig) ccavenueConfig.style.display = (this.value === 'ccavenue') ? 'block' : 'none';
+      if (hdfcConfig) hdfcConfig.style.display = (this.value === 'hdfc') ? 'block' : 'none';
     });
   });
 

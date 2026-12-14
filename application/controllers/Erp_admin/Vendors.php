@@ -378,7 +378,7 @@ class Vendors extends Erp_base
 		$this->form_validation->set_rules('username', 'Username', 'required|trim|callback_check_username_unique[' . $vendor_id . ']|min_length[3]|max_length[100]');
 		$this->form_validation->set_rules('password', 'Password', 'min_length[6]');
 		$this->form_validation->set_rules('sidebar_color', 'Sidebar Color', 'trim|callback_validate_color');
-		$this->form_validation->set_rules('payment_gateway', 'Payment Gateway', 'trim|in_list[razorpay,ccavenue,]');
+		$this->form_validation->set_rules('payment_gateway', 'Payment Gateway', 'trim|in_list[razorpay,ccavenue,hdfc,]');
 		$this->form_validation->set_rules('site_title', 'Site Title', 'trim|max_length[255]');
 		$this->form_validation->set_rules('meta_description', 'Meta Description', 'trim|max_length[500]');
 		$this->form_validation->set_rules('meta_keywords', 'Meta Keywords', 'trim|max_length[500]');
@@ -392,6 +392,10 @@ class Vendors extends Erp_base
 			$this->form_validation->set_rules('ccavenue_merchant_id', 'CCAvenue Merchant ID', 'required|trim');
 			$this->form_validation->set_rules('ccavenue_access_code', 'CCAvenue Access Code', 'required|trim');
 			$this->form_validation->set_rules('ccavenue_working_key', 'CCAvenue Working Key', 'required|trim');
+		} elseif ($payment_gateway == 'hdfc') {
+			$this->form_validation->set_rules('hdfc_merchant_id', 'HDFC Merchant ID', 'required|trim');
+			$this->form_validation->set_rules('hdfc_api_key', 'HDFC API Key', 'required|trim');
+			$this->form_validation->set_rules('hdfc_session_url', 'HDFC Session URL', 'required|trim');
 		}
 		
 		// Email (Zepto Mail) validation
@@ -603,24 +607,43 @@ class Vendors extends Erp_base
 			if ($payment_gateway == 'razorpay') {
 				$vendor_data['razorpay_key_id'] = $this->input->post('razorpay_key_id');
 				$vendor_data['razorpay_key_secret'] = $this->input->post('razorpay_key_secret');
-				// Clear CCAvenue fields
 				$vendor_data['ccavenue_merchant_id'] = NULL;
 				$vendor_data['ccavenue_access_code'] = NULL;
 				$vendor_data['ccavenue_working_key'] = NULL;
+				$vendor_data['hdfc_merchant_id'] = NULL;
+				$vendor_data['hdfc_api_key'] = NULL;
+				$vendor_data['hdfc_reseller_id'] = NULL;
+				$vendor_data['hdfc_session_url'] = NULL;
 			} elseif ($payment_gateway == 'ccavenue') {
 				$vendor_data['ccavenue_merchant_id'] = $this->input->post('ccavenue_merchant_id');
 				$vendor_data['ccavenue_access_code'] = $this->input->post('ccavenue_access_code');
 				$vendor_data['ccavenue_working_key'] = $this->input->post('ccavenue_working_key');
-				// Clear Razorpay fields
 				$vendor_data['razorpay_key_id'] = NULL;
 				$vendor_data['razorpay_key_secret'] = NULL;
-			} else {
-				// No gateway selected, clear all payment fields
+				$vendor_data['hdfc_merchant_id'] = NULL;
+				$vendor_data['hdfc_api_key'] = NULL;
+				$vendor_data['hdfc_reseller_id'] = NULL;
+				$vendor_data['hdfc_session_url'] = NULL;
+			} elseif ($payment_gateway == 'hdfc') {
+				$vendor_data['hdfc_merchant_id'] = $this->input->post('hdfc_merchant_id');
+				$vendor_data['hdfc_api_key'] = $this->input->post('hdfc_api_key');
+				$vendor_data['hdfc_reseller_id'] = $this->input->post('hdfc_reseller_id') ? $this->input->post('hdfc_reseller_id') : 'hdfc_reseller';
+				$vendor_data['hdfc_session_url'] = $this->input->post('hdfc_session_url');
 				$vendor_data['razorpay_key_id'] = NULL;
 				$vendor_data['razorpay_key_secret'] = NULL;
 				$vendor_data['ccavenue_merchant_id'] = NULL;
 				$vendor_data['ccavenue_access_code'] = NULL;
 				$vendor_data['ccavenue_working_key'] = NULL;
+			} else {
+				$vendor_data['razorpay_key_id'] = NULL;
+				$vendor_data['razorpay_key_secret'] = NULL;
+				$vendor_data['ccavenue_merchant_id'] = NULL;
+				$vendor_data['ccavenue_access_code'] = NULL;
+				$vendor_data['ccavenue_working_key'] = NULL;
+				$vendor_data['hdfc_merchant_id'] = NULL;
+				$vendor_data['hdfc_api_key'] = NULL;
+				$vendor_data['hdfc_reseller_id'] = NULL;
+				$vendor_data['hdfc_session_url'] = NULL;
 			}
 			
 			// Handle Email (Zepto Mail) fields

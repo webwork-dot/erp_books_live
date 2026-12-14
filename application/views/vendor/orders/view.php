@@ -4166,51 +4166,70 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
 
       <!-- DELIVER LATER FROM BOOKSET CARD -->
       <?php
-        $ov_all_deliver_later = array();
-        $ov_dl_seen = array();
-        if (!empty($order_items) && is_array($order_items)) {
-          foreach ($order_items as $_oi_dl) {
-            $_raw_dl_json = isset($_oi_dl->bookset_packages_json) ? $_oi_dl->bookset_packages_json : '';
-            if (empty($_raw_dl_json)) continue;
-            $_dec_dl = is_string($_raw_dl_json) ? json_decode($_raw_dl_json, true) : (is_array($_raw_dl_json) ? $_raw_dl_json : null);
-            if (!is_array($_dec_dl) || empty($_dec_dl['packages']) || !is_array($_dec_dl['packages'])) continue;
-            foreach ($_dec_dl['packages'] as $_dl_pkg) {
-              $_dl_pname = !empty($_dl_pkg['package_name']) ? (string) $_dl_pkg['package_name'] : '';
-              if (!empty($_dl_pkg['deliver_later_products']) && is_array($_dl_pkg['deliver_later_products'])) {
-                foreach ($_dl_pkg['deliver_later_products'] as $_dlp) {
-                  $_dln = !empty($_dlp['display_name']) ? (string) $_dlp['display_name'] : (!empty($_dlp['product_name']) ? (string) $_dlp['product_name'] : '');
-                  if ($_dln === '') continue;
-                  $_dlk = strtolower(trim($_dln . '|' . $_dl_pname));
-                  if (isset($ov_dl_seen[$_dlk])) continue;
-                  $ov_dl_seen[$_dlk] = true;
-                  $ov_all_deliver_later[] = array('name' => $_dln, 'pkg' => $_dl_pname);
-                }
-              }
+        $ov_deliver_later_products = isset($deliver_later_products) && is_array($deliver_later_products) ? $deliver_later_products : array();
+        $ov_deliver_later_note = '';
+        if (!empty($ov_note_sources) && is_array($ov_note_sources)) {
+          foreach ($ov_note_sources as $_nsrc_dl) {
+            if (preg_match('/Deliver later note:\s*([^|·\n]+)/i', $_nsrc_dl, $_dlm)) {
+              $ov_deliver_later_note = trim($_dlm[1]);
+              break;
             }
           }
         }
-        $ov_deliver_later_note = '';
-        foreach ($ov_note_sources as $_nsrc_dl) {
-          if (preg_match('/Deliver later note:\s*([^|·\n]+)/i', $_nsrc_dl, $_dlm)) {
-            $ov_deliver_later_note = trim($_dlm[1]);
-            break;
-          }
+        $ov_dl_pending = 0;
+        foreach ($ov_deliver_later_products as $_dlc) {
+          if (empty($_dlc['is_delivered'])) $ov_dl_pending++;
         }
       ?>
-      <?php if (!empty($ov_all_deliver_later) || $ov_deliver_later_note !== ''): ?>
+      <?php if (!empty($ov_deliver_later_products) || $ov_deliver_later_note !== ''): ?>
         <div class="card mb-3">
           <div class="card-header ov-card-header" style="background:#eff6ff;color:#1d4ed8;border-bottom:1px solid #bfdbfe;">
-            <i class="fa fa-clock me-1"></i> Deliver Later (Paid — Pending Delivery)
+            <i class="fa fa-clock me-1"></i> Deliver Later
+            <?php if ($ov_dl_pending > 0): ?>
+              <span class="badge bg-warning text-dark ms-1"><?= (int) $ov_dl_pending ?> pending</span>
+            <?php else: ?>
+              <span class="badge bg-success ms-1">All handed over</span>
+            <?php endif; ?>
           </div>
           <div class="card-body py-2 px-3">
-            <?php if (!empty($ov_all_deliver_later)): ?>
+            <?php if (!empty($ov_deliver_later_products)): ?>
               <ul class="list-unstyled mb-0" style="font-size:0.82rem;">
-                <?php foreach ($ov_all_deliver_later as $_dli): ?>
-                  <li class="py-1" style="border-bottom:1px dashed #bfdbfe;">
-                    <span class="fw-semibold" style="color:#1e3a8a;"><?= htmlspecialchars($_dli['name']) ?></span>
-                    <?php if ($_dli['pkg'] !== ''): ?>
-                      <span class="text-muted" style="font-size:0.75rem;"> (from <?= htmlspecialchars($_dli['pkg']) ?>)</span>
-                    <?php endif; ?>
+                <?php foreach ($ov_deliver_later_products as $_dli):
+                  $_done = !empty($_dli['is_delivered']);
+                ?>
+                  <li class="py-2 dl-item-row d-flex align-items-start justify-content-between gap-2"
+                      style="border-bottom:1px dashed #bfdbfe;"
+                      data-order-id="<?= (int) $_dli['order_id'] ?>"
+                      data-item-key="<?= htmlspecialchars((string) $_dli['item_key']) ?>"
+                      data-product-name="<?= htmlspecialchars(isset($_dli['product_name']) ? $_dli['product_name'] : '') ?>">
+                    <div class="flex-grow-1">
+                      <div class="fw-semibold dl-product-name" style="color:#1e3a8a;"><?= htmlspecialchars(isset($_dli['product_name']) ? $_dli['product_name'] : '') ?></div>
+                      <?php if (!empty($_dli['package_name'])): ?>
+                        <div class="text-muted" style="font-size:0.75rem;">from <?= htmlspecialchars($_dli['package_name']) ?> · Qty <?= (int) $_dli['quantity'] ?></div>
+                      <?php endif; ?>
+                      <div class="mt-1 dl-status">
+                        <?php if ($_done): ?>
+                          <span class="badge bg-success">Delivered</span>
+                        <?php else: ?>
+                          <span class="badge bg-warning text-dark">Pending</span>
+                        <?php endif; ?>
+                      </div>
+                      <div class="small text-muted mt-1 dl-meta">
+                        <?php if ($_done): ?>
+                          <?= htmlspecialchars(!empty($_dli['delivered_by']) ? $_dli['delivered_by'] : '—') ?>
+                          · <?= !empty($_dli['delivered_at']) ? htmlspecialchars(date('d M Y H:i', strtotime($_dli['delivered_at']))) : '—' ?>
+                        <?php else: ?>
+                          Pending handover
+                        <?php endif; ?>
+                      </div>
+                    </div>
+                    <div class="dl-action text-nowrap">
+                      <?php if (!$_done): ?>
+                        <button type="button" class="btn btn-sm btn-primary btn-dl-mark-delivered">Mark Delivered</button>
+                      <?php else: ?>
+                        <button type="button" class="btn btn-sm btn-outline-secondary btn-dl-unmark-delivered">Undo</button>
+                      <?php endif; ?>
+                    </div>
                   </li>
                 <?php endforeach; ?>
               </ul>
@@ -4222,6 +4241,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
             <?php endif; ?>
           </div>
         </div>
+        <?php $this->load->view('vendor/orders/_deliver_later_confirm'); ?>
       <?php endif; ?>
 
       <!-- SOURCE INFO CARD -->
