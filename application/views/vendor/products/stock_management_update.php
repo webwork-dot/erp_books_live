@@ -14,6 +14,11 @@
 	$stationery_colours = isset($stationery_colours) ? $stationery_colours : array();
 	$schools = isset($schools) ? $schools : array();
 	$boards = isset($boards) ? $boards : array();
+	$stock_uniform_types = isset($stock_uniform_types) && is_array($stock_uniform_types) ? $stock_uniform_types : array();
+	$stock_sizes = isset($stock_sizes) && is_array($stock_sizes) ? $stock_sizes : array();
+	$stock_houses = isset($stock_houses) && is_array($stock_houses) ? $stock_houses : array();
+	$stock_genders = isset($stock_genders) && is_array($stock_genders) ? $stock_genders : array('male', 'female', 'unisex');
+	$stock_uniform_tags = isset($stock_uniform_tags) && is_array($stock_uniform_tags) ? $stock_uniform_tags : array('regular', 'PT');
 	$warehouses = isset($warehouses) && is_array($warehouses) ? $warehouses : array();
 	$selected_warehouse_id = isset($selected_warehouse_id) ? (int)$selected_warehouse_id : 0;
 	$warehouse_locked = ($selected_warehouse_id > 0);
@@ -25,13 +30,29 @@
 		}
 	}
 	$prefill_item = isset($prefill_item) && is_array($prefill_item) ? $prefill_item : null;
+	$show_stock_bookset_tab = !empty($show_stock_bookset_tab);
+	$show_stock_uniform_tab = !empty($show_stock_uniform_tab);
+	$stock_scope = isset($stock_scope) ? (string)$stock_scope : 'bookset';
+	if ($stock_scope !== 'uniform') {
+		$stock_scope = 'bookset';
+	}
+	if ($stock_scope === 'bookset' && !$show_stock_bookset_tab && $show_stock_uniform_tab) {
+		$stock_scope = 'uniform';
+	}
+	if ($stock_scope === 'uniform' && !$show_stock_uniform_tab && $show_stock_bookset_tab) {
+		$stock_scope = 'bookset';
+	}
+	$is_uniform_scope = ($stock_scope === 'uniform');
+	$has_uniform_feature = $is_uniform_scope;
+	$show_stock_scope_tabs = ($show_stock_bookset_tab || $show_stock_uniform_tab);
 	$adjust_colspan = $has_uniform_feature ? 9 : 7;
-	$back_qs = '';
+	$back_qs = '?scope=' . urlencode($stock_scope);
+	$scope_wh_qs = $back_qs . ($selected_warehouse_id > 0 ? ('&warehouse_id=' . (int)$selected_warehouse_id) : '');
 
 	ob_start();
 ?>
 	<a href="<?php echo base_url('products/stock_management' . $back_qs); ?>" class="btn btn-outline-secondary btn-sm"><i class="isax isax-arrow-left-2 me-1"></i>Stock List</a>
-	<a href="<?php echo base_url('products/stock_management/import' . $back_qs); ?>" class="btn btn-outline-primary btn-sm"><i class="isax isax-import me-1"></i>Import</a>
+	<a href="<?php echo base_url('products/stock_management/import' . $scope_wh_qs); ?>" class="btn btn-outline-primary btn-sm"><i class="isax isax-import me-1"></i>Import</a>
 <?php
 	$adjust_actions = ob_get_clean();
 	$this->load->view('vendor/layouts/partials/page_topbar', array(
@@ -41,6 +62,21 @@
 		'actions_html' => $adjust_actions
 	));
 ?>
+<?php if ($show_stock_scope_tabs): ?>
+<div class="erp-tabs" role="tablist">
+	<?php if ($show_stock_bookset_tab): ?>
+	<a class="erp-tab <?php echo !$is_uniform_scope ? 'active' : ''; ?>" href="<?php echo base_url('products/stock_management/update?scope=bookset' . ($selected_warehouse_id > 0 ? '&warehouse_id=' . (int)$selected_warehouse_id : '')); ?>">
+		<i class="isax isax-book"></i> Bookset
+	</a>
+	<?php endif; ?>
+	<?php if ($show_stock_uniform_tab): ?>
+	<a class="erp-tab <?php echo $is_uniform_scope ? 'active' : ''; ?>" href="<?php echo base_url('products/stock_management/update?scope=uniform' . ($selected_warehouse_id > 0 ? '&warehouse_id=' . (int)$selected_warehouse_id : '')); ?>">
+		<i class="isax isax-shopping-bag"></i> Uniform
+	</a>
+	<?php endif; ?>
+</div>
+<?php endif; ?>
+
 <style>
 .stock-update-page .erp-filter-field.is-wh { flex: 1.1 1 0; min-width: 150px; }
 .stock-update-page .erp-filter-field.is-wh select:disabled,
@@ -239,6 +275,7 @@
 <?php else: ?>
 	<form id="stockAdjustForm" method="post" action="<?php echo base_url('products/stock_management/adjust_bulk'); ?>">
 		<input type="hidden" name="warehouse_id" id="adjustWarehouseHidden" value="<?php echo (int)$selected_warehouse_id; ?>">
+		<input type="hidden" id="adjustStockScope" value="<?php echo htmlspecialchars($stock_scope); ?>">
 		<div id="adjustHiddenInputs"></div>
 
 		<div class="erp-filter-bar is-flat" id="stockAdjustFilterBar" autocomplete="off">
@@ -267,24 +304,28 @@
 					<label class="erp-filter-label" for="adjustSearchType">Type</label>
 					<select id="adjustSearchType" class="form-select">
 						<option value="">All Types</option>
-						<?php if ($has_textbook_feature): ?>
-							<option value="textbook">Textbook</option>
-						<?php endif; ?>
-						<?php if ($has_notebook_feature): ?>
-							<option value="notebook">Notebook</option>
-						<?php endif; ?>
-						<?php if ($show_stationery_stock_filters): ?>
-							<option value="stationery">Stationery</option>
-						<?php endif; ?>
-						<option value="individual">Individual</option>
-						<?php if ($show_uniform_stock_filters): ?>
-							<option value="uniform">Uniform</option>
-						<?php endif; ?>
-						<?php if ($show_shoe_stock_filters): ?>
-							<option value="shoe">Shoe</option>
+						<?php if ($is_uniform_scope): ?>
+							<?php if ($show_uniform_stock_filters): ?>
+								<option value="uniform">Uniform</option>
+							<?php endif; ?>
+							<?php if ($show_shoe_stock_filters): ?>
+								<option value="shoe">Shoe</option>
+							<?php endif; ?>
+						<?php else: ?>
+							<?php if ($has_textbook_feature): ?>
+								<option value="textbook">Textbook</option>
+							<?php endif; ?>
+							<?php if ($has_notebook_feature): ?>
+								<option value="notebook">Notebook</option>
+							<?php endif; ?>
+							<?php if ($show_stationery_stock_filters): ?>
+								<option value="stationery">Stationery</option>
+							<?php endif; ?>
+							<option value="individual">Individual</option>
 						<?php endif; ?>
 					</select>
 				</div>
+				<?php if ($is_uniform_scope): ?>
 				<div class="erp-filter-field is-school">
 					<label class="erp-filter-label" for="adjustSearchSchool">School</label>
 					<select id="adjustSearchSchool" class="form-select">
@@ -294,11 +335,21 @@
 						<?php endforeach; ?>
 					</select>
 				</div>
+				<div class="erp-filter-field is-type">
+					<label class="erp-filter-label" for="adjustSearchUniformType">Uniform Type</label>
+					<select id="adjustSearchUniformType" class="form-select">
+						<option value="">All Types</option>
+						<?php foreach ($stock_uniform_types as $ut): ?>
+							<option value="<?php echo (int)$ut['id']; ?>"><?php echo htmlspecialchars((string)$ut['name']); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</div>
+				<?php endif; ?>
 				<div class="erp-filter-field is-search">
 					<label class="erp-filter-label" for="adjustSearchQ">Search</label>
 					<div class="erp-filter-search">
 						<i class="isax isax-search-normal-1"></i>
-						<input type="text" class="form-control" id="adjustSearchQ" placeholder="Product name, size, school..." autocomplete="off">
+						<input type="text" class="form-control" id="adjustSearchQ" placeholder="<?php echo $is_uniform_scope ? 'Product name, size, school…' : 'Name, SKU, ISBN, publisher…'; ?>" autocomplete="off">
 					</div>
 					<div id="adjustSuggestions" class="list-group position-absolute w-100 shadow-sm" style="z-index:1056; display:none; max-height:220px; overflow:auto;"></div>
 				</div>
@@ -310,7 +361,70 @@
 				</div>
 			</div>
 
-			<?php if ($show_book_stock_filters || $show_stationery_stock_filters): ?>
+			<?php if ($is_uniform_scope): ?>
+			<div class="accordion sa-more-filters" id="adjustFilterAccordionUniform">
+				<div class="accordion-item">
+					<h2 class="accordion-header" id="adjustHeadingFiltersUniform">
+						<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#adjustCollapseFiltersUniform" aria-expanded="false" aria-controls="adjustCollapseFiltersUniform">
+							<i class="isax isax-filter me-1"></i> Additional Filters
+						</button>
+					</h2>
+					<div id="adjustCollapseFiltersUniform" class="accordion-collapse collapse" aria-labelledby="adjustHeadingFiltersUniform" data-bs-parent="#adjustFilterAccordionUniform">
+						<div class="accordion-body">
+							<div class="sa-filters-row">
+								<div class="sf-field">
+									<label class="sa-label" for="adjustSearchSize">Size</label>
+									<select id="adjustSearchSize" class="form-select">
+										<option value="">All Sizes</option>
+										<?php foreach ($stock_sizes as $sz): ?>
+											<option value="<?php echo htmlspecialchars((string)$sz['name']); ?>"><?php echo htmlspecialchars((string)$sz['name']); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</div>
+								<div class="sf-field">
+									<label class="sa-label" for="adjustSearchGender">Gender</label>
+									<select id="adjustSearchGender" class="form-select">
+										<option value="">All Genders</option>
+										<?php foreach ($stock_genders as $g): ?>
+											<option value="<?php echo htmlspecialchars((string)$g); ?>"><?php echo htmlspecialchars(ucfirst((string)$g)); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</div>
+								<div class="sf-field">
+									<label class="sa-label" for="adjustSearchBoard">Board</label>
+									<select id="adjustSearchBoard" class="form-select">
+										<option value="">All Boards</option>
+										<?php foreach ($boards as $b): ?>
+											<option value="<?php echo (int)$b['id']; ?>"><?php echo htmlspecialchars((string)$b['board_name']); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</div>
+								<div class="sf-field">
+									<label class="sa-label" for="adjustSearchHouse">House</label>
+									<select id="adjustSearchHouse" class="form-select">
+										<option value="">All Houses</option>
+										<?php foreach ($stock_houses as $h): ?>
+											<option value="<?php echo (int)$h['id']; ?>"><?php echo htmlspecialchars((string)$h['name']); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</div>
+								<div class="sf-field">
+									<label class="sa-label" for="adjustSearchUniformTag">Uniform Tag</label>
+									<select id="adjustSearchUniformTag" class="form-select">
+										<option value="">All Tags</option>
+										<?php foreach ($stock_uniform_tags as $tg): ?>
+											<option value="<?php echo htmlspecialchars((string)$tg); ?>"><?php echo htmlspecialchars((string)$tg === 'PT' ? 'PT Uniform' : ucfirst((string)$tg)); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+			<?php endif; ?>
+
+			<?php if (!$is_uniform_scope && ($show_book_stock_filters || $show_stationery_stock_filters)): ?>
 			<div class="accordion sa-more-filters" id="adjustFilterAccordion">
 				<div class="accordion-item">
 					<h2 class="accordion-header" id="adjustHeadingFilters">
@@ -644,9 +758,17 @@ document.addEventListener('DOMContentLoaded', function() {
 		var categoryId = valOrEmpty('adjustSearchCategory');
 		var brandId = valOrEmpty('adjustSearchBrand');
 		var colourId = valOrEmpty('adjustSearchColour');
+		var uniformTypeId = valOrEmpty('adjustSearchUniformType');
+		var gender = valOrEmpty('adjustSearchGender');
+		var size = valOrEmpty('adjustSearchSize');
+		var houseId = valOrEmpty('adjustSearchHouse');
+		var uniformTag = valOrEmpty('adjustSearchUniformTag');
+		var scopeEl = document.getElementById('adjustStockScope');
+		var stockScope = scopeEl ? String(scopeEl.value || 'bookset') : 'bookset';
 
 		var hasFilters = s !== '' || productType !== '' || publisherId !== '' || boardId !== '' || gradeAgeType !== '' ||
-			gradeId !== '' || ageId !== '' || categoryId !== '' || brandId !== '' || colourId !== '';
+			gradeId !== '' || ageId !== '' || categoryId !== '' || brandId !== '' || colourId !== '' ||
+			uniformTypeId !== '' || gender !== '' || size !== '' || houseId !== '' || uniformTag !== '';
 
 		if (q.length < 2 && !hasFilters) {
 			renderSuggestions([]);
@@ -656,6 +778,7 @@ document.addEventListener('DOMContentLoaded', function() {
 		var url = '<?php echo base_url('products/stock_management/search_items'); ?>' +
 			'?q=' + encodeURIComponent(q) +
 			'&warehouse_id=' + encodeURIComponent(warehouseId) +
+			'&scope=' + encodeURIComponent(stockScope) +
 			'&school_id=' + encodeURIComponent(s) +
 			'&product_type=' + encodeURIComponent(productType) +
 			'&publisher_id=' + encodeURIComponent(publisherId) +
@@ -665,7 +788,12 @@ document.addEventListener('DOMContentLoaded', function() {
 			'&age_id=' + encodeURIComponent(ageId) +
 			'&category_id=' + encodeURIComponent(categoryId) +
 			'&brand_id=' + encodeURIComponent(brandId) +
-			'&colour_id=' + encodeURIComponent(colourId);
+			'&colour_id=' + encodeURIComponent(colourId) +
+			'&uniform_type_id=' + encodeURIComponent(uniformTypeId) +
+			'&gender=' + encodeURIComponent(gender) +
+			'&size=' + encodeURIComponent(size) +
+			'&house_id=' + encodeURIComponent(houseId) +
+			'&uniform_tag=' + encodeURIComponent(uniformTag);
 		fetch(url)
 			.then(function(r) { return r.json(); })
 			.then(function(data) {
@@ -683,7 +811,8 @@ document.addEventListener('DOMContentLoaded', function() {
 	function resetAdjustFilters() {
 		['adjustSearchQ', 'adjustSearchType', 'adjustSearchSchool', 'adjustSearchPublisher', 'adjustSearchBoard',
 			'adjustSearchGradeAgeType', 'adjustSearchGrade', 'adjustSearchAge', 'adjustSearchCategory',
-			'adjustSearchBrand', 'adjustSearchColour'].forEach(function(id) {
+			'adjustSearchBrand', 'adjustSearchColour', 'adjustSearchUniformType', 'adjustSearchGender',
+			'adjustSearchSize', 'adjustSearchHouse', 'adjustSearchUniformTag'].forEach(function(id) {
 			var el = document.getElementById(id);
 			if (el) el.value = '';
 		});
@@ -762,22 +891,85 @@ document.addEventListener('DOMContentLoaded', function() {
 		hiddenWrap.innerHTML = hidden;
 	});
 
+	function fillSelectOptions(sel, items, valueKey, labelKey, emptyLabel, selectedValue, labelMap) {
+		if (!sel) return;
+		var prev = selectedValue !== undefined ? String(selectedValue) : String(sel.value || '');
+		var html = '<option value="">' + (emptyLabel || 'All') + '</option>';
+		(items || []).forEach(function(it) {
+			var val = (typeof it === 'string') ? it : String(it[valueKey] || '');
+			if (!val) return;
+			var label = (typeof it === 'string')
+				? (labelMap && labelMap[it] ? labelMap[it] : it)
+				: String(it[labelKey] || val);
+			html += '<option value="' + val.replace(/"/g, '&quot;') + '"' + (prev === val ? ' selected' : '') + '>' + label + '</option>';
+		});
+		sel.innerHTML = html;
+		if (prev && !Array.prototype.some.call(sel.options, function(o) { return o.value === prev; })) {
+			sel.value = '';
+		}
+	}
+
+	var cascadeBusy = false;
+	function refreshAdjustCascadeOptions(thenSearch) {
+		var scopeEl = document.getElementById('adjustStockScope');
+		var stockScope = scopeEl ? String(scopeEl.value || 'bookset') : 'bookset';
+		var url = '<?php echo base_url('products/stock_management/filter_options'); ?>' +
+			'?scope=' + encodeURIComponent(stockScope) +
+			'&school_id=' + encodeURIComponent(valOrEmpty('adjustSearchSchool')) +
+			'&board_id=' + encodeURIComponent(valOrEmpty('adjustSearchBoard')) +
+			'&publisher_id=' + encodeURIComponent(valOrEmpty('adjustSearchPublisher')) +
+			'&uniform_type_id=' + encodeURIComponent(valOrEmpty('adjustSearchUniformType')) +
+			'&gender=' + encodeURIComponent(valOrEmpty('adjustSearchGender')) +
+			'&size=' + encodeURIComponent(valOrEmpty('adjustSearchSize')) +
+			'&house_id=' + encodeURIComponent(valOrEmpty('adjustSearchHouse')) +
+			'&uniform_tag=' + encodeURIComponent(valOrEmpty('adjustSearchUniformTag')) +
+			'&product_type=' + encodeURIComponent(valOrEmpty('adjustSearchType')) +
+			'&category_id=' + encodeURIComponent(valOrEmpty('adjustSearchCategory')) +
+			'&brand_id=' + encodeURIComponent(valOrEmpty('adjustSearchBrand')) +
+			'&colour_id=' + encodeURIComponent(valOrEmpty('adjustSearchColour'));
+		cascadeBusy = true;
+		fetch(url)
+			.then(function(r) { return r.json(); })
+			.then(function(data) {
+				if (!data || data.status !== 'success' || !data.options) return;
+				var o = data.options;
+				fillSelectOptions(document.getElementById('adjustSearchSchool'), o.schools, 'id', 'school_name', 'All Schools');
+				fillSelectOptions(document.getElementById('adjustSearchBoard'), o.boards, 'id', 'board_name', 'All Boards');
+				fillSelectOptions(document.getElementById('adjustSearchPublisher'), o.publishers, 'id', 'name', 'All Publishers');
+				fillSelectOptions(document.getElementById('adjustSearchUniformType'), o.uniform_types, 'id', 'name', 'All Types');
+				fillSelectOptions(document.getElementById('adjustSearchSize'), o.sizes, 'name', 'name', 'All Sizes');
+				fillSelectOptions(document.getElementById('adjustSearchHouse'), o.houses, 'id', 'name', 'All Houses');
+				fillSelectOptions(document.getElementById('adjustSearchCategory'), o.categories, 'id', 'name', 'All Categories');
+				fillSelectOptions(document.getElementById('adjustSearchBrand'), o.brands, 'id', 'name', 'All Brands');
+				fillSelectOptions(document.getElementById('adjustSearchColour'), o.colours, 'id', 'name', 'All Colours');
+				fillSelectOptions(document.getElementById('adjustSearchGender'), o.genders || [], null, null, 'All Genders', undefined, {
+					male: 'Male', female: 'Female', unisex: 'Unisex'
+				});
+				fillSelectOptions(document.getElementById('adjustSearchUniformTag'), o.uniform_tags || [], null, null, 'All Tags', undefined, {
+					regular: 'Regular', PT: 'PT Uniform'
+				});
+			})
+			.catch(function() {})
+			.finally(function() {
+				cascadeBusy = false;
+				if (thenSearch) searchAdjustItems();
+			});
+	}
+
 	document.getElementById('adjustSearchQ').addEventListener('input', function() {
 		searchAdjustItems();
 	});
-	document.getElementById('adjustSearchSchool').addEventListener('change', function() {
-		searchAdjustItems();
-	});
-	var typeEl = document.getElementById('adjustSearchType');
-	if (typeEl) {
-		typeEl.addEventListener('change', function() {
-			searchAdjustItems();
-		});
-	}
-	['adjustSearchPublisher', 'adjustSearchBoard', 'adjustSearchGrade', 'adjustSearchAge',
-		'adjustSearchCategory', 'adjustSearchBrand', 'adjustSearchColour'].forEach(function(id) {
+	['adjustSearchSchool', 'adjustSearchType', 'adjustSearchPublisher', 'adjustSearchBoard',
+		'adjustSearchGrade', 'adjustSearchAge', 'adjustSearchCategory', 'adjustSearchBrand',
+		'adjustSearchColour', 'adjustSearchUniformType', 'adjustSearchGender', 'adjustSearchSize',
+		'adjustSearchHouse', 'adjustSearchUniformTag'].forEach(function(id) {
 		var el = document.getElementById(id);
-		if (el) el.addEventListener('change', function() { searchAdjustItems(); });
+		if (el) {
+			el.addEventListener('change', function() {
+				if (cascadeBusy) return;
+				refreshAdjustCascadeOptions(true);
+			});
+		}
 	});
 	var gradeAgeTypeEl = document.getElementById('adjustSearchGradeAgeType');
 	if (gradeAgeTypeEl) {

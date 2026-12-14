@@ -112,6 +112,355 @@ class Products extends Vendor_base
 	}
 
 	/**
+	 * Whether a stock catalog row matches active filters.
+	 * Pass $except to skip one dimension while building cascading dropdowns.
+	 *
+	 * @param	array	$row
+	 * @param	array	$filters
+	 * @param	string	$except
+	 * @return	bool
+	 */
+	protected function stockRowMatchesActiveFilters(array $row, array $filters, $except = '')
+	{
+		$except = (string)$except;
+		$row_ptype = strtolower((string)(isset($row['product_type']) ? $row['product_type'] : ''));
+
+		if ($except !== 'product_type' && !empty($filters['product_type']) && $row_ptype !== strtolower((string)$filters['product_type'])) {
+			return false;
+		}
+		if ($except !== 'school_id' && !empty($filters['school_id']) && (int)$row['school_id'] !== (int)$filters['school_id']) {
+			return false;
+		}
+		if ($except !== 'board_id' && !empty($filters['board_id']) && (int)$row['board_id'] !== (int)$filters['board_id']) {
+			return false;
+		}
+		if ($except !== 'publisher_id' && !empty($filters['publisher_id']) && (int)(isset($row['publisher_id']) ? $row['publisher_id'] : 0) !== (int)$filters['publisher_id']) {
+			return false;
+		}
+		if ($except !== 'uniform_type_id' && !empty($filters['uniform_type_id']) && (int)(isset($row['uniform_type_id']) ? $row['uniform_type_id'] : 0) !== (int)$filters['uniform_type_id']) {
+			return false;
+		}
+		if ($except !== 'gender' && !empty($filters['gender'])) {
+			$graw = strtolower((string)(isset($row['gender_raw']) ? $row['gender_raw'] : (isset($row['gender']) ? $row['gender'] : '')));
+			$gparts = array_filter(array_map('trim', explode(',', $graw)));
+			if (!in_array(strtolower((string)$filters['gender']), $gparts, TRUE)) {
+				return false;
+			}
+		}
+		if ($except !== 'size' && isset($filters['size']) && (string)$filters['size'] !== '') {
+			$vkey = trim((string)(isset($row['variation_key']) ? $row['variation_key'] : ''));
+			if (strcasecmp($vkey, (string)$filters['size']) !== 0) {
+				return false;
+			}
+		}
+		if ($except !== 'house_id' && !empty($filters['house_id'])) {
+			$hids = isset($row['house_ids']) && is_array($row['house_ids']) ? $row['house_ids'] : array();
+			if (!in_array((int)$filters['house_id'], $hids, TRUE)) {
+				return false;
+			}
+		}
+		if ($except !== 'uniform_tag' && !empty($filters['uniform_tag'])) {
+			$tags = isset($row['uniform_tags']) && is_array($row['uniform_tags']) ? $row['uniform_tags'] : array();
+			if (!in_array((string)$filters['uniform_tag'], $tags, TRUE)) {
+				return false;
+			}
+		}
+		if ($except !== 'category_id' && !empty($filters['category_id']) && (int)(isset($row['category_id']) ? $row['category_id'] : 0) !== (int)$filters['category_id']) {
+			return false;
+		}
+		if ($except !== 'brand_id' && !empty($filters['brand_id']) && (int)(isset($row['brand_id']) ? $row['brand_id'] : 0) !== (int)$filters['brand_id']) {
+			return false;
+		}
+		if ($except !== 'colour_id' && !empty($filters['colour_id']) && (int)(isset($row['colour_id']) ? $row['colour_id'] : 0) !== (int)$filters['colour_id']) {
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Build interconnected stock filter dropdowns from catalog rows.
+	 * Each dropdown only lists values present on rows matching the other selected filters.
+	 *
+	 * @param	array	$rows	scope-filtered catalog rows
+	 * @param	array	$filters
+	 * @return	array
+	 */
+	protected function buildStockCascadingFilterOptions(array $rows, array $filters)
+	{
+		$house_map = array();
+		if ($this->db->table_exists('erp_houses')) {
+			$hq = $this->db->select('id,name')->from('erp_houses');
+			if ($this->db->field_exists('status', 'erp_houses')) {
+				$hq->where('status', 'active');
+			}
+			foreach ($hq->get()->result_array() as $h) {
+				$house_map[(int)$h['id']] = (string)$h['name'];
+			}
+		}
+
+		$collect = function ($except) use ($rows, $filters) {
+			$out = array();
+			foreach ($rows as $row) {
+				if ($this->stockRowMatchesActiveFilters($row, $filters, $except)) {
+					$out[] = $row;
+				}
+			}
+			return $out;
+		};
+
+		$schools = array();
+		foreach ($collect('school_id') as $row) {
+			$sid = (int)$row['school_id'];
+			if ($sid <= 0) {
+				continue;
+			}
+			$name = trim((string)(isset($row['school_name']) ? $row['school_name'] : ''));
+			if ($name === '' || $name === '-') {
+				$name = 'School #' . $sid;
+			}
+			$schools[$sid] = array('id' => $sid, 'school_name' => $name);
+		}
+		ksort($schools);
+
+		$boards = array();
+		foreach ($collect('board_id') as $row) {
+			$bid = (int)$row['board_id'];
+			if ($bid <= 0) {
+				continue;
+			}
+			$name = trim((string)(isset($row['board_name']) ? $row['board_name'] : ''));
+			if ($name === '' || $name === '-') {
+				$name = 'Board #' . $bid;
+			}
+			$boards[$bid] = array('id' => $bid, 'board_name' => $name);
+		}
+		uasort($boards, function ($a, $b) {
+			return strcasecmp($a['board_name'], $b['board_name']);
+		});
+
+		$publishers = array();
+		foreach ($collect('publisher_id') as $row) {
+			$pid = (int)(isset($row['publisher_id']) ? $row['publisher_id'] : 0);
+			if ($pid <= 0) {
+				continue;
+			}
+			$name = trim((string)(isset($row['publisher_name']) ? $row['publisher_name'] : ''));
+			if ($name === '') {
+				$name = 'Publisher #' . $pid;
+			}
+			$publishers[$pid] = array('id' => $pid, 'name' => $name);
+		}
+		uasort($publishers, function ($a, $b) {
+			return strcasecmp($a['name'], $b['name']);
+		});
+
+		$types = array();
+		foreach ($collect('uniform_type_id') as $row) {
+			$tid = (int)(isset($row['uniform_type_id']) ? $row['uniform_type_id'] : 0);
+			if ($tid <= 0) {
+				continue;
+			}
+			$name = trim((string)(isset($row['uniform_type_name']) ? $row['uniform_type_name'] : ''));
+			if ($name === '' || $name === '-') {
+				$name = 'Type #' . $tid;
+			}
+			$types[$tid] = array('id' => $tid, 'name' => $name);
+		}
+		uasort($types, function ($a, $b) {
+			return strcasecmp($a['name'], $b['name']);
+		});
+
+		$sizes = array();
+		foreach ($collect('size') as $row) {
+			$sz = trim((string)(isset($row['variation_key']) ? $row['variation_key'] : ''));
+			if ($sz === '' || strtolower($sz) === 'default') {
+				continue;
+			}
+			$sizes[strtolower($sz)] = array('id' => 0, 'name' => $sz);
+		}
+		uasort($sizes, function ($a, $b) {
+			return strcasecmp($a['name'], $b['name']);
+		});
+
+		$genders = array();
+		foreach ($collect('gender') as $row) {
+			$graw = strtolower((string)(isset($row['gender_raw']) ? $row['gender_raw'] : (isset($row['gender']) ? $row['gender'] : '')));
+			foreach (array_filter(array_map('trim', explode(',', $graw))) as $g) {
+				if (in_array($g, array('male', 'female', 'unisex'), TRUE)) {
+					$genders[$g] = $g;
+				}
+			}
+		}
+
+		$houses = array();
+		foreach ($collect('house_id') as $row) {
+			$hids = isset($row['house_ids']) && is_array($row['house_ids']) ? $row['house_ids'] : array();
+			foreach ($hids as $hid) {
+				$hid = (int)$hid;
+				if ($hid <= 0) {
+					continue;
+				}
+				$name = isset($house_map[$hid]) ? $house_map[$hid] : ('House #' . $hid);
+				$houses[$hid] = array('id' => $hid, 'name' => $name);
+			}
+		}
+		uasort($houses, function ($a, $b) {
+			return strcasecmp($a['name'], $b['name']);
+		});
+
+		$tags = array();
+		foreach ($collect('uniform_tag') as $row) {
+			$tlist = isset($row['uniform_tags']) && is_array($row['uniform_tags']) ? $row['uniform_tags'] : array();
+			foreach ($tlist as $t) {
+				$t = trim((string)$t);
+				if ($t !== '') {
+					$tags[$t] = $t;
+				}
+			}
+		}
+
+		$categories = array();
+		foreach ($collect('category_id') as $row) {
+			$cid = (int)(isset($row['category_id']) ? $row['category_id'] : 0);
+			if ($cid <= 0) {
+				continue;
+			}
+			$name = trim((string)(isset($row['category_name']) ? $row['category_name'] : ''));
+			if ($name === '') {
+				$name = 'Category #' . $cid;
+			}
+			$categories[$cid] = array('id' => $cid, 'name' => $name);
+		}
+		uasort($categories, function ($a, $b) {
+			return strcasecmp($a['name'], $b['name']);
+		});
+
+		$brands = array();
+		foreach ($collect('brand_id') as $row) {
+			$bid = (int)(isset($row['brand_id']) ? $row['brand_id'] : 0);
+			if ($bid <= 0) {
+				continue;
+			}
+			$name = trim((string)(isset($row['brand_name']) ? $row['brand_name'] : ''));
+			if ($name === '') {
+				$name = 'Brand #' . $bid;
+			}
+			$brands[$bid] = array('id' => $bid, 'name' => $name);
+		}
+		uasort($brands, function ($a, $b) {
+			return strcasecmp($a['name'], $b['name']);
+		});
+
+		$colours = array();
+		foreach ($collect('colour_id') as $row) {
+			$cid = (int)(isset($row['colour_id']) ? $row['colour_id'] : 0);
+			if ($cid <= 0) {
+				continue;
+			}
+			$name = trim((string)(isset($row['colour_name']) ? $row['colour_name'] : ''));
+			if ($name === '') {
+				$name = 'Colour #' . $cid;
+			}
+			$colours[$cid] = array('id' => $cid, 'name' => $name);
+		}
+		uasort($colours, function ($a, $b) {
+			return strcasecmp($a['name'], $b['name']);
+		});
+
+		$product_types = array();
+		foreach ($collect('product_type') as $row) {
+			$pt = strtolower((string)(isset($row['product_type']) ? $row['product_type'] : ''));
+			if ($pt !== '') {
+				$product_types[$pt] = $pt;
+			}
+		}
+
+		return array(
+			'schools' => array_values($schools),
+			'boards' => array_values($boards),
+			'publishers' => array_values($publishers),
+			'uniform_types' => array_values($types),
+			'sizes' => array_values($sizes),
+			'genders' => array_values($genders),
+			'houses' => array_values($houses),
+			'uniform_tags' => array_values($tags),
+			'categories' => array_values($categories),
+			'brands' => array_values($brands),
+			'colours' => array_values($colours),
+			'product_types' => array_values($product_types)
+		);
+	}
+
+	/**
+	 * AJAX: cascading filter options for stock list / manual adjust.
+	 *
+	 * @return void
+	 */
+	public function stock_management_filter_options()
+	{
+		header('Content-Type: application/json');
+		if (!$this->checkFeatureAccess('stock_management')) {
+			echo json_encode(array('status' => 'error', 'message' => 'Forbidden'));
+			return;
+		}
+		$scope = strtolower(trim((string)$this->input->get('scope', TRUE)));
+		if (!in_array($scope, array('bookset', 'uniform'), TRUE)) {
+			$scope = 'bookset';
+		}
+		$filters = array(
+			'school_id' => (int)$this->input->get('school_id', TRUE),
+			'board_id' => (int)$this->input->get('board_id', TRUE),
+			'publisher_id' => (int)$this->input->get('publisher_id', TRUE),
+			'uniform_type_id' => (int)$this->input->get('uniform_type_id', TRUE),
+			'gender' => strtolower(trim((string)$this->input->get('gender', TRUE))),
+			'size' => trim((string)$this->input->get('size', TRUE)),
+			'house_id' => (int)$this->input->get('house_id', TRUE),
+			'uniform_tag' => trim((string)$this->input->get('uniform_tag', TRUE)),
+			'product_type' => strtolower(trim((string)$this->input->get('product_type', TRUE))),
+			'category_id' => (int)$this->input->get('category_id', TRUE),
+			'brand_id' => (int)$this->input->get('brand_id', TRUE),
+			'colour_id' => (int)$this->input->get('colour_id', TRUE)
+		);
+		if (!in_array($filters['gender'], array('male', 'female', 'unisex'), TRUE)) {
+			$filters['gender'] = '';
+		}
+		if (!in_array($filters['uniform_tag'], array('regular', 'PT'), TRUE)) {
+			$filters['uniform_tag'] = '';
+		}
+
+		$bookset_types = array('textbook', 'notebook', 'stationery', 'individual');
+		$uniform_types = array('uniform', 'shoe');
+		$show_uniform = (bool)($this->checkFeatureAccess('uniforms') || $this->checkFeatureAccess('uniform'));
+		$show_shoe = (bool)$this->checkFeatureAccess('shoes');
+
+		$location_id = $this->getMainAdminStockLocationId();
+		$all_rows = $this->applyWarehouseStockQtyToCatalogRows($this->buildStockCatalogRows($location_id));
+		$scope_rows = array();
+		foreach ($all_rows as $row) {
+			$pt = strtolower((string)(isset($row['product_type']) ? $row['product_type'] : ''));
+			if ($scope === 'uniform') {
+				if (!in_array($pt, $uniform_types, TRUE)) {
+					continue;
+				}
+				if ($pt === 'uniform' && !$show_uniform) {
+					continue;
+				}
+				if ($pt === 'shoe' && !$show_shoe) {
+					continue;
+				}
+			} else {
+				if (!in_array($pt, $bookset_types, TRUE)) {
+					continue;
+				}
+			}
+			$scope_rows[] = $row;
+		}
+
+		$opts = $this->buildStockCascadingFilterOptions($scope_rows, $filters);
+		echo json_encode(array('status' => 'success', 'options' => $opts));
+	}
+
+	/**
 	 * Stock Management Dashboard
 	 *
 	 * @return void
@@ -148,6 +497,17 @@ class Products extends Vendor_base
 		$data['filter_school_id'] = (int)$this->input->get('school_id', TRUE);
 		$data['filter_board_id'] = (int)$this->input->get('board_id', TRUE);
 		$data['filter_publisher_id'] = (int)$this->input->get('publisher_id', TRUE);
+		$data['filter_uniform_type_id'] = (int)$this->input->get('uniform_type_id', TRUE);
+		$data['filter_gender'] = strtolower(trim((string)$this->input->get('gender', TRUE)));
+		$data['filter_size'] = trim((string)$this->input->get('size', TRUE));
+		$data['filter_house_id'] = (int)$this->input->get('house_id', TRUE);
+		$data['filter_uniform_tag'] = trim((string)$this->input->get('uniform_tag', TRUE));
+		if (!in_array($data['filter_gender'], array('male', 'female', 'unisex'), TRUE)) {
+			$data['filter_gender'] = '';
+		}
+		if (!in_array($data['filter_uniform_tag'], array('regular', 'PT'), TRUE)) {
+			$data['filter_uniform_tag'] = '';
+		}
 		$data['filter_warehouse_id'] = (int)$this->input->get('warehouse_id', TRUE);
 		$data['filter_product_type'] = strtolower(trim((string)$this->input->get('product_type', TRUE)));
 		$data['stock_filter'] = strtoupper(trim((string)$this->input->get('stock_filter', TRUE))); // ALL / IN / OUT
@@ -221,9 +581,61 @@ class Products extends Vendor_base
 			$this->checkFeatureAccess('uniforms') || $this->checkFeatureAccess('uniform')
 		);
 		$data['show_shoe_stock_filters'] = $data['has_shoe_feature'];
-		$allowed_product_types = array('textbook', 'notebook', 'stationery', 'individual', 'uniform', 'shoe');
+		$data['show_stock_bookset_tab'] = (
+			$data['show_book_stock_filters']
+			|| $data['show_stationery_stock_filters']
+			|| $this->checkFeatureAccess('bookset')
+			|| $this->checkFeatureAccess('booksets')
+			|| $this->checkFeatureAccess('individual')
+			|| $this->checkFeatureAccess('individual-product')
+			|| $this->checkFeatureAccess('individual_product')
+			|| $this->checkFeatureAccess('individual-products')
+			|| $this->checkFeatureAccess('pos-books')
+			|| $this->checkFeatureAccess('pos_books')
+		);
+		$data['show_stock_uniform_tab'] = ($data['show_uniform_stock_filters'] || $data['show_shoe_stock_filters']);
+		// If neither catalog tab matches features, still show Bookset so stock list is usable
+		if (empty($data['show_stock_bookset_tab']) && empty($data['show_stock_uniform_tab'])) {
+			$data['show_stock_bookset_tab'] = TRUE;
+		}
+
+		$stock_scope = strtolower(trim((string)$this->input->get('scope', TRUE)));
+		if (!in_array($stock_scope, array('bookset', 'uniform'), TRUE)) {
+			$stock_scope = '';
+		}
+		if ($stock_scope === 'bookset' && empty($data['show_stock_bookset_tab'])) {
+			$stock_scope = '';
+		}
+		if ($stock_scope === 'uniform' && empty($data['show_stock_uniform_tab'])) {
+			$stock_scope = '';
+		}
+		if ($stock_scope === '') {
+			if (!empty($data['show_stock_bookset_tab'])) {
+				$stock_scope = 'bookset';
+			} elseif (!empty($data['show_stock_uniform_tab'])) {
+				$stock_scope = 'uniform';
+			} else {
+				$stock_scope = 'bookset';
+			}
+		}
+		$data['stock_scope'] = $stock_scope;
+
+		$bookset_types = array('textbook', 'notebook', 'stationery', 'individual');
+		$uniform_types = array('uniform', 'shoe');
+		$allowed_product_types = ($stock_scope === 'uniform') ? $uniform_types : $bookset_types;
 		if (!in_array($data['filter_product_type'], $allowed_product_types, TRUE)) {
 			$data['filter_product_type'] = '';
+		}
+		// Scope-irrelevant filters must not leak across tabs
+		if ($stock_scope === 'uniform') {
+			$data['filter_publisher_id'] = 0;
+		} else {
+			$data['filter_school_id'] = 0;
+			$data['filter_uniform_type_id'] = 0;
+			$data['filter_gender'] = '';
+			$data['filter_size'] = '';
+			$data['filter_house_id'] = 0;
+			$data['filter_uniform_tag'] = '';
 		}
 
 		$data['textbook_publishers'] = array();
@@ -232,24 +644,23 @@ class Products extends Vendor_base
 		$data['stationery_categories'] = array();
 		$data['stationery_brands'] = array();
 		$data['stationery_colours'] = array();
+		$data['stock_uniform_types'] = array();
+		$data['stock_sizes'] = array();
+		$data['stock_houses'] = array();
+		$data['stock_genders'] = array('male', 'female', 'unisex');
+		$data['stock_uniform_tags'] = array('regular', 'PT');
+		$data['textbook_publishers'] = array();
+		$data['textbook_grades'] = array();
+		$data['textbook_ages'] = array();
+		$data['stationery_categories'] = array();
+		$data['stationery_brands'] = array();
+		$data['stationery_colours'] = array();
 
-		if ($data['show_book_stock_filters'] && $this->db->table_exists('erp_textbook_publishers')) {
-			$data['textbook_publishers'] = $this->db->select('id,name')->from('erp_textbook_publishers')->where('vendor_id', (int)$this->current_vendor['id'])->where('status', 'active')->order_by('name', 'ASC')->get()->result_array();
-		}
 		if ($data['show_book_stock_filters'] && $this->db->table_exists('erp_textbook_grades')) {
 			$data['textbook_grades'] = $this->db->select('id,name')->from('erp_textbook_grades')->where('vendor_id', (int)$this->current_vendor['id'])->where('status', 'active')->order_by('name', 'ASC')->get()->result_array();
 		}
 		if ($data['show_book_stock_filters'] && $this->db->table_exists('erp_textbook_ages')) {
 			$data['textbook_ages'] = $this->db->select('id,name')->from('erp_textbook_ages')->where('vendor_id', (int)$this->current_vendor['id'])->where('status', 'active')->order_by('name', 'ASC')->get()->result_array();
-		}
-		if ($data['show_stationery_stock_filters'] && $this->db->table_exists('erp_stationery_categories')) {
-			$data['stationery_categories'] = $this->db->select('id,name')->from('erp_stationery_categories')->where('vendor_id', (int)$this->current_vendor['id'])->where('status', 'active')->order_by('name', 'ASC')->get()->result_array();
-		}
-		if ($data['show_stationery_stock_filters'] && $this->db->table_exists('erp_stationery_brands')) {
-			$data['stationery_brands'] = $this->db->select('id,name')->from('erp_stationery_brands')->where('vendor_id', (int)$this->current_vendor['id'])->where('status', 'active')->order_by('name', 'ASC')->get()->result_array();
-		}
-		if ($data['show_stationery_stock_filters'] && $this->db->table_exists('erp_stationery_colours')) {
-			$data['stationery_colours'] = $this->db->select('id,name')->from('erp_stationery_colours')->where('vendor_id', (int)$this->current_vendor['id'])->where('status', 'active')->order_by('name', 'ASC')->get()->result_array();
 		}
 
 		if ($data['tables_ready'])
@@ -265,31 +676,65 @@ class Products extends Vendor_base
 			} else {
 			$location_id = $this->getMainAdminStockLocationId();
 			$all_stock_rows = $this->applyWarehouseStockQtyToCatalogRows($this->buildStockCatalogRows($location_id));
-			foreach ($all_stock_rows as $row)
+			$scope_rows = array();
+			foreach ($all_stock_rows as $row) {
+				$row_ptype = strtolower((string)(isset($row['product_type']) ? $row['product_type'] : ''));
+				if ($stock_scope === 'uniform') {
+					if (!in_array($row_ptype, $uniform_types, TRUE)) {
+						continue;
+					}
+					if ($row_ptype === 'uniform' && empty($data['show_uniform_stock_filters'])) {
+						continue;
+					}
+					if ($row_ptype === 'shoe' && empty($data['show_shoe_stock_filters'])) {
+						continue;
+					}
+				} else {
+					if (!in_array($row_ptype, $bookset_types, TRUE)) {
+						continue;
+					}
+				}
+				$scope_rows[] = $row;
+			}
+
+			$active_filters = array(
+				'school_id' => (int)$data['filter_school_id'],
+				'board_id' => (int)$data['filter_board_id'],
+				'publisher_id' => (int)$data['filter_publisher_id'],
+				'uniform_type_id' => (int)$data['filter_uniform_type_id'],
+				'gender' => (string)$data['filter_gender'],
+				'size' => (string)$data['filter_size'],
+				'house_id' => (int)$data['filter_house_id'],
+				'uniform_tag' => (string)$data['filter_uniform_tag'],
+				'product_type' => (string)$data['filter_product_type']
+			);
+			$cascade = $this->buildStockCascadingFilterOptions($scope_rows, $active_filters);
+			if ($stock_scope === 'uniform') {
+				$data['schools'] = $cascade['schools'];
+				$data['boards'] = $cascade['boards'];
+				$data['stock_uniform_types'] = $cascade['uniform_types'];
+				$data['stock_sizes'] = $cascade['sizes'];
+				$data['stock_houses'] = $cascade['houses'];
+				$data['stock_genders'] = !empty($cascade['genders']) ? $cascade['genders'] : array('male', 'female', 'unisex');
+				$data['stock_uniform_tags'] = !empty($cascade['uniform_tags']) ? $cascade['uniform_tags'] : array('regular', 'PT');
+			} else {
+				$data['boards'] = $cascade['boards'];
+				$data['textbook_publishers'] = $cascade['publishers'];
+				$data['stationery_categories'] = $cascade['categories'];
+				$data['stationery_brands'] = $cascade['brands'];
+				$data['stationery_colours'] = $cascade['colours'];
+			}
+
+			foreach ($scope_rows as $row)
 			{
 				$row_ptype = strtolower((string)(isset($row['product_type']) ? $row['product_type'] : ''));
-				if ($row_ptype === 'uniform' && empty($data['show_uniform_stock_filters'])) {
-					continue;
-				}
-				if ($row_ptype === 'shoe' && empty($data['show_shoe_stock_filters'])) {
-					continue;
-				}
-				if ($data['filter_product_type'] !== '' && $row_ptype !== $data['filter_product_type']) {
+				if (!$this->stockRowMatchesActiveFilters($row, $active_filters)) {
 					continue;
 				}
 				if ($data['stock_filter'] === 'IN' && (float)$row['qty_available'] <= 0) {
 					continue;
 				}
 				if ($data['stock_filter'] === 'OUT' && (float)$row['qty_available'] > 0) {
-					continue;
-				}
-				if ($data['filter_school_id'] > 0 && (int)$row['school_id'] !== (int)$data['filter_school_id']) {
-					continue;
-				}
-				if ($data['filter_board_id'] > 0 && (int)$row['board_id'] !== (int)$data['filter_board_id']) {
-					continue;
-				}
-				if (!empty($data['filter_publisher_id']) && (int)(isset($row['publisher_id']) ? $row['publisher_id'] : 0) !== (int)$data['filter_publisher_id']) {
 					continue;
 				}
 				if ($data['search_q'] !== '') {
@@ -422,6 +867,44 @@ class Products extends Vendor_base
 			$this->checkFeatureAccess('uniforms') || $this->checkFeatureAccess('uniform')
 		);
 		$data['show_shoe_stock_filters'] = $data['has_shoe_feature'];
+		$data['show_stock_bookset_tab'] = (
+			$data['show_book_stock_filters']
+			|| $data['show_stationery_stock_filters']
+			|| $this->checkFeatureAccess('bookset')
+			|| $this->checkFeatureAccess('booksets')
+			|| $this->checkFeatureAccess('individual')
+			|| $this->checkFeatureAccess('individual-product')
+			|| $this->checkFeatureAccess('individual_product')
+			|| $this->checkFeatureAccess('individual-products')
+			|| $this->checkFeatureAccess('pos-books')
+			|| $this->checkFeatureAccess('pos_books')
+		);
+		$data['show_stock_uniform_tab'] = ($data['show_uniform_stock_filters'] || $data['show_shoe_stock_filters']);
+		if (empty($data['show_stock_bookset_tab']) && empty($data['show_stock_uniform_tab'])) {
+			$data['show_stock_bookset_tab'] = TRUE;
+		}
+
+		$stock_scope = strtolower(trim((string)$this->input->get('scope', TRUE)));
+		if (!in_array($stock_scope, array('bookset', 'uniform'), TRUE)) {
+			$stock_scope = '';
+		}
+		if ($stock_scope === 'bookset' && empty($data['show_stock_bookset_tab'])) {
+			$stock_scope = '';
+		}
+		if ($stock_scope === 'uniform' && empty($data['show_stock_uniform_tab'])) {
+			$stock_scope = '';
+		}
+		if ($stock_scope === '') {
+			if (!empty($data['show_stock_bookset_tab'])) {
+				$stock_scope = 'bookset';
+			} elseif (!empty($data['show_stock_uniform_tab'])) {
+				$stock_scope = 'uniform';
+			} else {
+				$stock_scope = 'bookset';
+			}
+		}
+		$data['stock_scope'] = $stock_scope;
+		$data['has_uniform_feature'] = ($stock_scope === 'uniform');
 
 		$data['textbook_publishers'] = array();
 		$data['textbook_grades'] = array();
@@ -429,24 +912,59 @@ class Products extends Vendor_base
 		$data['stationery_categories'] = array();
 		$data['stationery_brands'] = array();
 		$data['stationery_colours'] = array();
+		$data['stock_uniform_types'] = array();
+		$data['stock_sizes'] = array();
+		$data['stock_houses'] = array();
+		$data['stock_genders'] = array('male', 'female', 'unisex');
+		$data['stock_uniform_tags'] = array('regular', 'PT');
 
-		if ($data['show_book_stock_filters'] && $this->db->table_exists('erp_textbook_publishers')) {
-			$data['textbook_publishers'] = $this->db->select('id,name')->from('erp_textbook_publishers')->where('vendor_id', (int)$this->current_vendor['id'])->where('status', 'active')->order_by('name', 'ASC')->get()->result_array();
-		}
 		if ($data['show_book_stock_filters'] && $this->db->table_exists('erp_textbook_grades')) {
 			$data['textbook_grades'] = $this->db->select('id,name')->from('erp_textbook_grades')->where('vendor_id', (int)$this->current_vendor['id'])->where('status', 'active')->order_by('name', 'ASC')->get()->result_array();
 		}
 		if ($data['show_book_stock_filters'] && $this->db->table_exists('erp_textbook_ages')) {
 			$data['textbook_ages'] = $this->db->select('id,name')->from('erp_textbook_ages')->where('vendor_id', (int)$this->current_vendor['id'])->where('status', 'active')->order_by('name', 'ASC')->get()->result_array();
 		}
-		if ($data['show_stationery_stock_filters'] && $this->db->table_exists('erp_stationery_categories')) {
-			$data['stationery_categories'] = $this->db->select('id,name')->from('erp_stationery_categories')->where('vendor_id', (int)$this->current_vendor['id'])->where('status', 'active')->order_by('name', 'ASC')->get()->result_array();
+
+		// Cascading dropdowns from catalog (same rules as stock list)
+		$bookset_types = array('textbook', 'notebook', 'stationery', 'individual');
+		$uniform_types_list = array('uniform', 'shoe');
+		$location_id = $this->getMainAdminStockLocationId();
+		$all_stock_rows = $this->applyWarehouseStockQtyToCatalogRows($this->buildStockCatalogRows($location_id));
+		$scope_rows = array();
+		foreach ($all_stock_rows as $row) {
+			$pt = strtolower((string)(isset($row['product_type']) ? $row['product_type'] : ''));
+			if ($stock_scope === 'uniform') {
+				if (!in_array($pt, $uniform_types_list, TRUE)) {
+					continue;
+				}
+				if ($pt === 'uniform' && empty($data['show_uniform_stock_filters'])) {
+					continue;
+				}
+				if ($pt === 'shoe' && empty($data['show_shoe_stock_filters'])) {
+					continue;
+				}
+			} else {
+				if (!in_array($pt, $bookset_types, TRUE)) {
+					continue;
+				}
+			}
+			$scope_rows[] = $row;
 		}
-		if ($data['show_stationery_stock_filters'] && $this->db->table_exists('erp_stationery_brands')) {
-			$data['stationery_brands'] = $this->db->select('id,name')->from('erp_stationery_brands')->where('vendor_id', (int)$this->current_vendor['id'])->where('status', 'active')->order_by('name', 'ASC')->get()->result_array();
-		}
-		if ($data['show_stationery_stock_filters'] && $this->db->table_exists('erp_stationery_colours')) {
-			$data['stationery_colours'] = $this->db->select('id,name')->from('erp_stationery_colours')->where('vendor_id', (int)$this->current_vendor['id'])->where('status', 'active')->order_by('name', 'ASC')->get()->result_array();
+		$cascade = $this->buildStockCascadingFilterOptions($scope_rows, array());
+		if ($stock_scope === 'uniform') {
+			$data['schools'] = $cascade['schools'];
+			$data['boards'] = $cascade['boards'];
+			$data['stock_uniform_types'] = $cascade['uniform_types'];
+			$data['stock_sizes'] = $cascade['sizes'];
+			$data['stock_houses'] = $cascade['houses'];
+			$data['stock_genders'] = !empty($cascade['genders']) ? $cascade['genders'] : array('male', 'female', 'unisex');
+			$data['stock_uniform_tags'] = !empty($cascade['uniform_tags']) ? $cascade['uniform_tags'] : array('regular', 'PT');
+		} else {
+			$data['boards'] = $cascade['boards'];
+			$data['textbook_publishers'] = $cascade['publishers'];
+			$data['stationery_categories'] = $cascade['categories'];
+			$data['stationery_brands'] = $cascade['brands'];
+			$data['stationery_colours'] = $cascade['colours'];
 		}
 
 		$prefill_item = null;
@@ -517,6 +1035,17 @@ class Products extends Vendor_base
 		$filter_school_id = (int)$this->input->get('school_id', TRUE);
 		$filter_board_id = (int)$this->input->get('board_id', TRUE);
 		$filter_publisher_id = (int)$this->input->get('publisher_id', TRUE);
+		$filter_uniform_type_id = (int)$this->input->get('uniform_type_id', TRUE);
+		$filter_gender = strtolower(trim((string)$this->input->get('gender', TRUE)));
+		$filter_size = trim((string)$this->input->get('size', TRUE));
+		$filter_house_id = (int)$this->input->get('house_id', TRUE);
+		$filter_uniform_tag = trim((string)$this->input->get('uniform_tag', TRUE));
+		if (!in_array($filter_gender, array('male', 'female', 'unisex'), TRUE)) {
+			$filter_gender = '';
+		}
+		if (!in_array($filter_uniform_tag, array('regular', 'PT'), TRUE)) {
+			$filter_uniform_tag = '';
+		}
 		$filter_product_type = strtolower(trim((string)$this->input->get('product_type', TRUE)));
 		$stock_filter = strtoupper(trim((string)$this->input->get('stock_filter', TRUE)));
 		if (!in_array($stock_filter, array('IN', 'OUT'), TRUE)) {
@@ -578,6 +1107,34 @@ class Products extends Vendor_base
 			}
 			if ($filter_publisher_id > 0 && (int)(isset($row['publisher_id']) ? $row['publisher_id'] : 0) !== $filter_publisher_id) {
 				continue;
+			}
+			if ($filter_uniform_type_id > 0 && (int)(isset($row['uniform_type_id']) ? $row['uniform_type_id'] : 0) !== $filter_uniform_type_id) {
+				continue;
+			}
+			if ($filter_gender !== '') {
+				$graw = strtolower((string)(isset($row['gender_raw']) ? $row['gender_raw'] : (isset($row['gender']) ? $row['gender'] : '')));
+				$gparts = array_filter(array_map('trim', explode(',', $graw)));
+				if (!in_array($filter_gender, $gparts, TRUE)) {
+					continue;
+				}
+			}
+			if ($filter_size !== '') {
+				$vkey = trim((string)(isset($row['variation_key']) ? $row['variation_key'] : ''));
+				if (strcasecmp($vkey, $filter_size) !== 0) {
+					continue;
+				}
+			}
+			if ($filter_house_id > 0) {
+				$hids = isset($row['house_ids']) && is_array($row['house_ids']) ? $row['house_ids'] : array();
+				if (!in_array($filter_house_id, $hids, TRUE)) {
+					continue;
+				}
+			}
+			if ($filter_uniform_tag !== '') {
+				$tags = isset($row['uniform_tags']) && is_array($row['uniform_tags']) ? $row['uniform_tags'] : array();
+				if (!in_array($filter_uniform_tag, $tags, TRUE)) {
+					continue;
+				}
 			}
 			if ($search_q !== '') {
 				$haystack = strtolower(
@@ -2346,10 +2903,27 @@ class Products extends Vendor_base
 		$category_id = (int)$this->input->get('category_id', TRUE);
 		$brand_id = (int)$this->input->get('brand_id', TRUE);
 		$colour_id = (int)$this->input->get('colour_id', TRUE);
+		$uniform_type_id = (int)$this->input->get('uniform_type_id', TRUE);
+		$gender = strtolower(trim((string)$this->input->get('gender', TRUE)));
+		$size = trim((string)$this->input->get('size', TRUE));
+		$house_id = (int)$this->input->get('house_id', TRUE);
+		$uniform_tag = trim((string)$this->input->get('uniform_tag', TRUE));
+		if (!in_array($gender, array('male', 'female', 'unisex'), TRUE)) {
+			$gender = '';
+		}
+		if (!in_array($uniform_tag, array('regular', 'PT'), TRUE)) {
+			$uniform_tag = '';
+		}
 		$product_type = strtolower(trim((string)$this->input->get('product_type', TRUE)));
 		$warehouse_id = (int)$this->input->get('warehouse_id', TRUE);
+		$scope = strtolower(trim((string)$this->input->get('scope', TRUE)));
 		$show_uniform = (bool)($this->checkFeatureAccess('uniforms') || $this->checkFeatureAccess('uniform'));
 		$show_shoe = (bool)$this->checkFeatureAccess('shoes');
+		$bookset_types = array('textbook', 'notebook', 'stationery', 'individual');
+		$uniform_types = array('uniform', 'shoe');
+		if (!in_array($scope, array('bookset', 'uniform'), TRUE)) {
+			$scope = '';
+		}
 
 		$wh = $this->resolveVendorWarehouseLocation($warehouse_id);
 		if ((int)$wh['location_id'] <= 0) {
@@ -2361,6 +2935,15 @@ class Products extends Vendor_base
 		$filtered = array();
 		foreach ($rows as $row) {
 			$row_ptype = strtolower((string)(isset($row['product_type']) ? $row['product_type'] : ''));
+			if ($scope === 'uniform') {
+				if (!in_array($row_ptype, $uniform_types, TRUE)) {
+					continue;
+				}
+			} elseif ($scope === 'bookset') {
+				if (!in_array($row_ptype, $bookset_types, TRUE)) {
+					continue;
+				}
+			}
 			if ($row_ptype === 'uniform' && !$show_uniform) {
 				continue;
 			}
@@ -2378,6 +2961,34 @@ class Products extends Vendor_base
 			}
 			if ($board_id > 0 && (int)(isset($row['board_id']) ? $row['board_id'] : 0) !== $board_id) {
 				continue;
+			}
+			if ($uniform_type_id > 0 && (int)(isset($row['uniform_type_id']) ? $row['uniform_type_id'] : 0) !== $uniform_type_id) {
+				continue;
+			}
+			if ($gender !== '') {
+				$graw = strtolower((string)(isset($row['gender_raw']) ? $row['gender_raw'] : (isset($row['gender']) ? $row['gender'] : '')));
+				$gparts = array_filter(array_map('trim', explode(',', $graw)));
+				if (!in_array($gender, $gparts, TRUE)) {
+					continue;
+				}
+			}
+			if ($size !== '') {
+				$vkey = trim((string)(isset($row['variation_key']) ? $row['variation_key'] : ''));
+				if (strcasecmp($vkey, $size) !== 0) {
+					continue;
+				}
+			}
+			if ($house_id > 0) {
+				$hids = isset($row['house_ids']) && is_array($row['house_ids']) ? $row['house_ids'] : array();
+				if (!in_array($house_id, $hids, TRUE)) {
+					continue;
+				}
+			}
+			if ($uniform_tag !== '') {
+				$tags = isset($row['uniform_tags']) && is_array($row['uniform_tags']) ? $row['uniform_tags'] : array();
+				if (!in_array($uniform_tag, $tags, TRUE)) {
+					continue;
+				}
 			}
 			if ($grade_age_type !== '' && strtolower((string)(isset($row['grade_age_type']) ? $row['grade_age_type'] : '')) !== strtolower($grade_age_type)) {
 				continue;
@@ -4595,7 +5206,9 @@ class Products extends Vendor_base
 			$has_pk = $this->db->field_exists('product_kind', 'erp_uniforms');
 			$has_u_sku = $this->db->field_exists('sku', 'erp_uniforms');
 			$has_u_isbn = $this->db->field_exists('isbn', 'erp_uniforms');
-			$u_select = 'u.id AS product_id,u.product_name,u.gender,u.class_id,u.school_id,u.branch_id,u.board_id,ut.name AS uniform_type_name,sch.school_name,br.branch_name,bo.board_name,ui.image_path AS image_path,s.name AS size_name';
+			$has_house_ids = $this->db->field_exists('house_ids', 'erp_uniforms');
+			$has_uniform_tag = $this->db->field_exists('uniform_tag', 'erp_uniforms');
+			$u_select = 'u.id AS product_id,u.product_name,u.gender,u.class_id,u.school_id,u.branch_id,u.board_id,u.uniform_type_id,ut.name AS uniform_type_name,sch.school_name,br.branch_name,bo.board_name,ui.image_path AS image_path,s.name AS size_name';
 			if ($has_pk) {
 				$u_select .= ',u.product_kind';
 			}
@@ -4604,6 +5217,12 @@ class Products extends Vendor_base
 			}
 			if ($has_u_isbn) {
 				$u_select .= ',u.isbn';
+			}
+			if ($has_house_ids) {
+				$u_select .= ',u.house_ids';
+			}
+			if ($has_uniform_tag) {
+				$u_select .= ',u.uniform_tag';
 			}
 			$uniform_rows = $this->db
 				->select($u_select)
@@ -4647,13 +5266,26 @@ class Products extends Vendor_base
 						$grade_name = implode(', ', $class_names);
 					}
 				}
+				$gender_raw = strtolower(trim((string)(isset($u['gender']) ? $u['gender'] : '')));
+				$house_ids = array();
+				if ($has_house_ids && !empty($u['house_ids'])) {
+					$house_ids = array_values(array_unique(array_filter(array_map('intval', explode(',', (string)$u['house_ids'])))));
+				}
+				$uniform_tags = array();
+				if ($has_uniform_tag && isset($u['uniform_tag']) && (string)$u['uniform_tag'] !== '') {
+					$uniform_tags = array_values(array_unique(array_filter(array_map('trim', explode(',', (string)$u['uniform_tag'])))));
+				}
 				$rows[] = array(
 					'item_type' => 'uniform',
 					'item_ref_id' => (int)$u['product_id'],
 					'product_name' => (string)$u['product_name'],
 					'image_path' => !empty($u['image_path']) ? (string)$u['image_path'] : '',
+					'uniform_type_id' => isset($u['uniform_type_id']) ? (int)$u['uniform_type_id'] : 0,
 					'uniform_type_name' => !empty($u['uniform_type_name']) ? (string)$u['uniform_type_name'] : '-',
-					'gender' => !empty($u['gender']) ? implode(', ', array_map('ucfirst', explode(',', (string)$u['gender']))) : '-',
+					'gender_raw' => $gender_raw,
+					'gender' => $gender_raw !== '' ? implode(', ', array_map('ucfirst', array_filter(array_map('trim', explode(',', $gender_raw))))) : '-',
+					'house_ids' => $house_ids,
+					'uniform_tags' => $uniform_tags,
 					'school_name' => !empty($u['school_name']) ? (string)$u['school_name'] : '-',
 					'branch_name' => !empty($u['branch_name']) ? (string)$u['branch_name'] : '',
 					'board_name' => !empty($u['board_name']) ? (string)$u['board_name'] : '-',

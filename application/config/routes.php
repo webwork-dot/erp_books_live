@@ -584,6 +584,7 @@ $route['products/stock_management/import/template'] = 'Vendor/products/stock_man
 $route['products/stock_management/adjust'] = 'Vendor/products/stock_management_adjust';
 $route['products/stock_management/adjust_bulk'] = 'Vendor/products/stock_management_adjust_bulk';
 $route['products/stock_management/search_items'] = 'Vendor/products/stock_management_search_items';
+$route['products/stock_management/filter_options'] = 'Vendor/products/stock_management_filter_options';
 $route['products/stock_management/export'] = 'Vendor/products/stock_management_export';
 $route['products/stock_management/item_history'] = 'Vendor/products/stock_management_item_history';
 $route['products/stock_management/history'] = 'Vendor/products/stock_management_history';

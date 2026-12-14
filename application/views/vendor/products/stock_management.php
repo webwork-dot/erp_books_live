@@ -1,6 +1,5 @@
 <?php
 	$page_warehouse_id = isset($filter_warehouse_id) ? (int)$filter_warehouse_id : 0;
-	$wh_qs = $page_warehouse_id > 0 ? ('?warehouse_id=' . $page_warehouse_id) : '';
 	$has_uniform_feature = !empty($has_uniform_feature);
 	$show_book_stock_filters = !empty($show_book_stock_filters);
 	$show_stationery_stock_filters = !empty($show_stationery_stock_filters);
@@ -15,25 +14,57 @@
 	$sr_start = ((isset($current_page) ? (int)$current_page : 1) - 1) * (isset($per_page) ? (int)$per_page : 20);
 	$total_rows_n = isset($total_rows) ? (int)$total_rows : 0;
 	$filter_publisher_id = isset($filter_publisher_id) ? (int)$filter_publisher_id : 0;
+	$filter_uniform_type_id = isset($filter_uniform_type_id) ? (int)$filter_uniform_type_id : 0;
+	$filter_gender = isset($filter_gender) ? (string)$filter_gender : '';
+	$filter_size = isset($filter_size) ? (string)$filter_size : '';
+	$filter_house_id = isset($filter_house_id) ? (int)$filter_house_id : 0;
+	$filter_uniform_tag = isset($filter_uniform_tag) ? (string)$filter_uniform_tag : '';
 	$textbook_publishers = isset($textbook_publishers) && is_array($textbook_publishers) ? $textbook_publishers : array();
+	$stock_uniform_types = isset($stock_uniform_types) && is_array($stock_uniform_types) ? $stock_uniform_types : array();
+	$stock_sizes = isset($stock_sizes) && is_array($stock_sizes) ? $stock_sizes : array();
+	$stock_houses = isset($stock_houses) && is_array($stock_houses) ? $stock_houses : array();
+	$stock_genders = isset($stock_genders) && is_array($stock_genders) ? $stock_genders : array('male', 'female', 'unisex');
+	$stock_uniform_tags = isset($stock_uniform_tags) && is_array($stock_uniform_tags) ? $stock_uniform_tags : array('regular', 'PT');
+	$show_stock_bookset_tab = !empty($show_stock_bookset_tab);
+	$show_stock_uniform_tab = !empty($show_stock_uniform_tab);
+	$stock_scope = isset($stock_scope) ? (string)$stock_scope : 'bookset';
+	if ($stock_scope !== 'uniform') {
+		$stock_scope = 'bookset';
+	}
+	if ($stock_scope === 'bookset' && !$show_stock_bookset_tab && $show_stock_uniform_tab) {
+		$stock_scope = 'uniform';
+	}
+	if ($stock_scope === 'uniform' && !$show_stock_uniform_tab && $show_stock_bookset_tab) {
+		$stock_scope = 'bookset';
+	}
+	$is_uniform_scope = ($stock_scope === 'uniform');
+	$has_uniform_feature = $is_uniform_scope;
+	$scope_qs = 'scope=' . urlencode($stock_scope);
+	$wh_qs = $page_warehouse_id > 0
+		? ('?' . $scope_qs . '&warehouse_id=' . $page_warehouse_id)
+		: ('?' . $scope_qs);
 	$export_params = array_filter(array(
 		'q' => isset($search_q) ? $search_q : '',
 		'product_type' => $filter_product_type,
 		'school_id' => isset($filter_school_id) ? (int)$filter_school_id : 0,
 		'board_id' => isset($filter_board_id) ? (int)$filter_board_id : 0,
 		'publisher_id' => $filter_publisher_id,
+		'uniform_type_id' => $filter_uniform_type_id,
+		'gender' => $filter_gender,
+		'size' => $filter_size,
+		'house_id' => $filter_house_id,
+		'uniform_tag' => $filter_uniform_tag,
 		'stock_filter' => isset($stock_filter) ? $stock_filter : 'ALL',
-		'low_stock' => isset($low_stock_threshold) ? (int)$low_stock_threshold : 5
+		'low_stock' => isset($low_stock_threshold) ? (int)$low_stock_threshold : 5,
+		'scope' => $stock_scope
 	), function ($v) {
 		return $v !== '' && $v !== null && $v !== 0 && $v !== 'ALL';
 	});
 	// Keep stock_filter even when ALL so export can mirror list if needed
 	$export_params['stock_filter'] = isset($stock_filter) ? $stock_filter : 'ALL';
-	$show_bookset_export = !empty($show_bookset_predictions)
-		|| !empty($has_textbook_feature)
-		|| !empty($has_notebook_feature)
-		|| !empty($show_stationery_stock_filters);
-	$show_uniform_export = !empty($show_uniform_stock_filters) || !empty($show_shoe_stock_filters);
+	$export_params['scope'] = $stock_scope;
+	$show_bookset_export = $show_stock_bookset_tab;
+	$show_uniform_export = $show_stock_uniform_tab;
 	$export_bookset_url = base_url('products/stock_management/export?' . http_build_query(array_merge($export_params, array('scope' => 'bookset'))));
 	$export_uniform_url = base_url('products/stock_management/export?' . http_build_query(array_merge($export_params, array('scope' => 'uniform'))));
 
@@ -60,12 +91,33 @@
 <?php
 	$stock_extra = 0;
 	if ($filter_product_type !== '') $stock_extra++;
-	if (!empty($filter_school_id)) $stock_extra++;
+	if ($is_uniform_scope && !empty($filter_school_id)) $stock_extra++;
+	if ($is_uniform_scope && !empty($filter_uniform_type_id)) $stock_extra++;
+	if ($is_uniform_scope && $filter_gender !== '') $stock_extra++;
+	if ($is_uniform_scope && $filter_size !== '') $stock_extra++;
+	if ($is_uniform_scope && !empty($filter_house_id)) $stock_extra++;
+	if ($is_uniform_scope && $filter_uniform_tag !== '') $stock_extra++;
 	if (!empty($filter_board_id)) $stock_extra++;
-	if (!empty($filter_publisher_id)) $stock_extra++;
+	if (!$is_uniform_scope && !empty($filter_publisher_id)) $stock_extra++;
 	if (isset($stock_filter) && (string)$stock_filter !== 'ALL') $stock_extra++;
+	$show_stock_scope_tabs = ($show_stock_bookset_tab || $show_stock_uniform_tab);
 ?>
+<?php if (!empty($tables_ready) && $show_stock_scope_tabs): ?>
+<div class="erp-tabs" role="tablist">
+	<?php if ($show_stock_bookset_tab): ?>
+	<a class="erp-tab <?php echo !$is_uniform_scope ? 'active' : ''; ?>" href="<?php echo base_url('products/stock_management?scope=bookset'); ?>">
+		<i class="isax isax-book"></i> Bookset
+	</a>
+	<?php endif; ?>
+	<?php if ($show_stock_uniform_tab): ?>
+	<a class="erp-tab <?php echo $is_uniform_scope ? 'active' : ''; ?>" href="<?php echo base_url('products/stock_management?scope=uniform'); ?>">
+		<i class="isax isax-shopping-bag"></i> Uniform
+	</a>
+	<?php endif; ?>
+</div>
+<?php endif; ?>
 <style>
+.stock-page .erp-tabs { margin-bottom: 0.75rem; }
 .stock-page .stock-card {
 	background: #fff;
 	border: 1px solid #e8eef5;
@@ -293,12 +345,13 @@
 
 <form method="get" action="<?php echo base_url('products/stock_management'); ?>" class="erp-filter-bar <?php echo $stock_extra > 0 ? 'is-expanded' : ''; ?>" id="stockFilterForm" autocomplete="off">
 	<input type="hidden" name="per_page" value="<?php echo isset($per_page) ? (int)$per_page : 20; ?>">
+	<input type="hidden" name="scope" value="<?php echo htmlspecialchars($stock_scope); ?>">
 	<div class="erp-filter-row">
 		<div class="erp-filter-field is-search">
 			<label class="erp-filter-label">Search</label>
 			<div class="erp-filter-search">
 				<i class="isax isax-search-normal-1"></i>
-				<input type="text" name="q" id="stockFilterSearch" class="form-control" value="<?php echo htmlspecialchars((string)$search_q); ?>" placeholder="Name, SKU, ISBN, publisher…" autocomplete="off">
+				<input type="text" name="q" id="stockFilterSearch" class="form-control" value="<?php echo htmlspecialchars((string)$search_q); ?>" placeholder="<?php echo $is_uniform_scope ? 'Name, size, school…' : 'Name, SKU, ISBN, publisher…'; ?>" autocomplete="off">
 			</div>
 		</div>
 		<div class="erp-filter-field">
@@ -309,7 +362,7 @@
 				<option value="OUT" <?php echo ((string)$stock_filter === 'OUT') ? 'selected' : ''; ?>>Out of Stock</option>
 			</select>
 		</div>
-		<?php if (!empty($show_book_stock_filters) && !empty($textbook_publishers)): ?>
+		<?php if (!$is_uniform_scope && !empty($show_book_stock_filters) && !empty($textbook_publishers)): ?>
 		<div class="erp-filter-field">
 			<label class="erp-filter-label">Publisher</label>
 			<select name="publisher_id" id="stockFilterPublisher" class="form-select">
@@ -317,6 +370,30 @@
 				<?php foreach ($textbook_publishers as $pub): ?>
 					<option value="<?php echo (int)$pub['id']; ?>" <?php echo ((int)$filter_publisher_id === (int)$pub['id']) ? 'selected' : ''; ?>>
 						<?php echo htmlspecialchars((string)$pub['name']); ?>
+					</option>
+				<?php endforeach; ?>
+			</select>
+		</div>
+		<?php endif; ?>
+		<?php if ($is_uniform_scope): ?>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">School</label>
+			<select name="school_id" id="stockFilterSchool" class="form-select">
+				<option value="">All Schools</option>
+				<?php foreach ($schools as $s): ?>
+					<option value="<?php echo (int)$s['id']; ?>" <?php echo ((int)$filter_school_id === (int)$s['id']) ? 'selected' : ''; ?>>
+						<?php echo htmlspecialchars((string)$s['school_name']); ?>
+					</option>
+				<?php endforeach; ?>
+			</select>
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Uniform Type</label>
+			<select name="uniform_type_id" id="stockFilterUniformType" class="form-select">
+				<option value="">All Types</option>
+				<?php foreach ($stock_uniform_types as $ut): ?>
+					<option value="<?php echo (int)$ut['id']; ?>" <?php echo ((int)$filter_uniform_type_id === (int)$ut['id']) ? 'selected' : ''; ?>>
+						<?php echo htmlspecialchars((string)$ut['name']); ?>
 					</option>
 				<?php endforeach; ?>
 			</select>
@@ -330,45 +407,83 @@
 				<i class="isax isax-arrow-down-1 erp-filter-chevron"></i>
 			</button>
 			<button type="submit" class="btn btn-primary btn-sm">Filter</button>
-			<a href="<?php echo base_url('products/stock_management'); ?>" class="erp-filter-reset">
+			<a href="<?php echo base_url('products/stock_management?scope=' . urlencode($stock_scope)); ?>" class="erp-filter-reset">
 				<i class="isax isax-refresh"></i> Reset
 			</a>
 		</div>
 	</div>
 	<div class="erp-filter-extra">
 		<div class="erp-filter-field">
-			<label class="erp-filter-label">Type</label>
+			<label class="erp-filter-label"><?php echo $is_uniform_scope ? 'Catalog' : 'Type'; ?></label>
 			<select name="product_type" id="stockFilterProductType" class="form-select">
 				<option value="">All Types</option>
-				<?php if ($has_textbook_feature): ?>
-					<option value="textbook" <?php echo ($filter_product_type === 'textbook') ? 'selected' : ''; ?>>Textbook</option>
-				<?php endif; ?>
-				<?php if ($has_notebook_feature): ?>
-					<option value="notebook" <?php echo ($filter_product_type === 'notebook') ? 'selected' : ''; ?>>Notebook</option>
-				<?php endif; ?>
-				<?php if ($show_stationery_stock_filters): ?>
-					<option value="stationery" <?php echo ($filter_product_type === 'stationery') ? 'selected' : ''; ?>>Stationery</option>
-				<?php endif; ?>
-				<option value="individual" <?php echo ($filter_product_type === 'individual') ? 'selected' : ''; ?>>Individual</option>
-				<?php if ($show_uniform_stock_filters): ?>
-					<option value="uniform" <?php echo ($filter_product_type === 'uniform') ? 'selected' : ''; ?>>Uniform</option>
-				<?php endif; ?>
-				<?php if ($show_shoe_stock_filters): ?>
-					<option value="shoe" <?php echo ($filter_product_type === 'shoe') ? 'selected' : ''; ?>>Shoe</option>
+				<?php if ($is_uniform_scope): ?>
+					<?php if ($show_uniform_stock_filters): ?>
+						<option value="uniform" <?php echo ($filter_product_type === 'uniform') ? 'selected' : ''; ?>>Uniform</option>
+					<?php endif; ?>
+					<?php if ($show_shoe_stock_filters): ?>
+						<option value="shoe" <?php echo ($filter_product_type === 'shoe') ? 'selected' : ''; ?>>Shoe</option>
+					<?php endif; ?>
+				<?php else: ?>
+					<?php if ($has_textbook_feature): ?>
+						<option value="textbook" <?php echo ($filter_product_type === 'textbook') ? 'selected' : ''; ?>>Textbook</option>
+					<?php endif; ?>
+					<?php if ($has_notebook_feature): ?>
+						<option value="notebook" <?php echo ($filter_product_type === 'notebook') ? 'selected' : ''; ?>>Notebook</option>
+					<?php endif; ?>
+					<?php if ($show_stationery_stock_filters): ?>
+						<option value="stationery" <?php echo ($filter_product_type === 'stationery') ? 'selected' : ''; ?>>Stationery</option>
+					<?php endif; ?>
+					<option value="individual" <?php echo ($filter_product_type === 'individual') ? 'selected' : ''; ?>>Individual</option>
 				<?php endif; ?>
 			</select>
 		</div>
+		<?php if ($is_uniform_scope): ?>
 		<div class="erp-filter-field">
-			<label class="erp-filter-label">School</label>
-			<select name="school_id" id="stockFilterSchool" class="form-select">
-				<option value="">All Schools</option>
-				<?php foreach ($schools as $s): ?>
-					<option value="<?php echo (int)$s['id']; ?>" <?php echo ((int)$filter_school_id === (int)$s['id']) ? 'selected' : ''; ?>>
-						<?php echo htmlspecialchars((string)$s['school_name']); ?>
+			<label class="erp-filter-label">Size</label>
+			<select name="size" id="stockFilterSize" class="form-select">
+				<option value="">All Sizes</option>
+				<?php foreach ($stock_sizes as $sz): ?>
+					<option value="<?php echo htmlspecialchars((string)$sz['name']); ?>" <?php echo (strcasecmp($filter_size, (string)$sz['name']) === 0) ? 'selected' : ''; ?>>
+						<?php echo htmlspecialchars((string)$sz['name']); ?>
 					</option>
 				<?php endforeach; ?>
 			</select>
 		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Gender</label>
+			<select name="gender" id="stockFilterGender" class="form-select">
+				<option value="">All Genders</option>
+				<?php foreach ($stock_genders as $g): ?>
+					<option value="<?php echo htmlspecialchars((string)$g); ?>" <?php echo ($filter_gender === (string)$g) ? 'selected' : ''; ?>>
+						<?php echo htmlspecialchars(ucfirst((string)$g)); ?>
+					</option>
+				<?php endforeach; ?>
+			</select>
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">House</label>
+			<select name="house_id" id="stockFilterHouse" class="form-select">
+				<option value="">All Houses</option>
+				<?php foreach ($stock_houses as $h): ?>
+					<option value="<?php echo (int)$h['id']; ?>" <?php echo ((int)$filter_house_id === (int)$h['id']) ? 'selected' : ''; ?>>
+						<?php echo htmlspecialchars((string)$h['name']); ?>
+					</option>
+				<?php endforeach; ?>
+			</select>
+		</div>
+		<div class="erp-filter-field">
+			<label class="erp-filter-label">Uniform Tag</label>
+			<select name="uniform_tag" id="stockFilterUniformTag" class="form-select">
+				<option value="">All Tags</option>
+				<?php foreach ($stock_uniform_tags as $tg): ?>
+					<option value="<?php echo htmlspecialchars((string)$tg); ?>" <?php echo ($filter_uniform_tag === (string)$tg) ? 'selected' : ''; ?>>
+						<?php echo htmlspecialchars((string)$tg === 'PT' ? 'PT Uniform' : ucfirst((string)$tg)); ?>
+					</option>
+				<?php endforeach; ?>
+			</select>
+		</div>
+		<?php endif; ?>
 		<div class="erp-filter-field">
 			<label class="erp-filter-label">Board</label>
 			<select name="board_id" id="stockFilterBoard" class="form-select">
@@ -390,25 +505,23 @@
 			<div class="erp-table-meta">Items (<?php echo number_format($total_rows_n); ?>)</div>
 		</div>
 		<div class="erp-table-actions">
-			<?php if (!empty($show_bookset_export)): ?>
-				<a href="<?php echo htmlspecialchars($export_bookset_url); ?>" class="erp-action-btn is-export" title="Export bookset / book stock to CSV">
-					<i class="fa fa-file-excel-o"></i>
-					<span>Export Bookset</span>
-				</a>
-			<?php endif; ?>
-			<?php if (!empty($show_uniform_export)): ?>
+			<?php if ($is_uniform_scope && !empty($show_uniform_export)): ?>
 				<a href="<?php echo htmlspecialchars($export_uniform_url); ?>" class="erp-action-btn is-export" title="Export uniform / shoe stock to CSV">
 					<i class="fa fa-file-excel-o"></i>
 					<span>Export Uniform</span>
 				</a>
-			<?php endif; ?>
-			<?php if (empty($show_bookset_export) && empty($show_uniform_export)): ?>
-				<a href="<?php echo htmlspecialchars($export_bookset_url); ?>" class="erp-action-btn is-export" title="Export current list to CSV">
+			<?php elseif (!$is_uniform_scope && !empty($show_bookset_export)): ?>
+				<a href="<?php echo htmlspecialchars($export_bookset_url); ?>" class="erp-action-btn is-export" title="Export bookset / book stock to CSV">
+					<i class="fa fa-file-excel-o"></i>
+					<span>Export Bookset</span>
+				</a>
+			<?php else: ?>
+				<a href="<?php echo htmlspecialchars($is_uniform_scope ? $export_uniform_url : $export_bookset_url); ?>" class="erp-action-btn is-export" title="Export current list to CSV">
 					<i class="fa fa-file-excel-o"></i>
 					<span>Export</span>
 				</a>
 			<?php endif; ?>
-			<?php if (!empty($show_bookset_predictions)): ?>
+			<?php if (!$is_uniform_scope && !empty($show_bookset_predictions)): ?>
 				<button type="button" class="erp-action-btn is-primary" id="openBooksetPredictBtn" title="Bookset Predictions">
 					<i class="isax isax-chart-2"></i>
 					<span>Bookset Predictions</span>
@@ -642,11 +755,17 @@
 		$showing_from = $list_count > 0 ? ((max(1, (int)$current_page) - 1) * $per_page_val) + 1 : 0;
 		$showing_to = $list_count > 0 ? min($total_rows_n, $showing_from + $list_count - 1) : 0;
 		$base_params = array(
+			'scope' => $stock_scope,
 			'q' => $search_q,
 			'product_type' => $filter_product_type,
 			'school_id' => $filter_school_id,
 			'board_id' => $filter_board_id,
 			'publisher_id' => $filter_publisher_id,
+			'uniform_type_id' => $filter_uniform_type_id,
+			'gender' => $filter_gender,
+			'size' => $filter_size,
+			'house_id' => $filter_house_id,
+			'uniform_tag' => $filter_uniform_tag,
 			'low_stock' => $low_stock_threshold,
 			'stock_filter' => $stock_filter,
 			'per_page' => $per_page_val
@@ -740,6 +859,18 @@ document.addEventListener('DOMContentLoaded', function() {
 		panel.addEventListener('shown.bs.collapse', function() { card.classList.add('is-open'); });
 		panel.addEventListener('hidden.bs.collapse', function() { card.classList.remove('is-open'); });
 	});
+
+	// Interconnected filters: changing any select reloads options + results for current scope
+	var stockForm = document.getElementById('stockFilterForm');
+	if (stockForm) {
+		stockForm.querySelectorAll('select').forEach(function(sel) {
+			sel.addEventListener('change', function() {
+				var pageInput = stockForm.querySelector('input[name="page"]');
+				if (pageInput) pageInput.value = '1';
+				stockForm.submit();
+			});
+		});
+	}
 });
 </script>
 
