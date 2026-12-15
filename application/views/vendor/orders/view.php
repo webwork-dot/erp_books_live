@@ -518,8 +518,8 @@
   }
   .order-page .ov-summary-nav-left {
     display: flex;
-    align-items: center;
-    gap: 0.75rem;
+    align-items: flex-start;
+    gap: 0.65rem;
     min-width: 0;
     flex: 1 1 auto;
   }
@@ -546,6 +546,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
+    margin-top: 0.15rem;
   }
 
   .order-page .ov-summary-order,
@@ -582,49 +584,118 @@
 
   .order-page .ov-summary-order {
     display: grid;
-    gap: 0.4rem;
+    gap: 0.35rem;
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
-  .order-page .ov-summary-order-top {
+  .order-page .ov-summary-id-row {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 0.4rem 0.65rem;
+    gap: 0.55rem;
+    min-width: 0;
+  }
+
+  .order-page .ov-summary-id-main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    min-width: 0;
+    flex: 1 1 auto;
   }
 
   .order-page .ov-summary-order h5 {
-    font-size: 1.05rem;
-    font-weight: 750;
+    font-size: 1.12rem;
+    font-weight: 780;
     color: var(--ov-text);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     margin: 0;
-    line-height: 1.2;
+    line-height: 1.15;
   }
 
   .order-page .ov-summary-date {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
     color: var(--ov-muted);
-    font-size: 0.74rem;
+    font-size: 0.72rem;
+    font-weight: 550;
     white-space: nowrap;
+    line-height: 1.25;
+  }
+  .order-page .ov-summary-date i {
+    font-size: 0.68rem;
+    opacity: 0.85;
   }
 
-  .order-page .ov-summary-order-top .btn {
-    justify-self: start;
+  .order-page .ov-summary-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .order-page .ov-summary-actions .btn {
     border-radius: 999px;
     font-weight: 700;
     padding: 0.28rem 0.7rem;
     font-size: 0.74rem;
   }
 
+  .order-page .ov-order-qr-thumb {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 2px;
+    border-radius: 9px;
+    border: 1px solid color-mix(in srgb, var(--ov-accent) 14%, #e2e8f0);
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    flex-shrink: 0;
+  }
+  .order-page .ov-order-qr-thumb:hover {
+    border-color: color-mix(in srgb, var(--ov-accent) 35%, #cbd5e1);
+  }
+  .order-page .ov-order-qr-thumb img {
+    width: 36px;
+    height: 36px;
+    display: block;
+    image-rendering: pixelated;
+  }
+
   .order-page .ov-summary-badges {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.32rem;
     flex-wrap: wrap;
   }
 
   .order-page .ov-summary-badges .badge {
-    padding: 0.32em 0.62em;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    padding: 0.34em 0.65em;
     font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    border-radius: 999px;
+    line-height: 1.2;
+    border: 1px solid transparent;
+  }
+  .order-page .ov-summary-badges .badge i {
+    font-size: 0.62rem;
+    opacity: 0.9;
+  }
+  .order-page .ov-summary-cancel {
+    font-size: 0.72rem;
+    color: #b91c1c;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    padding: 0.35rem 0.55rem;
+    line-height: 1.35;
   }
 
   .order-page .ov-summary-block {
@@ -696,6 +767,12 @@
   }
 
   @media (max-width: 767.98px) {
+    .order-page {
+      padding: 0.25rem 0.05rem 4rem;
+      overflow-x: clip;
+      --ov-radius: 10px;
+    }
+
     .order-page .ov-summary-inner {
       grid-template-columns: 1fr;
       grid-template-areas:
@@ -703,12 +780,98 @@
         "order"
         "customer"
         "courier";
-      padding: 0.85rem 0.9rem 1.1rem;
+      padding: 0.55rem 0.65rem 0.7rem;
     }
 
     .order-page .ov-summary-nav {
-      grid-auto-flow: row;
-      grid-template-columns: repeat(2, max-content);
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.4rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .order-page .ov-summary-nav-left {
+      width: 100%;
+      align-items: flex-start;
+      gap: 0.45rem;
+    }
+
+    .order-page .ov-summary-nav .ov-btn-icon {
+      width: 1.75rem;
+      height: 1.75rem;
+      font-size: 0.75rem;
+    }
+
+    .order-page .ov-summary-nav .btn {
+      font-size: 0.7rem;
+      padding: 0.22rem 0.5rem;
+      min-height: 0 !important;
+    }
+
+    .order-page .ov-summary-nav-right {
+      width: 100%;
+      margin-left: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.3rem;
+    }
+
+    .order-page .ov-summary-nav-right > .d-inline-flex,
+    .order-page .ov-summary-nav-right > [class*="warehouse"],
+    .order-page .ov-wh-chip {
+      flex: 1 1 100%;
+      width: 100%;
+      max-width: 100%;
+      height: auto !important;
+      min-height: 0 !important;
+      padding: 0.25rem 0.55rem !important;
+      font-size: 0.72rem !important;
+      justify-content: flex-start;
+      flex-wrap: wrap;
+      border-radius: 7px !important;
+    }
+
+    .order-page .ov-summary-nav-right .btn {
+      flex: 1 1 calc(33.333% - 0.25rem);
+      min-width: calc(33.333% - 0.25rem);
+      justify-content: center;
+      min-height: 0 !important;
+      margin: 0;
+      padding: 0.28rem 0.35rem !important;
+      font-size: 0.7rem !important;
+    }
+
+    .order-page .ov-summary-order h5 {
+      font-size: 1rem;
+      word-break: break-word;
+    }
+
+    .order-page .ov-summary-id-row {
+      gap: 0.45rem;
+    }
+
+    .order-page .ov-order-qr-thumb {
+      width: 36px;
+      height: 36px;
+    }
+    .order-page .ov-order-qr-thumb img {
+      width: 32px;
+      height: 32px;
+    }
+
+    .order-page .ov-summary-date {
+      white-space: normal;
+      font-size: 0.68rem;
+    }
+
+    .order-page .ov-summary-badges {
+      gap: 0.25rem;
+    }
+
+    .order-page .ov-summary-badges .badge {
+      padding: 0.28em 0.55em;
+      font-size: 0.6rem;
     }
 
     .order-page .ov-summary-order,
@@ -721,8 +884,301 @@
       display: none;
     }
 
-    .order-page .ov-summary-order-top {
-      grid-template-columns: 1fr;
+    .order-page .ov-summary-block strong,
+    .order-page .ov-summary-block span {
+      white-space: normal;
+    }
+
+    .order-page .ov-summary-pill-ico {
+      width: 1.55rem;
+      height: 1.55rem;
+      font-size: 0.72rem;
+      border-radius: 7px;
+    }
+
+    .order-page .ov-summary-pill-label {
+      font-size: 0.58rem;
+    }
+
+    .order-page .ov-summary-pill-val {
+      white-space: normal;
+      font-size: 0.75rem;
+    }
+
+    .order-page .card.ov-summary-bar {
+      margin-bottom: 0.55rem !important;
+      padding-bottom: 0.45rem;
+    }
+
+    .order-page .ov-layout > [class*="col-"] {
+      gap: 0.5rem;
+    }
+
+    .order-page .card-body {
+      padding: 0.6rem 0.7rem !important;
+    }
+
+    .order-page .ov-card-header,
+    .order-page .card-header.ov-card-header {
+      padding: 0.5rem 0.7rem !important;
+      font-size: 0.74rem !important;
+      gap: 0.35rem;
+    }
+
+    .order-page .ov-card-header i {
+      width: 1.25rem;
+      height: 1.25rem;
+      font-size: 0.65rem;
+      border-radius: 6px;
+    }
+
+    .order-page .ov-actions-card .btn,
+    .order-page .ov-actions-card .btn-lg {
+      width: 100%;
+      justify-content: center;
+    }
+
+    .order-page .ov-actions-card .d-grid .btn,
+    .order-page .ov-action-cta {
+      min-height: 0 !important;
+      padding: 0.5rem 0.75rem !important;
+      font-size: 0.82rem !important;
+    }
+
+    .order-page .ov-alert-pending {
+      padding: 0.55rem 0.65rem;
+      font-size: 0.75rem;
+    }
+
+    .order-page table.ov-totals,
+    .order-page .ov-totals-table {
+      font-size: 0.75rem;
+    }
+
+    .order-page .ov-totals-label small {
+      display: block;
+      font-size: 0.65rem;
+    }
+
+    .order-page tr.is-grand .ov-totals-label,
+    .order-page tr.is-grand .ov-totals-value {
+      font-size: 0.84rem;
+    }
+
+    .order-page .badge {
+      padding: 0.28em 0.55em;
+      font-size: 0.62rem;
+    }
+
+    .order-page .ov-meta-item {
+      gap: 0.4rem;
+      padding: 0.4rem 0.5rem;
+      border-radius: 9px;
+    }
+
+    .order-page .ov-meta-icon {
+      width: 1.55rem;
+      height: 1.55rem;
+      border-radius: 7px;
+      font-size: 0.68rem;
+    }
+
+    .order-page .ov-meta-item strong {
+      font-size: 0.74rem;
+      line-height: 1.25;
+    }
+
+    .order-page .ov-meta-item .label {
+      font-size: 0.55rem;
+    }
+
+    .order-page .ov-bookset-panel {
+      padding: 0.55rem 0.65rem;
+    }
+
+    .order-page .ov-bookset-thumb,
+    .order-page .ov-product-thumb {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+    }
+
+    .order-page .ov-bs-root {
+      padding: 0.45rem 0.55rem;
+      gap: 0.45rem;
+    }
+
+    .order-page .ov-bs-root-icon {
+      width: 1.55rem;
+      height: 1.55rem;
+      font-size: 0.7rem;
+    }
+
+    .order-page .ov-bs-root-title {
+      font-size: 0.78rem !important;
+      line-height: 1.25;
+    }
+
+    .order-page .ov-bs-root-label {
+      font-size: 0.58rem;
+    }
+
+    .order-page .ov-bs-chip {
+      font-size: 0.62rem;
+      padding: 0.1rem 0.35rem;
+    }
+
+    .order-page .ov-bs-package {
+      padding-left: 0.55rem;
+    }
+
+    .order-page .ov-bs-leaf-title {
+      font-size: 0.72rem;
+      white-space: normal;
+    }
+
+    .order-page .ov-bs-leaf-price {
+      font-size: 0.72rem;
+    }
+
+    .order-page .ov-bs-empty {
+      font-size: 0.7rem;
+      padding: 0.35rem 0;
+    }
+
+    /* Summary nav: tighter stack (~90px instead of ~135px) */
+    .order-page .ov-summary-nav {
+      gap: 0.3rem;
+      margin-bottom: 0.35rem;
+    }
+
+    .order-page .ov-summary-nav-left {
+      gap: 0.35rem;
+    }
+
+    .order-page .ov-summary-order {
+      gap: 0.2rem;
+    }
+
+    .order-page .ov-summary-order h5 {
+      font-size: 0.88rem;
+      line-height: 1.15;
+    }
+
+    .order-page .ov-summary-date {
+      font-size: 0.64rem;
+      margin: 0;
+    }
+
+    .order-page .ov-wh-chip {
+      padding: 0.15rem 0.45rem !important;
+      font-size: 0.68rem !important;
+      gap: 0.25rem !important;
+    }
+
+    .order-page .ov-summary-nav-right {
+      gap: 0.25rem;
+    }
+
+    .order-page .ov-summary-nav-right .btn {
+      padding: 0.2rem 0.3rem !important;
+      font-size: 0.66rem !important;
+      border-radius: 7px;
+    }
+
+    /* Package head: single compact row */
+    .order-page .ov-bs-tree {
+      padding: 0.45rem 0.55rem 0.55rem !important;
+    }
+
+    .order-page .ov-bs-package-head,
+    .order-page .ov-bs-package-head.is-empty {
+      padding: 0.3rem 0.45rem;
+      gap: 0.3rem;
+      border-radius: 6px;
+      align-items: flex-start;
+    }
+
+    .order-page .ov-bs-package-title-wrap {
+      gap: 0.3rem;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .order-page .ov-bs-package-rail {
+      width: 0.95rem;
+      height: 0.95rem;
+      font-size: 0.7rem;
+      margin-top: 0.1rem;
+    }
+
+    .order-page .ov-bs-package-name {
+      font-size: 0.72rem !important;
+      font-weight: 650;
+      line-height: 1.2;
+      margin: 0;
+    }
+
+    .order-page .ov-bs-package-aside {
+      gap: 0.25rem;
+    }
+
+    .order-page .ov-bs-package-count {
+      min-height: 0;
+      padding: 0.02rem 0.3rem;
+      font-size: 0.58rem;
+    }
+
+    .order-page .ov-bs-package-price {
+      font-size: 0.72rem !important;
+    }
+
+    .order-page .ov-bs-package-head .ov-bs-gst {
+      font-size: 0.58rem;
+      padding: 0.05rem 0.28rem;
+    }
+
+    /* Totals footer: full-bleed, denser rows */
+    .order-page .ov-totals-footer {
+      padding: 0.45rem 0.55rem 0.55rem !important;
+      justify-content: stretch;
+    }
+
+    .order-page .ov-totals-table-wrap {
+      max-width: none;
+      width: 100%;
+    }
+
+    .order-page .ov-totals-table th,
+    .order-page .ov-totals-table td {
+      padding: 0.35rem 0.55rem !important;
+      font-size: 0.74rem !important;
+    }
+
+    .order-page .ov-totals-table thead th {
+      font-size: 0.58rem !important;
+      padding: 0.3rem 0.55rem !important;
+    }
+
+    .order-page .ov-totals-table .ov-totals-label small {
+      font-size: 0.6rem;
+      margin-top: 0.05rem;
+    }
+
+    .order-page .ov-totals-table .ov-totals-value {
+      width: auto;
+      padding-left: 0.5rem !important;
+    }
+
+    .order-page tr.is-grand td {
+      padding-top: 0.45rem !important;
+      padding-bottom: 0.45rem !important;
+    }
+
+    .order-page tr.is-grand .ov-totals-label,
+    .order-page tr.is-grand .ov-totals-value {
+      font-size: 0.8rem !important;
     }
   }
 
@@ -1974,6 +2430,224 @@
       position: static;
     }
   }
+
+  /* Final mobile polish — last so it beats earlier !important rules */
+  @media (max-width: 767.98px) {
+    /* Less outer padding around the page / cards */
+    .order-page {
+      padding: 0.15rem 0 3.5rem !important;
+    }
+
+    .order-page .ov-layout.g-3,
+    .order-page .row.ov-layout {
+      --bs-gutter-x: 0.5rem;
+      --bs-gutter-y: 0.55rem;
+      margin-top: 0 !important;
+    }
+
+    .order-page .card {
+      border-radius: 10px !important;
+    }
+
+    .order-page .card-body {
+      padding: 0.55rem 0.65rem !important;
+    }
+
+    .order-page .ov-card-header,
+    .order-page .card-header.ov-card-header {
+      padding: 0.45rem 0.65rem !important;
+      font-size: 0.74rem !important;
+    }
+
+    .order-page .ov-products-card .card-body.p-0 {
+      padding: 0 !important;
+    }
+
+    /* Summary nav: clearer bands, not cramped */
+    .order-page .ov-summary-nav {
+      gap: 0.55rem !important;
+      margin-bottom: 0.55rem !important;
+      padding: 0.15rem 0 0.35rem !important;
+    }
+
+    .order-page .ov-summary-nav-left {
+      gap: 0.5rem !important;
+      padding-bottom: 0.45rem !important;
+      border-bottom: 1px solid #e8edf3;
+    }
+
+    .order-page .ov-summary-order {
+      gap: 0.32rem !important;
+    }
+
+    .order-page .ov-summary-id-row {
+      align-items: flex-start !important;
+    }
+
+    .order-page .ov-summary-order h5 {
+      font-size: 1rem !important;
+      margin: 0 !important;
+      letter-spacing: -0.02em;
+    }
+
+    .order-page .ov-summary-date {
+      white-space: normal !important;
+      font-size: 0.68rem !important;
+      color: #64748b !important;
+    }
+
+    .order-page .ov-summary-badges {
+      gap: 0.28rem !important;
+    }
+
+    .order-page .ov-summary-badges .badge {
+      font-size: 0.62rem !important;
+      padding: 0.3em 0.55em !important;
+    }
+
+    .order-page .ov-summary-nav-right {
+      gap: 0.4rem !important;
+      padding-top: 0.05rem;
+    }
+
+    .order-page .ov-wh-chip {
+      min-height: 0 !important;
+      height: auto !important;
+      padding: 0.35rem 0.55rem !important;
+      font-size: 0.72rem !important;
+      line-height: 1.3 !important;
+      border-radius: 8px !important;
+    }
+
+    .order-page .ov-summary-nav-right .btn {
+      min-height: 0 !important;
+      padding: 0.38rem 0.45rem !important;
+      font-size: 0.72rem !important;
+      line-height: 1.2 !important;
+      border-radius: 8px !important;
+    }
+
+    /* Bookset tree + empty state */
+    .order-page .ov-bs-tree {
+      padding: 0.45rem 0.55rem 0.5rem !important;
+    }
+
+    .order-page .ov-bs-root {
+      padding: 0.4rem 0.5rem !important;
+      margin-bottom: 0.4rem !important;
+      gap: 0.45rem !important;
+    }
+
+    .order-page .ov-bs-root-title {
+      font-size: 0.78rem !important;
+      line-height: 1.3 !important;
+    }
+
+    .order-page .ov-bs-package-head,
+    .order-page .ov-bs-package-head.is-empty {
+      flex-wrap: wrap !important;
+      padding: 0.35rem 0.45rem !important;
+      gap: 0.3rem 0.4rem !important;
+      align-items: center !important;
+    }
+
+    .order-page .ov-bs-package-name {
+      font-size: 0.74rem !important;
+      line-height: 1.25 !important;
+      white-space: normal !important;
+      max-width: none;
+    }
+
+    .order-page .ov-bs-package-aside {
+      flex-wrap: wrap !important;
+      gap: 0.25rem !important;
+    }
+
+    .order-page .ov-bs-package-count {
+      font-size: 0.6rem !important;
+      padding: 0.1rem 0.35rem !important;
+      min-height: 0 !important;
+    }
+
+    .order-page .ov-bs-package-price {
+      font-size: 0.74rem !important;
+    }
+
+    .order-page .ov-bs-empty {
+      margin: 0.25rem 0 0.1rem !important;
+      padding: 0.4rem 0.55rem !important;
+      font-size: 0.7rem !important;
+      line-height: 1.3 !important;
+      color: #64748b !important;
+      background: #f8fafc !important;
+      border: 1px dashed #e2e8f0 !important;
+      border-radius: 8px !important;
+      min-height: 0 !important;
+    }
+
+    /* Totals — compact but readable */
+    .order-page .ov-totals-footer {
+      padding: 0.4rem 0.5rem 0.45rem !important;
+      justify-content: stretch !important;
+    }
+
+    .order-page .ov-totals-table-wrap {
+      max-width: none !important;
+      width: 100% !important;
+    }
+
+    .order-page .ov-totals-table {
+      border-radius: 8px !important;
+    }
+
+    .order-page .ov-totals-table th,
+    .order-page .ov-totals-table td {
+      padding: 0.32rem 0.5rem !important;
+      font-size: 0.72rem !important;
+      line-height: 1.3 !important;
+    }
+
+    .order-page .ov-totals-table thead th {
+      padding: 0.28rem 0.5rem !important;
+      font-size: 0.58rem !important;
+    }
+
+    .order-page .ov-totals-table .ov-totals-label small {
+      font-size: 0.58rem !important;
+    }
+
+    .order-page .ov-totals-table .ov-totals-value {
+      width: auto !important;
+    }
+
+    .order-page .ov-totals-table tr.is-grand td {
+      padding: 0.4rem 0.5rem !important;
+      font-size: 0.8rem !important;
+    }
+
+    /* Order actions: space above when stacked under content */
+    .order-page .sticky-sidebar .ov-actions-card,
+    .order-page .ov-actions-card {
+      margin-top: 0.75rem !important;
+    }
+
+    .order-page .ov-actions-card .card-body {
+      padding: 0.65rem 0.7rem !important;
+    }
+
+    .order-page .ov-actions-card .ov-alert-pending {
+      padding: 0.5rem 0.6rem !important;
+      font-size: 0.74rem !important;
+      margin-bottom: 0.55rem !important;
+    }
+
+    .order-page .ov-actions-card .btn-lg,
+    .order-page .ov-action-cta {
+      min-height: 0 !important;
+      padding: 0.55rem 0.75rem !important;
+      font-size: 0.84rem !important;
+    }
+  }
 </style>
 
 <?php
@@ -2308,67 +2982,82 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           <i class="fa fa-arrow-left"></i>
       </a>
       <div class="ov-summary-order">
-        <div class="ov-summary-order-top">
-          <h5>Order #<?= $order_data[0]->order_unique_id ?></h5>
-          <span class="ov-summary-date"><?= date('D, M d, Y · h:i A', strtotime($order_data[0]->order_date)); ?></span>
-          <?php if ($order_data[0]->payment_status == 'success' && $order_data[0]->order_status != 5): ?>
-              <a href="<?php echo base_url('orders/download_invoice/' . $order_data[0]->order_unique_id); ?>"
-                class="btn btn-sm btn-success" download>
-                <i class="fa fa-download"></i> Invoice
-              </a>
-          <?php endif; ?>
-          <?php
+        <?php
           $ov_is_paid_cancelled = (
             in_array(strtolower(trim((string)$order_data[0]->payment_status)), array('success', 'paid', 'captured'), true)
             && (string)$order_data[0]->order_status === '5'
           );
           $ov_is_refunded = !empty($order_data[0]->is_refund);
-          ?>
-          <?php if ($ov_is_paid_cancelled): ?>
-            <button type="button" class="btn btn-sm <?= $ov_is_refunded ? 'btn-outline-success' : 'btn-warning' ?>"
-              data-bs-toggle="modal" data-bs-target="#markRefundModal">
-              <i class="fa <?= $ov_is_refunded ? 'fa-check-circle' : 'fa-undo' ?> me-1"></i>
-              <?= $ov_is_refunded ? 'Refunded · Edit Note' : 'Mark as Refunded' ?>
-            </button>
-          <?php endif; ?>
+          $ov_has_invoice_btn = ($order_data[0]->payment_status == 'success' && $order_data[0]->order_status != 5);
+        ?>
+        <div class="ov-summary-id-row">
+          <div class="ov-summary-id-main">
+            <h5>Order #<?= htmlspecialchars((string)$order_data[0]->order_unique_id) ?></h5>
+            <span class="ov-summary-date">
+              <i class="fa fa-clock" aria-hidden="true"></i>
+              <?= date('D, M j, Y · g:i A', strtotime($order_data[0]->order_date)); ?>
+            </span>
           </div>
+          <?php if (!empty($order_qr_url)): ?>
+            <a href="<?php echo htmlspecialchars($order_qr_url); ?>" target="_blank" class="ov-order-qr-thumb" title="Order QR (<?= htmlspecialchars(!empty($order_qr_payload) ? $order_qr_payload : '') ?>)" aria-label="Order QR code">
+              <img src="<?php echo htmlspecialchars($order_qr_url); ?>" alt="Order QR" width="36" height="36" loading="lazy">
+            </a>
+          <?php endif; ?>
+        </div>
         <div class="ov-summary-badges">
           <span class="badge <?= $status_badge ?>"><?= $status_text ?></span>
           <?php if ($ov_is_paid_cancelled): ?>
             <?php if ($ov_is_refunded): ?>
-              <span class="badge bg-success">Refunded</span>
+              <span class="badge bg-success"><i class="fa fa-check"></i> Refunded</span>
             <?php else: ?>
-              <span class="badge bg-warning text-dark">Refund Pending</span>
+              <span class="badge bg-warning text-dark"><i class="fa fa-undo"></i> Refund Pending</span>
             <?php endif; ?>
           <?php endif; ?>
           <?php if ($header_source === 'pos'): ?>
-            <span class="badge ov-badge-source-pos">POS</span>
+            <span class="badge ov-badge-source-pos"><i class="fa fa-desktop"></i> POS</span>
           <?php elseif ($header_source === 'app'): ?>
-            <span class="badge ov-badge-source-app">App</span>
+            <span class="badge ov-badge-source-app"><i class="fa fa-mobile"></i> App</span>
           <?php else: ?>
-            <span class="badge ov-badge-source-web">Website</span>
+            <span class="badge ov-badge-source-web"><i class="fa fa-globe"></i> Website</span>
           <?php endif; ?>
-            <?php if (isset($is_payment_at_school) && $is_payment_at_school): ?>
-              <span class="badge badge-pill badge-payment-school">Pay Later</span>
+          <?php if (isset($is_payment_at_school) && $is_payment_at_school): ?>
+            <span class="badge badge-pill badge-payment-school"><i class="fa fa-calendar"></i> Pay Later</span>
           <?php endif; ?>
           <?php if ($view_delivery_mode === 'store'): ?>
-            <span class="badge badge-pill badge-deliver-store">Collect at Store</span>
-            <?php elseif ($view_delivery_mode === 'stall'): ?>
-              <span class="badge badge-pill badge-deliver-stall">Collect at Stall</span>
-            <?php elseif ($view_delivery_mode === 'school' || (isset($is_deliver_at_school) && $is_deliver_at_school)): ?>
-              <span class="badge badge-pill badge-deliver-school">Deliver at School</span>
-            <?php else: ?>
-              <span class="badge badge-pill badge-address">Deliver at Home</span>
-            <?php endif; ?>
+            <span class="badge badge-pill badge-deliver-store"><i class="fa fa-store"></i> Collect at Store</span>
+          <?php elseif ($view_delivery_mode === 'stall'): ?>
+            <span class="badge badge-pill badge-deliver-stall"><i class="fa fa-map-marker"></i> Collect at Stall</span>
+          <?php elseif ($view_delivery_mode === 'school' || (isset($is_deliver_at_school) && $is_deliver_at_school)): ?>
+            <span class="badge badge-pill badge-deliver-school"><i class="fa fa-graduation-cap"></i> Deliver at School</span>
+          <?php else: ?>
+            <span class="badge badge-pill badge-address"><i class="fa fa-home"></i> Deliver at Home</span>
+          <?php endif; ?>
         </div>
+        <?php if ($ov_has_invoice_btn || $ov_is_paid_cancelled): ?>
+          <div class="ov-summary-actions">
+            <?php if ($ov_has_invoice_btn): ?>
+              <a href="<?php echo base_url('orders/download_invoice/' . $order_data[0]->order_unique_id); ?>"
+                class="btn btn-sm btn-success" download>
+                <i class="fa fa-download"></i> Invoice
+              </a>
+            <?php endif; ?>
+            <?php if ($ov_is_paid_cancelled): ?>
+              <button type="button" class="btn btn-sm <?= $ov_is_refunded ? 'btn-outline-success' : 'btn-warning' ?>"
+                data-bs-toggle="modal" data-bs-target="#markRefundModal">
+                <i class="fa <?= $ov_is_refunded ? 'fa-check-circle' : 'fa-undo' ?> me-1"></i>
+                <?= $ov_is_refunded ? 'Refunded · Edit Note' : 'Mark as Refunded' ?>
+              </button>
+            <?php endif; ?>
+          </div>
+        <?php endif; ?>
         <?php if ((string) $order_data[0]->order_status === '5' && !empty($cancellation_reason)): ?>
-          <div><small><strong>Cancellation Reason:</strong> <?= htmlspecialchars($cancellation_reason) ?></small></div>
+          <div class="ov-summary-cancel"><strong>Cancelled:</strong> <?= htmlspecialchars($cancellation_reason) ?></div>
         <?php endif; ?>
       </div>
       </div>
       <div class="ov-summary-nav-right">
       <?php if (!empty($ov_stock_warehouses)): ?>
-        <div class="d-inline-flex align-items-center gap-1" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 10px;font-size:0.8rem;height:31px;">
+        <div class="ov-wh-chip d-inline-flex align-items-center gap-1" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:3px 10px;font-size:0.8rem;height:31px;">
           <i class="fa fa-warehouse text-primary" style="font-size:0.78rem;"></i>
           <span class="text-muted fw-semibold">Warehouse:</span>
           <?php if (count($ov_stock_warehouses) === 1): ?>
@@ -5669,3 +6358,44 @@ window.ovSelectedStockWhId = window.ovSelectedStockWhId || <?= (int) (!empty($ov
   }
 })();
 </script>
+<?php $this->load->view('vendor/orders/_order_scanner'); ?>
+<?php
+  $ov_scan_pay = strtolower(trim((string)($order_data[0]->payment_status ?? '')));
+  $ov_scan_paid = in_array($ov_scan_pay, array('success', 'paid', 'captured'), true);
+  $ov_scan_can_deliver = !empty($order_from_scan)
+    && $ov_scan_paid
+    && (string)$order_data[0]->order_status !== '4'
+    && (string)$order_data[0]->order_status !== '5';
+  $ov_scan_invoice = base_url('orders/download_invoice/' . rawurlencode((string)$order_data[0]->order_unique_id) . '?print=1');
+?>
+<?php if ($ov_scan_can_deliver): ?>
+<script>
+(function () {
+  function showScanPaid() {
+    var el = document.getElementById('erpScanPaidModal');
+    if (!el || typeof bootstrap === 'undefined') return;
+    document.getElementById('erpScanPaidOrderId').textContent = <?php echo json_encode((string)$order_data[0]->order_unique_id); ?>;
+    document.getElementById('erpScanPaidMeta').textContent = <?php echo json_encode(trim(($ov_customer_name ?: '') . (($ov_customer_name && $ov_customer_phone) ? ' · ' : '') . ($ov_customer_phone ?: ''))); ?>;
+    var cleanUrl = window.location.href.split('#')[0].replace(/([?&])scan=1(&|$)/, function (_, a, b) {
+      return b === '&' ? a : '';
+    }).replace(/[?&]$/, '');
+    document.getElementById('erpScanPaidView').href = cleanUrl;
+    window.__erpScanPaidSeed = {
+      order_unique_id: <?php echo json_encode((string)$order_data[0]->order_unique_id); ?>,
+      invoice_url: <?php echo json_encode($ov_scan_invoice); ?>,
+      view_url: cleanUrl,
+      warehouse_id: <?php echo (int)(!empty($ov_selected_stock_wh_id) ? $ov_selected_stock_wh_id : 0); ?>
+    };
+    var modal = bootstrap.Modal.getOrCreateInstance
+      ? bootstrap.Modal.getOrCreateInstance(el)
+      : new bootstrap.Modal(el);
+    modal.show();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', showScanPaid);
+  } else {
+    setTimeout(showScanPaid, 250);
+  }
+})();
+</script>
+<?php endif; ?>

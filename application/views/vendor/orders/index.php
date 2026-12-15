@@ -3565,3 +3565,4 @@ $(document).on('mouseenter focusin', '.erp-action-dropdown', function() {
     $menu.css({ top: top + 'px', left: left + 'px', visibility: 'visible', display: '' });
 });
 </script>
+<?php $this->load->view('vendor/orders/_order_scanner'); ?>

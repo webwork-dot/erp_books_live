@@ -3062,6 +3062,11 @@ class Orders extends Vendor_base
 		$data['ov_stock_by_wh_key'] = $ov_stock_by_wh_key;
 		$data['ov_is_vendor_staff'] = (function_exists('vendor_is_staff') && vendor_is_staff());
 
+		$this->load->helper('qrcode');
+		$data['order_qr_payload'] = erp_order_qr_payload($order_data[0]->order_unique_id);
+		$data['order_qr_url'] = base_url('orders/order_qr/' . rawurlencode((string)$order_data[0]->order_unique_id));
+		$data['order_from_scan'] = ((string)$this->input->get('scan') === '1');
+
 		// Content view is rendered before index_template loads $enabled_features —
 		// resolve POS Books here so the Edit button gate works.
 		$data['pos_books_feature_enabled'] = false;
@@ -3127,6 +3132,134 @@ class Orders extends Vendor_base
 		$data['order_no'] = $order_no;
 
 		$this->load->view('vendor/orders/timeline_partial', $data);
+	}
+
+	/**
+	 * Resolve a scanned QR / barcode to an order (AJAX JSON).
+	 * Accepts ERPORD:{id}, plain order id, or order view URL.
+	 */
+	public function scan_lookup()
+	{
+		header('Content-Type: application/json; charset=utf-8');
+		$this->load->helper('qrcode');
+		$raw = $this->input->post('code');
+		if ($raw === null || $raw === '') {
+			$raw = $this->input->get('code');
+		}
+		$order_no = erp_parse_order_scan_code($raw);
+		if ($order_no === '') {
+			echo json_encode(array(
+				'success' => false,
+				'message' => 'Invalid scan code. Expected an order QR or order number.',
+			));
+			return;
+		}
+
+		$order_data = $this->Order_model->get_order($order_no);
+		if (!$order_data || empty($order_data[0])) {
+			echo json_encode(array(
+				'success' => false,
+				'message' => 'Order not found: ' . $order_no,
+			));
+			return;
+		}
+
+		$o = $order_data[0];
+		$type = isset($o->type_order) ? (string)$o->type_order : '';
+		$view_url = $this->orders_view_url($o->order_unique_id, $type);
+
+		$pay = strtolower(trim((string)(isset($o->payment_status) ? $o->payment_status : '')));
+		$is_paid = in_array($pay, array('success', 'paid', 'captured'), true);
+		$status = (string)(isset($o->order_status) ? $o->order_status : '');
+		$is_delivered = ($status === '4');
+		$is_cancelled = ($status === '5');
+
+		$dm = isset($o->delivery_mode) ? strtolower(trim((string)$o->delivery_mode)) : '';
+		$dt = isset($o->delivery_type) ? strtolower(trim((string)$o->delivery_type)) : '';
+		$delivery_qs = '';
+		if (in_array($dm, array('store', 'stall', 'school'), true) || in_array($dt, array('pickup', 'store', 'stall', 'school'), true)) {
+			$map = array('pickup' => 'store', 'store' => 'store', 'stall' => 'stall', 'school' => 'school');
+			$key = $dm !== '' ? $dm : $dt;
+			if (isset($map[$key])) {
+				$delivery_qs = 'delivery_type=' . $map[$key];
+			} elseif ($dt === 'pickup') {
+				$delivery_qs = 'delivery_type=store';
+			}
+		} elseif ($dm === 'home' || $dt === 'delivery' || $dt === 'address') {
+			$delivery_qs = 'delivery_type=address';
+		}
+		if ($delivery_qs !== '') {
+			$view_url .= (strpos($view_url, '?') !== false ? '&' : '?') . $delivery_qs;
+		}
+		$view_url .= (strpos($view_url, '?') !== false ? '&' : '?') . 'scan=1';
+
+		$can_mark_delivered = $is_paid && !$is_delivered && !$is_cancelled;
+
+		echo json_encode(array(
+			'success' => true,
+			'order_unique_id' => (string)$o->order_unique_id,
+			'order_id' => (int)$o->id,
+			'payment_status' => $pay,
+			'order_status' => $status,
+			'is_paid' => $is_paid,
+			'is_delivered' => $is_delivered,
+			'is_cancelled' => $is_cancelled,
+			'can_mark_delivered' => $can_mark_delivered,
+			'customer_name' => isset($o->user_name) ? (string)$o->user_name : '',
+			'customer_phone' => isset($o->user_phone) ? (string)$o->user_phone : '',
+			'source' => isset($o->source) ? strtolower(trim((string)$o->source)) : '',
+			'view_url' => $view_url,
+			'invoice_url' => base_url('orders/download_invoice/' . rawurlencode((string)$o->order_unique_id) . '?print=1'),
+			'qr_payload' => erp_order_qr_payload($o->order_unique_id),
+		));
+	}
+
+	/**
+	 * PNG QR for an order (unique ERPORD:{id} payload).
+	 */
+	public function order_qr($order_no = '')
+	{
+		$this->load->helper('qrcode');
+		$order_no = rawurldecode(trim((string)$order_no));
+		if ($order_no === '') {
+			show_404();
+			return;
+		}
+		$order_data = $this->Order_model->get_order($order_no);
+		if (!$order_data || empty($order_data[0])) {
+			show_404();
+			return;
+		}
+		$payload = erp_order_qr_payload($order_data[0]->order_unique_id);
+		$this->load->model('Pdf_model');
+		$folder = FCPATH . 'uploads/vendor_picqer_barcode/';
+		if (!is_dir($folder)) {
+			@mkdir($folder, 0777, true);
+		}
+		if (!defined('QR_CACHEABLE')) {
+			define('QR_CACHEABLE', false);
+		}
+		if (!defined('QR_TEMP_DIR')) {
+			$temp_dir = FCPATH . 'uploads/qrtemp/';
+			if (!is_dir($temp_dir)) {
+				@mkdir($temp_dir, 0777, true);
+			}
+			define('QR_TEMP_DIR', $temp_dir);
+		}
+		include_once APPPATH . 'libraries/phpqrcode/qrlib.php';
+		$file = $folder . 'ord_' . md5($payload) . '.png';
+		if (!is_file($file)) {
+			QRcode::png($payload, $file, QR_ECLEVEL_M, 6, 1);
+		}
+		if (!is_file($file)) {
+			show_error('QR generation failed', 500);
+			return;
+		}
+		header('Content-Type: image/png');
+		header('Cache-Control: public, max-age=86400');
+		header('Content-Length: ' . filesize($file));
+		readfile($file);
+		exit;
 	}
 
 	/**
@@ -5884,7 +6017,11 @@ class Orders extends Vendor_base
 				]);
 				return;
 			}
-		} else {
+		}
+
+		$via_scan = (string)$this->input->post('via_scan') === '1' || (string)$this->input->post('source') === 'scan';
+
+		if (!$is_pickup_order && !$via_scan) {
 			// Verify order is in out for delivery status (home delivery flow)
 			if ($order_data->order_status != '3' && $order_data->order_status != 3) {
 				echo json_encode([
@@ -5895,10 +6032,35 @@ class Orders extends Vendor_base
 			}
 		}
 
+		if ($via_scan) {
+			$pay_st_scan = strtolower(trim((string)($order_data->payment_status ?? '')));
+			if (!in_array($pay_st_scan, array('success', 'paid', 'captured'), true)) {
+				echo json_encode([
+					'status' => '400',
+					'message' => 'Payment must be completed before marking this order as delivered via scan.',
+				]);
+				return;
+			}
+			if ((string)$order_data->order_status === '4') {
+				echo json_encode([
+					'status' => '400',
+					'message' => 'Order is already marked as delivered.',
+				]);
+				return;
+			}
+			if ((string)$order_data->order_status === '5') {
+				echo json_encode([
+					'status' => '400',
+					'message' => 'Cancelled order cannot be marked as delivered.',
+				]);
+				return;
+			}
+		}
+
 		// Update order status
 		$delivery_date = date("Y-m-d H:i:s");
 		$this->db->where('id', $order_id);
-		if (!$is_pickup_order) {
+		if (!$is_pickup_order && !$via_scan) {
 			$this->db->where('order_status', '3');
 		}
 		$this->db->update('tbl_order_details', array(
@@ -5911,13 +6073,16 @@ class Orders extends Vendor_base
 			$this->db->where('order_id', $order_id);
 			$this->db->update('tbl_order_items', array('pro_order_status' => '4'));
 
-			// Add status history
+			// Add status history (timeline)
+			$status_desc = $via_scan
+				? 'Order delivered via QR / barcode scan'
+				: 'Order delivered';
 			$this->db->insert('tbl_order_status', array(
 				'order_id' => $order_id,
 				'user_id' => $order_data->user_id,
 				'product_id' => 0,
 				'status_title' => '4',
-				'status_desc' => 'Order delivered',
+				'status_desc' => $status_desc,
 				'created_at' => $delivery_date
 			));
 

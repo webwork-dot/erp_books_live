@@ -302,7 +302,7 @@
 									name="q"
 									id="headerSearchInput"
 									class="form-control header-search-input"
-									placeholder="Search orders, phone, AWB, customers..."
+									placeholder="Search orders, phone, AWB…"
 									value="<?php echo isset($_GET['q']) ? htmlspecialchars($_GET['q']) : ''; ?>"
 									aria-label="Global search"
 									aria-autocomplete="list"
@@ -347,14 +347,14 @@
 
 						<div class="header-actions d-flex align-items-center">
 							<?php if (!empty($available_periods) && !empty($active_period)): ?>
-								<div class="dropdown me-2" id="headerYearSwitcherWrap">
+								<div class="dropdown me-1 me-md-2" id="headerYearSwitcherWrap">
 									<button type="button"
-										class="btn btn-sm <?php echo !empty($active_period['is_current']) ? 'btn-outline-secondary' : 'btn-warning text-dark'; ?> dropdown-toggle d-inline-flex align-items-center gap-1"
+										class="btn btn-sm header-year-btn <?php echo !empty($active_period['is_current']) ? 'btn-outline-secondary' : 'btn-warning text-dark'; ?> dropdown-toggle d-inline-flex align-items-center gap-1"
 										data-bs-toggle="dropdown" aria-expanded="false"
-										title="Switch Accounting Year"
-										style="border-radius: 8px; font-weight: 600; font-size: 0.8rem; padding: 0.38rem 0.65rem;">
-										<i class="isax isax-calendar-1" style="font-size: 0.95rem;"></i>
-										<span><?php echo htmlspecialchars($active_period['label']); ?></span>
+										title="Switch Accounting Year: <?php echo htmlspecialchars($active_period['label']); ?>"
+										aria-label="Accounting year <?php echo htmlspecialchars($active_period['label']); ?>">
+										<i class="isax isax-calendar-1" aria-hidden="true"></i>
+										<span class="header-year-label"><?php echo htmlspecialchars($active_period['label']); ?></span>
 									</button>
 									<ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 190px;">
 										<li class="dropdown-header text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">Accounting Year</li>
@@ -408,9 +408,9 @@
 							$header_show_pos = !$is_pos_books_page && vendor_has_module('pos');
 							?>
 							<?php if ($header_show_pos): ?>
-								<a href="<?php echo base_url('pos-books'); ?>" class="header-action-btn header-action-pos" title="Open POS Counter">
+								<a href="<?php echo base_url('pos-books'); ?>" class="header-action-btn header-action-pos" title="Open POS Counter" aria-label="Open POS Counter">
 									<span class="header-action-btn-icon"><i class="isax isax-shop"></i></span>
-									<span class="header-action-btn-label d-none d-sm-inline">POS Counter</span>
+									<span class="header-action-btn-label">POS</span>
 								</a>
 							<?php endif; ?>
 							<!-- User Dropdown -->

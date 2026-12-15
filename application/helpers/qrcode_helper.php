@@ -2,8 +2,55 @@
 /**
  * QR Code Helper
  * 
- * Generates QR codes for shipping labels
+ * Generates QR codes for shipping labels and order scan codes
  */
+
+if (!function_exists('erp_order_qr_payload')) {
+	/**
+	 * Unique QR / barcode payload for an order (POS or web).
+	 * Format: ERPORD:{order_unique_id}
+	 *
+	 * @param string $order_unique_id
+	 * @return string
+	 */
+	function erp_order_qr_payload($order_unique_id) {
+		$id = trim((string) $order_unique_id);
+		return $id !== '' ? ('ERPORD:' . $id) : '';
+	}
+}
+
+if (!function_exists('erp_parse_order_scan_code')) {
+	/**
+	 * Extract order_unique_id from scanner input (QR, barcode wedge, or pasted URL).
+	 *
+	 * @param string $raw
+	 * @return string
+	 */
+	function erp_parse_order_scan_code($raw) {
+		$code = trim((string) $raw);
+		if ($code === '') {
+			return '';
+		}
+		// Strip BOM / zero-width chars from some scanners
+		$code = preg_replace('/[\x00-\x1F\x7F\x{FEFF}\x{200B}-\x{200D}]/u', '', $code);
+		$code = trim($code);
+
+		if (preg_match('/^ERPORD[:\|\/\-](.+)$/i', $code, $m)) {
+			return trim($m[1]);
+		}
+		if (preg_match('#/(?:orders/(?:bookset|uniform|individual|shoe)/view|orders/view)/([^/?#]+)#i', $code, $m)) {
+			return rawurldecode(trim($m[1]));
+		}
+		if (preg_match('/order[_-]?unique[_-]?id[=:]([A-Za-z0-9._\-]+)/i', $code, $m)) {
+			return trim($m[1]);
+		}
+		// Plain order id (WEB-1648, POS-123, etc.)
+		if (preg_match('/^[A-Za-z0-9][A-Za-z0-9._\-]{2,64}$/', $code)) {
+			return $code;
+		}
+		return '';
+	}
+}
 
 if (!function_exists('generate_qr_code')) {
     /**
