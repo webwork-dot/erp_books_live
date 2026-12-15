@@ -172,11 +172,12 @@ class Order_model extends CI_Model
 				if (!empty($wr['school_id'])) $school_ids[(int)$wr['school_id']] = (int)$wr['school_id'];
 			}
 		}
-		if (empty($loc_ids) && empty($school_ids)) {
-			return ' AND 1=0';
-		}
 		$a = preg_replace('/[^a-zA-Z0-9_]/', '', (string)$alias) ?: 'd';
 		$or_parts = array();
+		/* Direct stall assignment on the order (POS counter) */
+		if ($this->db->field_exists('stall_id', 'tbl_order_details')) {
+			$or_parts[] = $a . '.stall_id IN (' . implode(',', $wh_ids) . ')';
+		}
 		if (!empty($loc_ids)) {
 			$or_parts[] = $a . '.pos_location_id IN (' . implode(',', $loc_ids) . ')';
 		}
@@ -188,6 +189,9 @@ class Order_model extends CI_Model
 			}
 			$school_conds[] = "EXISTS (SELECT 1 FROM tbl_order_items oi_st LEFT JOIN erp_booksets bs_st ON (bs_st.id = oi_st.product_id AND oi_st.order_type = 'bookset') LEFT JOIN erp_bookset_packages bp_st ON (bp_st.id = oi_st.product_id AND oi_st.order_type = 'package') LEFT JOIN erp_uniforms u_st ON (u_st.id = oi_st.product_id AND LOWER(TRIM(COALESCE(oi_st.order_type, ''))) IN ('uniform','uniforms','shoe')) WHERE oi_st.order_id = {$a}.id AND (bs_st.school_id IN ({$sc_csv}) OR bp_st.school_id IN ({$sc_csv}) OR u_st.school_id IN ({$sc_csv})))";
 			$or_parts[] = '((' . $a . '.pos_location_id IS NULL OR ' . $a . '.pos_location_id = 0) AND (' . implode(' OR ', $school_conds) . '))';
+		}
+		if (empty($or_parts)) {
+			return ' AND 1=0';
 		}
 		return ' AND (' . implode(' OR ', $or_parts) . ')';
 	}
@@ -1816,6 +1820,10 @@ class Order_model extends CI_Model
 							$ptype = ($ptype === '') ? 'stationery' : $ptype;
 						}
 						$stock_key = ($pid > 0) ? ($ptype . ':' . $pid) : '';
+						$item_note = isset($dl['note']) ? trim((string) $dl['note']) : '';
+						if ($item_note === '') {
+							$item_note = $note;
+						}
 						$out[] = array(
 							'item_key' => $item_key,
 							'order_id' => (int) $row['order_id'],
@@ -1829,7 +1837,7 @@ class Order_model extends CI_Model
 							'bookset_name' => $bookset_name,
 							'package_name' => $pkg_name,
 							'product_name' => $name,
-							'note' => $note,
+							'note' => $item_note,
 							'quantity' => $qty,
 							'unit_price' => $unit,
 							'line_total' => $unit * $qty,

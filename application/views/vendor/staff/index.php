@@ -39,6 +39,7 @@
 						<th>Email</th>
 						<th>Modules</th>
 						<th>Warehouses</th>
+						<th>Access</th>
 						<th>Status</th>
 						<th>Last Login</th>
 						<th width="140">Actions</th>
@@ -47,7 +48,7 @@
 				<tbody>
 					<?php if (empty($staff_list)): ?>
 						<tr>
-							<td colspan="8" class="text-center text-muted py-4">No staff members yet.</td>
+							<td colspan="9" class="text-center text-muted py-4">No staff members yet.</td>
 						</tr>
 					<?php else: ?>
 						<?php foreach ($staff_list as $row): ?>
@@ -57,6 +58,9 @@
 									$module_labels[] = isset($module_definitions[$mk]) ? $module_definitions[$mk] : $mk;
 								}
 								$wh_count = count((array) $row['warehouse_ids']);
+								$is_app_only = !empty($row['app_only']) && (int)$row['app_only'] === 1;
+								$ctype = !empty($row['app_counter_type']) ? (string)$row['app_counter_type'] : '';
+								$ctype_label = $ctype === 'store' ? 'Store' : ($ctype === 'stall' ? 'Stall' : ($ctype === 'school' ? 'School' : ''));
 							?>
 							<tr>
 								<td><?php echo htmlspecialchars($row['name']); ?></td>
@@ -69,6 +73,13 @@
 									<?php endif; ?></small>
 								</td>
 								<td><?php echo $wh_count > 0 ? (int) $wh_count . ' assigned' : '—'; ?></td>
+								<td>
+									<?php if ($is_app_only): ?>
+										<span class="badge bg-info text-dark" title="POS app login only">App<?php echo $ctype_label !== '' ? ' · ' . htmlspecialchars($ctype_label) : ''; ?></span>
+									<?php else: ?>
+										<span class="badge bg-light text-dark border">Web</span>
+									<?php endif; ?>
+								</td>
 								<td>
 									<span class="badge <?php echo ((int)$row['status'] === 1) ? 'bg-success' : 'bg-secondary'; ?>">
 										<?php echo ((int)$row['status'] === 1) ? 'Active' : 'Inactive'; ?>

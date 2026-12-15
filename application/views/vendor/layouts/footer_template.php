@@ -19,6 +19,27 @@
 		}
 	</style>
 
+<?php
+	$pos_app_embed_foot = !empty($pos_app_embed)
+		|| ((string)$this->input->get('from') === 'pos-app')
+		|| ((int)$this->session->userdata('pos_app_mode') === 1 && strpos((string)uri_string(), 'pos-books') === 0);
+?>
+<?php if ($pos_app_embed_foot): ?>
+<button type="button" class="pos-sell-cartbar" id="posSellCartBar" hidden>
+	<span class="pos-sell-cartbar-left">
+		<svg class="i"><use href="#pos-i-bag"/></svg>
+		<span id="posSellCartBarText">0 items</span>
+	</span>
+	<span class="pos-sell-cartbar-right">Checkout<svg class="i"><use href="#pos-i-right"/></svg></span>
+</button>
+<?php
+	$this->load->view('vendor/pos_app/nav', array(
+		'nav_active' => 'sell',
+		'waiting_badge' => 0,
+	));
+?>
+<?php endif; ?>
+
 </div>
 <!-- End Wrapper -->
 
@@ -402,6 +423,315 @@ document.addEventListener('DOMContentLoaded', function() {
 		m.show();
 	}
 });
+</script>
+<?php endif; ?>
+
+<?php if (!empty($pos_app_embed_foot)): ?>
+
+<div class="pos-sheet-veil" id="posSchoolVeil"></div>
+<div class="pos-sheet-veil" id="posBooksetVeil"></div>
+<div class="pos-sheet-veil" id="posProductFilterVeil"></div>
+<div class="pos-sheet pos-school-sheet" id="posSchoolSheet" role="dialog" aria-modal="true" aria-labelledby="posSchoolSheetTitle">
+	<div class="pos-more-handle" aria-hidden="true"></div>
+	<h2 id="posSchoolSheetTitle">Choose school</h2>
+	<label class="pos-sell-sbox pos-school-search" for="posSchoolFilter">
+		<svg class="i"><use href="#pos-i-search"/></svg>
+		<input type="search" id="posSchoolFilter" placeholder="Search schools" autocomplete="off">
+	</label>
+	<div class="pos-school-list" id="posSchoolList" role="listbox" aria-label="Schools"></div>
+	<button type="button" class="pos-btn lite" id="posSchoolSheetClose">Close</button>
+</div>
+<div class="pos-sheet pos-product-filter-sheet" id="posProductFilterSheet" role="dialog" aria-modal="true" aria-labelledby="posProductFilterTitle">
+	<div class="pos-more-handle" aria-hidden="true"></div>
+	<div class="pos-product-filter-head">
+		<h2 id="posProductFilterTitle">Filters</h2>
+		<button type="button" class="pos-product-filter-clear" id="posProductFilterClear">Clear</button>
+	</div>
+	<div class="pos-product-filter-body" id="posProductFilterBody"></div>
+	<button type="button" class="pos-btn" id="posProductFilterApply">Show results</button>
+</div>
+
+<script>
+(function () {
+	function schoolLabel() {
+		var sel = document.getElementById('posSchool');
+		var lab = document.getElementById('posSellSchoolLabel');
+		var btn = document.getElementById('posSellSchoolBtn');
+		if (!sel || !lab) return;
+		var opt = sel.options[sel.selectedIndex];
+		var name = (opt && opt.value) ? opt.textContent.trim() : 'Select school';
+		lab.textContent = name;
+		if (btn) btn.title = (opt && opt.value) ? ('School: ' + name) : 'Choose school';
+	}
+
+	function setSchool(id, name) {
+		var sel = document.getElementById('posSchool');
+		if (!sel) return;
+		id = String(id || '');
+		var found = false;
+		Array.prototype.forEach.call(sel.options, function (opt) {
+			if (String(opt.value) === id) {
+				opt.selected = true;
+				found = true;
+			} else {
+				opt.selected = false;
+			}
+		});
+		if (!found && id) {
+			var o = document.createElement('option');
+			o.value = id;
+			o.textContent = name || ('School #' + id);
+			o.selected = true;
+			sel.appendChild(o);
+		}
+		sel.value = id;
+		/* Never use Select2 in Sell embed — it fights the bottom sheet */
+		if (window.jQuery) {
+			try {
+				if (jQuery(sel).data('select2')) jQuery(sel).select2('destroy');
+			} catch (e) {}
+			jQuery(sel).val(id).trigger('change');
+		} else {
+			sel.dispatchEvent(new Event('change', { bubbles: true }));
+		}
+		schoolLabel();
+		if (typeof window.posReloadBooksetsAfterSchool === 'function') {
+			window.setTimeout(function () { window.posReloadBooksetsAfterSchool(); }, 30);
+		} else {
+			var btn = document.getElementById('posBooksetSearchBtn');
+			if (btn) btn.click();
+		}
+	}
+
+	function buildSchoolList(filter) {
+		var sel = document.getElementById('posSchool');
+		var list = document.getElementById('posSchoolList');
+		if (!sel || !list) return;
+		var q = String(filter || '').trim().toLowerCase();
+		var cur = String(sel.value || '');
+		var html = '';
+		Array.prototype.forEach.call(sel.options, function (opt) {
+			if (!opt.value) return;
+			var name = String(opt.textContent || '').trim();
+			if (q && name.toLowerCase().indexOf(q) === -1) return;
+			html += '<button type="button" class="pos-school-row' + (String(opt.value) === cur ? ' is-on' : '') + '" role="option" data-id="' + opt.value + '" aria-selected="' + (String(opt.value) === cur ? 'true' : 'false') + '">' +
+				'<span>' + name.replace(/</g, '&lt;') + '</span>' +
+				(String(opt.value) === cur ? '<svg class="i"><use href="#pos-i-check"/></svg>' : '') +
+			'</button>';
+		});
+		list.innerHTML = html || '<div class="pos-school-empty">No schools match</div>';
+	}
+
+	function openSchoolSheet() {
+		var sheet = document.getElementById('posSchoolSheet');
+		var veil = document.getElementById('posSchoolVeil');
+		var filter = document.getElementById('posSchoolFilter');
+		var locked = document.getElementById('posSchoolLocked');
+		if (locked && locked.value) return;
+		/* Close any stray Select2 menus from the hidden school field */
+		if (window.jQuery) {
+			try {
+				var $s = jQuery('#posSchool');
+				if ($s.data('select2')) $s.select2('close');
+				jQuery('.select2-container--open').removeClass('select2-container--open');
+				jQuery('.select2-dropdown').remove();
+			} catch (e) {}
+		}
+		buildSchoolList('');
+		if (filter) filter.value = '';
+		if (sheet) sheet.classList.add('open');
+		if (veil) veil.classList.add('open');
+		if (filter) setTimeout(function () { filter.focus(); }, 50);
+	}
+	window.posOpenSchoolSheet = openSchoolSheet;
+
+	function closeSchoolSheet() {
+		var sheet = document.getElementById('posSchoolSheet');
+		var veil = document.getElementById('posSchoolVeil');
+		if (sheet) sheet.classList.remove('open');
+		if (veil) veil.classList.remove('open');
+	}
+
+	document.addEventListener('DOMContentLoaded', function () {
+		var schoolSel = document.getElementById('posSchool');
+		if (schoolSel) {
+			/* Keep native select for existing POS JS; hide Select2 chrome */
+			schoolSel.classList.add('no-select2', 'pos-school-native');
+			if (window.jQuery) {
+				try {
+					if (jQuery(schoolSel).data('select2')) jQuery(schoolSel).select2('destroy');
+				} catch (e) {}
+				jQuery(schoolSel).nextAll('.select2-container').remove();
+			}
+			var wrap = schoolSel.closest('label');
+			if (wrap) wrap.classList.add('pos-school-native-wrap');
+		}
+
+		schoolLabel();
+		if (schoolSel) {
+			schoolSel.addEventListener('change', schoolLabel);
+			/* Preselected stall school → load booksets */
+			if (schoolSel.value) {
+				setTimeout(function () {
+					schoolLabel();
+					if (typeof window.posReloadBooksetsAfterSchool === 'function') {
+						window.posReloadBooksetsAfterSchool();
+					} else {
+						var btn = document.getElementById('posBooksetSearchBtn');
+						if (btn) btn.click();
+						else schoolSel.dispatchEvent(new Event('change', { bubbles: true }));
+					}
+				}, 200);
+			}
+		}
+
+		var schoolBtn = document.getElementById('posSellSchoolBtn');
+		if (schoolBtn) schoolBtn.addEventListener('click', function (e) {
+			e.preventDefault();
+			openSchoolSheet();
+		});
+		var veil = document.getElementById('posSchoolVeil');
+		if (veil) veil.addEventListener('click', closeSchoolSheet);
+		var bsVeil = document.getElementById('posBooksetVeil');
+		if (bsVeil) {
+			bsVeil.addEventListener('click', function () {
+				var back = document.getElementById('posBooksetBackBtn');
+				if (back) back.click();
+			});
+		}
+		var closeBtn = document.getElementById('posSchoolSheetClose');
+		if (closeBtn) closeBtn.addEventListener('click', closeSchoolSheet);
+		var filter = document.getElementById('posSchoolFilter');
+		if (filter) {
+			filter.addEventListener('input', function () { buildSchoolList(filter.value); });
+		}
+		var list = document.getElementById('posSchoolList');
+		if (list) {
+			list.addEventListener('click', function (e) {
+				var row = e.target.closest('[data-id]');
+				if (!row) return;
+				setSchool(row.getAttribute('data-id'), (row.querySelector('span') || row).textContent.trim());
+				closeSchoolSheet();
+			});
+		}
+
+		var sellSearch = document.getElementById('posSellSearch');
+		if (sellSearch) {
+			sellSearch.addEventListener('input', function () {
+				var tab = document.querySelector('.pos-sell-seg [aria-selected="true"]');
+				var isProd = tab && tab.getAttribute('data-pos-tab') === 'products';
+				if (isProd) {
+					var ps = document.getElementById('posSearch');
+					if (ps) {
+						ps.value = sellSearch.value;
+						ps.dispatchEvent(new Event('input', { bubbles: true }));
+					}
+				} else {
+					var bs = document.getElementById('posBooksetSearch');
+					if (bs) {
+						bs.value = sellSearch.value;
+						bs.dispatchEvent(new Event('input', { bubbles: true }));
+					}
+				}
+			});
+		}
+		function syncSellFilterBtn() {
+			var btn = document.getElementById('posSellFilterBtn');
+			if (!btn) return;
+			var tab = document.querySelector('.pos-sell-seg [aria-selected="true"]');
+			var isProd = tab && tab.getAttribute('data-pos-tab') === 'products';
+			btn.hidden = !isProd;
+			document.body.classList.toggle('pos-sell-products-tab', !!isProd);
+		}
+		function openProductFilterSheet() {
+			var sheet = document.getElementById('posProductFilterSheet');
+			var veil = document.getElementById('posProductFilterVeil');
+			if (typeof window.posMountProductFilters === 'function') window.posMountProductFilters();
+			if (sheet) sheet.classList.add('open');
+			if (veil) veil.classList.add('open');
+		}
+		function closeProductFilterSheet() {
+			var sheet = document.getElementById('posProductFilterSheet');
+			var veil = document.getElementById('posProductFilterVeil');
+			if (sheet) sheet.classList.remove('open');
+			if (veil) veil.classList.remove('open');
+		}
+		window.posOpenProductFilterSheet = openProductFilterSheet;
+		window.posCloseProductFilterSheet = closeProductFilterSheet;
+
+		document.querySelectorAll('.pos-sell-seg [data-pos-tab]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				document.querySelectorAll('.pos-sell-seg [data-pos-tab]').forEach(function (b) {
+					b.classList.toggle('is-on', b === btn);
+					b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+				});
+				var erpTab = document.querySelector('.posb-tab[data-pos-tab="' + btn.getAttribute('data-pos-tab') + '"]');
+				if (erpTab) erpTab.click();
+				syncSellFilterBtn();
+				closeProductFilterSheet();
+			});
+		});
+		syncSellFilterBtn();
+
+		var filterBtn = document.getElementById('posSellFilterBtn');
+		if (filterBtn) {
+			filterBtn.addEventListener('click', function (e) {
+				e.preventDefault();
+				openProductFilterSheet();
+			});
+		}
+		var filterVeil = document.getElementById('posProductFilterVeil');
+		if (filterVeil) filterVeil.addEventListener('click', closeProductFilterSheet);
+		var filterApply = document.getElementById('posProductFilterApply');
+		if (filterApply) {
+			filterApply.addEventListener('click', function () {
+				closeProductFilterSheet();
+				if (typeof window.posApplyProductFilters === 'function') window.posApplyProductFilters();
+			});
+		}
+		var filterClear = document.getElementById('posProductFilterClear');
+		if (filterClear) {
+			filterClear.addEventListener('click', function () {
+				if (typeof window.posClearProductFilters === 'function') window.posClearProductFilters();
+			});
+		}
+
+		var cartBar = document.getElementById('posSellCartBar');
+		if (cartBar) {
+			cartBar.addEventListener('click', function () {
+				document.body.classList.add('pos-sell-checkout-open');
+				var cart = document.querySelector('.posb-cart');
+				if (cart) cart.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			});
+		}
+		document.querySelectorAll('[data-checkout-back], #posCheckoutHeadBack').forEach(function (b) {
+			b.addEventListener('click', function () {
+				if (document.getElementById('posCheckoutStep') && document.getElementById('posCheckoutStep').value === '1') {
+					document.body.classList.remove('pos-sell-checkout-open');
+				}
+			});
+		});
+	});
+})();
+(function () {
+	function applyDisplayMode() {
+		var standalone = false;
+		try {
+			standalone = window.matchMedia('(display-mode: standalone)').matches
+				|| window.matchMedia('(display-mode: fullscreen)').matches
+				|| window.matchMedia('(display-mode: minimal-ui)').matches;
+		} catch (e) {}
+		if (window.navigator.standalone === true) standalone = true;
+		document.body.classList.toggle('pos-app--standalone', standalone);
+		document.body.classList.toggle('pos-app--browser', !standalone);
+	}
+	applyDisplayMode();
+	try {
+		var mq = window.matchMedia('(display-mode: standalone)');
+		if (mq.addEventListener) mq.addEventListener('change', applyDisplayMode);
+		else if (mq.addListener) mq.addListener(applyDisplayMode);
+	} catch (e) {}
+})();
 </script>
 <?php endif; ?>
 

@@ -67,6 +67,10 @@ class Pos_books_model extends CI_Model
 			if (!$this->db->field_exists('stall_name', 'tbl_order_details')) {
 				$this->db->query("ALTER TABLE `tbl_order_details` ADD COLUMN `stall_name` VARCHAR(160) NULL DEFAULT NULL");
 			}
+			if (!$this->db->field_exists('stall_id', 'tbl_order_details')) {
+				$after_stall = $this->db->field_exists('stall_name', 'tbl_order_details') ? ' AFTER `stall_name`' : '';
+				$this->db->query("ALTER TABLE `tbl_order_details` ADD COLUMN `stall_id` INT(11) NULL DEFAULT NULL COMMENT 'Warehouse/stall id when delivery_mode=stall'" . $after_stall);
+			}
 			if (!$this->db->field_exists('pos_sale_ref', 'tbl_order_details')) {
 				$this->db->query("ALTER TABLE `tbl_order_details` ADD COLUMN `pos_sale_ref` VARCHAR(80) NULL DEFAULT NULL AFTER `order_unique_id`");
 				// Unique only for non-null values in MySQL/MariaDB (multiple NULLs allowed).
@@ -740,6 +744,9 @@ class Pos_books_model extends CI_Model
 		if (!$this->db->table_exists('erp_schools')) {
 			return array();
 		}
+		$pay_col = $this->db->field_exists('is_payment_required', 'erp_schools')
+			? ', s.is_payment_required'
+			: '';
 		// Only schools that have at least one active bookset in the CURRENT accounting period (keeps school search useful at POS).
 		if ($this->db->table_exists('erp_booksets')) {
 			$cur_period = $this->get_current_accounting_period_key();
@@ -748,7 +755,7 @@ class Pos_books_model extends CI_Model
 				$join_cond .= " AND bs.accounting_period = " . $this->db->escape($cur_period);
 			}
 			return $this->db
-				->select('s.id, s.school_name')
+				->select('s.id, s.school_name' . $pay_col)
 				->from('erp_schools s')
 				->join('erp_booksets bs', $join_cond, 'inner')
 				->group_by('s.id')
@@ -756,8 +763,11 @@ class Pos_books_model extends CI_Model
 				->get()
 				->result_array();
 		}
+		$pay_col_plain = $this->db->field_exists('is_payment_required', 'erp_schools')
+			? ', is_payment_required'
+			: '';
 		return $this->db
-			->select('id, school_name')
+			->select('id, school_name' . $pay_col_plain)
 			->from('erp_schools')
 			->order_by('school_name', 'ASC')
 			->get()
@@ -1232,6 +1242,16 @@ class Pos_books_model extends CI_Model
 						->order_by('id', 'ASC')
 						->get()
 						->result_array();
+					/* Legacy rows may omit status=active — still sellable package lines. */
+					if (empty($comps)) {
+						$comps = $this->db
+							->from('erp_bookset_package_products')
+							->where('package_id', (int)$pkg['id'])
+							->where("(status IS NULL OR status = '' OR LOWER(status) NOT IN ('inactive','deleted','0'))", null, false)
+							->order_by('id', 'ASC')
+							->get()
+							->result_array();
+					}
 					foreach ($comps as $c) {
 						$legacy_pid = (int)$c['product_id'];
 						$erp_id = $this->resolve_erp_product_id((string)$c['product_type'], $legacy_pid);
@@ -1863,10 +1883,8 @@ class Pos_books_model extends CI_Model
 			if ($cart_has_bookset && ($stu_first === '' || $stu_last === '')) {
 				return array('status' => 'error', 'message' => 'Student first name and last name are required for bookset orders.');
 			}
-			if ($sale_mode === 'order_deliver_pay') {
-				$delivery_mode = 'store';
-			} elseif (!in_array($delivery_mode, array('school', 'store', 'stall', 'home'), TRUE)) {
-				return array('status' => 'error', 'message' => 'Select delivery: at school, at store, at stall, or at home.');
+			if (!in_array($delivery_mode, array('school', 'store', 'stall', 'home'), TRUE)) {
+				return array('status' => 'error', 'message' => 'Select where the order is from: store, school, stall, or home.');
 			}
 			if ($delivery_mode === 'home') {
 				$need = array('name', 'mobile_no', 'pincode', 'state', 'city', 'address');
@@ -1905,8 +1923,8 @@ class Pos_books_model extends CI_Model
 		// Deduct inventory whenever payment is collected (allow negative stock).
 		$deduct_stock_now = ($sale_mode === 'order_deliver_pay' || $sale_mode === 'order_pay');
 		$mark_paid = ($sale_mode !== 'order_only');
-		// Store pickup with pay-now = completed at counter; school/home stay pending delivery
-		$mark_delivered = ($sale_mode === 'order_deliver_pay' && ($delivery_mode === '' || $delivery_mode === 'store'));
+		// Deliver now (order_deliver_pay): mark delivered with actor + timestamp for any origin.
+		$mark_delivered = ($sale_mode === 'order_deliver_pay');
 		// Online gateway: create unpaid order first; finalize after payment verify.
 		if ($payment_channel === 'online') {
 			$mark_paid = FALSE;
@@ -2051,6 +2069,16 @@ class Pos_books_model extends CI_Model
 						if ($dlid_str !== '') $deliver_later_ids_map[$dlid_str] = TRUE;
 					}
 				}
+				$deliver_later_notes_map = array();
+				if (isset($raw['deliver_later_notes']) && is_array($raw['deliver_later_notes'])) {
+					foreach ($raw['deliver_later_notes'] as $dn_key => $dn_val) {
+						$dn_key_str = trim((string)$dn_key);
+						$dn_note = trim((string)$dn_val);
+						if ($dn_key_str !== '' && $dn_note !== '') {
+							$deliver_later_notes_map[$dn_key_str] = $dn_note;
+						}
+					}
+				}
 				$pkg_is_it = isset($pkg['is_it']) ? strtolower(trim((string)$pkg['is_it'])) : 'mandatory';
 				$comp_rows = array();
 				$comp_products_json = array();
@@ -2084,7 +2112,15 @@ class Pos_books_model extends CI_Model
 							|| ($lpid > 0 && isset($deliver_later_ids_map['lp:' . $lpid]))
 							|| ($erp_id > 0 && isset($deliver_later_ids_map['ep:' . $erp_id]));
 						if ($is_dl) {
-							$deliver_later_products_json[] = array(
+							$dl_note = '';
+							if ($cid > 0 && isset($deliver_later_notes_map[(string)$cid])) {
+								$dl_note = $deliver_later_notes_map[(string)$cid];
+							} elseif ($lpid > 0 && isset($deliver_later_notes_map['lp:' . $lpid])) {
+								$dl_note = $deliver_later_notes_map['lp:' . $lpid];
+							} elseif ($erp_id > 0 && isset($deliver_later_notes_map['ep:' . $erp_id])) {
+								$dl_note = $deliver_later_notes_map['ep:' . $erp_id];
+							}
+							$dl_row = array(
 								'product_type' => $c['product_type'],
 								'product_id' => $lpid,
 								'erp_product_id' => $erp_id,
@@ -2093,6 +2129,10 @@ class Pos_books_model extends CI_Model
 								'quantity' => (int)$c['quantity'] * $qty,
 								'unit_price' => (float)$c['unit_price']
 							);
+							if ($dl_note !== '') {
+								$dl_row['note'] = $dl_note;
+							}
+							$deliver_later_products_json[] = $dl_row;
 						}
 					}
 					$need_qty = (int)$c['quantity'] * $qty;
@@ -2140,6 +2180,24 @@ class Pos_books_model extends CI_Model
 						'product_isbn' => $comp_isbn,
 						'weight' => $comp_weight
 					);
+				}
+
+				/* Unit packages (no components): whole package can be marked deliver-later. */
+				if (empty($pkg['components']) && !empty($raw['deliver_later_package'])) {
+					$pkg_dl_row = array(
+						'product_type' => 'package',
+						'product_id' => $package_id,
+						'erp_product_id' => 0,
+						'product_name' => $pkg['package_name'],
+						'display_name' => $pkg['package_name'],
+						'quantity' => $qty,
+						'unit_price' => $unit_price
+					);
+					$pkg_dl_note = isset($raw['deliver_later_package_note']) ? trim((string)$raw['deliver_later_package_note']) : '';
+					if ($pkg_dl_note !== '') {
+						$pkg_dl_row['note'] = $pkg_dl_note;
+					}
+					$deliver_later_products_json[] = $pkg_dl_row;
 				}
 
 				$gst_rate = isset($pkg['gst']) ? (float)$pkg['gst'] : 0;
@@ -2265,6 +2323,9 @@ class Pos_books_model extends CI_Model
 
 		$pay_ref = isset($payment_info['reference']) ? trim((string)$payment_info['reference']) : '';
 		$pay_notes = isset($payment_info['notes']) ? trim((string)$payment_info['notes']) : '';
+		if ($pay_notes === '' && isset($payload['notes'])) {
+			$pay_notes = trim((string)$payload['notes']);
+		}
 		$pay_amt_received = isset($payment_info['amount_received']) ? (float)$payment_info['amount_received'] : 0;
 		$remark_base = isset($remark_map[$sale_mode]) ? $remark_map[$sale_mode] : 'POS for Books sale';
 		if ($mark_paid && $payment_channel === 'mark') {
@@ -2375,6 +2436,16 @@ class Pos_books_model extends CI_Model
 		}
 		if ($location_id > 0 && $this->db->field_exists('pos_location_id', 'tbl_order_details')) {
 			$order_row['pos_location_id'] = $location_id;
+		}
+		$stall_id = isset($payload['stall_id']) ? (int)$payload['stall_id'] : 0;
+		if ($stall_id <= 0 && $delivery_mode === 'stall' && $location_id > 0 && $this->db->table_exists('inventory_locations')) {
+			$loc_ref = $this->db->select('location_ref_id')->where('id', $location_id)->limit(1)->get('inventory_locations')->row_array();
+			if (!empty($loc_ref['location_ref_id'])) {
+				$stall_id = (int)$loc_ref['location_ref_id'];
+			}
+		}
+		if ($delivery_mode === 'stall' && $stall_id > 0 && $this->db->field_exists('stall_id', 'tbl_order_details')) {
+			$order_row['stall_id'] = $stall_id;
 		}
 		if ($location_id > 0 && $this->db->field_exists('stall_name', 'tbl_order_details') && $this->db->table_exists('inventory_locations')) {
 			$loc_row = $this->db->select('name')->where('id', $location_id)->limit(1)->get('inventory_locations')->row_array();
@@ -2681,7 +2752,9 @@ class Pos_books_model extends CI_Model
 					. ' · When: ' . $delivered_at
 					. ' · From: POS Counter' . ($checkout_ip !== '' ? (' (' . $checkout_ip . ')') : '')
 					. ' · Delivery: ' . $deliver_human
-					. ' · Payment: ' . strtoupper((string)$payment_method);
+					. ($delivery_mode === 'stall' && $stall_id > 0 ? (' · Stall #' . $stall_id) : '')
+					. ' · Payment: ' . strtoupper((string)$payment_method)
+					. ' · Amount: ₹' . number_format($payable, 2);
 			}
 			$status_row = array(
 				'order_id' => $order_id,
@@ -2851,7 +2924,7 @@ class Pos_books_model extends CI_Model
 		}
 
 		$deduct_stock_now = ($sale_mode === 'order_deliver_pay' || $sale_mode === 'order_pay');
-		$mark_delivered = ($sale_mode === 'order_deliver_pay' && $delivery_mode === 'store');
+		$mark_delivered = ($sale_mode === 'order_deliver_pay');
 		$location_id = isset($order['pos_location_id']) ? (int)$order['pos_location_id'] : 0;
 		$payable = isset($order['payable_amt']) ? (float)$order['payable_amt'] : 0;
 		$when = date('Y-m-d H:i:s');
@@ -3824,8 +3897,11 @@ class Pos_books_model extends CI_Model
 		$customer_phone = $this->normalize_phone(isset($order['user_phone']) ? (string)$order['user_phone'] : '');
 		$student = (isset($payload['student']) && is_array($payload['student'])) ? $payload['student'] : array();
 		$shipping = (isset($payload['shipping']) && is_array($payload['shipping'])) ? $payload['shipping'] : array();
-		// Delivery mode is immutable during POS edit — only address may be edited for home delivery.
-		$delivery_mode = isset($loaded['delivery_mode']) ? strtolower(trim((string)$loaded['delivery_mode'])) : 'store';
+		/* Delivery origin may change on edit; customer stays locked. */
+		$delivery_mode = isset($payload['delivery_mode']) ? strtolower(trim((string)$payload['delivery_mode'])) : '';
+		if (!in_array($delivery_mode, array('school', 'store', 'stall', 'home'), TRUE)) {
+			$delivery_mode = isset($loaded['delivery_mode']) ? strtolower(trim((string)$loaded['delivery_mode'])) : 'store';
+		}
 		if (!in_array($delivery_mode, array('school', 'store', 'stall', 'home'), TRUE)) {
 			$delivery_mode = 'store';
 		}
@@ -4036,6 +4112,19 @@ class Pos_books_model extends CI_Model
 		}
 		if ($this->db->field_exists('delivery_mode', 'tbl_order_details')) {
 			$update['delivery_mode'] = $delivery_mode;
+		}
+		if ($location_id > 0 && $this->db->field_exists('pos_location_id', 'tbl_order_details')) {
+			$update['pos_location_id'] = $location_id;
+		}
+		$stall_id = isset($payload['stall_id']) ? (int)$payload['stall_id'] : 0;
+		if ($stall_id <= 0 && $delivery_mode === 'stall' && $location_id > 0 && $this->db->table_exists('inventory_locations')) {
+			$loc_ref = $this->db->select('location_ref_id')->from('inventory_locations')->where('id', $location_id)->limit(1)->get()->row_array();
+			if (!empty($loc_ref['location_ref_id'])) {
+				$stall_id = (int)$loc_ref['location_ref_id'];
+			}
+		}
+		if ($this->db->field_exists('stall_id', 'tbl_order_details')) {
+			$update['stall_id'] = ($delivery_mode === 'stall' && $stall_id > 0) ? $stall_id : null;
 		}
 		if ($pay_notes !== '' && $this->db->field_exists('remark', 'tbl_order_details')) {
 			$cur_rem = isset($update['remark']) ? trim((string)$update['remark']) : trim((string)(isset($order['remark']) ? $order['remark'] : ''));
@@ -4394,6 +4483,16 @@ class Pos_books_model extends CI_Model
 						if ($dlid_str !== '') $deliver_later_ids_map[$dlid_str] = TRUE;
 					}
 				}
+				$deliver_later_notes_map = array();
+				if (isset($raw['deliver_later_notes']) && is_array($raw['deliver_later_notes'])) {
+					foreach ($raw['deliver_later_notes'] as $dn_key => $dn_val) {
+						$dn_key_str = trim((string)$dn_key);
+						$dn_note = trim((string)$dn_val);
+						if ($dn_key_str !== '' && $dn_note !== '') {
+							$deliver_later_notes_map[$dn_key_str] = $dn_note;
+						}
+					}
+				}
 				$pkg_is_it = isset($pkg['is_it']) ? strtolower(trim((string)$pkg['is_it'])) : 'mandatory';
 				$comp_rows = array();
 				$comp_products_json = array();
@@ -4427,7 +4526,15 @@ class Pos_books_model extends CI_Model
 							|| ($lpid > 0 && isset($deliver_later_ids_map['lp:' . $lpid]))
 							|| ($erp_id > 0 && isset($deliver_later_ids_map['ep:' . $erp_id]));
 						if ($is_dl) {
-							$deliver_later_products_json[] = array(
+							$dl_note = '';
+							if ($cid > 0 && isset($deliver_later_notes_map[(string)$cid])) {
+								$dl_note = $deliver_later_notes_map[(string)$cid];
+							} elseif ($lpid > 0 && isset($deliver_later_notes_map['lp:' . $lpid])) {
+								$dl_note = $deliver_later_notes_map['lp:' . $lpid];
+							} elseif ($erp_id > 0 && isset($deliver_later_notes_map['ep:' . $erp_id])) {
+								$dl_note = $deliver_later_notes_map['ep:' . $erp_id];
+							}
+							$dl_row = array(
 								'product_type' => $c['product_type'],
 								'product_id' => $lpid,
 								'erp_product_id' => $erp_id,
@@ -4436,6 +4543,10 @@ class Pos_books_model extends CI_Model
 								'quantity' => (int)$c['quantity'] * $qty,
 								'unit_price' => (float)$c['unit_price']
 							);
+							if ($dl_note !== '') {
+								$dl_row['note'] = $dl_note;
+							}
+							$deliver_later_products_json[] = $dl_row;
 						}
 					}
 					$need_qty = (int)$c['quantity'] * $qty;
@@ -4479,6 +4590,24 @@ class Pos_books_model extends CI_Model
 						'product_isbn' => $comp_isbn,
 						'weight' => $comp_weight
 					);
+				}
+
+				/* Unit packages (no components): whole package can be marked deliver-later. */
+				if (empty($pkg['components']) && !empty($raw['deliver_later_package'])) {
+					$pkg_dl_row = array(
+						'product_type' => 'package',
+						'product_id' => $package_id,
+						'erp_product_id' => 0,
+						'product_name' => $pkg['package_name'],
+						'display_name' => $pkg['package_name'],
+						'quantity' => $qty,
+						'unit_price' => $unit_price
+					);
+					$pkg_dl_note = isset($raw['deliver_later_package_note']) ? trim((string)$raw['deliver_later_package_note']) : '';
+					if ($pkg_dl_note !== '') {
+						$pkg_dl_row['note'] = $pkg_dl_note;
+					}
+					$deliver_later_products_json[] = $pkg_dl_row;
 				}
 
 				$gst_rate = isset($pkg['gst']) ? (float)$pkg['gst'] : 0;

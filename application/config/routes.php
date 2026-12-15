@@ -469,6 +469,20 @@ $route['reports/stock-ledger'] = 'Vendor/reports/stock_ledger';
 $route['reports/get_data'] = 'Vendor/reports/get_data';
 $route['reports/export/(:any)'] = 'Vendor/reports/export/$1';
 
+// POS Staff PWA (mobile/tablet shell)
+$route['pos-app'] = 'Vendor/pos_app/index';
+$route['pos-app/sell'] = 'Vendor/pos_app/sell';
+$route['pos-app/orders'] = 'Vendor/pos_app/orders';
+$route['pos-app/order/(:any)'] = 'Vendor/pos_app/order/$1';
+$route['pos-app/reverse-delivery'] = 'Vendor/pos_app/reverse_delivery';
+$route['pos-app/reverse-payment'] = 'Vendor/pos_app/reverse_payment';
+$route['pos-app/manifest.webmanifest'] = 'Vendor/pos_app/manifest';
+$route['pos-app/sw.js'] = 'Vendor/pos_app/service_worker';
+// Public install page (share / subdomain) — before login
+$route['pos-app/get'] = 'pos_get/index';
+$route['pos-app/download'] = 'pos_get/download';
+$route['get-pos'] = 'pos_get/index';
+
 // POS for Books (vendor web counter)
 $route['pos-books'] = 'Vendor/pos_books/index';
 $route['pos-books/sales'] = 'Vendor/pos_books/sales';

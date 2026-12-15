@@ -27,6 +27,9 @@ class Migration_2026_12_07_120000_create_vendor_staff_tables
 				`email` varchar(255) DEFAULT NULL,
 				`password` varchar(255) NOT NULL COMMENT 'SHA1 hash (matches vendor auth)',
 				`status` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1=active, 0=inactive',
+				`app_only` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1=POS app login only; web ERP blocked',
+				`app_counter_type` varchar(16) DEFAULT NULL COMMENT 'store|stall|school — POS stock source type',
+				`app_school_id` int(11) unsigned DEFAULT NULL COMMENT 'School id when app_counter_type=school',
 				`is_owner` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Reserved; owner uses erp_clients login',
 				`last_login` timestamp NULL DEFAULT NULL,
 				`created_at` timestamp NOT NULL DEFAULT current_timestamp(),
@@ -34,7 +37,9 @@ class Migration_2026_12_07_120000_create_vendor_staff_tables
 				PRIMARY KEY (`id`),
 				UNIQUE KEY `uq_vendor_staff_username` (`username`),
 				KEY `idx_vendor_staff_email` (`email`),
-				KEY `idx_vendor_staff_status` (`status`)
+				KEY `idx_vendor_staff_status` (`status`),
+				KEY `idx_vendor_staff_app_only` (`app_only`),
+				KEY `idx_vendor_staff_app_school` (`app_school_id`)
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Vendor panel staff users (per-tenant)'";
 			if (!$mysqli->query($sql)) {
 				throw new RuntimeException('CREATE vendor_staff failed: ' . $mysqli->error);

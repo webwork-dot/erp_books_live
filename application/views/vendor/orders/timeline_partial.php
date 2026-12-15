@@ -275,8 +275,10 @@ if (!empty($timeline_items) && is_array($timeline_items)) {
 <?php
   $summary_phone = ($od && !empty($od->user_phone)) ? trim((string)$od->user_phone) : '';
   $summary_email = ($od && !empty($od->user_email)) ? trim((string)$od->user_email) : (($od && !empty($od->email)) ? trim((string)$od->email) : '');
+  $timeline_embed = !empty($timeline_embed);
 ?>
-<div class="tl-wrap">
+<div class="tl-wrap<?= $timeline_embed ? ' is-embed' : '' ?>">
+  <?php if (!$timeline_embed): ?>
   <div class="tl-header">
     <div style="width:100%;">
       <div class="tl-order-id">Order Number:- <?= htmlspecialchars($order_no) ?></div>
@@ -303,6 +305,7 @@ if (!empty($timeline_items) && is_array($timeline_items)) {
         <span class="tl-audit-chip"><i class="fa fa-truck"></i> Delivery marked by: <strong><?= htmlspecialchars($delivery_marked_by) ?></strong></span>
       <?php endif; ?>
     </div>
+  <?php endif; ?>
   <?php endif; ?>
 
   <div class="tl-list">
@@ -378,6 +381,8 @@ if (!empty($timeline_items) && is_array($timeline_items)) {
           $from = trim($fm[1]);
         }
       }
+      $who = preg_replace('/\s*\(user\s*#?\s*\d+\)\s*/i', '', $who);
+      $who = trim($who);
       $from = preg_replace('/\s*\((::1|127\.0\.0\.1|localhost)\)\s*/i', '', $from);
       $from = trim($from);
       if (strcasecmp($from, 'web') === 0) {

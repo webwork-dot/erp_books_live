@@ -63,9 +63,11 @@ class Staff extends Vendor_base
 
 		$warehouses = $this->get_warehouse_options();
 		$stock_enabled = $this->has_stock_feature();
+		$schools = $this->get_school_options();
 
 		if ($this->form_validation->run() == FALSE) {
 			$data['warehouses'] = $warehouses;
+			$data['schools'] = $schools;
 			$data['stock_enabled'] = $stock_enabled;
 			$module_defs = $this->Vendor_staff_model->get_module_definitions();
 			if (!$this->checkFeatureAccess('pos-books') && !$this->checkFeatureAccess('pos_books')) {
@@ -109,12 +111,28 @@ class Staff extends Vendor_base
 			? $this->sanitize_warehouse_ids((array) $this->input->post('warehouse_ids'), $warehouses)
 			: array();
 
+		$app_assign = $this->resolve_app_stock_assignment($warehouses);
+		if (!empty($app_assign['error'])) {
+			$this->session->set_flashdata('error', $app_assign['error']);
+			redirect('staff/add');
+			return;
+		}
+		if (!empty($app_assign['app_only'])) {
+			$warehouse_ids = $app_assign['warehouse_ids'];
+			if (!in_array('pos', $module_keys, true)) {
+				$module_keys[] = 'pos';
+			}
+		}
+
 		$staff_data = array(
 			'name' => trim((string) $this->input->post('name', TRUE)),
 			'username' => $username,
 			'email' => $email !== '' ? $email : null,
 			'password' => sha1($plain_password),
 			'status' => $this->input->post('status') ? 1 : 0,
+			'app_only' => !empty($app_assign['app_only']) ? 1 : 0,
+			'app_counter_type' => !empty($app_assign['app_only']) ? $app_assign['app_counter_type'] : null,
+			'app_school_id' => !empty($app_assign['app_only']) ? $app_assign['app_school_id'] : null,
 			'is_owner' => 0,
 		);
 
@@ -144,10 +162,12 @@ class Staff extends Vendor_base
 
 		$warehouses = $this->get_warehouse_options();
 		$stock_enabled = $this->has_stock_feature();
+		$schools = $this->get_school_options();
 
 		if ($this->form_validation->run() == FALSE) {
 			$data['staff'] = $staff;
 			$data['warehouses'] = $warehouses;
+			$data['schools'] = $schools;
 			$data['stock_enabled'] = $stock_enabled;
 			$module_defs = $this->Vendor_staff_model->get_module_definitions();
 			if (!$this->checkFeatureAccess('pos-books') && !$this->checkFeatureAccess('pos_books')) {
@@ -197,11 +217,22 @@ class Staff extends Vendor_base
 			return;
 		}
 
+		$app_assign = $this->resolve_app_stock_assignment($warehouses);
+		if (!empty($app_assign['error'])) {
+			$this->session->set_flashdata('error', $app_assign['error']);
+			redirect('staff/edit/' . $staff_id);
+			return;
+		}
+		$app_only = !empty($app_assign['app_only']) ? 1 : 0;
+
 		$update = array(
 			'name' => trim((string) $this->input->post('name', TRUE)),
 			'username' => $username,
 			'email' => $email !== '' ? $email : null,
 			'status' => $new_status,
+			'app_only' => $app_only,
+			'app_counter_type' => $app_only ? $app_assign['app_counter_type'] : null,
+			'app_school_id' => $app_only ? $app_assign['app_school_id'] : null,
 		);
 
 		$password = trim((string) $this->input->post('password', TRUE));
@@ -210,6 +241,9 @@ class Staff extends Vendor_base
 		}
 
 		$module_keys = $this->sanitize_modules((array) $this->input->post('modules'));
+		if ($app_only && !in_array('pos', $module_keys, true)) {
+			$module_keys[] = 'pos';
+		}
 		if ($session_staff_id === $staff_id && !in_array('staff', $module_keys, true)) {
 			$module_keys[] = 'staff';
 		}
@@ -217,11 +251,17 @@ class Staff extends Vendor_base
 		$warehouse_ids = $stock_enabled
 			? $this->sanitize_warehouse_ids((array) $this->input->post('warehouse_ids'), $warehouses)
 			: $this->Vendor_staff_model->get_warehouse_ids($staff_id);
+		if ($app_only) {
+			$warehouse_ids = $app_assign['warehouse_ids'];
+		}
 
 		if ($this->Vendor_staff_model->update_staff($staff_id, $update, $module_keys, $warehouse_ids)) {
 			if ($session_staff_id === $staff_id) {
 				$this->session->set_userdata('vendor_staff_modules', $module_keys);
 				$this->session->set_userdata('vendor_staff_warehouse_ids', $warehouse_ids);
+				$this->session->set_userdata('vendor_staff_app_only', $app_only);
+				$this->session->set_userdata('vendor_staff_app_counter_type', $update['app_counter_type']);
+				$this->session->set_userdata('vendor_staff_app_school_id', (int) $update['app_school_id']);
 				$this->session->set_userdata('vendor_staff_name', $update['name']);
 			}
 			$this->session->set_flashdata('success', 'Staff updated successfully. If they are already logged in, ask them to refresh the page (or wait a few seconds) to see new modules like POS.');
@@ -300,6 +340,131 @@ class Staff extends Vendor_base
 		}
 		$vendor_id = (int) $this->current_vendor['id'];
 		return $this->Purchase_in_model->get_warehouses($vendor_id, array('status' => 1));
+	}
+
+	/**
+	 * @return array
+	 */
+	protected function get_school_options()
+	{
+		if (!$this->db->table_exists('erp_schools')) {
+			return array();
+		}
+		$rows = $this->db->select('id, school_name')
+			->from('erp_schools')
+			->order_by('school_name', 'ASC')
+			->get()
+			->result_array();
+		return is_array($rows) ? $rows : array();
+	}
+
+	/**
+	 * Resolve App-only counter type → warehouse stock source.
+	 *
+	 * @param	array	$warehouses
+	 * @return	array{app_only:int,app_counter_type:?string,app_school_id:?int,warehouse_ids:array,error:?string}
+	 */
+	protected function resolve_app_stock_assignment($warehouses)
+	{
+		$out = array(
+			'app_only' => 0,
+			'app_counter_type' => null,
+			'app_school_id' => null,
+			'warehouse_ids' => array(),
+			'error' => null,
+		);
+
+		if (!$this->input->post('app_only')) {
+			return $out;
+		}
+
+		$out['app_only'] = 1;
+		$type = strtolower(trim((string) $this->input->post('app_counter_type', TRUE)));
+		if (!in_array($type, array('store', 'stall', 'school'), true)) {
+			$out['error'] = 'Choose a counter type for App staff: Store, Stall, or School.';
+			return $out;
+		}
+		$out['app_counter_type'] = $type;
+
+		$by_id = array();
+		foreach ($warehouses as $wh) {
+			$by_id[(int) $wh['id']] = $wh;
+		}
+
+		if ($type === 'store' || $type === 'stall') {
+			$wid = (int) $this->input->post('app_warehouse_id');
+			if ($wid <= 0 || !isset($by_id[$wid])) {
+				$out['error'] = $type === 'store'
+					? 'Select the main stock warehouse for Store counter.'
+					: 'Select a stall warehouse for Stall counter.';
+				return $out;
+			}
+			$is_stall = !empty($by_id[$wid]['is_stall']) && (int) $by_id[$wid]['is_stall'] === 1;
+			if ($type === 'store' && $is_stall) {
+				$out['error'] = 'Store counter must use a main (non-stall) warehouse.';
+				return $out;
+			}
+			if ($type === 'stall' && !$is_stall) {
+				$out['error'] = 'Stall counter must use a stall warehouse.';
+				return $out;
+			}
+			$out['warehouse_ids'] = array($wid);
+			return $out;
+		}
+
+		// school
+		$school_id = (int) $this->input->post('app_school_id');
+		if ($school_id <= 0) {
+			$out['error'] = 'Select a school for School counter.';
+			return $out;
+		}
+		$out['app_school_id'] = $school_id;
+		$wid = $this->resolve_warehouse_for_school($school_id, $warehouses);
+		if ($wid <= 0) {
+			$out['error'] = 'No warehouse/stall is linked to that school. Link a warehouse to the school first.';
+			return $out;
+		}
+		$out['warehouse_ids'] = array($wid);
+		return $out;
+	}
+
+	/**
+	 * @param	int		$school_id
+	 * @param	array	$warehouses
+	 * @return	int
+	 */
+	protected function resolve_warehouse_for_school($school_id, $warehouses)
+	{
+		$school_id = (int) $school_id;
+		if ($school_id <= 0) {
+			return 0;
+		}
+
+		foreach ($warehouses as $wh) {
+			if (!empty($wh['school_id']) && (int) $wh['school_id'] === $school_id) {
+				return (int) $wh['id'];
+			}
+		}
+
+		if ($this->db->table_exists('erp_stall_schools')) {
+			$row = $this->db->select('stall_id')
+				->from('erp_stall_schools')
+				->where('school_id', $school_id)
+				->order_by('id', 'ASC')
+				->limit(1)
+				->get()
+				->row_array();
+			if (!empty($row['stall_id'])) {
+				$sid = (int) $row['stall_id'];
+				foreach ($warehouses as $wh) {
+					if ((int) $wh['id'] === $sid) {
+						return $sid;
+					}
+				}
+			}
+		}
+
+		return 0;
 	}
 
 	/**

@@ -129,13 +129,22 @@
 					<?php echo form_error('password', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
 				</div>
 
-				<div class="sf-field mb-0">
+				<div class="sf-field">
 					<label class="form-label">Status <span class="text-danger">*</span></label>
 					<select name="status" id="staff_status" class="form-select form-select-sm no-select2" required data-placeholder="Select Status">
 						<option value="1" <?php echo set_select('status', '1', TRUE); ?>>Active</option>
 						<option value="0" <?php echo set_select('status', '0'); ?>>Inactive</option>
 					</select>
 				</div>
+
+				<?php
+					$app_only_checked = (string)$this->input->post('app_only') !== '' ? (bool)$this->input->post('app_only') : false;
+					$app_counter_type = (string)$this->input->post('app_counter_type');
+					$app_warehouse_id = (int)$this->input->post('app_warehouse_id');
+					$app_school_id = (int)$this->input->post('app_school_id');
+					$schools = isset($schools) ? $schools : array();
+					$this->load->view('vendor/staff/_app_location', compact('app_only_checked', 'app_counter_type', 'app_warehouse_id', 'app_school_id', 'warehouses', 'schools'));
+				?>
 			</div>
 		</div>
 	</div>
@@ -167,12 +176,12 @@
 </div>
 
 <?php if (!empty($stock_enabled)): ?>
-<div class="card mt-2">
+<div class="card mt-2" id="staffWarehouseCard">
 	<div class="card-body">
 		<div class="sf-head">
 			<div class="staff-section-title"><i class="isax isax-courthouse me-1"></i>Warehouse Assignment</div>
 		</div>
-		<p class="hint-text">Limits Stock Management, Stock Transfer, and POS to these warehouses / stalls only.</p>
+		<p class="hint-text">Limits Stock Management, Stock Transfer, and POS to these warehouses / stalls only. Hidden when App only is on (stock source is set above).</p>
 
 		<div class="sf-field mb-0">
 			<label class="form-label">Warehouses</label>

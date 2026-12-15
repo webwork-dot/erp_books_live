@@ -14,46 +14,41 @@
 			</div>
 		</div>
 		<div class="posb-topbar-right">
-			<div class="posb-loc<?php echo !empty($staff_warehouse_locked) ? ' is-locked' : ''; ?>">
+			<label class="posb-loc" for="posLocation">
 				<span class="posb-loc-icon"><i class="isax isax-house"></i></span>
 				<span class="posb-loc-text">
 					<span class="posb-loc-label">Warehouse <em>*</em></span>
-					<select id="posLocation" class="posb-select2<?php echo !empty($staff_warehouse_locked) ? ' no-select2' : ''; ?>" title="Select warehouse" data-placeholder="Select warehouse"<?php echo !empty($staff_warehouse_locked) ? ' disabled' : ''; ?>>
+					<select id="posLocation" class="posb-select2" title="Select warehouse" data-placeholder="Select warehouse">
 						<?php if (empty($locations)): ?>
-							<option value="">No assigned warehouse</option>
+							<option value="">No warehouses</option>
 						<?php else: ?>
 							<?php foreach ($locations as $i => $loc): ?>
 								<option value="<?php echo (int)$loc['id']; ?>"<?php echo $i === 0 ? ' selected' : ''; ?>>
-									<?php echo htmlspecialchars((string)$loc['name']); ?>
-								</option>
-							<?php endforeach; ?>
+								<?php echo htmlspecialchars((string)$loc['name']); ?>
+							</option>
+						<?php endforeach; ?>
 						<?php endif; ?>
 					</select>
-					<?php if (!empty($staff_warehouse_locked) && !empty($locations[0]['id'])): ?>
-						<input type="hidden" id="posLocationLocked" value="<?php echo (int)$locations[0]['id']; ?>">
-					<?php endif; ?>
 				</span>
-			</div>
+			</label>
 			<a href="<?php echo base_url('pos-books/sales'); ?>" class="btn btn-outline-secondary btn-sm">
 				<i class="isax isax-receipt-item me-1"></i>Sales
 			</a>
 		</div>
 	</div>
 
-	<div id="posMsg" class="posb-msg" role="status" aria-live="polite"></div>
-
 	<div class="posb-grid" id="posGrid" data-pos-phase="browse">
 		<section class="posb-catalog card" id="posCatalogPanel">
 			<div class="posb-tabs">
-				<button type="button" class="posb-tab active" data-pos-tab="booksets">
-					<i class="isax isax-teacher"></i><span>Booksets</span>
-				</button>
-				<button type="button" class="posb-tab" data-pos-tab="products">
+				<button type="button" class="posb-tab active" data-pos-tab="products">
 					<i class="isax isax-book"></i><span>Products</span>
+				</button>
+				<button type="button" class="posb-tab" data-pos-tab="booksets">
+					<i class="isax isax-teacher"></i><span>Booksets</span>
 				</button>
 			</div>
 
-			<div id="posTabProducts" class="posb-pane d-none">
+			<div id="posTabProducts" class="posb-pane">
 				<?php
 				if (!isset($pf_publishers)) { $pf_publishers = array(); }
 				if (!isset($pf_boards)) { $pf_boards = array(); }
@@ -67,7 +62,7 @@
 					<div class="posb-search-bar">
 						<div class="posb-search-field">
 							<i class="isax isax-search-normal-1"></i>
-							<input type="text" id="posSearch" placeholder="Search name, SKU or ISBN" autocomplete="off">
+							<input type="text" id="posSearch" placeholder="Search name, SKU or ISBN" autocomplete="off" autofocus>
 						</div>
 						<button type="button" class="posb-stock-chip" id="posFltInStockBtn" aria-pressed="false" title="Show only products with stock">
 							<span class="posb-stock-dot"></span>
@@ -189,7 +184,7 @@
 				</div>
 			</div>
 
-			<div id="posTabBooksets" class="posb-pane">
+			<div id="posTabBooksets" class="posb-pane d-none">
 				<div class="posb-search">
 					<div class="posb-toolbar">
 						<div class="posb-type-chips" id="posBooksetProductChips" role="tablist" aria-label="Bookset product type">
@@ -282,19 +277,17 @@
 					<small class="text-muted">Cart is empty</small>
 				</div>
 			</div>
-			<div class="posb-order-review-bottom" id="posOrderReviewBottom">
-				<div class="posb-order-review-body posb-order-summary-body" id="posOrderSummaryPanel" hidden>
-					<div class="posb-summary" id="posCheckoutSummary"></div>
-				</div>
-				<div class="posb-order-review-foot" id="posOrderReviewFoot">
-					<div class="posb-total-row"><span>Subtotal</span><strong id="posOrderReviewSubtotal">₹0.00</strong></div>
-					<div class="posb-total-row muted" id="posOrderReviewTaxableRow" style="display:none"><span>Taxable</span><strong id="posOrderReviewTaxable">₹0.00</strong></div>
-					<div class="posb-total-row muted" id="posOrderReviewGstRow" style="display:none"><span>GST</span><strong id="posOrderReviewGst">₹0.00</strong></div>
-					<div class="posb-total-row muted" id="posOrderReviewDiscRow" style="display:none"><span id="posOrderReviewDiscLabel">Discount</span><strong id="posOrderReviewDisc">−₹0.00</strong></div>
-					<div class="posb-total-row muted" id="posOrderReviewShipRow" style="display:none"><span>Shipping</span><strong id="posOrderReviewShip">₹0.00</strong></div>
-					<div class="posb-total-row payable" id="posOrderReviewPayableRow"><span>Payable</span><strong id="posOrderReviewPayable">₹0.00</strong></div>
-					<small class="text-muted" id="posOrderReviewFootHint">Use checkout on the right to continue</small>
-				</div>
+			<div class="posb-order-review-body posb-order-summary-body" id="posOrderSummaryPanel" hidden>
+				<div class="posb-summary" id="posCheckoutSummary"></div>
+			</div>
+			<div class="posb-order-review-foot" id="posOrderReviewFoot">
+				<div class="posb-total-row"><span>Subtotal</span><strong id="posOrderReviewSubtotal">₹0.00</strong></div>
+				<div class="posb-total-row muted" id="posOrderReviewTaxableRow" style="display:none"><span>Taxable</span><strong id="posOrderReviewTaxable">₹0.00</strong></div>
+				<div class="posb-total-row muted" id="posOrderReviewGstRow" style="display:none"><span>GST</span><strong id="posOrderReviewGst">₹0.00</strong></div>
+				<div class="posb-total-row muted" id="posOrderReviewDiscRow" style="display:none"><span id="posOrderReviewDiscLabel">Discount</span><strong id="posOrderReviewDisc">−₹0.00</strong></div>
+				<div class="posb-total-row muted" id="posOrderReviewShipRow" style="display:none"><span>Shipping</span><strong id="posOrderReviewShip">₹0.00</strong></div>
+				<div class="posb-total-row payable" id="posOrderReviewPayableRow"><span>Payable</span><strong id="posOrderReviewPayable">₹0.00</strong></div>
+				<small class="text-muted" id="posOrderReviewFootHint">Use checkout on the right to continue</small>
 			</div>
 		</section>
 
@@ -429,7 +422,7 @@
 							</div>
 						</div>
 
-						<div class="posb-pay-label" id="posDeliverLabel">Delivery <span class="posb-req">*</span></div>
+						<div class="posb-pay-label">Delivery <span class="posb-req">*</span></div>
 						<div class="posb-deliver" id="posDeliverChips" role="radiogroup" aria-label="Delivery">
 							<button type="button" class="posb-deliver-btn posb-deliver-school" data-deliver="school" title="Deliver at school">
 								<span class="posb-deliver-ico"><i class="isax isax-teacher"></i></span>
@@ -438,10 +431,6 @@
 							<button type="button" class="posb-deliver-btn posb-deliver-store" data-deliver="store" title="Pickup at store">
 								<span class="posb-deliver-ico"><i class="isax isax-shop"></i></span>
 								<span class="posb-deliver-copy"><strong>At store</strong><small>Store pickup</small></span>
-							</button>
-							<button type="button" class="posb-deliver-btn posb-deliver-stall" data-deliver="stall" title="Pickup at stall">
-								<span class="posb-deliver-ico"><i class="isax isax-shop-add"></i></span>
-								<span class="posb-deliver-copy"><strong>At stall</strong><small>Stall pickup</small></span>
 							</button>
 							<button type="button" class="posb-deliver-btn posb-deliver-home" data-deliver="home" title="Home delivery — address next">
 								<span class="posb-deliver-ico"><i class="isax isax-home-2"></i></span>
@@ -464,7 +453,7 @@
 							<button type="button" class="posb-pay-channel-btn posb-pay-ch-mark" data-pay-channel="mark" title="Record cash, UPI scanner, or card machine">
 								<span class="posb-pay-channel-ico"><i class="isax isax-tick-circle"></i></span>
 								<span class="posb-pay-channel-copy">
-									<strong>Offline payment</strong>
+									<strong>Mark Payment</strong>
 									<small>Cash · UPI Scanner · Card Machine</small>
 								</span>
 							</button>
@@ -472,39 +461,11 @@
 						<input type="hidden" id="posPayChannel" value="">
 
 						<div id="posPayOnlinePanel" class="posb-pay-online is-hidden">
-							<div class="posb-pay-online-note" id="posPayOnlineNote">
+							<div class="posb-pay-online-note">
 								<strong>Online payment</strong>
-								<span id="posPayOnlineHint">Customer will pay via the configured gateway.</span>
+								<span>Gateway checkout stays as-is for now. Use <em>Mark Payment</em> to record cash, UPI scanner, or card machine at the counter.</span>
 							</div>
 						</div>
-						<form method="post" id="posCcavenueForm" action="<?php echo htmlspecialchars(base_url('pos-books/ccavenue-pay'), ENT_QUOTES, 'UTF-8'); ?>" style="display:none;">
-							<input type="hidden" name="merchant_id" value="">
-							<input type="hidden" name="tid" value="">
-							<input type="hidden" name="order_id" value="">
-							<input type="hidden" name="amount" value="">
-							<input type="hidden" name="currency" value="INR">
-							<input type="hidden" name="redirect_url" value="">
-							<input type="hidden" name="cancel_url" value="">
-							<input type="hidden" name="language" value="EN">
-							<input type="hidden" name="billing_name" value="">
-							<input type="hidden" name="billing_address" value="">
-							<input type="hidden" name="billing_city" value="">
-							<input type="hidden" name="billing_state" value="">
-							<input type="hidden" name="billing_zip" value="">
-							<input type="hidden" name="billing_country" value="India">
-							<input type="hidden" name="billing_tel" value="">
-							<input type="hidden" name="billing_email" value="">
-							<input type="hidden" name="delivery_name" value="">
-							<input type="hidden" name="delivery_address" value="">
-							<input type="hidden" name="delivery_city" value="">
-							<input type="hidden" name="delivery_state" value="">
-							<input type="hidden" name="delivery_zip" value="">
-							<input type="hidden" name="delivery_country" value="India">
-							<input type="hidden" name="delivery_tel" value="">
-							<input type="hidden" name="merchant_param1" value="">
-							<input type="hidden" name="merchant_param2" value="">
-							<input type="hidden" name="customer_identifier" value="">
-						</form>
 
 						<div id="posPayMarkPanel" class="is-hidden">
 							<div class="posb-pay-label">Tender <span class="posb-req">*</span></div>
@@ -525,27 +486,6 @@
 									<input type="number" id="posPayAmtReceived" class="form-control form-control-sm" min="0" step="1" placeholder="Payable amount" readonly tabindex="-1">
 								</div>
 							</div>
-						</div>
-
-						<div id="posEditPaymentPanel" class="posb-edit-pay is-hidden">
-							<div class="posb-pay-label">Order payment</div>
-							<div class="posb-edit-pay-grid">
-								<div><span class="text-muted">Already paid</span><strong id="posEditAlreadyPaid">₹0</strong></div>
-								<div><span class="text-muted">New total</span><strong id="posEditNewTotal">₹0</strong></div>
-							</div>
-							<div id="posEditDueWrap" class="posb-edit-pay-due is-hidden">
-								<span>Amount due</span>
-								<strong id="posEditDue">₹0</strong>
-							</div>
-							<div id="posEditRefundWrap" class="posb-edit-pay-refund is-hidden">
-								<div class="d-flex justify-content-between align-items-center gap-2">
-									<span>Refund due <strong id="posEditRefund">₹0</strong></span>
-									<label class="posb-edit-refund-mark mb-0">
-										<input type="checkbox" id="posEditMarkRefunded"> Mark refunded
-									</label>
-								</div>
-							</div>
-							<p class="posb-edit-pay-note mb-0">Order number stays the same. Stock is not changed until Processing.</p>
 						</div>
 
 				<div class="posb-discount">
@@ -640,6 +580,11 @@
 
 				<div class="posb-checkout-pane" id="posCheckoutStepPayment" data-checkout-pane="payment" hidden>
 					<div class="posb-checkout-scroll">
+						<div id="posCollectDeliverWrap" class="posb-collect-deliver is-hidden">
+							<div class="posb-pay-label">Delivery method <span class="posb-req">*</span></div>
+							<div id="posCollectDeliverHost"></div>
+							<small class="text-muted d-block mb-2">Change delivery if needed. At home adds shipping charge.</small>
+						</div>
 						<div id="posPayHostPayment"></div>
 					</div>
 					<button type="button" class="btn btn-primary posb-checkout-btn" data-checkout-next="5" data-checkout-force-summary="1" id="posCheckoutContinuePay">
@@ -663,27 +608,10 @@
 					<span class="posb-checkout-amt" id="posCheckoutAmt">₹0.00</span>
 				</button>
 				</div>
+
+				<div id="posMsg" class="posb-msg"></div>
 			</div>
 		</aside>
-	</div>
-</div>
-
-<div class="modal fade" id="posInvoicePrintModal" tabindex="-1" aria-labelledby="posInvoicePrintModalLabel" aria-hidden="true">
-	<div class="modal-dialog modal-xl modal-dialog-centered" style="max-width: 920px;">
-		<div class="modal-content">
-			<div class="modal-header py-2">
-				<h6 class="modal-title mb-0" id="posInvoicePrintModalLabel">Invoice</h6>
-				<div class="d-flex align-items-center gap-2 ms-auto">
-					<button type="button" class="btn btn-sm btn-primary" id="posInvoicePrintBtn">
-						<i class="fa fa-print me-1"></i>Print
-					</button>
-					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-				</div>
-			</div>
-			<div class="modal-body p-0" style="height: 78vh; background: #f8fafc;">
-				<iframe id="posInvoicePrintFrame" title="Invoice preview" style="width:100%;height:100%;border:0;display:block;background:#fff;"></iframe>
-			</div>
-		</div>
 	</div>
 </div>
 
@@ -694,38 +622,26 @@
 	--posb-soft: #f8fafc;
 	--posb-text: #0f172a;
 	--posb-muted: #64748b;
-	--posb-shell-offset: 108px;
-	--posb-ctrl-h: 30px;
-	margin: -0.35rem 0 0;
+	--posb-shell-offset: 132px;
+	margin: -0.25rem 0 0;
 	display: flex;
 	flex-direction: column;
 	height: calc(100dvh - var(--posb-shell-offset));
 	max-height: calc(100dvh - var(--posb-shell-offset));
 	overflow: hidden;
-	gap: 0.45rem;
 }
 .page-wrapper .content:has(> .posb) {
 	overflow: hidden;
-	padding-top: 0.65rem !important;
-	padding-bottom: 0.35rem !important;
+	padding-bottom: 0.5rem;
 }
 .posb-topbar {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 0.5rem;
-	flex-wrap: nowrap;
-	margin-bottom: 0;
+	gap: 0.75rem;
+	flex-wrap: wrap;
+	margin-bottom: 0.65rem;
 	flex: 0 0 auto;
-	min-height: 0;
-}
-.posb-topbar-left h6 {
-	font-size: 0.95rem;
-	line-height: 1.15;
-}
-.posb-topbar-left small {
-	font-size: 0.68rem;
-	line-height: 1.1;
 }
 .posb-topbar-left, .posb-topbar-right {
 	display: flex;
@@ -783,39 +699,8 @@
 	font-style: normal;
 	font-weight: 800;
 }
-.posb-loc .select2-container,
-.posb-loc-text > .select2-container {
+.posb-loc > .select2-container {
 	width: 100% !important;
-	display: block !important;
-	position: relative !important;
-	height: auto !important;
-	clip: auto !important;
-	clip-path: none !important;
-	overflow: visible !important;
-	margin: 0 !important;
-	padding: 0 !important;
-	opacity: 1 !important;
-	visibility: visible !important;
-	pointer-events: auto !important;
-	z-index: auto !important;
-}
-.posb-loc.is-locked #posLocation {
-	display: block !important;
-	width: 100% !important;
-	border: 0 !important;
-	background: transparent !important;
-	box-shadow: none !important;
-	padding: 0 !important;
-	min-height: 28px;
-	height: 28px;
-	line-height: 28px;
-	font-size: 0.82rem;
-	font-weight: 650;
-	color: var(--posb-text);
-	appearance: none;
-	-webkit-appearance: none;
-	pointer-events: none;
-	cursor: default;
 }
 .posb-loc .select2-container .select2-selection--single {
 	min-height: 28px !important;
@@ -875,54 +760,24 @@
 
 .posb-grid {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
-	gap: 0.55rem;
+	grid-template-columns: minmax(0, 1fr) minmax(300px, 390px);
+	gap: 0.85rem;
 	align-items: stretch;
 	flex: 1 1 auto;
 	min-height: 0;
 	height: 100%;
 	overflow: hidden;
 }
-/* Portrait / narrow tablet: keep viewport shell so product list scrolls internally */
 @media (max-width: 991.98px) {
 	.posb {
-		--posb-shell-offset: 96px;
-		height: calc(100dvh - var(--posb-shell-offset));
-		max-height: calc(100dvh - var(--posb-shell-offset));
-		overflow: hidden;
-	}
-	.page-wrapper .content:has(> .posb) {
-		overflow: hidden;
-		padding-top: 0.45rem !important;
-		padding-bottom: 0.25rem !important;
+		height: auto;
+		max-height: none;
+		overflow: visible;
 	}
 	.posb-grid {
 		grid-template-columns: 1fr;
-		grid-template-rows: minmax(0, 1fr) minmax(200px, 34%);
-		height: 100%;
-		max-height: 100%;
-		overflow: hidden;
-		gap: 0.45rem;
-	}
-	.posb-catalog,
-	.posb-cart,
-	.posb-order-review {
-		height: 100%;
-		max-height: 100%;
-		min-height: 0;
-		overflow: hidden;
-	}
-	.posb-grid[data-pos-phase="checkout"] {
-		grid-template-rows: minmax(0, 1fr) minmax(240px, 42%);
-	}
-	.posb-results,
-	.posb-bs-list,
-	.posb-bs-detail,
-	.posb-bs-pkg-scroll,
-	.posb-cart-body {
-		overflow-y: auto;
-		-webkit-overflow-scrolling: touch;
-		overscroll-behavior: contain;
+		height: auto;
+		overflow: visible;
 	}
 }
 
@@ -955,9 +810,8 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 0.5rem;
-	padding: 0.5rem 0.7rem;
-	background: #f8fafc;
+	gap: 0.75rem;
+	padding: 0.75rem 0.9rem;
 	border-bottom: 1px solid var(--posb-border);
 	flex: 0 0 auto;
 }
@@ -965,24 +819,25 @@
 	flex: 1 1 auto;
 	min-height: 0;
 	overflow: auto;
-	padding: 0.5rem 0.7rem;
+	padding: 0.55rem 0.75rem 0.75rem;
 }
 .posb-order-review-foot {
 	flex: 0 0 auto;
 	border-top: 1px solid var(--posb-border);
-	padding: 0.5rem 0.7rem 0.6rem;
-	background: #f8fafc;
+	padding: 0.65rem 0.9rem 0.75rem;
+	background: #fafbfc;
 }
 .posb-order-review-foot .posb-total-row {
 	margin-bottom: 0.25rem;
 }
 .posb-order-review .posb-cart-line.is-bookset {
-	pointer-events: auto;
+	pointer-events: none;
+}
+.posb-order-review .posb-cart-remove {
+	display: none !important;
 }
 .posb-order-review .posb-cart-line.is-bookset .posb-cart-line-bot {
-	display: flex !important;
-	justify-content: flex-end;
-	margin-top: 0.25rem;
+	display: none !important;
 }
 .posb-order-review .posb-cart-line:not(.is-bookset) .posb-cart-line-bot {
 	display: grid !important;
@@ -1031,12 +886,8 @@
 	align-items: center;
 	gap: 0.15rem 0.2rem;
 }
-.posb-grid[data-pos-phase="checkout"] .posb-cart-body,
-.posb-cart:has(.posb-cart-foot[data-checkout-pane="details"]) .posb-cart-body,
-.posb-cart:has(.posb-cart-foot[data-checkout-pane="address"]) .posb-cart-body,
-.posb-cart:has(.posb-cart-foot[data-checkout-pane="payment"]) .posb-cart-body,
-.posb-cart:has(.posb-cart-foot[data-checkout-pane="summary"]) .posb-cart-body {
-	display: none !important;
+.posb-grid[data-pos-phase="checkout"] .posb-cart-body {
+	display: none;
 }
 .posb-cart-head-browse {
 	display: flex;
@@ -1059,8 +910,8 @@
 }
 .posb-tabs {
 	display: flex;
-	gap: 0.25rem;
-	padding: 0.35rem 0.55rem 0;
+	gap: 0.35rem;
+	padding: 0.55rem 0.75rem 0;
 	background: var(--posb-soft);
 	border-bottom: 1px solid var(--posb-border);
 	flex: 0 0 auto;
@@ -1069,13 +920,13 @@
 	border: 0;
 	background: transparent;
 	color: var(--posb-muted);
-	font-size: 0.78rem;
+	font-size: 0.82rem;
 	font-weight: 600;
-	padding: 0.38rem 0.7rem;
+	padding: 0.55rem 0.85rem;
 	border-radius: 8px 8px 0 0;
 	display: inline-flex;
 	align-items: center;
-	gap: 0.35rem;
+	gap: 0.4rem;
 	cursor: pointer;
 }
 .posb-tab.active {
@@ -1091,33 +942,31 @@
 	flex-direction: column;
 	flex: 1;
 	min-height: 0;
-	padding: 0.45rem 0.55rem;
+	padding: 0.75rem;
 	background: #fff;
 	overflow: hidden;
 }
 .posb-search {
-	margin-bottom: 0.35rem;
+	margin-bottom: 0.55rem;
 	display: flex;
 	flex-direction: column;
-	gap: 0.3rem;
+	gap: 0.45rem;
 	flex: 0 0 auto;
 }
 .posb-search-bar {
 	display: flex;
 	align-items: stretch;
-	gap: 0.35rem;
+	gap: 0.4rem;
 }
 .posb-search-field {
 	display: flex;
 	align-items: center;
-	gap: 0.4rem;
+	gap: 0.45rem;
 	flex: 1;
 	min-width: 0;
 	border: 1px solid var(--posb-border);
-	border-radius: 8px;
-	padding: 0.28rem 0.55rem;
-	min-height: var(--posb-ctrl-h);
-	height: var(--posb-ctrl-h);
+	border-radius: 10px;
+	padding: 0.4rem 0.7rem;
 	background: var(--posb-soft);
 	transition: border-color .15s, box-shadow .15s, background .15s;
 }
@@ -1126,14 +975,13 @@
 	background: #fff;
 	box-shadow: 0 0 0 3px color-mix(in srgb, var(--posb-accent) 16%, transparent);
 }
-.posb-search-field i { color: var(--posb-muted); font-size: 0.9rem; flex: 0 0 auto; }
+.posb-search-field i { color: var(--posb-muted); font-size: 1rem; flex: 0 0 auto; }
 .posb-search-field input {
 	border: 0;
 	outline: none;
 	width: 100%;
 	min-width: 0;
-	font-size: 0.8rem;
-	line-height: 1.2;
+	font-size: 0.88rem;
 	background: transparent;
 	color: var(--posb-text);
 }
@@ -1141,16 +989,14 @@
 .posb-stock-chip {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.3rem;
+	gap: 0.35rem;
 	flex: 0 0 auto;
 	border: 1px solid var(--posb-border);
 	background: #fff;
 	color: #475569;
-	border-radius: 8px;
-	padding: 0 0.6rem;
-	min-height: var(--posb-ctrl-h);
-	height: var(--posb-ctrl-h);
-	font-size: 0.7rem;
+	border-radius: 10px;
+	padding: 0 0.75rem;
+	font-size: 0.72rem;
 	font-weight: 650;
 	cursor: pointer;
 	white-space: nowrap;
@@ -1193,13 +1039,13 @@
 	border: 0;
 	background: transparent;
 	color: #64748b;
-	border-radius: 6px;
-	padding: 0.2rem 0.5rem;
-	font-size: 0.68rem;
+	border-radius: 7px;
+	padding: 0.28rem 0.65rem;
+	font-size: 0.72rem;
 	font-weight: 650;
 	cursor: pointer;
 	white-space: nowrap;
-	line-height: 1.15;
+	line-height: 1.2;
 	transition: background .12s, color .12s;
 }
 .posb-chip:hover { color: var(--posb-text); }
@@ -1221,12 +1067,12 @@
 .posb-clear-filters:hover { text-decoration: underline; }
 .posb-filter-panel {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-	gap: 0.3rem;
-	padding: 0.35rem;
+	grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+	gap: 0.4rem;
+	padding: 0.45rem;
 	background: var(--posb-soft);
 	border: 1px solid var(--posb-border);
-	border-radius: 8px;
+	border-radius: 10px;
 	animation: posbFilterIn .16s ease;
 }
 .posb-filter-panel[hidden] { display: none !important; }
@@ -1261,9 +1107,10 @@
 	line-height: 1;
 	padding-left: 0.1rem;
 }
-/* Hide native selects only once Select2 has initialized them. */
-.posb select.posb-select2.select2-hidden-accessible,
-.posb-flt select.posb-select2.select2-hidden-accessible {
+/* Always hide native selects — Select2 UI is the only visible control. */
+.posb select.posb-select2,
+.posb-flt select.posb-select2,
+.posb select.posb-select2.select2-hidden-accessible {
 	border: 0 !important;
 	clip: rect(0 0 0 0) !important;
 	height: 1px !important;
@@ -1288,17 +1135,6 @@
 .posb-flt > .select2-container {
 	width: 100% !important;
 	display: block !important;
-	position: relative !important;
-	height: auto !important;
-	clip: auto !important;
-	clip-path: none !important;
-	overflow: visible !important;
-	margin: 0 !important;
-	padding: 0 !important;
-	opacity: 1 !important;
-	visibility: visible !important;
-	pointer-events: auto !important;
-	z-index: auto !important;
 }
 .posb-flt > .select2-container ~ .select2-container {
 	display: none !important; /* orphaned duplicate containers */
@@ -1307,8 +1143,8 @@
 .posb-flt[hidden] { display: none !important; }
 .posb .select2-container { width: 100% !important; }
 .posb .select2-container .select2-selection--single {
-	min-height: var(--posb-ctrl-h);
-	height: var(--posb-ctrl-h);
+	min-height: 32px;
+	height: 32px;
 	border: 1px solid #e2e8f0;
 	border-radius: 7px;
 	background-color: #fff;
@@ -1316,16 +1152,16 @@
 	padding: 0;
 }
 .posb .select2-container .select2-selection--single .select2-selection__rendered {
-	line-height: calc(var(--posb-ctrl-h) - 2px);
-	padding-left: 0.45rem;
-	padding-right: 1.8rem;
-	font-size: 0.72rem;
+	line-height: 30px;
+	padding-left: 0.5rem;
+	padding-right: 2.1rem;
+	font-size: 0.74rem;
 	font-weight: 550;
 	color: var(--posb-text);
 }
 .posb .select2-container .select2-selection--single .select2-selection__arrow {
-	height: calc(var(--posb-ctrl-h) - 2px);
-	width: 20px;
+	height: 30px;
+	width: 22px;
 	right: 2px;
 	top: 1px;
 	background: none !important;
@@ -1337,13 +1173,13 @@
 }
 .posb .select2-container .select2-selection--single .select2-selection__clear {
 	position: absolute;
-	right: 20px;
+	right: 22px;
 	top: 0;
-	height: calc(var(--posb-ctrl-h) - 2px);
-	line-height: calc(var(--posb-ctrl-h) - 2px);
+	height: 30px;
+	line-height: 30px;
 	margin: 0;
 	padding: 0 2px;
-	font-size: 0.9rem;
+	font-size: 0.95rem;
 	color: #94a3b8;
 	float: none !important;
 }
@@ -1352,78 +1188,32 @@
 	border-color: var(--posb-accent);
 	box-shadow: 0 0 0 2px color-mix(in srgb, var(--posb-accent) 18%, transparent);
 }
-/* Dropdown is attached to body — define accents here (not under .posb). */
 .posb-select2-dropdown {
-	--posb-dd-accent: var(--vendor-sidebar-bg, var(--vendor-primary, #25404C));
-	border-color: #cbd5e1 !important;
-	border-radius: 10px !important;
-	font-size: 0.82rem;
-	min-width: 240px;
-	box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+	border-color: #e2e8f0;
+	border-radius: 8px;
+	font-size: 0.78rem;
 	z-index: 2000 !important;
-	overflow: hidden !important;
-	background: #fff !important;
 }
 .select2-container--open {
 	z-index: 2000 !important;
 }
-.posb-select2-dropdown .select2-search--dropdown {
-	position: relative;
-	z-index: 2;
-	padding: 0.45rem !important;
-	background: #fff !important;
-	border-bottom: 1px solid #eef2f7;
-}
+.posb-select2-dropdown .select2-search--dropdown { padding: 0.4rem; }
 .posb-select2-dropdown .select2-search--dropdown .select2-search__field {
-	border: 1px solid #cbd5e1 !important;
-	border-radius: 7px !important;
-	padding: 0.4rem 0.55rem !important;
-	font-size: 0.82rem !important;
-	background: #fff !important;
-	color: #0f172a !important;
-	box-shadow: none !important;
-}
-.posb-select2-dropdown .select2-search--dropdown .select2-search__field:focus {
-	border-color: var(--posb-dd-accent) !important;
-	box-shadow: 0 0 0 2px color-mix(in srgb, var(--posb-dd-accent) 18%, transparent) !important;
-	color: #0f172a !important;
-}
-.posb-select2-dropdown .select2-results {
-	position: relative;
-	z-index: 1;
-	background: #fff;
-}
-.posb-select2-dropdown .select2-results__options {
-	padding: 4px !important;
+	border: 1px solid #e2e8f0;
+	border-radius: 6px;
+	padding: 0.3rem 0.45rem;
+	font-size: 0.78rem;
 }
 .posb-select2-dropdown .select2-results__option {
-	padding: 0.48rem 0.65rem !important;
-	line-height: 1.35;
-	font-weight: 500;
-	color: #1e293b !important;
-	border-radius: 6px !important;
+	padding: 0.35rem 0.55rem;
 }
-.posb-select2-dropdown .select2-results__option--highlighted,
-.posb-select2-dropdown .select2-results__option--highlighted[aria-selected],
-.posb-select2-dropdown .select2-results__option--highlighted[aria-selected="true"],
-.posb-select2-dropdown .select2-results__option--highlighted.select2-results__option--selectable {
-	background: var(--posb-dd-accent) !important;
-	background-image: none !important;
-	color: #ffffff !important;
-}
-.posb-select2-dropdown .select2-results__option--highlighted *,
-.posb-select2-dropdown .select2-results__option--highlighted[aria-selected] * {
-	color: #ffffff !important;
-}
-.posb-select2-dropdown .select2-results__option[aria-selected="true"]:not(.select2-results__option--highlighted) {
-	background: #f1f5f9 !important;
-	color: #0f172a !important;
-	font-weight: 600 !important;
+.posb-select2-dropdown .select2-results__option--highlighted[aria-selected] {
+	background: var(--posb-accent);
 }
 @media (max-width: 700px) {
 	.posb-filter-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.posb-search-bar { flex-wrap: wrap; }
-	.posb-stock-chip { min-height: var(--posb-ctrl-h); flex: 1; justify-content: center; }
+	.posb-stock-chip { min-height: 36px; flex: 1; justify-content: center; }
 }
 
 .posb-results,
@@ -1471,11 +1261,11 @@
 	border: 0;
 	border-bottom: 1px solid #eef2f7;
 	background: #fff;
-	padding: 0.32rem 0.5rem;
+	padding: 0.45rem 0.65rem;
 	text-align: left;
 	display: flex;
 	align-items: center;
-	gap: 0.45rem;
+	gap: 0.6rem;
 	cursor: pointer;
 	transition: background .12s;
 }
@@ -1487,10 +1277,10 @@
 .posb-item:hover .posb-add-hint { opacity: 1; transform: translateY(0); }
 .posb-item:last-child { border-bottom: 0; }
 .posb-item-media {
-	width: 36px;
-	height: 36px;
-	flex: 0 0 36px;
-	border-radius: 7px;
+	width: 44px;
+	height: 44px;
+	flex: 0 0 44px;
+	border-radius: 8px;
 	overflow: hidden;
 	border: 1px solid var(--posb-border);
 	background: #f1f5f9;
@@ -1608,41 +1398,9 @@
 .posb-bs-search-row .posb-search-field {
 	flex: 1 1 auto;
 	min-width: 0;
-	height: var(--posb-ctrl-h);
-	min-height: var(--posb-ctrl-h);
-	padding: 0 0.55rem;
-	border-radius: 7px;
-	background: #ffffff;
-}
-.posb-bs-search-row .posb-search-field input {
-	height: 100% !important;
-	min-height: 0 !important;
-	padding: 0 !important;
 }
 .posb-bs-search-row .posb-stock-chip {
 	flex: 0 0 auto;
-	height: var(--posb-ctrl-h);
-	min-height: var(--posb-ctrl-h);
-	padding: 0 0.75rem;
-	border-radius: 7px;
-	background: var(--posb-accent, #4f46e5);
-	border: 1px solid var(--posb-accent, #4f46e5);
-	color: #ffffff;
-	font-size: 0.75rem;
-	font-weight: 600;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 0.3rem;
-	white-space: nowrap;
-	transition: background .15s ease, box-shadow .15s ease, transform .1s ease;
-}
-.posb-bs-search-row .posb-stock-chip:hover {
-	filter: brightness(0.95);
-	box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
-}
-.posb-bs-search-row .posb-stock-chip:active {
-	transform: scale(0.98);
 }
 .posb-flt > span em {
 	color: #dc2626;
@@ -1651,125 +1409,6 @@
 }
 @media (max-width: 767.98px) {
 	.posb-bs-filter-panel { grid-template-columns: 1fr; }
-}
-/* Consistent filter panel styling (keep controls compact for laptop height) */
-.posb-bs-filter-panel {
-	background: #f8fafc;
-	border: 1px solid var(--posb-border);
-	border-radius: 8px;
-	padding: 0.4rem 0.45rem;
-	gap: 0.35rem 0.45rem;
-}
-.posb-bs-filter-panel > * {
-	min-width: 0;
-}
-.posb-bs-filter-panel label {
-	display: block;
-	font-size: 0.62rem;
-	font-weight: 700;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
-	color: var(--posb-muted);
-	margin-bottom: 0.12rem;
-}
-.posb-bs-filter-panel .form-control,
-.posb-bs-filter-panel .form-select,
-.posb-bs-filter-panel .select2-container,
-.posb-bs-filter-panel .select2-selection__rendered,
-.posb-filter-panel .form-control,
-.posb-filter-panel .form-select,
-.posb-filter-panel .select2-container,
-.posb-filter-panel .select2-selection__rendered {
-	text-transform: none !important;
-	letter-spacing: 0 !important;
-	font-weight: 500 !important;
-	color: #1e293b !important;
-}
-.posb-bs-filter-panel .form-control,
-.posb-bs-filter-panel .form-select,
-.posb-filter-panel .form-control,
-.posb-filter-panel .form-select {
-	height: var(--posb-ctrl-h);
-	min-height: var(--posb-ctrl-h);
-	font-size: 0.74rem;
-	border-radius: 7px;
-	border-color: #cbd5e1;
-	background-color: #ffffff;
-	padding-top: 0;
-	padding-bottom: 0;
-}
-@media (max-width: 1366px) {
-	.posb {
-		--posb-shell-offset: 100px;
-		--posb-ctrl-h: 28px;
-		gap: 0.4rem;
-	}
-	.posb-grid {
-		grid-template-columns: minmax(0, 1fr) minmax(270px, 330px);
-		gap: 0.45rem;
-	}
-	.posb-topbar-left small { display: none; }
-	.posb-loc { min-width: 220px; max-width: 280px; padding: 0.18rem 0.35rem 0.18rem 0.3rem; }
-	.posb-loc-icon { width: 26px; height: 26px; flex-basis: 26px; font-size: 0.85rem; }
-}
-/* Short laptop / landscape screens — reclaim vertical space for the product list */
-@media (max-height: 900px) {
-	.posb {
-		--posb-shell-offset: 92px;
-		--posb-ctrl-h: 28px;
-		gap: 0.35rem;
-	}
-	.page-wrapper .content:has(> .posb) {
-		padding-top: 0.45rem !important;
-		padding-bottom: 0.25rem !important;
-	}
-	.posb-topbar-left small { display: none; }
-	.posb-tabs { padding: 0.25rem 0.45rem 0; }
-	.posb-tab { padding: 0.3rem 0.55rem; font-size: 0.74rem; }
-	.posb-pane { padding: 0.35rem 0.45rem; }
-	.posb-search { margin-bottom: 0.25rem; gap: 0.25rem; }
-	.posb-bs-filter-panel,
-	.posb-filter-panel { padding: 0.3rem; gap: 0.28rem; }
-	.posb-item { padding: 0.28rem 0.45rem; gap: 0.4rem; }
-	.posb-item-media { width: 32px; height: 32px; flex-basis: 32px; }
-	.posb-item-name { font-size: 0.76rem; }
-	.posb-empty { padding: 1.25rem 0.75rem; }
-	.posb-empty.compact { padding: 0.75rem 0.5rem; }
-	.posb-empty-icon { width: 36px; height: 36px; margin-bottom: 0.2rem; }
-	.posb-cart-head { padding: 0.4rem 0.65rem; min-height: 0; }
-	.posb-cart-line {
-		padding: 0.4rem 0.55rem;
-		column-gap: 0.4rem;
-		row-gap: 0.2rem;
-		grid-template-columns: 40px minmax(0, 1fr) auto;
-	}
-	.posb-cart-thumb,
-	.posb-cart-line:not(.is-bookset) > .posb-cart-thumb {
-		width: 40px;
-		min-height: 40px;
-		flex-basis: 40px;
-	}
-	.posb-cart-thumb { height: 40px; }
-	.posb-cart-foot { padding: 0.45rem 0.65rem 0.55rem; }
-	.posb-order-review-head,
-	.posb-order-review-body,
-	.posb-order-review-foot { padding: 0.45rem 0.65rem; }
-	.posb-bs-step2-bar { padding: 0.35rem 0.55rem; }
-	.posb-results-meta { padding: 0.25rem 0.45rem; }
-	.posb-checkout-steps { margin-bottom: 0.4rem; padding: 0.25rem 0.3rem 0.3rem; }
-}
-@media (max-height: 760px) {
-	.posb {
-		--posb-shell-offset: 84px;
-		--posb-ctrl-h: 26px;
-	}
-	.posb-topbar .btn span,
-	.posb-topbar .btn .me-1 { display: none; }
-	.posb-tab span { display: none; }
-	.posb-tab { padding: 0.28rem 0.5rem; }
-	.posb-stock-chip span { display: none; }
-	.posb-bs-search-row .posb-stock-chip span { display: none; }
-	.posb-bs-search-row .posb-stock-chip { padding: 0 0.55rem; }
 }
 .posb-bs-steps {
 	display: flex;
@@ -1971,9 +1610,9 @@
 	overflow: hidden;
 }
 .posb-pkg-item {
-	display: flex;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
 	align-items: center;
-	flex-wrap: nowrap;
 	gap: 0.65rem;
 	padding: 0.4rem 0.55rem;
 	font-size: 0.72rem;
@@ -1981,41 +1620,6 @@
 	color: #475569;
 	border-bottom: 1px solid #eef2f7;
 	background: transparent;
-}
-.posb-pkg-item .posb-dl-label,
-.posb-pkg-item .posb-pkg-item-price {
-	flex: 0 0 auto;
-	white-space: nowrap;
-}
-.posb-dl-label {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.35rem;
-	margin: 0 0.5rem 0 0;
-	padding: 0;
-	border: 0;
-	background: transparent;
-	cursor: pointer;
-	user-select: none;
-	font-size: 0.68rem;
-	font-weight: 600;
-	color: #64748b;
-	line-height: 1.2;
-}
-.posb-dl-label .posb-dl-check {
-	margin: 0;
-	flex: 0 0 auto;
-	width: 14px;
-	height: 14px;
-	cursor: pointer;
-	accent-color: #2563eb;
-}
-.posb-dl-label.is-active,
-.posb-dl-label:has(.posb-dl-check:checked) {
-	color: #1d4ed8;
-}
-.posb-dl-label .posb-dl-text {
-	white-space: nowrap;
 }
 .posb-pkg-item:last-child { border-bottom: 0; }
 .posb-pkg-item-main {
@@ -2088,48 +1692,6 @@
 .posb-pkg.is-locked .posb-pkg-items {
 	background: #f1f5f9;
 	border-color: #e2e8f0;
-}
-.posb-pkg-item-check {
-	margin: 0.12rem 0.25rem 0 0;
-	flex: 0 0 auto;
-	width: 14px;
-	height: 14px;
-	cursor: pointer;
-	accent-color: var(--posb-accent, #4f46e5);
-}
-.posb-pkg-item.is-unchecked {
-	opacity: 0.55;
-}
-.posb-pkg-item.is-unchecked .posb-pkg-item-name {
-	text-decoration: line-through;
-	color: #64748b;
-}
-.posb-pkg-item.is-unchecked .posb-dl-label {
-	display: none !important;
-}
-.posb-bs-removed-note {
-	display: none;
-	margin: 0.45rem 0 0;
-	padding: 0.45rem 0.65rem;
-	border-radius: 8px;
-	background: #fff7ed;
-	border: 1px solid #fed7aa;
-	color: #9a3412;
-	font-size: 0.72rem;
-	line-height: 1.35;
-}
-.posb-bs-removed-note.is-visible {
-	display: block;
-}
-.posb-cart-removed {
-	margin: 0.35rem 0 0 0.35rem;
-	padding: 0.3rem 0.55rem;
-	border-radius: 6px;
-	background: #fff7ed;
-	border: 1px solid #fed7aa;
-	color: #9a3412;
-	font-size: 0.68rem;
-	line-height: 1.3;
 }
 .posb-pkg.is-checked:not(.is-locked) .posb-pkg-items {
 	background: #f5f8ff;
@@ -2219,20 +1781,11 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: 0.45rem 0.7rem;
+	padding: 0.7rem 0.9rem 0.55rem;
 	border-bottom: 1px solid var(--posb-border);
 	background: var(--posb-soft);
 	flex: 0 0 auto;
-	min-height: 0;
-}
-.posb-cart-head h6 {
-	font-size: 0.88rem;
-	line-height: 1.15;
-	margin: 0;
-}
-.posb-cart-head small {
-	font-size: 0.68rem;
-	line-height: 1.1;
+	min-height: 3.35rem;
 }
 .posb-cart-body {
 	flex: 1 1 auto;
@@ -2244,15 +1797,15 @@
 }
 .posb-cart-line {
 	display: grid;
-	grid-template-columns: 48px minmax(0, 1fr) auto;
+	grid-template-columns: 56px minmax(0, 1fr) auto;
 	grid-template-rows: auto auto;
 	grid-template-areas:
 		"thumb name amt"
 		"thumb bot  bot";
-	column-gap: 0.45rem;
-	row-gap: 0.25rem;
+	column-gap: 0.55rem;
+	row-gap: 0.35rem;
 	align-items: start;
-	padding: 0.45rem 0.6rem;
+	padding: 0.65rem 0.75rem;
 	border-bottom: 1px solid #eef2f7;
 }
 .posb-cart-line.is-short {
@@ -2264,34 +1817,25 @@
 .posb-cart-line:not(.is-bookset) > .posb-cart-thumb {
 	grid-area: thumb;
 	align-self: stretch;
-	width: 44px;
+	width: 56px;
 	height: auto;
-	min-height: 44px;
+	min-height: 56px;
 	flex: none;
 }
 .posb-cart-line:not(.is-bookset) > .posb-cart-name { grid-area: name; min-width: 0; }
 .posb-cart-line:not(.is-bookset) > .posb-cart-amt { grid-area: amt; }
 .posb-cart-line:not(.is-bookset) > .posb-cart-line-bot { grid-area: bot; }
-.posb-cart-main { display: flex; gap: 0.4rem; align-items: flex-start; min-width: 0; }
+.posb-cart-main { display: flex; gap: 0.45rem; align-items: flex-start; min-width: 0; }
 .posb-cart-thumb {
-	width: 44px;
-	height: 44px;
-	border-radius: 8px;
+	width: 56px;
+	height: 56px;
+	border-radius: 9px;
 	overflow: hidden;
 	border: 1px solid var(--posb-border);
 	background: #f1f5f9;
-	flex: 0 0 44px;
+	flex: 0 0 56px;
 }
 .posb-cart-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.posb-cart-thumb img.is-favicon-fallback,
-.posb-item-media img.is-favicon-fallback {
-	filter: grayscale(1) contrast(0.95);
-	opacity: 0.72;
-	object-fit: contain;
-	padding: 5px;
-	box-sizing: border-box;
-	background: #fff;
-}
 .posb-cart-line-top { display: contents; }
 .posb-cart-copy { min-width: 0; flex: 1; }
 .posb-cart-name {
@@ -2356,56 +1900,17 @@
 	justify-content: flex-end;
 }
 .posb-cart-line.is-bookset {
-	position: relative;
-	display: block;
-	padding: 0.55rem 0.7rem 0.6rem 1.35rem;
+	padding: 0.55rem 0.85rem 0.65rem;
 	border-bottom: 1px solid #f1f5f9;
+	grid-template-columns: 1fr auto;
+	grid-template-rows: auto;
+	grid-template-areas: none;
 	background: #fff;
-}
-.posb-cart-line.is-bookset::before {
-	content: "";
-	position: absolute;
-	left: 0.65rem;
-	top: 0;
-	bottom: 0;
-	width: 1.5px;
-	background: #cbd5e1;
-}
-.posb-cart-line.is-bookset:last-child::before {
-	bottom: auto;
-	height: 1.1rem;
-}
-.posb-cart-line.is-bookset::after {
-	content: "";
-	position: absolute;
-	left: 0.65rem;
-	top: 1.1rem;
-	width: 0.55rem;
-	height: 1.5px;
-	background: #cbd5e1;
-}
-.posb-cart-pkg-head {
-	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: 0.5rem;
-	width: 100%;
-}
-.posb-cart-pkg-head-main {
-	flex: 1 1 auto;
-	min-width: 0;
-}
-.posb-cart-pkg-head-right {
-	flex: 0 0 auto;
-	display: inline-flex;
-	align-items: center;
-	gap: 0.4rem;
 }
 .posb-cart-line.is-bookset > .posb-cart-line-bot {
 	grid-column: 1 / -1;
 }
-.posb-cart-line.is-bookset .posb-cart-main { gap: 0; width: 100%; }
-.posb-cart-line.is-bookset .posb-cart-main > .min-w-0 { flex: 1 1 auto; width: 100%; }
+.posb-cart-line.is-bookset .posb-cart-main { gap: 0; }
 .posb-cart-pkg-name {
 	font-size: 0.8rem;
 	font-weight: 700;
@@ -2423,46 +1928,23 @@
 	font-weight: 600;
 }
 .posb-cart-pkg-books {
-	position: relative;
 	list-style: none;
-	margin: 0.45rem 0 0;
-	padding: 0.25rem 0 0.1rem 0.95rem;
-	width: 100%;
+	margin: 0.4rem 0 0;
+	padding: 0.35rem 0.45rem;
+	border-radius: 8px;
+	background: #f8fafc;
+	border: 1px solid #e8eef5;
 	display: grid;
-	gap: 0.3rem;
-}
-.posb-cart-pkg-books::before {
-	content: "";
-	position: absolute;
-	left: 0.32rem;
-	top: 0.1rem;
-	bottom: 0.65rem;
-	width: 1.5px;
-	background: #dbe4ef;
+	gap: 0.28rem;
 }
 .posb-cart-pkg-book {
-	position: relative;
 	display: flex;
 	align-items: flex-start;
 	justify-content: space-between;
 	gap: 0.5rem;
-	padding: 0.32rem 0.5rem;
-	border-radius: 7px;
-	background: #f8fafc;
-	border: 1px solid #e8eef5;
 	font-size: 0.72rem;
 	line-height: 1.35;
 	color: #334155;
-	width: 100%;
-}
-.posb-cart-pkg-book::before {
-	content: "";
-	position: absolute;
-	left: -0.63rem;
-	top: 0.85rem;
-	width: 0.63rem;
-	height: 1.5px;
-	background: #dbe4ef;
 }
 .posb-cart-pkg-book-name {
 	min-width: 0;
@@ -2474,94 +1956,8 @@
 	font-weight: 700;
 	white-space: nowrap;
 }
-.posb-cart-pkg-book-meta {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.45rem;
-	flex: 0 0 auto;
-	white-space: nowrap;
-}
-.posb-cart-pkg-book-price {
-	font-size: 0.72rem;
-	font-weight: 700;
-	color: #0f172a;
-	font-variant-numeric: tabular-nums;
-}
-.posb-order-review .posb-cart-group {
-	border: 1px solid #e2e8f0;
-	border-radius: 10px;
-	margin-bottom: 0.65rem;
-	overflow: hidden;
-	background: #fff;
-}
-.posb-order-review .posb-cart-group:last-child {
-	margin-bottom: 0;
-}
-.posb-order-review .posb-cart-group-head {
-	background: #f8fafc;
-	border-bottom: 1px solid #e8eef5;
-	padding: 0.55rem 0.85rem;
-}
-.posb-order-review .posb-cart-group-title {
-	color: #0f172a;
-	font-size: 0.78rem;
-}
-.posb-order-review .posb-cart-line.is-bookset {
-	position: relative;
-	padding: 0.55rem 0.85rem 0.55rem 1.85rem;
-	border-bottom: 1px dashed #e2e8f0;
-}
-.posb-order-review .posb-cart-line.is-bookset:last-child {
-	border-bottom: 0;
-}
-.posb-order-review .posb-cart-line.is-bookset::before {
-	content: '';
-	position: absolute;
-	left: 0.95rem;
-	top: 0;
-	bottom: 0;
-	width: 2px;
-	background: #cbd5e1;
-}
-.posb-order-review .posb-cart-line.is-bookset:last-child::before {
-	bottom: auto;
-	height: 1.15rem;
-}
-.posb-order-review .posb-cart-line.is-bookset::after {
-	content: '';
-	position: absolute;
-	left: 0.95rem;
-	top: 1.15rem;
-	width: 0.65rem;
-	height: 2px;
-	background: #cbd5e1;
-}
 .posb-order-review .posb-cart-pkg-books {
-	position: relative;
-	margin: 0.4rem 0 0 0.35rem;
-	padding: 0.15rem 0 0.15rem 0.95rem;
-	background: transparent;
-	border: 0;
-	border-left: 2px solid #cbd5e1;
-	border-radius: 0;
-	gap: 0.22rem;
-}
-.posb-order-review .posb-cart-pkg-books::before {
-	display: none;
-}
-.posb-order-review .posb-cart-pkg-book {
-	position: relative;
-	padding: 0.16rem 0.35rem;
-	border-radius: 5px;
-}
-.posb-order-review .posb-cart-pkg-book::before {
-	content: '';
-	position: absolute;
-	left: -0.95rem;
-	top: 0.62rem;
-	width: 0.7rem;
-	height: 1.5px;
-	background: #cbd5e1;
+	background: #f1f5f9;
 }
 .posb-cart-pill {
 	display: inline-flex;
@@ -2803,14 +2199,6 @@
 	transform: none;
 	z-index: 1;
 }
-.posb-mode-btn:disabled,
-.posb-mode-btn.is-disabled {
-	opacity: 0.42;
-	cursor: not-allowed;
-	filter: grayscale(0.45);
-	box-shadow: none;
-	transform: none;
-}
 .posb-mode-btn.active .posb-mode-ico {
 	background: #fff;
 	color: var(--mode-solid-deep);
@@ -2871,7 +2259,7 @@
 
 .posb-cart-foot {
 	border-top: 1px solid var(--posb-border);
-	padding: 0.5rem 0.7rem 0.6rem;
+	padding: 0.65rem 0.85rem 0.8rem;
 	background: #fff;
 	flex: 0 0 auto;
 	min-height: 0;
@@ -3100,14 +2488,6 @@
 }
 .posb-customer-hint.is-match { color: #15803d; }
 .posb-customer-hint.is-new { color: var(--posb-accent); }
-.posb-customer.is-locked input[readonly],
-.posb-customer.is-locked input:disabled {
-	background: #f1f5f9;
-	color: #475569;
-	cursor: not-allowed;
-	opacity: 1;
-}
-.posb-customer-hint.is-locked { color: #64748b; }
 .posb-checkout-steps [data-step-dot][hidden],
 .posb-checkout-steps [data-step-line][hidden] {
 	display: none !important;
@@ -3116,15 +2496,14 @@
 .posb-order-only.is-hidden { display: none !important; }
 .posb-order-only { margin-bottom: 0.65rem; }
 .posb-summary {
-	border: 1px solid #e2e8f0;
-	border-radius: 10px;
-	background: #ffffff;
-	padding: 0.45rem 0.65rem;
-	margin-bottom: 0.4rem;
+	border: 1px solid #e8eef5;
+	border-radius: 12px;
+	background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+	padding: 0.7rem 0.8rem 0.75rem;
+	margin-bottom: 0.65rem;
 	display: flex;
 	flex-direction: column;
-	gap: 0.35rem;
-	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+	gap: 0.55rem;
 	max-height: 220px;
 	overflow: auto;
 }
@@ -3132,12 +2511,10 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 0.4rem;
-	padding-bottom: 0.25rem;
-	border-bottom: 1px solid #f1f5f9;
+	gap: 0.5rem;
 }
 .posb-summary-head-title {
-	font-size: 0.72rem;
+	font-size: 0.78rem;
 	font-weight: 750;
 	color: #0f172a;
 	margin: 0;
@@ -3145,57 +2522,60 @@
 .posb-summary-mode {
 	display: inline-flex;
 	align-items: center;
-	font-size: 0.6rem;
+	font-size: 0.62rem;
 	font-weight: 750;
-	padding: 0.12rem 0.45rem;
+	padding: 0.18rem 0.5rem;
 	border-radius: 999px;
 	background: #eef2ff;
 	color: #3730a3;
 	white-space: nowrap;
 }
 .posb-summary-hint {
-	display: none;
+	font-size: 0.68rem;
+	color: #64748b;
+	font-weight: 600;
+	margin: 0;
+	line-height: 1.35;
 }
 .posb-summary-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-	gap: 0.3rem 0.4rem;
+	grid-template-columns: 1fr 1fr;
+	gap: 0.45rem 0.65rem;
 }
 .posb-summary-cell {
 	min-width: 0;
-	padding: 0.28rem 0.45rem;
-	border-radius: 7px;
-	background: #f8fafc;
-	border: 1px solid #e8eef5;
+	padding: 0.4rem 0.5rem;
+	border-radius: 8px;
+	background: #fff;
+	border: 1px solid #eef2f7;
 }
 .posb-summary-cell.is-wide {
 	grid-column: 1 / -1;
 }
 .posb-summary-cell-label {
 	display: block;
-	font-size: 0.56rem;
+	font-size: 0.6rem;
 	font-weight: 700;
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
-	color: #64748b;
-	margin-bottom: 0.06rem;
-	line-height: 1.1;
+	color: #94a3b8;
+	margin-bottom: 0.12rem;
 }
 .posb-summary-cell-value {
 	display: block;
-	font-size: 0.74rem;
+	font-size: 0.78rem;
 	font-weight: 700;
 	color: #0f172a;
-	line-height: 1.2;
+	line-height: 1.3;
 	word-break: break-word;
 }
 .posb-summary-amt {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 0.5rem;
-	padding: 0.32rem 0.6rem;
-	border-radius: 8px;
+	gap: 0.75rem;
+	padding: 0.55rem 0.65rem;
+	border-radius: 10px;
 	background: #ecfdf5;
 	border: 1px solid #a7f3d0;
 }
@@ -3205,7 +2585,7 @@
 	color: #047857;
 }
 .posb-summary-amt strong {
-	font-size: 0.88rem;
+	font-size: 0.95rem;
 	font-weight: 800;
 	color: #065f46;
 	letter-spacing: -0.01em;
@@ -3277,7 +2657,7 @@
 .posb-field-full { grid-column: 1 / -1; }
 .posb-deliver {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 0.35rem;
 	margin-bottom: 0.65rem;
 }
@@ -3368,14 +2748,6 @@
 	--del-solid: #3b82f6;
 	--del-shadow: rgba(59, 130, 246, 0.3);
 }
-.posb-deliver-stall {
-	--del-bg: #f5f3ff;
-	--del-fg: #5b21b6;
-	--del-muted: #7c3aed;
-	--del-border: #c4b5fd;
-	--del-solid: #8b5cf6;
-	--del-shadow: rgba(139, 92, 246, 0.3);
-}
 .posb-deliver-home {
 	--del-bg: #fff7ed;
 	--del-fg: #9a3412;
@@ -3407,212 +2779,29 @@
 	margin: 0 0 0.65rem;
 	line-height: 1.35;
 }
-.posb-order-review-bottom {
-	flex: 0 0 auto;
-	display: flex;
-	flex-direction: column;
-	min-height: 0;
-	border-top: 1px solid var(--posb-border);
-	background: #fff;
-}
 .posb-order-review[data-review-mode="cart"] #posOrderSummaryPanel {
 	display: none !important;
 }
 .posb-order-review[data-review-mode="summary"] #posOrderReviewList,
 .posb-order-review[data-review-mode="payment"] #posOrderReviewList {
-	flex: 1 1 auto;
-	min-height: 0;
+	flex: 1 1 55%;
 	max-height: none;
-	border-bottom: 0;
-}
-.posb-order-review[data-review-mode="summary"] .posb-order-review-bottom,
-.posb-order-review[data-review-mode="payment"] .posb-order-review-bottom {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-	align-items: stretch;
-	flex: 0 0 auto;
-	min-height: 0;
+	border-bottom: 1px solid var(--posb-border);
 }
 .posb-order-review[data-review-mode="summary"] #posOrderSummaryPanel,
 .posb-order-review[data-review-mode="payment"] #posOrderSummaryPanel {
-	display: block !important;
-	flex: none;
-	max-height: none;
-	min-height: 0;
-	overflow: auto;
-	background: #f8fafc;
-	border-right: 1px solid var(--posb-border);
-}
-.posb-order-review[data-review-mode="summary"] #posOrderReviewFoot,
-.posb-order-review[data-review-mode="payment"] #posOrderReviewFoot {
-	border-top: 0;
-	justify-content: center;
-	background: #fff;
-	padding: 0.55rem 0.85rem;
+	flex: 0 0 auto;
+	max-height: 42%;
 }
 .posb-order-summary-body {
 	flex: 1 1 auto;
 	min-height: 0;
 	overflow: auto;
-	padding: 0.55rem 0.75rem;
+	padding: 0.65rem 0.75rem 0.85rem;
 }
 .posb-order-summary-body .posb-summary {
 	max-height: none;
 	margin-bottom: 0;
-	overflow: visible;
-	border: 0;
-	box-shadow: none;
-	background: transparent;
-	padding: 0;
-	gap: 0;
-}
-.posb-od {
-	display: flex;
-	flex-direction: column;
-	gap: 0.45rem;
-	min-width: 0;
-}
-.posb-od-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 0.5rem;
-}
-.posb-od-title {
-	font-size: 0.7rem;
-	font-weight: 750;
-	letter-spacing: 0.02em;
-	text-transform: uppercase;
-	color: #64748b;
-}
-.posb-od-badge {
-	display: inline-flex;
-	align-items: center;
-	font-size: 0.62rem;
-	font-weight: 750;
-	padding: 0.14rem 0.45rem;
-	border-radius: 999px;
-	background: #eef2ff;
-	color: #3730a3;
-	white-space: nowrap;
-}
-.posb-od-person {
-	display: flex;
-	align-items: center;
-	gap: 0.55rem;
-	min-width: 0;
-}
-.posb-od-avatar {
-	width: 34px;
-	height: 34px;
-	border-radius: 9px;
-	flex: 0 0 34px;
-	display: grid;
-	place-items: center;
-	background: color-mix(in srgb, var(--posb-accent) 12%, #fff);
-	color: var(--posb-accent);
-	font-size: 0.95rem;
-	border: 1px solid color-mix(in srgb, var(--posb-accent) 18%, #e2e8f0);
-}
-.posb-od-person-copy {
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 0.08rem;
-}
-.posb-od-person-copy strong {
-	font-size: 0.88rem;
-	font-weight: 750;
-	color: #0f172a;
-	line-height: 1.2;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.posb-od-person-copy span {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.28rem;
-	font-size: 0.72rem;
-	font-weight: 600;
-	color: #475569;
-	line-height: 1.15;
-}
-.posb-od-person-copy span i { font-size: 0.78rem; color: #94a3b8; }
-.posb-od-person-copy span.is-muted { color: #94a3b8; font-weight: 550; }
-.posb-od-chips {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.3rem;
-}
-.posb-od-chip {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.28rem;
-	padding: 0.18rem 0.5rem;
-	border-radius: 999px;
-	font-size: 0.68rem;
-	font-weight: 700;
-	line-height: 1.2;
-	border: 1px solid #e2e8f0;
-	background: #fff;
-	color: #334155;
-}
-.posb-od-chip i { font-size: 0.78rem; }
-.posb-od-chip.is-home { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
-.posb-od-chip.is-store { background: #f8fafc; border-color: #e2e8f0; color: #475569; }
-.posb-od-chip.is-online { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
-.posb-od-chip.is-offline { background: #fff7ed; border-color: #fed7aa; color: #c2410c; }
-.posb-od-chip.is-neutral { background: #f1f5f9; border-color: #e2e8f0; color: #64748b; }
-.posb-od-meta {
-	display: flex;
-	flex-direction: column;
-	gap: 0.22rem;
-	padding-top: 0.15rem;
-	border-top: 1px dashed #e2e8f0;
-}
-.posb-od-meta-row {
-	display: grid;
-	grid-template-columns: 14px auto minmax(0, 1fr);
-	align-items: start;
-	gap: 0.3rem 0.35rem;
-	font-size: 0.72rem;
-	line-height: 1.3;
-	min-width: 0;
-}
-.posb-od-meta-row i {
-	font-size: 0.78rem;
-	color: #94a3b8;
-	margin-top: 0.12rem;
-}
-.posb-od-meta-row em {
-	font-style: normal;
-	font-weight: 700;
-	font-size: 0.62rem;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
-	color: #94a3b8;
-	margin-top: 0.1rem;
-}
-.posb-od-meta-row span {
-	font-weight: 650;
-	color: #0f172a;
-	min-width: 0;
-	word-break: break-word;
-}
-.posb-od-meta-row.is-wide {
-	grid-template-columns: 14px auto minmax(0, 1fr);
-}
-@media (max-width: 900px) {
-	.posb-order-review[data-review-mode="summary"] .posb-order-review-bottom,
-	.posb-order-review[data-review-mode="payment"] .posb-order-review-bottom {
-		grid-template-columns: 1fr;
-	}
-	.posb-order-review[data-review-mode="summary"] #posOrderSummaryPanel,
-	.posb-order-review[data-review-mode="payment"] #posOrderSummaryPanel {
-		border-right: 0;
-		border-bottom: 1px solid var(--posb-border);
-	}
 }
 .posb-ship-address {
 	min-height: 6.5rem;
@@ -3783,12 +2972,6 @@
 .posb-pay-channel-btn.active small {
 	color: #fff;
 }
-.posb-pay-channel-btn.is-disabled,
-.posb-pay-channel-btn:disabled {
-	opacity: 0.55;
-	cursor: not-allowed;
-	filter: grayscale(0.35);
-}
 .posb-pay-online-note {
 	display: flex;
 	flex-direction: column;
@@ -3829,68 +3012,6 @@
 	grid-template-columns: repeat(3, 1fr);
 	gap: 0.4rem;
 	margin-bottom: 0.7rem;
-}
-.posb-edit-pay {
-	margin-top: 0.65rem;
-	padding: 0.65rem 0.7rem;
-	border: 1px solid #bbf7d0;
-	border-radius: 10px;
-	background: #f0fdf4;
-}
-.posb-edit-pay.is-hidden,
-.posb-edit-pay-due.is-hidden,
-.posb-edit-pay-refund.is-hidden {
-	display: none !important;
-}
-.posb-edit-pay-grid {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 0.45rem;
-	margin-bottom: 0.45rem;
-}
-.posb-edit-pay-grid > div {
-	display: flex;
-	flex-direction: column;
-	gap: 0.1rem;
-	font-size: 0.72rem;
-}
-.posb-edit-pay-grid strong {
-	font-size: 0.9rem;
-	color: #0f172a;
-}
-.posb-edit-pay-due,
-.posb-edit-pay-refund {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 0.5rem;
-	padding: 0.4rem 0.5rem;
-	border-radius: 8px;
-	font-size: 0.78rem;
-	font-weight: 650;
-	margin-bottom: 0.4rem;
-}
-.posb-edit-pay-due {
-	background: #fff7ed;
-	border: 1px solid #fed7aa;
-	color: #9a3412;
-}
-.posb-edit-pay-refund {
-	background: #eff6ff;
-	border: 1px solid #bfdbfe;
-	color: #1e40af;
-}
-.posb-edit-refund-mark {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.3rem;
-	font-size: 0.72rem;
-	font-weight: 600;
-	cursor: pointer;
-}
-.posb-edit-pay-note {
-	font-size: 0.68rem;
-	color: #64748b;
 }
 #posPayAmtReceived[readonly] {
 	background: #f8fafc;
@@ -4053,68 +3174,26 @@
 }
 .posb-msg {
 	flex: 0 0 auto;
-	display: none;
-	align-items: flex-start;
-	gap: 0.45rem;
-	margin: 0;
-	font-size: 0.76rem;
+	margin-top: 0.55rem;
+	font-size: 0.78rem;
 	line-height: 1.35;
-	border-radius: 8px;
-	padding: 0.4rem 0.55rem 0.4rem 0.65rem;
-	max-width: 100%;
-}
-.posb-msg:not(:empty) {
-	display: flex;
+	min-height: 1.1em;
 }
 .posb-msg.ok {
 	color: #047857;
 	background: #ecfdf5;
 	border: 1px solid #a7f3d0;
+	border-radius: 8px;
+	padding: 0.45rem 0.6rem;
 }
 .posb-msg.err {
 	color: #b91c1c;
 	background: #fef2f2;
 	border: 1px solid #fecaca;
+	border-radius: 8px;
+	padding: 0.45rem 0.6rem;
 }
-.posb-msg-body {
-	flex: 1 1 auto;
-	min-width: 0;
-}
-.posb-msg-close {
-	flex: 0 0 auto;
-	border: 0;
-	background: transparent;
-	color: inherit;
-	opacity: 0.7;
-	padding: 0;
-	margin: 0;
-	line-height: 1;
-	font-size: 1rem;
-	cursor: pointer;
-	width: 1.25rem;
-	height: 1.25rem;
-	display: grid;
-	place-items: center;
-	border-radius: 4px;
-}
-.posb-msg-close:hover { opacity: 1; background: rgba(15, 23, 42, 0.06); }
 .posb-msg a { font-weight: 700; }
-.posb-msg .posb-invoice-btn {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.35rem;
-	margin-left: 0.35rem;
-	vertical-align: middle;
-	border-radius: 999px;
-	font-weight: 700;
-	padding: 0.28rem 0.7rem;
-	font-size: 0.74rem;
-	line-height: 1.2;
-	text-decoration: none;
-}
-.posb-msg .posb-invoice-btn i {
-	font-size: 0.72rem;
-}
 .posb-item.flash { animation: posbFlash .45s ease; }
 @keyframes posbFlash {
 	0% { background: #dbeafe; }
@@ -4125,7 +3204,6 @@
 <script>
 (function () {
 	var urls = {
-		locations: <?php echo json_encode(base_url('pos-books/locations')); ?>,
 		search: <?php echo json_encode(base_url('pos-books/search')); ?>,
 		booksets: <?php echo json_encode(base_url('pos-books/booksets')); ?>,
 		booksetDetail: <?php echo json_encode(base_url('pos-books/bookset-detail/')); ?>,
@@ -4137,19 +3215,12 @@
 		checkout: <?php echo json_encode(base_url('pos-books/checkout')); ?>,
 		pendingOrder: <?php echo json_encode(base_url('pos-books/pending-order')); ?>,
 		markPayment: <?php echo json_encode(base_url('pos-books/mark-payment')); ?>,
-		initiateOnline: <?php echo json_encode(base_url('pos-books/initiate-online')); ?>,
-		verifyRazorpay: <?php echo json_encode(base_url('pos-books/verify-razorpay')); ?>,
-		editOrder: <?php echo json_encode(base_url('pos-books/edit-order')); ?>,
-		updateOrder: <?php echo json_encode(base_url('pos-books/update-order')); ?>,
 		salesView: <?php echo json_encode(base_url('orders/view/')); ?>,
 		ordersView: <?php echo json_encode(base_url('orders/view/')); ?>,
-		markDelivered: <?php echo json_encode(base_url('orders/move_to_delivered_single')); ?>,
-		downloadInvoice: <?php echo json_encode(base_url('orders/download_invoice/')); ?>,
-		placeholder: <?php echo json_encode(isset($default_product_image) ? $default_product_image : (function_exists('vendor_product_fallback_image_url') ? vendor_product_fallback_image_url() : base_url('assets/template/img/favicon.png'))); ?>
+		placeholder: <?php echo json_encode(isset($default_product_image) ? $default_product_image : base_url('assets/template/img/pos-product-default.png')); ?>
 	};
 	var posStates = <?php echo json_encode(isset($pos_states) && is_array($pos_states) ? $pos_states : array()); ?>;
 	var posShippingCharge = <?php echo json_encode(isset($pos_shipping_charge) ? (float)$pos_shipping_charge : 60.0); ?>;
-	var paymentConfig = <?php echo json_encode(isset($payment_config) && is_array($payment_config) ? $payment_config : array('configured' => false, 'checkout_method' => '', 'label' => 'Pay Online', 'razorpay_key_id' => '')); ?>;
 
 	var cart = [];
 	var searchTimer = null;
@@ -4158,92 +3229,9 @@
 	var suppressFilterSearch = false;
 	var booksetsLoadedOnce = false;
 	var collectOrder = null;
-	var editOrder = null;
-	var editOriginalCart = [];
-	function getUnselectedNotesText() {
-		var parts = [];
-		Object.keys(unselectedBooksetNotes).forEach(function (k) {
-			var v = String(unselectedBooksetNotes[k] || '').trim();
-			if (v) parts.push('Unselected note: ' + v);
-		});
-		var dlParts = [];
-		Object.keys(deliverLaterBooksetNotes).forEach(function (k) {
-			var v = String(deliverLaterBooksetNotes[k] || '').trim();
-			if (!v) return;
-			var el = document.querySelector('[data-deliver-later-note-bs="' + k + '"]');
-			var nm = el ? (el.getAttribute('data-deliver-later-item-name') || '') : '';
-			dlParts.push(nm ? (nm + ': ' + v) : v);
-		});
-		if (dlParts.length) parts.push('Deliver later note: ' + dlParts.join('; '));
-		return parts.join(' | ');
-	}
-	var removedBooksetPackages = {};
-	var unselectedBooksetNotes = {};
-	var deliverLaterBooksetNotes = {};
-	var deliverLaterItemsMap = {};
-	document.addEventListener('input', function (e) {
-		var inp = e.target && e.target.closest ? e.target.closest('[data-unselected-note-bs]') : null;
-		if (inp) {
-			var key = inp.getAttribute('data-unselected-note-bs') || '';
-			unselectedBooksetNotes[key] = inp.value || '';
-			document.querySelectorAll('[data-unselected-note-bs]').forEach(function (other) {
-				if (other !== inp && (other.getAttribute('data-unselected-note-bs') || '') === key) {
-					other.value = inp.value || '';
-				}
-			});
-			return;
-		}
-		var dlInp = e.target && e.target.closest ? e.target.closest('[data-deliver-later-note-bs]') : null;
-		if (dlInp) {
-			var dlKey = dlInp.getAttribute('data-deliver-later-note-bs') || '';
-			deliverLaterBooksetNotes[dlKey] = dlInp.value || '';
-			document.querySelectorAll('[data-deliver-later-note-bs]').forEach(function (other) {
-				if (other !== dlInp && (other.getAttribute('data-deliver-later-note-bs') || '') === dlKey) {
-					other.value = dlInp.value || '';
-				}
-			});
-		}
-	});
-	document.addEventListener('change', function (e) {
-		var dlCheck = e.target && e.target.classList && e.target.classList.contains('posb-dl-check') ? e.target : null;
-		if (!dlCheck) return;
-		e.stopPropagation();
-		var pkgId = dlCheck.getAttribute('data-pkg-id') || '';
-		var compIdx = dlCheck.getAttribute('data-comp-idx') || '';
-		var key = pkgId + ':' + compIdx;
-		var li = dlCheck.closest('.posb-pkg-item');
-		var label = dlCheck.closest('.posb-dl-label');
-		var cb = li ? li.querySelector('.posb-pkg-item-check') : null;
-		if (cb && !cb.checked) {
-			cb.checked = true;
-			cb.dispatchEvent(new Event('change', { bubbles: true }));
-		}
-		if (dlCheck.checked) {
-			deliverLaterItemsMap[key] = true;
-			if (label) label.classList.add('is-active');
-			if (li) li.classList.add('is-deliver-later');
-		} else {
-			delete deliverLaterItemsMap[key];
-			if (label) label.classList.remove('is-active');
-			if (li) li.classList.remove('is-deliver-later');
-		}
-		if (typeof syncBooksetSelectionUI === 'function') {
-			syncBooksetSelectionUI();
-		}
-		if (typeof renderCart === 'function') {
-			renderCart();
-		}
-	});
 
 	function isCollectMode() {
-		return !!(collectOrder && (
-			collectOrder.order_unique_id ||
-			(collectOrder.order && collectOrder.order.order_unique_id)
-		));
-	}
-
-	function isEditMode() {
-		return !!(editOrder && editOrder.order && editOrder.order.order_unique_id);
+		return !!(collectOrder && collectOrder.order_unique_id);
 	}
 
 	function collectRefFromUrl() {
@@ -4253,66 +3241,6 @@
 		} catch (e) {
 			var m = /[?&](?:collect|order)=([^&]+)/.exec(window.location.search || '');
 			return m ? decodeURIComponent(m[1]) : '';
-		}
-	}
-
-	function editRefFromUrl() {
-		try {
-			var u = new URL(window.location.href);
-			return (u.searchParams.get('edit') || '').trim();
-		} catch (e) {
-			var m = /[?&]edit=([^&]+)/.exec(window.location.search || '');
-			return m ? decodeURIComponent(m[1]) : '';
-		}
-	}
-
-	function editAlreadyPaid() {
-		if (!editOrder) return 0;
-		var n = parseFloat(editOrder.already_paid);
-		return isNaN(n) ? 0 : Math.max(0, n);
-	}
-
-	function syncEditPaymentPanel() {
-		var panel = document.getElementById('posEditPaymentPanel');
-		if (!panel) return;
-		if (!isEditMode()) {
-			panel.classList.add('is-hidden');
-			return;
-		}
-		var totals = computeCartTotals();
-		var newTotal = totals && totals.payable > 0 ? totals.payable : 0;
-		var paid = editAlreadyPaid();
-		panel.classList.toggle('is-hidden', !(paid > 0.009));
-		var delta = Math.round((newTotal - paid) * 100) / 100;
-		var paidEl = document.getElementById('posEditAlreadyPaid');
-		var totalEl = document.getElementById('posEditNewTotal');
-		var dueWrap = document.getElementById('posEditDueWrap');
-		var dueEl = document.getElementById('posEditDue');
-		var refundWrap = document.getElementById('posEditRefundWrap');
-		var refundEl = document.getElementById('posEditRefund');
-		var markPay = document.getElementById('posPayMarkPanel');
-		var channelWrap = document.getElementById('posPayChannelChips');
-		if (paidEl) paidEl.textContent = money(paid);
-		if (totalEl) totalEl.textContent = money(newTotal);
-		if (dueWrap && dueEl) {
-			dueWrap.classList.toggle('is-hidden', !(delta > 0.009));
-			dueEl.textContent = money(Math.max(0, delta));
-		}
-		if (refundWrap && refundEl) {
-			refundWrap.classList.toggle('is-hidden', !(delta < -0.009));
-			refundEl.textContent = money(Math.abs(Math.min(0, delta)));
-		}
-		var needCollect = delta > 0.009;
-		if (markPay) markPay.classList.toggle('is-hidden', !needCollect);
-		if (channelWrap) channelWrap.classList.toggle('is-hidden', !needCollect);
-		if (needCollect) {
-			document.getElementById('posPayChannel').value = 'mark';
-			document.querySelectorAll('#posPayChannelChips .posb-pay-channel-btn').forEach(function (b) {
-				b.classList.toggle('active', b.getAttribute('data-pay-channel') === 'mark');
-			});
-			var amtEl = document.getElementById('posPayAmtReceived');
-			if (amtEl) amtEl.value = String(Math.round(delta));
-			syncPayChannelUI();
 		}
 	}
 
@@ -4350,7 +3278,6 @@
 
 	function initOneSelect2(el) {
 		if (!select2Ready() || !el) return;
-		if (el.classList && el.classList.contains('no-select2')) return;
 		var $ = window.jQuery;
 		var $el = $(el);
 		destroySelect2(el);
@@ -4362,28 +3289,9 @@
 			placeholder: ($el.data('placeholder') || $el.find('option[value=""]').first().text() || 'Select'),
 			allowClear: !isLocation && !!$el.find('option[value=""]').length,
 			minimumResultsForSearch: isLocation ? 8 : 0,
-			dropdownCssClass: 'posb-select2-dropdown',
-			templateResult: formatPosSelect2Label,
-			templateSelection: formatPosSelect2Label
+			dropdownCssClass: 'posb-select2-dropdown'
 		});
-		$el.next('.select2-container').removeClass('select2-hidden-accessible').removeAttr('aria-hidden tabindex');
 		guardNativeSelect(el);
-	}
-
-	var POS_KEEP_UPPER = /^(CBSE|ICSE|IGCSE|IB|SSC|HSC|NCERT|GST|POS|KG|UKG|LKG|JR|SR|I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII)$/;
-	function formatPosSelect2Label(item) {
-		if (!item || !item.text) return item ? item.text : '';
-		var txt = String(item.text).trim();
-		if (!txt) return txt;
-		// Convert ALL-CAPS or inconsistent text to clean Title Case while preserving acronyms
-		if (txt === txt.toUpperCase() && /[A-Z]{2,}/.test(txt)) {
-			txt = txt.toLowerCase().replace(/(^|[\s,\-\/\(\)\.]+)([a-z]+)/g, function (m, sep, word) {
-				var up = word.toUpperCase();
-				if (POS_KEEP_UPPER.test(up)) return sep + up;
-				return sep + word.charAt(0).toUpperCase() + word.slice(1);
-			});
-		}
-		return txt;
 	}
 
 	function initPosSelect2(selector) {
@@ -4408,11 +3316,6 @@
 	}
 
 	function locId() {
-		var locked = document.getElementById('posLocationLocked');
-		if (locked) {
-			var lv = parseInt(locked.value, 10);
-			if (lv > 0) return lv;
-		}
 		var el = document.getElementById('posLocation');
 		var v = el ? parseInt(el.value, 10) : 0;
 		return v > 0 ? v : 0;
@@ -4420,20 +3323,8 @@
 
 	function setMsg(html, ok) {
 		var el = document.getElementById('posMsg');
-		if (!el) return;
-		el.className = 'posb-msg' + (html ? (ok ? ' ok' : ' err') : '');
-		if (!html) {
-			el.innerHTML = '';
-			return;
-		}
-		el.innerHTML = '<div class="posb-msg-body">' + html + '</div>' +
-			'<button type="button" class="posb-msg-close" id="posMsgClose" title="Dismiss" aria-label="Dismiss">&times;</button>';
-	}
-
-	/** Same green pill style as order-page Invoice download button. */
-	function invoiceDownloadBtn(url) {
-		return '<a href="' + url + '" class="btn btn-sm btn-success posb-invoice-btn" target="_blank" rel="noopener">' +
-			'<i class="fa fa-download"></i> Invoice</a>';
+		el.className = 'posb-msg ' + (html ? (ok ? 'ok' : 'err') : '');
+		el.innerHTML = html || '';
 	}
 
 	function cartKey(item) {
@@ -4595,7 +3486,6 @@
 	function renderProductCartLine(line, idx) {
 				var lineTotal = line.unit_price * line.qty - (line.discount || 0);
 				var thumb = line.image_url || urls.placeholder;
-		var thumbIsFallback = !line.image_url || thumb === urls.placeholder;
 		var info = resolveLineStockInfo(line);
 		var avail = info.atSelected ? Number(info.atSelected.qty) : 0;
 		var need = Math.max(1, Number(line.qty) || 1);
@@ -4604,7 +3494,7 @@
 		else if (avail <= 0 || need > avail) stateCls = ' is-short';
 		var stockHtml = productStockBadge(line, line.qty);
 		return '<div class="posb-cart-line' + stateCls + '" title="' + escapeHtml(line.name) + '">' +
-						'<div class="posb-cart-thumb"><img' + (thumbIsFallback ? ' class="is-favicon-fallback"' : '') + ' src="' + escapeHtml(thumb) + '" alt="" onerror="this.onerror=null;this.classList.add(\'is-favicon-fallback\');this.src=\'' + urls.placeholder + '\';"></div>' +
+						'<div class="posb-cart-thumb"><img src="' + escapeHtml(thumb) + '" alt="" onerror="this.onerror=null;this.src=\'' + urls.placeholder + '\';"></div>' +
 			'<div class="posb-cart-name">' + displayTitle(line.name) + '</div>' +
 					'<div class="posb-cart-amt">' + money(lineTotal) + '</div>' +
 					'<div class="posb-cart-line-bot">' +
@@ -4623,35 +3513,9 @@
 			var name = c.display_name || c.product_name || c.name || ('Item #' + (c.legacy_product_id || c.product_id || c.id || ''));
 			var perPkg = Math.max(1, Number(c.quantity) || Number(c.qty) || 1);
 			var totalQty = perPkg * pkgQty;
-			var stockHtml = '';
-			if (c.qty_available !== null && c.qty_available !== undefined && c.qty_available !== '') {
-				var avail = Number(c.qty_available);
-				if (!isNaN(avail)) {
-					if (avail <= 0) {
-						stockHtml = '<span class="posb-stock out" title="Out of stock in selected warehouse">Out of stock</span>';
-					} else if (avail < totalQty) {
-						stockHtml = '<span class="posb-stock low" title="Warehouse stock: ' + avail + ' (need ' + totalQty + ')">' + avail + ' in stock</span>';
-					} else {
-						stockHtml = '<span class="posb-stock ' + stockClass(avail) + '" title="Warehouse stock: ' + avail + '">' + avail + ' in stock</span>';
-					}
-				}
-			}
-			var rawPrice = (c.unit_price !== undefined && c.unit_price !== null && c.unit_price !== '') ? Number(c.unit_price)
-				: ((c.price !== undefined && c.price !== null && c.price !== '') ? Number(c.price)
-				: ((c.mrp !== undefined && c.mrp !== null && c.mrp !== '') ? Number(c.mrp) : 0));
-			var priceHtml = (!isNaN(rawPrice) && rawPrice > 0)
-				? '<span class="posb-cart-pkg-book-price">' + money(rawPrice * totalQty) + '</span>'
-				: '';
-			var fromPkgHtml = c._from_package
-				? ' <span style="font-size:11px;color:#64748b;font-weight:500;">(from ' + escapeHtml(c._from_package) + ')</span>'
-				: '';
 			html += '<li class="posb-cart-pkg-book">' +
-				'<span class="posb-cart-pkg-book-name">' + escapeHtml(name) + fromPkgHtml + '</span>' +
-				'<span class="posb-cart-pkg-book-meta">' +
-					stockHtml +
-					priceHtml +
-					'<span class="posb-cart-pkg-book-qty">×' + totalQty + '</span>' +
-				'</span>' +
+				'<span class="posb-cart-pkg-book-name">' + escapeHtml(name) + '</span>' +
+				'<span class="posb-cart-pkg-book-qty">×' + totalQty + '</span>' +
 			'</li>';
 		});
 		html += '</ul>';
@@ -4668,50 +3532,28 @@
 		metaBits.push(pkgTypePill(line.pkg_is_it));
 		if (comps.length) metaBits.push(comps.length + ' book' + (comps.length === 1 ? '' : 's'));
 		if (line.qty > 1) metaBits.push(money(line.unit_price) + ' each');
-		if (makeable !== null) {
+		if (makeable !== null && !isCollectMode()) {
 			metaBits.push('<span class="posb-cart-makeable">' + makeableBadge(makeable) + '</span>');
 		}
 		metaBits.push('<span class="posb-cart-qty-pill">×' + line.qty + '</span>');
-		var removeHtml = (isCollectMode() && !isEditMode())
+		var removeHtml = isCollectMode()
 			? ''
-			: '<button type="button" class="posb-cart-remove" data-remove="' + idx + '" title="Remove" aria-label="Remove"><i class="isax isax-trash"></i></button>';
+			: '<div class="posb-cart-line-bot"><button type="button" class="posb-cart-remove" data-remove="' + idx + '" title="Remove" aria-label="Remove"><i class="isax isax-trash"></i></button></div>';
 		return '<div class="posb-cart-line is-bookset">' +
-			'<div class="posb-cart-pkg-head">' +
-				'<div class="posb-cart-pkg-head-main">' +
+			'<div class="posb-cart-main">' +
+				'<div class="min-w-0">' +
 					'<div class="posb-cart-pkg-name">' + escapeHtml(line.package_name || line.name) + '</div>' +
 					'<div class="posb-cart-pkg-meta">' + metaBits.join('') + '</div>' +
-				'</div>' +
-				'<div class="posb-cart-pkg-head-right">' +
-					'<div class="posb-cart-amt">' + money(lineTotal) + '</div>' +
-					removeHtml +
+					renderBooksetComponentList(line) +
 				'</div>' +
 			'</div>' +
-			renderBooksetComponentList(line) +
+			'<div class="posb-cart-amt">' + money(lineTotal) + '</div>' +
+			removeHtml +
 		'</div>';
 	}
 
 	function buildCartHtml() {
 		if (!cart.length) {
-			if (isEditMode() && editOriginalCart.length) {
-				var origHtml = '<div class="posb-edit-existing-box" style="padding:10px;border:1px dashed #cbd5e1;border-radius:10px;background:#f8fafc;">' +
-					'<div style="font-weight:700;font-size:12.5px;color:#0f172a;margin-bottom:4px;">Current order items (' + editOriginalCart.length + ')</div>' +
-					'<div style="font-size:11.5px;color:#64748b;margin-bottom:8px;">Add items from the left to replace them, or continue without editing items.</div>' +
-					'<ul style="list-style:none;padding:0;margin:0 0 10px 0;max-height:140px;overflow:auto;font-size:12px;">';
-				editOriginalCart.forEach(function (ol) {
-					var oAmt = (Number(ol.unit_price) || 0) * (Number(ol.qty) || 1) - (Number(ol.discount) || 0);
-					origHtml += '<li style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid #e2e8f0;">' +
-						'<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(ol.package_name || ol.name || 'Item') + ' ×' + (ol.qty || 1) + '</span>' +
-						'<strong style="flex-shrink:0;">' + money(oAmt) + '</strong>' +
-					'</li>';
-				});
-				origHtml += '</ul>' +
-					'<div style="display:flex;flex-direction:column;gap:6px;">' +
-						'<button type="button" class="btn btn-sm btn-success w-100" data-edit-keep-items="1"><i class="isax isax-tick-circle me-1"></i>Continue without editing items</button>' +
-						'<button type="button" class="btn btn-sm btn-outline-secondary w-100" data-edit-load-items="1"><i class="isax isax-edit-2 me-1"></i>Load existing items into cart</button>' +
-					'</div>' +
-				'</div>';
-				return origHtml;
-			}
 			return '<div class="posb-empty compact"><div class="posb-empty-icon sm"><i class="isax isax-shopping-cart"></i></div><small class="text-muted">Cart is empty</small></div>';
 		}
 		var html = '';
@@ -4729,10 +3571,6 @@
 			var groupTotal = 0;
 			var pkgCount = 0;
 			var groupMakeable = null;
-			var deliverLaterComps = [];
-			var deliverLaterTotal = 0;
-			var unselectedComps = [];
-			var unselectedTotal = 0;
 			cart.forEach(function (pkgLine, pkgIdx) {
 				if (pkgLine.line_type !== 'bookset_package' || pkgLine.bookset_id !== booksetId) return;
 				groupTotal += (pkgLine.unit_price * pkgLine.qty) - (pkgLine.discount || 0);
@@ -4743,96 +3581,7 @@
 					? pkgLine.makeable_qty
 					: computeMakeableQty(pkgLine.components || []);
 				if (mq !== null && (groupMakeable === null || mq < groupMakeable)) groupMakeable = mq;
-				var fromPkgName = pkgLine.package_name || pkgLine.name || '';
-				(pkgLine.components || []).forEach(function (cc, ccIdx) {
-					var dlKey = String(pkgLine.package_id || '') + ':' + String(cc._orig_idx !== undefined ? cc._orig_idx : ccIdx);
-					if (deliverLaterItemsMap[dlKey]) {
-						var cQty = Math.max(1, Number(cc.quantity) || 1);
-						var cUnit = Number(cc.unit_price) || 0;
-						deliverLaterTotal += cUnit * cQty;
-						deliverLaterComps.push(Object.assign({}, cc, { _from_package: fromPkgName, _dl_key: dlKey }));
-					}
-				});
-				var pkgTypeNorm = String(pkgLine.pkg_is_it || 'mandatory').toLowerCase();
-				if (pkgTypeNorm === 'mandatory' && Array.isArray(pkgLine.removed_components) && pkgLine.removed_components.length) {
-					pkgLine.removed_components.forEach(function (rc) {
-						unselectedComps.push(Object.assign({}, rc, { _from_package: fromPkgName }));
-						unselectedTotal += (Number(rc.unit_price) || 0) * Math.max(1, Number(rc.quantity) || 1);
-					});
-				}
 			});
-			var removedPkgs = (removedBooksetPackages[String(booksetId)] || []).filter(function (rp) {
-				return !cart.some(function (cl) {
-					return cl && cl.line_type === 'bookset_package' && cl.bookset_id === booksetId &&
-						((rp.package_id && cl.package_id === rp.package_id) || (cl.package_name || cl.name) === rp.name);
-				});
-			});
-			removedPkgs.forEach(function (rp) {
-				var rpPrice = Number(rp.unit_price) || 0;
-				var rpSuffix = rp.pkg_is_it === 'mandatory+optional' ? ' (required choice — none selected)' : ' (entire package)';
-				unselectedComps.push({ display_name: rp.name + rpSuffix, quantity: 1, unit_price: rpPrice });
-				unselectedTotal += rpPrice;
-			});
-			var deliverLaterPkgHtml = '';
-			if (deliverLaterComps.length) {
-				var dlRowsHtml = '<ul class="posb-cart-comp-list" style="list-style:none;padding:4px 10px 8px 22px;margin:0;">';
-				deliverLaterComps.forEach(function (dlc) {
-					var dnm = dlc.display_name || dlc.product_name || dlc.name || 'Item';
-					var dNote = deliverLaterBooksetNotes[dlc._dl_key] || '';
-					var dAmt = (Number(dlc.unit_price) || 0) * Math.max(1, Number(dlc.quantity) || 1);
-					dlRowsHtml += '<li style="padding:5px 0;border-bottom:1px solid #eef2f7;">' +
-						'<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;">' +
-							'<span style="color:#334155;font-weight:500;">' + escapeHtml(dnm) + (dlc._from_package ? ' <span style="color:#64748b;font-weight:400;font-size:11px;">(from ' + escapeHtml(dlc._from_package) + ')</span>' : '') + '</span>' +
-							'<span style="color:#0f172a;font-weight:600;white-space:nowrap;">' + money(dAmt) + '</span>' +
-						'</div>' +
-						'<div style="margin-top:4px;">' +
-							'<input type="text" class="form-control form-control-sm" data-deliver-later-note-bs="' + escapeHtml(dlc._dl_key) + '" data-deliver-later-item-name="' + escapeHtml(dnm) + '" value="' + escapeHtml(dNote) + '" placeholder="Note for ' + escapeHtml(dnm) + ' (optional)...">' +
-						'</div>' +
-					'</li>';
-				});
-				dlRowsHtml += '</ul>';
-				deliverLaterPkgHtml = '<div class="posb-cart-line is-bookset">' +
-					'<div class="posb-cart-pkg-head">' +
-						'<div class="posb-cart-pkg-head-main">' +
-							'<div class="posb-cart-pkg-name">Deliver Later</div>' +
-							'<div class="posb-cart-pkg-meta">' +
-								'<span class="posb-cart-pkg-tag">DELIVER LATER · INCLUDED IN TOTAL</span>' +
-								'<span>' + deliverLaterComps.length + ' item' + (deliverLaterComps.length === 1 ? '' : 's') + '</span>' +
-							'</div>' +
-						'</div>' +
-						'<div class="posb-cart-pkg-head-right">' +
-							'<div class="posb-cart-amt">' + money(deliverLaterTotal) + '</div>' +
-						'</div>' +
-					'</div>' +
-					dlRowsHtml +
-				'</div>';
-			}
-			var unselectedPkgHtml = '';
-			if (unselectedComps.length) {
-				var bsNoteKey = String(booksetId || '');
-				var bsNoteVal = unselectedBooksetNotes[bsNoteKey] || '';
-				var minusAmtHtml = unselectedTotal > 0
-					? ('<div class="posb-cart-amt" style="color:#dc2626;">-' + money(unselectedTotal) + '</div>')
-					: ('<div class="posb-cart-amt" style="color:#64748b;">-' + money(0) + '</div>');
-				unselectedPkgHtml = '<div class="posb-cart-line is-bookset">' +
-					'<div class="posb-cart-pkg-head">' +
-						'<div class="posb-cart-pkg-head-main">' +
-							'<div class="posb-cart-pkg-name">Unselected</div>' +
-							'<div class="posb-cart-pkg-meta">' +
-								'<span class="posb-cart-pkg-tag">UNSELECTED · DEDUCTED</span>' +
-								'<span>' + unselectedComps.length + ' item' + (unselectedComps.length === 1 ? '' : 's') + '</span>' +
-							'</div>' +
-						'</div>' +
-						'<div class="posb-cart-pkg-head-right">' +
-							minusAmtHtml +
-						'</div>' +
-					'</div>' +
-					renderBooksetComponentList({ components: unselectedComps, qty: 1 }) +
-					'<div style="padding:6px 10px 8px 22px;">' +
-						'<input type="text" class="form-control form-control-sm" data-unselected-note-bs="' + escapeHtml(bsNoteKey) + '" value="' + escapeHtml(bsNoteVal) + '" placeholder="Add note for unselected items (optional)...">' +
-					'</div>' +
-				'</div>';
-			}
 			html += '<div class="posb-cart-group">' +
 				'<div class="posb-cart-group-head">' +
 					'<div class="posb-cart-group-title" title="' + escapeHtml(booksetName) + '">' + escapeHtml(booksetName) + '</div>' +
@@ -4841,9 +3590,7 @@
 						pkgCount + ' pkg · ' + money(groupTotal) +
 					'</div>' +
 				'</div>' +
-					groupHtml +
-					deliverLaterPkgHtml +
-					unselectedPkgHtml +
+				groupHtml +
 			'</div>';
 		});
 		return html;
@@ -5056,7 +3803,6 @@
 		if (payEl) payEl.textContent = money(totals.payable);
 		if (amtEl) amtEl.textContent = money(totals.payable);
 		syncPayAmountReceived();
-		syncEditPaymentPanel();
 
 		if (reviewSub) reviewSub.textContent = money(totals.subtotal);
 		if (reviewTaxableRow) reviewTaxableRow.style.display = totals.has_gst ? '' : 'none';
@@ -5095,7 +3841,6 @@
 	}
 
 	function saleModeLabel(mode) {
-		if (isEditMode()) return 'Edit order';
 		if (isCollectMode()) return 'Mark payment';
 		if (mode === 'order_only') return 'Place order only';
 		if (mode === 'order_pay') return 'Pay now';
@@ -5109,14 +3854,13 @@
 	}
 
 	function needsStudentDeliverySteps() {
-		if (isEditMode() || isCollectMode()) return true;
+		if (isCollectMode()) return true;
 		var mode = getSaleMode();
-		// Pay now (order_pay) also needs where-to-deliver so the order lands in the right Bookset Orders bucket.
-		return mode === 'order_only' || mode === 'order_deliver_pay' || mode === 'order_pay';
+		return mode === 'order_only' || mode === 'order_deliver_pay';
 	}
 
 	function needsPaymentStep() {
-		if (isEditMode() || isCollectMode()) return true;
+		if (isCollectMode()) return true;
 		return getSaleMode() === 'order_deliver_pay';
 	}
 
@@ -5147,15 +3891,8 @@
 	}
 
 	function getCheckoutFlowPanes() {
-		if (isEditMode()) {
-			var editPanes = ['type', 'details'];
-			if (needsAddressStep()) editPanes.push('address');
-			editPanes.push('payment');
-			editPanes.push('summary');
-			return editPanes;
-		}
 		if (isCollectMode()) {
-			var collectPanes = [];
+			var collectPanes = ['details'];
 			if (needsAddressStep()) collectPanes.push('address');
 			collectPanes.push('payment');
 			collectPanes.push('summary');
@@ -5230,9 +3967,9 @@
 	}
 
 	function canAdjustCartQty(idx) {
-		if (isCollectMode() && !isEditMode()) return false;
+		if (isCollectMode()) return false;
 		var line = cart[idx];
-		return !!(line && line.line_type !== 'bookset_package' && !line.locked);
+		return !!(line && line.line_type !== 'bookset_package');
 	}
 
 	function adjustCartQty(idx, nextQty) {
@@ -5497,51 +4234,40 @@
 		var panes = getCheckoutFlowPanes();
 		var isFirstPane = panes.length && panes[0] === paneKind;
 		if (paneKind === 'details') {
-			if (stepLabel) stepLabel.textContent = 'Step ' + stepNo + ' · Details';
-			if (chosenLabel) chosenLabel.textContent = modeText;
+			if (stepLabel) stepLabel.textContent = 'Step ' + stepNo + (isCollectMode() ? ' · Delivery' : ' · Details');
+			if (chosenLabel) chosenLabel.textContent = isCollectMode() ? 'Change delivery' : modeText;
 			if (backBtn) {
-				backBtn.hidden = false;
-				backBtn.removeAttribute('data-collect-stay');
-				backBtn.setAttribute('data-checkout-back', String(paneKindToStep(prev)));
-				backBtn.removeAttribute('data-checkout-summary-back');
+				if (isCollectMode() && isFirstPane) {
+					// Stay in collect flow — no jump back to checkout-type screen
+					backBtn.removeAttribute('data-checkout-back');
+					backBtn.setAttribute('data-collect-stay', '1');
+					backBtn.removeAttribute('data-checkout-summary-back');
+				} else {
+					backBtn.removeAttribute('data-collect-stay');
+					backBtn.setAttribute('data-checkout-back', String(paneKindToStep(prev)));
+					backBtn.removeAttribute('data-checkout-summary-back');
+				}
 			}
 		} else if (paneKind === 'address') {
 			if (stepLabel) stepLabel.textContent = 'Step ' + stepNo + ' · Address';
 			if (chosenLabel) chosenLabel.textContent = 'Home delivery';
 			if (backBtn) {
-				if (isCollectMode() && isFirstPane) {
-					backBtn.hidden = true;
-					backBtn.removeAttribute('data-checkout-back');
-					backBtn.setAttribute('data-collect-stay', '1');
-					backBtn.removeAttribute('data-checkout-summary-back');
-				} else {
-					backBtn.hidden = false;
-					backBtn.removeAttribute('data-collect-stay');
-					backBtn.setAttribute('data-checkout-back', String(paneKindToStep(prev)));
-					backBtn.removeAttribute('data-checkout-summary-back');
-				}
+				backBtn.removeAttribute('data-collect-stay');
+				backBtn.setAttribute('data-checkout-back', String(paneKindToStep(prev)));
+				backBtn.removeAttribute('data-checkout-summary-back');
 			}
 		} else if (paneKind === 'payment') {
 			if (stepLabel) stepLabel.textContent = 'Step ' + stepNo + ' · Payment';
 			if (chosenLabel) chosenLabel.textContent = isCollectMode() ? 'Mark payment' : 'Collect payment';
 			if (backBtn) {
-				if (isCollectMode() && isFirstPane) {
-					backBtn.hidden = true;
-					backBtn.removeAttribute('data-checkout-back');
-					backBtn.setAttribute('data-collect-stay', '1');
-					backBtn.removeAttribute('data-checkout-summary-back');
-				} else {
-					backBtn.hidden = false;
-					backBtn.removeAttribute('data-collect-stay');
-					backBtn.setAttribute('data-checkout-back', String(paneKindToStep(prev)));
-					backBtn.removeAttribute('data-checkout-summary-back');
-				}
+				backBtn.removeAttribute('data-collect-stay');
+				backBtn.setAttribute('data-checkout-back', String(paneKindToStep(prev)));
+				backBtn.removeAttribute('data-checkout-summary-back');
 			}
 		} else {
 			if (stepLabel) stepLabel.textContent = 'Step ' + stepNo + ' · Summary';
 			if (chosenLabel) chosenLabel.textContent = isCollectMode() ? 'Confirm payment' : 'Review & place';
 			if (backBtn) {
-				backBtn.hidden = false;
 				backBtn.removeAttribute('data-collect-stay');
 				backBtn.setAttribute('data-checkout-summary-back', '1');
 				backBtn.removeAttribute('data-checkout-back');
@@ -5564,18 +4290,14 @@
 		if (list) list.hidden = false;
 		if (summaryPanel) summaryPanel.hidden = !(isSummary || isPayPane);
 		if (title) {
-			if (isEditMode()) title.textContent = isSummary ? 'Order summary' : 'Order items';
-			else if (isSummary) title.textContent = 'Order summary';
+			if (isSummary) title.textContent = 'Order summary';
 			else if (isPayPane) title.textContent = 'Payment · Order';
 			else title.textContent = 'Your order';
 		}
 		if (count) {
 			var n = cartCount();
 			var itemsLabel = n + (n === 1 ? ' item' : ' items');
-			if (isEditMode() && !isSummary) {
-				var ouid = (editOrder && editOrder.order && editOrder.order.order_unique_id) ? String(editOrder.order.order_unique_id) : '';
-				count.textContent = (ouid ? (ouid + ' · ') : '') + itemsLabel;
-			} else if (isSummary) {
+			if (isSummary) {
 				count.textContent = 'Step ' + paneKindToStep('summary') + ' · Review & place · ' + itemsLabel;
 			} else if (isPayPane) {
 				count.textContent = 'Step ' + paneKindToStep(paneKind === 'payment' ? 'payment' : 'details') + ' · Payment · ' + itemsLabel;
@@ -5584,8 +4306,7 @@
 			}
 		}
 		if (footHint) {
-			if (isEditMode()) footHint.textContent = 'Edit items here or add products; save from the right';
-			else if (isPayPane) footHint.textContent = 'Choose Online or Offline payment on the right';
+			if (isPayPane) footHint.textContent = 'Choose Online or Mark Payment on the right';
 			else if (isSummary) footHint.textContent = 'Confirm on the right to place the order';
 			else footHint.textContent = 'Use checkout on the right to continue';
 		}
@@ -5641,17 +4362,19 @@
 		} else {
 			placePayBlock('posPayHostDetails');
 		}
-		placeDeliverChips(null);
+		if (isCollectMode() && paneKind === 'payment') {
+			placeDeliverChips('posCollectDeliverHost');
+		} else {
+			placeDeliverChips(null);
+		}
 
 		syncCheckoutStepDots(next);
 		syncCartHeadCheckout(paneKind);
-		var useCheckoutPhase = paneKind === 'details' || paneKind === 'address'
-			|| paneKind === 'payment' || paneKind === 'summary';
-		setPosPhase(useCheckoutPhase ? 'checkout' : 'browse');
+		setPosPhase(next >= 2 ? 'checkout' : 'browse');
 		syncSaleModeUI();
 		if (paneKind === 'details') {
 			var focusEl = document.getElementById('posCustomerPhone');
-			if (focusEl && !isEditMode() && !(focusEl.value || '').trim()) focusEl.focus();
+			if (focusEl && !(focusEl.value || '').trim()) focusEl.focus();
 		} else if (paneKind === 'address') {
 			fillStatesSelect();
 			loadCustomerSavedAddresses().then(function () {
@@ -5697,27 +4420,20 @@
 	function deliverLabel(mode) {
 		if (mode === 'school') return 'At school';
 		if (mode === 'store') return 'At store';
-		if (mode === 'stall') return 'At stall';
 		if (mode === 'home') return 'At home';
 		return '—';
 	}
 
 	function syncDeliverUI() {
 		var mode = getSaleMode();
-		var lockedDelivery = isCollectMode() || isEditMode();
-		// Edit & mark-payment modes: delivery cannot be changed (only address if home delivery).
+		// Collect-payment mode: allow changing delivery (school/store/home).
 		// New Delivery+pay now sales: store only.
-		var storeOnly = mode === 'order_deliver_pay' && !lockedDelivery;
-		var labelEl = document.getElementById('posDeliverLabel');
+		var storeOnly = mode === 'order_deliver_pay' && !isCollectMode();
 		var chips = document.getElementById('posDeliverChips');
-		if (labelEl) labelEl.hidden = lockedDelivery;
-		if (chips) {
-			chips.hidden = lockedDelivery;
-			chips.classList.toggle('is-store-only', storeOnly);
-		}
+		if (chips) chips.classList.toggle('is-store-only', storeOnly);
 		document.querySelectorAll('#posDeliverChips .posb-deliver-btn').forEach(function (btn) {
 			var deliver = btn.getAttribute('data-deliver') || '';
-			var allow = !lockedDelivery && (!storeOnly || deliver === 'store');
+			var allow = !storeOnly || deliver === 'store';
 			btn.hidden = !allow;
 			btn.disabled = !allow;
 			btn.setAttribute('aria-hidden', allow ? 'false' : 'true');
@@ -5745,11 +4461,10 @@
 		var reviewMode = review ? (review.getAttribute('data-review-mode') || '') : '';
 		var html = '';
 
-		html += '<div class="posb-od">' +
-			'<div class="posb-od-head">' +
-				'<span class="posb-od-title">Order details</span>' +
-				'<span class="posb-od-badge">' + escapeHtml(saleModeLabel(mode) || 'Checkout') + '</span>' +
-			'</div>';
+		html += '<div class="posb-summary-head">' +
+			'<p class="posb-summary-head-title">Order details</p>' +
+			'<span class="posb-summary-mode">' + escapeHtml(saleModeLabel(mode) || 'Checkout') + '</span>' +
+		'</div>';
 
 		if (reviewMode !== 'payment' && reviewMode !== 'summary') {
 			html += '<div class="posb-summary-items posb-summary-items-top">';
@@ -5758,28 +4473,17 @@
 				html += '<div class="posb-summary-item"><span>' + escapeHtml(l.name) + ' ×' + l.qty + '</span><em>' + money(lineTotal) + '</em></div>';
 			});
 			html += '</div>';
+		} else if (reviewMode === 'payment') {
+			html += '<p class="posb-summary-hint">Items listed above · collect payment on the right</p>';
 		}
 
 		var cName = (document.getElementById('posCustomerName').value || '').trim();
 		var cPhoneRaw = (document.getElementById('posCustomerPhone').value || '').trim();
 		var cPhoneDigits = cPhoneRaw.replace(/\D+/g, '');
 		if (cPhoneDigits.length > 10) cPhoneDigits = cPhoneDigits.slice(-10);
-		var phoneShow = cPhoneDigits || cPhoneRaw || '';
-
-		html += '<div class="posb-od-person">' +
-			'<div class="posb-od-avatar" aria-hidden="true"><i class="isax isax-user"></i></div>' +
-			'<div class="posb-od-person-copy">' +
-				'<strong>' + escapeHtml(cName || 'Walk-in customer') + '</strong>' +
-				(phoneShow
-					? '<span><i class="isax isax-call"></i>' + escapeHtml(phoneShow) + '</span>'
-					: '<span class="is-muted">No phone</span>') +
-			'</div>' +
-		'</div>';
-
-		var chips = [];
-		var metaRows = [];
-		var deliverMode = getDeliverMode();
-		var isHomeDelivery = deliverMode === 'home';
+		var cells = [];
+		cells.push({ label: 'Customer', value: cName || '—', wide: false });
+		cells.push({ label: 'Phone', value: cPhoneDigits || cPhoneRaw || '—', wide: false });
 
 		if (needsStudentDeliverySteps()) {
 			var first = (document.getElementById('posStuFirst').value || '').trim();
@@ -5787,75 +4491,57 @@
 			var dob = (document.getElementById('posStuDob').value || '').trim();
 			var roll = (document.getElementById('posStuRoll').value || '').trim();
 			var studentName = (first + ' ' + last).trim();
-			if (studentName) metaRows.push({ icon: 'teacher', label: 'Student', value: studentName });
-			if (dob) metaRows.push({ icon: 'calendar', label: 'DOB', value: dob });
-			if (roll) metaRows.push({ icon: 'document-text', label: 'Roll', value: roll });
-		}
-
-		// Delivery: always a type chip; address line only for At home
-		if (deliverMode || needsStudentDeliverySteps()) {
-			var deliv = deliverLabel(deliverMode) || '—';
-			var delivIcon = isHomeDelivery ? 'location' : (deliverMode === 'school' ? 'teacher' : 'shop');
-			var delivTone = isHomeDelivery ? 'home' : (deliverMode === 'store' || deliverMode === 'stall' ? 'store' : 'neutral');
-			chips.push({ icon: delivIcon, text: deliv, tone: delivTone });
-
-			if (isHomeDelivery) {
-				var addrLine = (document.getElementById('posShipAddressLine').value || '').trim();
-				var city = (document.getElementById('posShipCity').value || '').trim();
-				var state = (document.getElementById('posShipState').value || '').trim();
-				var pin = (document.getElementById('posShipPincode').value || '').trim();
-				var shipBits = [addrLine, city, state, pin].filter(Boolean);
-				// Only show Address when home delivery has a real street address
-				if (addrLine) {
-					metaRows.push({ icon: 'map', label: 'Address', value: shipBits.join(', '), wide: true });
-				}
+			if (studentName) cells.push({ label: 'Student', value: studentName, wide: false });
+			if (dob) cells.push({ label: 'DOB', value: dob, wide: false });
+			if (roll) cells.push({ label: 'Roll no', value: roll, wide: false });
+			cells.push({ label: 'Delivery', value: deliverLabel(getDeliverMode()) || '—', wide: false });
+			if (getDeliverMode() === 'home') {
+				var shipBits = [
+					(document.getElementById('posShipAddressLine').value || '').trim(),
+					(document.getElementById('posShipCity').value || '').trim(),
+					(document.getElementById('posShipState').value || '').trim(),
+					(document.getElementById('posShipPincode').value || '').trim()
+				].filter(Boolean);
+				cells.push({ label: 'Address', value: shipBits.join(', ') || '—', wide: true });
 			}
 		}
 
+		var paymentLabel = '';
+		var showReceived = false;
 		if (mode !== 'order_only') {
 			var channel = (document.getElementById('posPayChannel').value || '').trim();
-			var paymentLabel = '';
-			var payTone = 'neutral';
 			if (channel === 'online') {
-				paymentLabel = 'Online';
-				payTone = 'online';
+				paymentLabel = 'Online Payment';
 			} else if (channel === 'mark') {
 				var pay = (document.getElementById('posPayment').value || 'cash');
-				var tenderLabels = { cash: 'Cash', upi: 'UPI', card: 'Card' };
+				var tenderLabels = { cash: 'Cash', upi: 'UPI Scanner', card: 'Card Machine' };
 				paymentLabel = tenderLabels[pay] || pay.toUpperCase();
-				payTone = 'offline';
+				showReceived = true;
 			} else {
-				paymentLabel = 'Payment pending';
+				paymentLabel = 'Select Online or Mark';
 			}
-			chips.push({ icon: 'wallet-money', text: paymentLabel, tone: payTone });
+			cells.push({ label: 'Payment', value: paymentLabel, wide: false });
 		}
 
-		if (chips.length) {
-			html += '<div class="posb-od-chips">';
-			chips.forEach(function (chip) {
-				html += '<span class="posb-od-chip is-' + escapeHtml(chip.tone || 'neutral') + '">' +
-					'<i class="isax isax-' + escapeHtml(chip.icon || 'info-circle') + '"></i>' +
-					escapeHtml(chip.text) +
-				'</span>';
-			});
-			html += '</div>';
-		}
-
-		if (metaRows.length) {
-			html += '<div class="posb-od-meta">';
-			metaRows.forEach(function (row) {
-				html += '<div class="posb-od-meta-row' + (row.wide ? ' is-wide' : '') + '">' +
-					'<i class="isax isax-' + escapeHtml(row.icon || 'info-circle') + '"></i>' +
-					'<em>' + escapeHtml(row.label) + '</em>' +
-					'<span>' + escapeHtml(row.value) + '</span>' +
-				'</div>';
-			});
-			html += '</div>';
-		}
-
+		html += '<div class="posb-summary-grid">';
+		cells.forEach(function (cell) {
+			html += '<div class="posb-summary-cell' + (cell.wide ? ' is-wide' : '') + '">' +
+				'<span class="posb-summary-cell-label">' + escapeHtml(cell.label) + '</span>' +
+				'<span class="posb-summary-cell-value">' + escapeHtml(cell.value) + '</span>' +
+			'</div>';
+		});
 		html += '</div>';
-		box.innerHTML = html;
-	}
+
+		if (showReceived) {
+			var received = roundedPayableAmount();
+			html += '<div class="posb-summary-amt">' +
+				'<span>Amount received (rounded)</span>' +
+				'<strong>' + moneyWhole(received) + '</strong>' +
+			'</div>';
+		}
+
+			box.innerHTML = html;
+		}
 
 	function fillStatesSelect() {
 		var sel = document.getElementById('posShipState');
@@ -5879,12 +4565,9 @@
 					break;
 				}
 			}
-			initOneSelect2(sel);
 			if (matched) {
 				loadCitiesForState({ preferCity: 'Pune' });
 			}
-		} else {
-			initOneSelect2(sel);
 		}
 	}
 
@@ -5899,7 +4582,6 @@
 		var keepCity = (citySel.value || '').trim();
 		citySel.innerHTML = '<option value="">Select city</option>';
 		citySel.disabled = true;
-		initOneSelect2(citySel);
 		if (!stateId) return;
 		fetch(urls.cities + '?state_id=' + encodeURIComponent(stateId))
 			.then(function (r) { return r.json(); })
@@ -5920,12 +4602,10 @@
 						}
 					}
 				}
-				initOneSelect2(citySel);
 				refreshLeftSummary();
 			})
 			.catch(function () {
 				citySel.disabled = false;
-				initOneSelect2(citySel);
 				refreshLeftSummary();
 			});
 	}
@@ -5937,29 +4617,9 @@
 		var hint = document.getElementById('posCustomerHint');
 		if (!hint) return;
 		hint.textContent = text || '';
-		hint.classList.remove('is-match', 'is-new', 'is-locked');
+		hint.classList.remove('is-match', 'is-new');
 		if (kind === 'match') hint.classList.add('is-match');
 		if (kind === 'new') hint.classList.add('is-new');
-		if (kind === 'locked') hint.classList.add('is-locked');
-	}
-
-	function setCustomerFieldsLocked(locked) {
-		var wrap = document.getElementById('posCustomerSimple');
-		var phoneEl = document.getElementById('posCustomerPhone');
-		var nameEl = document.getElementById('posCustomerName');
-		if (wrap) wrap.classList.toggle('is-locked', !!locked);
-		[phoneEl, nameEl].forEach(function (el) {
-			if (!el) return;
-			el.readOnly = !!locked;
-			el.setAttribute('aria-readonly', locked ? 'true' : 'false');
-			if (locked) el.blur();
-		});
-		hideCustomerSuggest();
-		if (locked) {
-			setCustomerHint('Customer is locked for this order edit — phone and name cannot be changed.', 'locked');
-		} else {
-			setCustomerHint('Enter phone to pick an existing customer, or continue to add a new one.');
-		}
 	}
 
 	function hideCustomerSuggest() {
@@ -5987,7 +4647,6 @@
 	}
 
 	function applyCustomerSelection(item) {
-		if (isEditMode()) return;
 		var phoneEl = document.getElementById('posCustomerPhone');
 		var nameEl = document.getElementById('posCustomerName');
 		var idEl = document.getElementById('posCustomerUserId');
@@ -6041,10 +4700,6 @@
 	}
 
 	function lookupCustomersByPhone() {
-		if (isEditMode()) {
-			hideCustomerSuggest();
-			return;
-		}
 		var phoneEl = document.getElementById('posCustomerPhone');
 		var idEl = document.getElementById('posCustomerUserId');
 		var digits = ((phoneEl && phoneEl.value) || '').replace(/\D+/g, '');
@@ -6098,15 +4753,6 @@
 		var amtEl = document.getElementById('posPayAmtReceived');
 		if (!amtEl) return;
 		var rounded = roundedPayableAmount();
-		if (isEditMode()) {
-			var totals = computeCartTotals();
-			var newTotal = totals && totals.payable > 0 ? totals.payable : 0;
-			var due = Math.round(Math.max(0, newTotal - editAlreadyPaid()));
-			amtEl.value = due > 0 ? String(due) : '';
-			amtEl.placeholder = due > 0 ? String(due) : 'Amount due';
-			amtEl.step = '1';
-			return;
-		}
 		amtEl.value = rounded > 0 ? String(rounded) : '';
 		amtEl.placeholder = rounded > 0 ? String(rounded) : 'Payable amount';
 		amtEl.step = '1';
@@ -6114,12 +4760,9 @@
 
 	function validatePayForm() {
 		var channel = getPayChannel();
-		if (!channel) return 'Select Online Payment or Offline payment.';
+		if (!channel) return 'Select Online Payment or Mark Payment.';
 		if (channel === 'online') {
-			if (!paymentConfig || !paymentConfig.configured) {
-				return 'Online payment gateway is not configured. Set it in Admin → Vendor → Payment Gateway, or use Offline payment.';
-			}
-			return '';
+			return 'Online payment is not available yet. Choose Mark Payment to record cash, UPI scanner, or card machine.';
 		}
 		if (channel === 'mark') {
 			var tender = (document.getElementById('posPayment').value || '').trim();
@@ -6129,179 +4772,6 @@
 			syncPayAmountReceived();
 		}
 		return '';
-	}
-
-	function refreshOnlinePayHint() {
-		var onlineBtn = document.querySelector('#posPayChannelChips .posb-pay-ch-online');
-		var hint = document.getElementById('posPayOnlineHint');
-		var configured = !!(paymentConfig && paymentConfig.configured);
-		if (onlineBtn) {
-			onlineBtn.classList.toggle('is-disabled', !configured);
-			onlineBtn.disabled = !configured;
-			onlineBtn.title = configured
-				? (paymentConfig.label || 'Online payment gateway')
-				: 'Configure gateway in Admin → Vendor → Payment Gateway';
-			var small = onlineBtn.querySelector('small');
-			if (small) small.textContent = configured ? (paymentConfig.label || 'Pay via gateway') : 'Not configured';
-		}
-		if (hint) {
-			hint.textContent = configured
-				? ('Customer pays with ' + (paymentConfig.label || paymentConfig.checkout_method || 'gateway') + '. Order is created first, then payment opens.')
-				: 'No gateway configured. Choose Offline payment, or set Razorpay / CCAvenue / HDFC in Admin → Vendor.';
-		}
-	}
-
-	function startOnlinePaymentFlow(payPayload, orderMeta) {
-		var payment = (payPayload && payPayload.payment) ? payPayload.payment : payPayload;
-		var gateway = (payment && payment.gateway) || (payPayload && payPayload.gateway) || '';
-		if (!payment || !gateway) {
-			setMsg('Online payment could not start.', false);
-			return;
-		}
-		if (gateway === 'razorpay') {
-			openPosRazorpay(payment, orderMeta || {});
-			return;
-		}
-		if (gateway === 'ccavenue' && payment.ccavenue_data) {
-			submitPosCcavenue(payment.ccavenue_data);
-			return;
-		}
-		if (gateway === 'hdfc' && payment.url) {
-			window.location.href = payment.url;
-			return;
-		}
-		setMsg('Unsupported online gateway response.', false);
-	}
-
-	function submitPosCcavenue(data) {
-		var form = document.getElementById('posCcavenueForm');
-		if (!form || !data) {
-			setMsg('CCAvenue form missing.', false);
-			return;
-		}
-		Object.keys(data).forEach(function (k) {
-			if (form.elements[k]) form.elements[k].value = data[k] != null ? data[k] : '';
-		});
-		form.submit();
-	}
-
-	function ensureRazorpayScript(cb) {
-		if (window.Razorpay) {
-			cb();
-			return;
-		}
-		var s = document.createElement('script');
-		s.src = 'https://checkout.razorpay.com/v1/checkout.js';
-		s.onload = function () { cb(); };
-		s.onerror = function () { setMsg('Could not load Razorpay checkout.', false); };
-		document.head.appendChild(s);
-	}
-
-	function openPosRazorpay(obj, orderMeta) {
-		var key = obj.razorpay_key_id || (paymentConfig && paymentConfig.razorpay_key_id) || '';
-		if (!key || !obj.razorpay_order_id) {
-			setMsg('Razorpay is not ready for this order.', false);
-			return;
-		}
-		ensureRazorpayScript(function () {
-			var options = {
-				key: key,
-				amount: Math.round((parseFloat(obj.pay_amount) || 0) * 100),
-				currency: (obj.data && obj.data.currency) ? obj.data.currency : 'INR',
-				name: <?php echo json_encode(isset($current_vendor['name']) ? $current_vendor['name'] : 'POS'); ?>,
-				description: 'POS order payment',
-				order_id: obj.razorpay_order_id,
-				prefill: {
-					name: (obj.data && obj.data.username) ? obj.data.username : '',
-					email: (obj.data && obj.data.email) ? obj.data.email : '',
-					contact: (obj.data && obj.data.phone_number) ? obj.data.phone_number : ''
-				},
-				handler: function (response) {
-					setMsg('Verifying Razorpay payment…', true);
-					fetch(urls.verifyRazorpay, {
-						method: 'POST',
-						headers: { 'Content-Type': 'application/json' },
-						body: JSON.stringify({
-							razorpay_order_id: response.razorpay_order_id,
-							razorpay_payment_id: response.razorpay_payment_id,
-							razorpay_signature: response.razorpay_signature
-						})
-					})
-						.then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
-						.then(function (res) {
-							if (!res.body || res.body.status !== 'success') {
-								setMsg((res.body && res.body.message) ? res.body.message : 'Payment verification failed.', false);
-								return;
-							}
-							var ouid = res.body.order_unique_id || (orderMeta && orderMeta.order_unique_id) || '';
-							var oid = res.body.order_id || (orderMeta && orderMeta.order_id) || 0;
-							var viewUrl = urls.ordersView + encodeURIComponent(ouid);
-							var invoiceUrl = res.body.invoice_url || (urls.downloadInvoice + encodeURIComponent(ouid));
-							setMsg('Payment successful: <strong>' + escapeHtml(ouid) + '</strong> · <a href="' + viewUrl + '">View</a> ' + invoiceDownloadBtn(invoiceUrl), true);
-							promptAfterSaveOrder(ouid, viewUrl, invoiceUrl, true, 'placed', false);
-							resetPosCounterAfterSale();
-						})
-						.catch(function () {
-							setMsg('Network error verifying payment.', false);
-						});
-				},
-				modal: {
-					ondismiss: function () {
-						setMsg('Payment window closed. Order is unpaid — use Collect payment or try Online again.', false);
-					}
-				}
-			};
-			var rzp = new window.Razorpay(options);
-			rzp.open();
-		});
-	}
-
-	function resetPosCounterAfterSale() {
-		collectOrder = null;
-		try {
-			var u = new URL(window.location.href);
-			u.searchParams.delete('collect');
-			u.searchParams.delete('order');
-			window.history.replaceState({}, '', u.pathname + (u.search || '') + (u.hash || ''));
-		} catch (e) { /* ignore */ }
-		cart = [];
-		saleRef = 'POSB' + Date.now() + Math.floor(Math.random() * 900 + 100);
-		document.getElementById('posDiscount').value = '';
-		var pctReset = document.getElementById('posDiscountPct');
-		if (pctReset) pctReset.value = '';
-		var descReset = document.getElementById('posDiscountDesc');
-		if (descReset) descReset.value = '';
-		document.getElementById('posDiscountType').value = 'amount';
-		document.getElementById('posCustomerName').value = '';
-		document.getElementById('posCustomerPhone').value = '';
-		var cuid = document.getElementById('posCustomerUserId');
-		if (cuid) cuid.value = '0';
-		hideCustomerSuggest();
-		setCustomerHint('Enter phone to pick an existing customer, or continue to add a new one.');
-		document.getElementById('posSaleMode').value = '';
-		document.querySelectorAll('#posSaleModeChips .posb-mode-btn').forEach(function (b) { b.classList.remove('active'); });
-		['posStuFirst','posStuLast','posStuDob','posStuRoll','posShipName','posShipMobile','posShipPincode','posShipAddressLine','posShipLandmark','posShipAltMobile','posPayAmtReceived'].forEach(function (id) {
-			var el = document.getElementById(id);
-			if (el) el.value = '';
-		});
-		document.getElementById('posPayChannel').value = '';
-		document.querySelectorAll('#posPayChannelChips .posb-pay-channel-btn').forEach(function (b) { b.classList.remove('active'); });
-		document.querySelectorAll('#posPayChips .posb-pay-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-pay') === 'cash'); });
-		var paySel = document.getElementById('posPayment');
-		if (paySel) paySel.value = 'cash';
-		syncPayChannelUI();
-		document.getElementById('posDeliverMode').value = '';
-		document.querySelectorAll('#posDeliverChips .posb-deliver-btn').forEach(function (b) { b.classList.remove('active'); });
-		var stateSel = document.getElementById('posShipState');
-		var citySel = document.getElementById('posShipCity');
-		if (stateSel) stateSel.value = '';
-		if (citySel) { citySel.innerHTML = '<option value="">Select city</option>'; citySel.disabled = true; }
-		resetSavedAddressUi();
-		syncDeliverUI();
-		setCheckoutStep(1);
-		renderCart();
-		var searchEl = document.getElementById('posSearch');
-		if (searchEl) searchEl.focus();
 	}
 
 	function validateStep2Form() {
@@ -6325,14 +4795,14 @@
 				today.setHours(23, 59, 59, 999);
 				if (d > today) return 'Date of birth cannot be in the future.';
 			}
-			if (!isEditMode() && !isCollectMode() && mode === 'order_deliver_pay') {
+			if (mode === 'order_deliver_pay') {
 				if (deliver !== 'store') {
 					setDeliverMode('store');
 				}
 				return '';
 			}
-			if (deliver !== 'school' && deliver !== 'store' && deliver !== 'stall' && deliver !== 'home') {
-				return 'Select delivery: at school, at store, at stall, or at home.';
+			if (deliver !== 'school' && deliver !== 'store' && deliver !== 'home') {
+				return 'Select delivery: at school, at store, or at home.';
 			}
 			return '';
 		}
@@ -6373,7 +4843,7 @@
 		var mode = getSaleMode();
 		var hasMode = mode === 'order_deliver_pay' || mode === 'order_only' || mode === 'order_pay';
 		var showStudentDelivery = needsStudentDeliverySteps();
-		var showPayOnDetails = mode === 'order_pay' && !needsPaymentStep();
+		var showPayOnDetails = mode === 'order_pay';
 		var step = getCheckoutStep();
 		var foot = document.getElementById('posCartFoot');
 		var paneKind = foot ? (foot.getAttribute('data-checkout-pane') || 'type') : 'type';
@@ -6412,29 +4882,10 @@
 		}
 		syncDeliverUI();
 		syncStudentNameRequiredUi();
-		var orderOnlyBtn = document.querySelector('#posSaleModeChips .posb-mode-btn[data-mode="order_only"]');
-		if (orderOnlyBtn) {
-			var disableOrderOnly = isEditMode() || isCollectMode();
-			orderOnlyBtn.disabled = disableOrderOnly;
-			orderOnlyBtn.classList.toggle('is-disabled', disableOrderOnly);
-			orderOnlyBtn.setAttribute('aria-disabled', disableOrderOnly ? 'true' : 'false');
-			orderOnlyBtn.title = disableOrderOnly
-				? 'Disabled — order is already created'
-				: 'Place order only — payment and delivery pending';
-			if (disableOrderOnly && orderOnlyBtn.classList.contains('active')) {
-				orderOnlyBtn.classList.remove('active');
-			}
-		}
 		if (chips) chips.classList.toggle('is-required', !hasMode && cart.length > 0 && step === 1);
 		if (hint) {
-			if (isEditMode()) {
-				hint.textContent = '';
-				hint.className = 'posb-mode-hint is-ok';
-				hint.hidden = true;
-			} else if (isCollectMode()) {
-				hint.textContent = getDeliverMode() === 'home'
-					? 'Mark payment for existing order — confirm address if needed, then collect payment'
-					: 'Mark payment for existing order — collect payment';
+			if (isCollectMode()) {
+				hint.textContent = 'Mark payment for existing order — change delivery if needed, then collect payment';
 				hint.className = 'posb-mode-hint is-ok';
 				hint.hidden = false;
 			} else if (!hasMode) {
@@ -6444,7 +4895,7 @@
 			} else {
 				hint.textContent = mode === 'order_only'
 					? 'Place order only — payment + delivery pending'
-					: (mode === 'order_pay' ? 'Pay now — choose delivery place, then collect payment' : 'Delivery + pay now — store delivery only, then payment');
+					: (mode === 'order_pay' ? 'Pay now — delivery pending' : 'Delivery + pay now — store delivery only, then payment');
 				hint.className = 'posb-mode-hint is-ok';
 				hint.hidden = false;
 			}
@@ -6470,10 +4921,8 @@
 		syncCheckoutStepDots(step);
 		syncCartHeadCheckout(paneKind);
 		if (label) {
-			if (isEditMode()) {
-				label.innerHTML = '<i class="isax isax-edit me-1"></i>Save Order';
-			} else if (isCollectMode()) {
-				label.innerHTML = '<i class="isax isax-tick-circle me-1"></i>Offline payment';
+			if (isCollectMode()) {
+				label.innerHTML = '<i class="isax isax-tick-circle me-1"></i>Mark Payment';
 			} else if (mode === 'order_only') {
 				label.innerHTML = '<i class="isax isax-document-text me-1"></i>Place Order';
 			} else if (mode === 'order_pay') {
@@ -6483,30 +4932,14 @@
 			}
 		}
 		if (payableLabel) {
-			payableLabel.textContent = (mode === 'order_only' && !isCollectMode() && !isEditMode()) ? 'Order total' : 'Payable';
+			payableLabel.textContent = (mode === 'order_only' && !isCollectMode()) ? 'Order total' : 'Payable';
 		}
-		if (btn) btn.disabled = cart.length === 0 || (!hasMode && !isEditMode()) || paneKind !== 'summary';
+		if (btn) btn.disabled = cart.length === 0 || !hasMode || paneKind !== 'summary';
 		if (paneKind === 'summary' || paneKind === 'payment') renderCheckoutSummary();
 		var clearBtn = document.getElementById('posClearCart');
-		if (clearBtn) clearBtn.style.display = (isCollectMode() && !isEditMode()) ? 'none' : '';
+		if (clearBtn) clearBtn.style.display = isCollectMode() ? 'none' : '';
 		var backProducts = document.getElementById('posBackToProducts');
-		if (backProducts) {
-			backProducts.style.display = '';
-			if (isCollectMode() && !isEditMode()) {
-				backProducts.innerHTML = '<i class="isax isax-edit-2 me-1"></i>Edit Order';
-				backProducts.title = 'Switch to Edit Order flow to change booksets, products, or details';
-			} else {
-				backProducts.innerHTML = '<i class="isax isax-arrow-left-2 me-1"></i>Add products';
-				backProducts.title = 'Go back to product selection';
-			}
-		}
-		if (isEditMode()) {
-			var payBlockEdit = document.getElementById('posPayBlock');
-			if (payBlockEdit && paneKind === 'payment') {
-				payBlockEdit.classList.remove('is-hidden');
-				syncEditPaymentPanel();
-			}
-		}
+		if (backProducts) backProducts.style.display = isCollectMode() ? 'none' : '';
 	}
 
 	function escapeHtml(s) {
@@ -6547,13 +4980,12 @@
 		items.forEach(function (it) {
 			var sc = stockClass(it.qty_available);
 			var img = it.image_url || urls.placeholder;
-			var imgIsFallback = !it.image_url || img === urls.placeholder;
 			var metaBits = [];
 			if (it.sku) metaBits.push('SKU ' + escapeHtml(it.sku));
 			if (it.isbn) metaBits.push('ISBN ' + escapeHtml(it.isbn));
 			html += '<button type="button" class="posb-item" data-pid="' + it.id + '">' +
 				'<div class="posb-item-media">' +
-					'<img' + (imgIsFallback ? ' class="is-favicon-fallback"' : '') + ' src="' + escapeHtml(img) + '" alt="" loading="lazy" onerror="this.onerror=null;this.classList.add(\'is-favicon-fallback\');this.src=\'' + urls.placeholder.replace(/'/g, "\\'") + '\';">' +
+					'<img src="' + escapeHtml(img) + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'' + urls.placeholder.replace(/'/g, "\\'") + '\';">' +
 				'</div>' +
 				'<div class="posb-item-body">' +
 					'<div class="posb-item-top">' +
@@ -6980,7 +5412,7 @@
 		return sum;
 	}
 
-	function renderPkgItems(pkg, pkgChecked) {
+	function renderPkgItems(pkg) {
 		var comps = pkg.components || [];
 		if (!comps.length) return '';
 		var html = '<ul class="posb-pkg-items">';
@@ -7009,22 +5441,14 @@
 			var subBits = [stockHtml];
 			if (qty > 1) subBits.push('<span class="posb-pkg-item-qty">Qty ' + qty + '</span>');
 			if (qty > 1 && unit > 0) subBits.push('<span>' + money(unit) + ' each</span>');
-			var itemChecked = !!pkgChecked;
-			var dlKey = String(pkg.id) + ':' + String(idx);
-			var isDl = itemChecked && !!deliverLaterItemsMap[dlKey];
-			html += '<li class="posb-pkg-item' + (itemChecked ? '' : ' is-unchecked') + (isDl ? ' is-deliver-later' : '') + '" data-comp-idx="' + idx + '">' +
-				'<label class="posb-pkg-item-main" style="cursor:pointer;margin:0;flex:1 1 auto;">' +
-					'<input type="checkbox" class="posb-pkg-item-check" data-pkg-id="' + pkg.id + '" data-comp-idx="' + idx + '"' + (itemChecked ? ' checked' : '') + '>' +
+			html += '<li class="posb-pkg-item">' +
+				'<div class="posb-pkg-item-main">' +
 					'<span class="posb-pkg-item-idx">' + (idx + 1) + '</span>' +
 					'<div class="posb-pkg-item-copy">' +
 						'<span class="posb-pkg-item-name" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</span>' +
 						'<div class="posb-pkg-item-sub">' + subBits.join('') + '</div>' +
 					'</div>' +
-				'</label>' +
-				'<label class="posb-dl-label' + (isDl ? ' is-active' : '') + '" title="Mark this item to deliver later">' +
-					'<input type="checkbox" class="posb-dl-check" data-pkg-id="' + pkg.id + '" data-comp-idx="' + idx + '"' + (isDl ? ' checked' : '') + '>' +
-					'<span class="posb-dl-text">Deliver Later</span>' +
-				'</label>' +
+				'</div>' +
 				'<span class="posb-pkg-item-price">' + money(line) + '</span>' +
 			'</li>';
 		});
@@ -7046,8 +5470,8 @@
 			? ('Included · ' + count + ' item' + (count === 1 ? '' : 's'))
 			: (count + ' item' + (count === 1 ? '' : 's'));
 		var price = pkgDisplayPrice(pkg);
-		return '<div class="' + cls + '" data-pkg-row="' + pkg.id + '">' +
-			'<label class="posb-pkg-top" style="cursor:pointer;margin:0;">' +
+		return '<label class="' + cls + '" data-pkg-row="' + pkg.id + '">' +
+			'<div class="posb-pkg-top">' +
 			'<div class="posb-pkg-main">' +
 				'<input type="checkbox" class="posb-pkg-check" data-pkg-id="' + pkg.id + '" data-pkg-type="' + escapeHtml(pkg.is_it || '') + '"' +
 					(checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '>' +
@@ -7058,248 +5482,34 @@
 			'</div>' +
 				'<div class="posb-pkg-price">' +
 					makeableBadge(makeable, { allowEmpty: true }) +
-					'<span class="posb-pkg-price-val">' + money(price) + '</span>' +
+					'<span>' + money(price) + '</span>' +
 				'</div>' +
-			'</label>' +
-			renderPkgItems(pkg, checked) +
-		'</div>';
-	}
-
-	function getPackageSelectionData(pkg, row) {
-		var comps = (pkg && pkg.components) ? pkg.components : [];
-		if (!comps.length || !row) {
-			return {
-				selected: comps.slice(),
-				removed: [],
-				price: pkgDisplayPrice(pkg),
-				allChecked: true
-			};
-		}
-		var itemCbs = row.querySelectorAll('.posb-pkg-item-check');
-		if (!itemCbs.length) {
-			return {
-				selected: comps.slice(),
-				removed: [],
-				price: pkgDisplayPrice(pkg),
-				allChecked: true
-			};
-		}
-		var selected = [];
-		var removed = [];
-		var selSum = 0;
-		itemCbs.forEach(function (icb) {
-			var cidx = parseInt(icb.getAttribute('data-comp-idx'), 10);
-			var c = comps[cidx];
-			if (!c) return;
-			var li = icb.closest('.posb-pkg-item');
-			if (li) li.classList.toggle('is-unchecked', !icb.checked);
-			if (icb.checked) {
-				selected.push(Object.assign({}, c, { _orig_idx: cidx }));
-				selSum += (Number(c.unit_price) || 0) * Math.max(1, Number(c.quantity) || 1);
-			} else {
-				removed.push(c);
-			}
-		});
-		var allChecked = (removed.length === 0);
-		var price = allChecked ? pkgDisplayPrice(pkg) : selSum;
-		return {
-			selected: selected,
-			removed: removed,
-			price: price,
-			allChecked: allChecked
-		};
+			'</div>' +
+			renderPkgItems(pkg) +
+		'</label>';
 	}
 
 	function syncBooksetSelectionUI() {
 		var box = document.getElementById('posBooksetDetail');
 		var detail = box && box._detail;
 		if (!detail) return;
-		var map = {};
-		(detail.packages || []).forEach(function (p) { map[p.id] = p; });
 		var requiredMo = parseInt(detail.mandatory_packages, 10) || 0;
 		var selectedMo = 0;
 		var total = 0;
-		var removedItems = [];
-		var removedTotal = 0;
 		box.querySelectorAll('.posb-pkg-check').forEach(function (cb) {
 			var row = cb.closest('[data-pkg-row]');
-			var pkg = map[parseInt(cb.getAttribute('data-pkg-id'), 10)];
-			var pkgType = (cb.getAttribute('data-pkg-type') || 'mandatory').toLowerCase();
 			if (row) row.classList.toggle('is-checked', !!cb.checked);
-			if (pkg && row) {
-				var selInfo = getPackageSelectionData(pkg, row);
-				var priceEl = row.querySelector('.posb-pkg-price-val');
-				if (priceEl) {
-					priceEl.textContent = money(cb.checked ? selInfo.price : pkgDisplayPrice(pkg));
-				}
-				if (pkgType !== 'optional') {
-					if (!cb.checked) {
-						var pkgComps = (pkg.components && pkg.components.length) ? pkg.components : [];
-						if (pkgComps.length) {
-							pkgComps.forEach(function (rc) {
-								var rQty = Math.max(1, Number(rc.quantity) || 1);
-								var rUnit = Number(rc.unit_price) || 0;
-								var rLine = rUnit * rQty;
-								removedTotal += rLine;
-								removedItems.push({ comp: rc, qty: rQty, unit: rUnit, line: rLine });
-							});
-						} else {
-							var pPrice = pkgDisplayPrice(pkg);
-							removedTotal += pPrice;
-							removedItems.push({ comp: { display_name: pkg.package_name + ' (entire package)' }, qty: 1, unit: pPrice, line: pPrice });
-						}
-					} else if (selInfo.removed.length) {
-						selInfo.removed.forEach(function (rc) {
-							var rQty = Math.max(1, Number(rc.quantity) || 1);
-							var rUnit = Number(rc.unit_price) || 0;
-							var rLine = rUnit * rQty;
-							removedTotal += rLine;
-							removedItems.push({ comp: rc, qty: rQty, unit: rUnit, line: rLine });
-						});
-					}
-				}
-			}
 			if (cb.checked) {
 				total += 1;
-				if (pkgType === 'mandatory+optional') selectedMo += 1;
+				if ((cb.getAttribute('data-pkg-type') || '') === 'mandatory+optional') selectedMo += 1;
 			}
 		});
 		var rule = box.querySelector('#posBooksetRule');
 		var btn = box.querySelector('#posBooksetAddSelected');
 		var totalEl = box.querySelector('#posBooksetSelTotal');
 		var countEl = box.querySelector('#posBooksetSelCount');
-		var remNote = box.querySelector('#posBooksetRemovedNote');
 		if (totalEl) totalEl.textContent = money(getBooksetSelectionTotal());
 		if (countEl) countEl.textContent = total + ' selected';
-		if (remNote) {
-			if (removedItems.length) {
-				remNote.style.display = '';
-				var remItemsHtml = '<ul class="posb-pkg-items">';
-				removedItems.forEach(function (ri, idx) {
-					var c = ri.comp || {};
-					var nm = c.display_name || c.product_name || ('Item #' + (c.legacy_product_id || c.id || ''));
-					var hasStock = c.qty_available !== null && c.qty_available !== undefined && c.qty_available !== '';
-					var stock = hasStock ? Number(c.qty_available) : NaN;
-					var stockCls = ' is-na';
-					var stockLabel = 'Stock n/a';
-					if (hasStock && !isNaN(stock)) {
-						if (stock < ri.qty || stock <= 0) {
-							stockCls = ' is-out';
-							stockLabel = 'Out of stock';
-						} else if (stock <= 5) {
-							stockCls = ' is-low';
-							stockLabel = stock + ' in stock';
-						} else {
-							stockCls = '';
-							stockLabel = stock + ' in stock';
-						}
-					}
-					var subBits = ['<span class="posb-pkg-item-stock' + stockCls + '">' + stockLabel + '</span>'];
-					if (ri.qty > 1) subBits.push('<span class="posb-pkg-item-qty">Qty ' + ri.qty + '</span>');
-					if (ri.qty > 1 && ri.unit > 0) subBits.push('<span>' + money(ri.unit) + ' each</span>');
-					remItemsHtml += '<li class="posb-pkg-item">' +
-						'<div class="posb-pkg-item-main" style="flex:1 1 auto;">' +
-							'<span class="posb-pkg-item-idx">' + (idx + 1) + '</span>' +
-							'<div class="posb-pkg-item-copy">' +
-								'<span class="posb-pkg-item-name" title="' + escapeHtml(nm) + '">' + escapeHtml(nm) + '</span>' +
-								'<div class="posb-pkg-item-sub">' + subBits.join('') + '</div>' +
-							'</div>' +
-						'</div>' +
-						'<span class="posb-pkg-item-price">' + money(ri.line) + '</span>' +
-					'</li>';
-				});
-				remItemsHtml += '</ul>';
-				var bsLeftNoteKey = String((detail && detail.id) ? detail.id : '');
-				var bsLeftNoteVal = unselectedBooksetNotes[bsLeftNoteKey] || '';
-				remNote.innerHTML =
-					'<div class="posb-bs-section">Unselected</div>' +
-					'<div class="posb-pkg">' +
-						'<div class="posb-pkg-top">' +
-							'<div class="posb-pkg-main">' +
-								'<div class="min-w-0">' +
-									'<div class="posb-pkg-name">Unselected</div>' +
-									'<div class="posb-pkg-meta">' + removedItems.length + ' item' + (removedItems.length === 1 ? '' : 's') + '</div>' +
-								'</div>' +
-							'</div>' +
-							'<div class="posb-pkg-price">' +
-								'<span class="posb-pkg-price-val" style="color:#dc2626;">-' + money(removedTotal) + '</span>' +
-							'</div>' +
-						'</div>' +
-						remItemsHtml +
-						'<div style="padding:6px 12px 10px 12px;">' +
-							'<input type="text" class="form-control form-control-sm" data-unselected-note-bs="' + escapeHtml(bsLeftNoteKey) + '" value="' + escapeHtml(bsLeftNoteVal) + '" placeholder="Add note for unselected items (optional)...">' +
-						'</div>' +
-					'</div>';
-			} else {
-				remNote.style.display = 'none';
-				remNote.innerHTML = '';
-			}
-		}
-		var dlNote = box.querySelector('#posBooksetDeliverLaterNote');
-		if (dlNote) {
-			var dlItems = [];
-			var dlTotal = 0;
-			box.querySelectorAll('.posb-pkg-check').forEach(function (pkgCb) {
-				var row = pkgCb.closest('[data-pkg-row]');
-				if (!row) return;
-				var pid = String(pkgCb.getAttribute('data-pkg-id') || '');
-				var pkgNameEl = row.querySelector('.posb-pkg-name');
-				var pkgName = pkgNameEl ? pkgNameEl.textContent.trim() : '';
-				row.querySelectorAll('.posb-pkg-item-check:checked').forEach(function (icb) {
-					var cidx = String(icb.getAttribute('data-comp-idx') || '');
-					var dlKey = pid + ':' + cidx;
-					if (!deliverLaterItemsMap[dlKey]) return;
-					var li = icb.closest('.posb-pkg-item');
-					var nmEl = li ? li.querySelector('.posb-pkg-item-name') : null;
-					var prEl = li ? li.querySelector('.posb-pkg-item-price') : null;
-					var nm = nmEl ? nmEl.textContent.trim() : 'Item';
-					var prText = prEl ? prEl.textContent.trim() : '';
-					var prNum = parseFloat(prText.replace(/[^0-9.]/g, '')) || 0;
-					dlTotal += prNum;
-					dlItems.push({ key: dlKey, name: nm, pkg: pkgName, priceText: prText });
-				});
-			});
-			if (dlItems.length) {
-				dlNote.style.display = '';
-				var dlListHtml = '<ul class="posb-pkg-items">';
-				dlItems.forEach(function (di, idx) {
-					var itemNoteVal = deliverLaterBooksetNotes[di.key] || '';
-					dlListHtml += '<li class="posb-pkg-item" style="flex-wrap:wrap;row-gap:6px;">' +
-						'<div class="posb-pkg-item-main" style="flex:1 1 auto;">' +
-							'<span class="posb-pkg-item-idx">' + (idx + 1) + '</span>' +
-							'<div class="posb-pkg-item-copy">' +
-								'<span class="posb-pkg-item-name">' + escapeHtml(di.name) + '</span>' +
-								(di.pkg ? '<div class="posb-pkg-item-sub"><span>from ' + escapeHtml(di.pkg) + '</span></div>' : '') +
-							'</div>' +
-						'</div>' +
-						'<span class="posb-pkg-item-price">' + escapeHtml(di.priceText) + '</span>' +
-						'<div style="flex:0 0 100%;padding-left:28px;">' +
-							'<input type="text" class="form-control form-control-sm" data-deliver-later-note-bs="' + escapeHtml(di.key) + '" data-deliver-later-item-name="' + escapeHtml(di.name) + '" value="' + escapeHtml(itemNoteVal) + '" placeholder="Note for ' + escapeHtml(di.name) + ' (optional)...">' +
-						'</div>' +
-					'</li>';
-				});
-				dlListHtml += '</ul>';
-				dlNote.innerHTML =
-					'<div class="posb-bs-section">Deliver Later (Included in Total)</div>' +
-					'<div class="posb-pkg">' +
-						'<div class="posb-pkg-top">' +
-							'<div class="posb-pkg-main">' +
-								'<div class="min-w-0">' +
-									'<div class="posb-pkg-name">Deliver Later</div>' +
-									'<div class="posb-pkg-meta">' + dlItems.length + ' item' + (dlItems.length === 1 ? '' : 's') + ' · Paid now, deliver later</div>' +
-								'</div>' +
-							'</div>' +
-							'<div class="posb-pkg-price">' +
-								'<span class="posb-pkg-price-val">' + money(dlTotal) + '</span>' +
-							'</div>' +
-						'</div>' +
-						dlListHtml +
-					'</div>';
-			} else {
-				dlNote.style.display = 'none';
-				dlNote.innerHTML = '';
-			}
-		}
 		if (rule) {
 			if (requiredMo > 0) {
 				var ok = selectedMo === requiredMo;
@@ -7313,29 +5523,8 @@
 			}
 		}
 		if (btn) {
-			btn.disabled = total <= 0;
-		}
-		var qtyWrap = box.querySelector('#posBooksetQtyWrap');
-		var qtyVal = box.querySelector('#posBooksetQtyVal');
-		var addLabel = box.querySelector('#posBooksetAddLabel');
-		var bsInCartQty = 0;
-		if (detail && detail.id) {
-			cart.forEach(function (cl) {
-				if (cl && cl.line_type === 'bookset_package' && Number(cl.bookset_id) === Number(detail.id)) {
-					bsInCartQty = Math.max(bsInCartQty, Number(cl.qty) || 1);
-				}
-			});
-		}
-		if (qtyWrap && qtyVal) {
-			if (bsInCartQty > 0) {
-				qtyWrap.style.display = 'flex';
-				qtyVal.textContent = String(bsInCartQty);
-			} else {
-				qtyWrap.style.display = 'none';
-			}
-		}
-		if (addLabel) {
-			addLabel.textContent = bsInCartQty > 0 ? 'Add +1 more' : 'Add to cart';
+			var valid = requiredMo <= 0 || selectedMo === requiredMo;
+			btn.disabled = !valid || total <= 0;
 		}
 	}
 
@@ -7348,8 +5537,7 @@
 		var total = 0;
 		box.querySelectorAll('.posb-pkg-check:checked').forEach(function (cb) {
 			var pkg = map[parseInt(cb.getAttribute('data-pkg-id'), 10)];
-			var row = cb.closest('[data-pkg-row]');
-			if (pkg) total += getPackageSelectionData(pkg, row).price;
+			if (pkg) total += pkgDisplayPrice(pkg);
 		});
 		return total;
 	}
@@ -7358,57 +5546,26 @@
 		var box = document.getElementById('posBooksetDetail');
 		var detail = box && box._detail;
 		if (!detail) return;
+		var requiredMo = parseInt(detail.mandatory_packages, 10) || 0;
 		var selected = [];
+		var selectedMo = 0;
 		var map = {};
 		(detail.packages || []).forEach(function (p) { map[p.id] = p; });
 		box.querySelectorAll('.posb-pkg-check:checked').forEach(function (cb) {
 			var pkg = map[parseInt(cb.getAttribute('data-pkg-id'), 10)];
-			var row = cb.closest('[data-pkg-row]');
 			if (!pkg) return;
-			var selInfo = getPackageSelectionData(pkg, row);
-			if ((pkg.components || []).length > 0 && !selInfo.selected.length) return;
-			selected.push({ pkg: pkg, selInfo: selInfo });
+			selected.push(pkg);
+			if ((pkg.is_it || '') === 'mandatory+optional') selectedMo += 1;
 		});
-		if (!selected.length) {
-			setMsg('Select at least one package or item.', false);
+		if (requiredMo > 0 && selectedMo !== requiredMo) {
+			setMsg('Select exactly ' + requiredMo + ' Mand.+Opt. package' + (requiredMo === 1 ? '' : 's') + ' for this bookset.', false);
 			return;
 		}
-		var selectedIds = {};
-		var selectedMoCount = 0;
-		selected.forEach(function (entry) {
-			selectedIds[entry.pkg.id] = true;
-			if (String(entry.pkg.is_it || '').toLowerCase() === 'mandatory+optional') {
-				selectedMoCount += 1;
-			}
-		});
-		var requiredMo = parseInt(detail.mandatory_packages, 10) || 0;
-		var bsKey = String(detail.id || '');
-		if (bsKey) {
-			if (!removedBooksetPackages[bsKey]) removedBooksetPackages[bsKey] = [];
-			(detail.packages || []).forEach(function (pkg) {
-				if (selectedIds[pkg.id]) return;
-				var pType = String(pkg.is_it || 'mandatory').toLowerCase();
-				var shouldTrack = (pType === 'mandatory') || (pType === 'mandatory+optional' && requiredMo > 0 && selectedMoCount === 0);
-				if (!shouldTrack) return;
-				var exists = removedBooksetPackages[bsKey].some(function (rp) {
-					return (pkg.id && rp.package_id === pkg.id) || rp.name === pkg.package_name;
-				});
-				if (!exists) {
-					removedBooksetPackages[bsKey].push({
-						package_id: pkg.id,
-						name: pkg.package_name,
-						pkg_is_it: pType,
-						unit_price: pkgDisplayPrice(pkg)
-					});
-				}
-			});
+		if (!selected.length) {
+			setMsg('Select at least one package.', false);
+			return;
 		}
-		selected.forEach(function (entry) {
-			var pkg = entry.pkg;
-			var selInfo = entry.selInfo;
-			var isOptional = String(pkg.is_it || 'mandatory').toLowerCase() === 'optional';
-			var selComps = selInfo.selected || [];
-			var remComps = isOptional ? [] : (selInfo.removed || []);
+		selected.forEach(function (pkg) {
 			addToCart({
 				line_type: 'bookset_package',
 				bookset_id: detail.id,
@@ -7419,12 +5576,13 @@
 				name: (detail.bookset_name || 'Bookset') + ' — ' + pkg.package_name,
 				meta: 'bookset · ' + pkgTypeLabel(pkg.is_it),
 				qty: 1,
-				unit_price: selInfo.price,
+				unit_price: pkgDisplayPrice(pkg),
 				discount: 0,
 				gst: Number(pkg.gst) || 0,
-				components: selComps,
-				removed_components: remComps,
-				makeable_qty: computeMakeableQty(selComps)
+				components: pkg.components || [],
+				makeable_qty: (pkg.makeable_qty !== null && pkg.makeable_qty !== undefined)
+					? pkg.makeable_qty
+					: computeMakeableQty(pkg.components || [])
 			});
 		});
 		setMsg('Added ' + selected.length + ' package' + (selected.length === 1 ? '' : 's') + ' to cart.', true);
@@ -7496,7 +5654,7 @@
 				if (mandatory.length) {
 					html += '<div class="posb-bs-section">Included</div>';
 					mandatory.forEach(function (pkg) {
-						html += renderPkgRow(pkg, { locked: false, checked: true });
+						html += renderPkgRow(pkg, { locked: true, checked: true });
 					});
 				}
 				if (mandOpt.length) {
@@ -7511,68 +5669,16 @@
 						html += renderPkgRow(pkg, { locked: false, checked: false });
 					});
 				}
-				html += '<div id="posBooksetDeliverLaterNote" style="display:none;"></div>';
-				html += '<div id="posBooksetRemovedNote" style="display:none;"></div>';
 				html += '</div>';
 
-				html += '<div class="posb-bs-add-wrap" style="display:flex;align-items:center;gap:8px;">' +
-					'<div id="posBooksetQtyWrap" style="display:none;align-items:center;gap:4px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:4px 6px;flex-shrink:0;">' +
-						'<button type="button" class="btn btn-sm btn-light" id="posBooksetQtyDec" style="padding:2px 8px;font-weight:700;" title="Decrease quantity">−</button>' +
-						'<span id="posBooksetQtyVal" style="min-width:24px;text-align:center;font-weight:700;font-size:13px;">1</span>' +
-						'<button type="button" class="btn btn-sm btn-light" id="posBooksetQtyInc" style="padding:2px 8px;font-weight:700;" title="Increase quantity">+</button>' +
-					'</div>' +
-					'<button type="button" class="posb-bs-add-selected" id="posBooksetAddSelected" style="flex:1 1 auto;">' +
-						'<span><span id="posBooksetAddLabel">Add to cart</span> · <span id="posBooksetSelCount">0 selected</span></span>' +
+				html += '<div class="posb-bs-add-wrap">' +
+					'<button type="button" class="posb-bs-add-selected" id="posBooksetAddSelected">' +
+						'<span>Add to cart · <span id="posBooksetSelCount">0 selected</span></span>' +
 						'<strong id="posBooksetSelTotal">₹0.00</strong>' +
 					'</button></div>';
 
 				box.innerHTML = html;
 				box._detail = it;
-				// In Edit Order mode, reflect the existing order's selected/unselected packages & items on the left
-				if (isEditMode() && editOriginalCart.length) {
-					var origForBs = editOriginalCart.filter(function (ol) {
-						return ol && ol.line_type === 'bookset_package' && Number(ol.bookset_id) === Number(it.id);
-					});
-					if (origForBs.length) {
-						var origByPkgId = {};
-						origForBs.forEach(function (ol) {
-							if (ol.package_id) origByPkgId[Number(ol.package_id)] = ol;
-						});
-						box.querySelectorAll('.posb-pkg-check').forEach(function (cb) {
-							var pid = parseInt(cb.getAttribute('data-pkg-id'), 10) || 0;
-							var row = cb.closest('[data-pkg-row]');
-							var origLine = origByPkgId[pid] || null;
-							if (!origLine) {
-								cb.checked = false;
-								if (row) {
-									row.querySelectorAll('.posb-pkg-item-check').forEach(function (icb) {
-										icb.checked = false;
-										var li = icb.closest('.posb-pkg-item');
-										if (li) li.classList.add('is-unchecked');
-									});
-								}
-							} else {
-								cb.checked = true;
-								var remSet = {};
-								(origLine.removed_components || []).forEach(function (rc) {
-									var rnm = String(rc.display_name || rc.product_name || rc.name || '').trim().toLowerCase();
-									if (rnm) remSet[rnm] = true;
-								});
-								if (row && Object.keys(remSet).length) {
-									row.querySelectorAll('.posb-pkg-item-check').forEach(function (icb) {
-										var li = icb.closest('.posb-pkg-item');
-										var nmEl = li ? li.querySelector('.posb-pkg-item-name') : null;
-										var nmTxt = nmEl ? String(nmEl.textContent || '').trim().toLowerCase() : '';
-										if (nmTxt && remSet[nmTxt]) {
-											icb.checked = false;
-											if (li) li.classList.add('is-unchecked');
-										}
-									});
-								}
-							}
-						});
-					}
-				}
 				syncBooksetSelectionUI();
 			});
 	}
@@ -7587,46 +5693,26 @@
 		if (!parsed || typeof parsed !== 'object') return { bookset_name: '', package_name: '', components: [] };
 		var booksetName = parsed.bookset_name || '';
 		var packageName = '';
-		var pkgIsIt = 'mandatory';
 		var comps = [];
-		var removedComps = [];
 		var pkgs = parsed.packages || [];
 		if (pkgs.length) {
 			var pkg = pkgs[0] || {};
 			packageName = pkg.package_name || '';
-			if (pkg.is_it) pkgIsIt = String(pkg.is_it).toLowerCase();
 			(pkg.products || []).forEach(function (p) {
 				comps.push({
-					id: parseInt(p.id, 10) || 0,
 					display_name: p.display_name || p.product_name || p.name || 'Item',
 					product_name: p.product_name || p.display_name || '',
 					quantity: parseInt(p.quantity, 10) || 1,
 					unit_price: parseFloat(p.unit_price) || 0,
 					product_id: parseInt(p.product_id, 10) || 0,
-					erp_product_id: parseInt(p.erp_product_id, 10) || 0,
-					legacy_product_id: parseInt(p.product_id, 10) || 0,
-					qty_available: (p.qty_available !== undefined && p.qty_available !== null && p.qty_available !== '') ? Number(p.qty_available) : null
+					legacy_product_id: parseInt(p.product_id, 10) || 0
 				});
 			});
-			if (pkgIsIt !== 'optional' && Array.isArray(pkg.removed_products)) {
-				pkg.removed_products.forEach(function (rp) {
-					removedComps.push({
-						display_name: rp.display_name || rp.product_name || rp.name || 'Item',
-						product_name: rp.product_name || rp.display_name || '',
-						quantity: parseInt(rp.quantity, 10) || 1,
-						unit_price: parseFloat(rp.unit_price) || 0,
-						product_id: parseInt(rp.product_id, 10) || 0
-					});
-				});
-			}
 		}
-		var booksetId = parseInt(parsed.bookset_id || parsed.id || 0, 10) || 0;
-		return { bookset_id: booksetId, bookset_name: booksetName, package_name: packageName, pkg_is_it: pkgIsIt, components: comps, removed_components: removedComps };
+		return { bookset_name: booksetName, package_name: packageName, components: comps };
 	}
 
-	function mapPendingItemsToCart(items, booksetProducts, opts) {
-		opts = opts || {};
-		var lockLines = (opts.locked !== false);
+	function mapPendingItemsToCart(items, booksetProducts) {
 		var bpRows = booksetProducts || [];
 		var byItemId = {};
 		var byPkgId = {};
@@ -7640,9 +5726,7 @@
 				quantity: parseInt(bp.quantity, 10) || 1,
 				unit_price: parseFloat(bp.unit_price) || 0,
 				product_id: parseInt(bp.product_id, 10) || 0,
-				erp_product_id: parseInt(bp.erp_product_id, 10) || 0,
-				legacy_product_id: parseInt(bp.product_id, 10) || 0,
-				qty_available: (bp.qty_available !== undefined && bp.qty_available !== null && bp.qty_available !== '') ? Number(bp.qty_available) : null
+				legacy_product_id: parseInt(bp.product_id, 10) || 0
 			};
 			if (oid > 0) {
 				if (!byItemId[oid]) byItemId[oid] = [];
@@ -7681,58 +5765,34 @@
 				if (!booksetName) booksetName = 'Bookset';
 				next.push({
 					line_type: 'bookset_package',
-					bookset_id: parseInt(it.bookset_id, 10) || parseInt(fromJson.bookset_id, 10) || parseInt(it.product_id, 10) || 0,
+					bookset_id: parseInt(it.product_id, 10) || parseInt(it.bookset_id, 10) || 0,
 					package_id: packageId,
 					bookset_name: booksetName,
 					package_name: packageName,
-					pkg_is_it: fromJson.pkg_is_it || 'mandatory',
 					name: name,
 					qty: qty,
 					unit_price: unit,
 					discount: disc,
 					gst: gst,
 					components: comps,
-					removed_components: fromJson.removed_components || [],
 					meta: 'Bookset',
-					locked: lockLines
+					locked: true
 				});
 			} else {
 				next.push({
 					line_type: 'product',
-					product_id: parseInt(it.erp_product_id, 10) || parseInt(it.product_id, 10) || 0,
+					product_id: parseInt(it.product_id, 10) || 0,
 					name: name,
 					qty: qty,
 					unit_price: unit,
 					discount: disc,
 					gst: gst,
-					qty_available: (it.qty_available !== undefined && it.qty_available !== null && it.qty_available !== '') ? Number(it.qty_available) : null,
-					stock_by_location: Array.isArray(it.stock_by_location) ? it.stock_by_location : null,
 					meta: orderType || 'Product',
-					locked: lockLines
+					locked: true
 				});
 			}
 		});
 		return next;
-	}
-
-	function openCatalogForOrderCart(sourceCart) {
-		var list = Array.isArray(sourceCart) ? sourceCart : cart;
-		var firstBooksetId = 0;
-		for (var i = 0; i < list.length; i++) {
-			if (list[i] && list[i].bookset_id && parseInt(list[i].bookset_id, 10) > 0) {
-				firstBooksetId = parseInt(list[i].bookset_id, 10);
-				break;
-			}
-		}
-		if (firstBooksetId > 0) {
-			var bsTab = document.querySelector('#posCatalogPanel [data-pos-tab="booksets"]');
-			if (bsTab && !bsTab.classList.contains('active')) bsTab.click();
-			showBooksetStep(2);
-			loadBooksetDetail(firstBooksetId);
-		} else if (list.length > 0) {
-			var prodTab = document.querySelector('#posCatalogPanel [data-pos-tab="products"]');
-			if (prodTab && !prodTab.classList.contains('active')) prodTab.click();
-		}
 	}
 
 	function applyCollectOrder(data) {
@@ -7762,22 +5822,15 @@
 		if (cuid) cuid.value = String(parseInt(order.user_id, 10) || 0);
 
 		var stu = collectOrder.student || {};
-		var stuFirst = String(stu.f_name || '').trim();
-		var stuLast = String(stu.s_name || '').trim();
-		if (stuFirst && !stuLast && /\s+/.test(stuFirst)) {
-			var stuParts = stuFirst.split(/\s+/);
-			stuFirst = stuParts.shift() || '';
-			stuLast = stuParts.join(' ');
-		}
-		document.getElementById('posStuFirst').value = stuFirst;
-		document.getElementById('posStuLast').value = stuLast;
+		document.getElementById('posStuFirst').value = stu.f_name || '';
+		document.getElementById('posStuLast').value = stu.s_name || '';
 		document.getElementById('posStuDob').value = stu.dob || '';
 		document.getElementById('posStuRoll').value = stu.roll_no || '';
 
 		var deliver = collectOrder.delivery_mode || 'store';
-		document.getElementById('posSaleMode').value = 'order_pay';
+		document.getElementById('posSaleMode').value = 'order_deliver_pay';
 		document.querySelectorAll('#posSaleModeChips .posb-mode-btn').forEach(function (b) {
-			b.classList.toggle('active', b.getAttribute('data-mode') === 'order_pay');
+			b.classList.toggle('active', b.getAttribute('data-mode') === 'order_deliver_pay');
 		});
 		setDeliverMode(deliver);
 
@@ -7820,7 +5873,7 @@
 		var locFromOrder = parseInt(order.location_id || order.warehouse_id || 0, 10) || 0;
 		if (locFromOrder > 0) {
 			var locEl = document.getElementById('posLocation');
-			if (locEl && locEl.querySelector('option[value="' + String(locFromOrder) + '"]')) {
+			if (locEl) {
 				locEl.value = String(locFromOrder);
 				if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
 					window.jQuery(locEl).trigger('change.select2');
@@ -7830,14 +5883,14 @@
 
 		renderCart();
 		setCheckoutStep(paneKindToStep('payment'), { pane: 'payment' });
-		setMsg('Mark payment for <strong>' + escapeHtml(order.order_unique_id) + '</strong> (Pay now · Deliver later). Use <strong>Edit Order</strong> if you want to modify items.', true);
+		setMsg('Collect payment for <strong>' + escapeHtml(order.order_unique_id) + '</strong>. You can change delivery method before marking payment.', true);
 	}
 
 	function bootCollectFromUrl() {
 		var ref = collectRefFromUrl();
 		if (!ref) return;
 		setMsg('Loading order ' + escapeHtml(ref) + ' for payment…', true);
-		fetch(urls.pendingOrder + '?order=' + encodeURIComponent(ref) + '&location_id=' + encodeURIComponent(locId()), {
+		fetch(urls.pendingOrder + '?order=' + encodeURIComponent(ref), {
 			headers: { 'Accept': 'application/json' }
 		})
 			.then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
@@ -7855,461 +5908,13 @@
 			});
 	}
 
-	function applyEditOrder(data) {
-		editOrder = data || null;
-		collectOrder = null;
-		if (!editOrder || !editOrder.order) {
-			setMsg('Could not load order for edit.', false);
-			return;
-		}
-		var order = editOrder.order;
-		editOriginalCart = mapPendingItemsToCart(editOrder.items || [], editOrder.bookset_products || [], { locked: false });
-		// Pre-fill any saved Unselected note from order remark / payment_response
-		var savedUnselectedNote = '';
-		var noteSrcs = [];
-		if (order.remark) noteSrcs.push(String(order.remark));
-		if (order.payment_response) {
-			try {
-				var prObj = typeof order.payment_response === 'string' ? JSON.parse(order.payment_response) : order.payment_response;
-				if (prObj && prObj.notes) noteSrcs.push(String(prObj.notes));
-			} catch (e) {}
-		}
-		for (var nsi = 0; nsi < noteSrcs.length; nsi++) {
-			var nm = noteSrcs[nsi].match(/Unselected note:\s*([^|·\n]+)/i);
-			if (nm && nm[1]) {
-				savedUnselectedNote = nm[1].trim();
-				break;
-			}
-		}
-		if (savedUnselectedNote) {
-			editOriginalCart.forEach(function (ol) {
-				if (ol && ol.bookset_id) {
-					unselectedBooksetNotes[String(ol.bookset_id)] = savedUnselectedNote;
-				}
-			});
-		}
-		cart = [];
-		saleRef = String(order.order_unique_id || saleRef);
-
-		var discAmt = parseFloat(order.discount_amt) || 0;
-		var discEl = document.getElementById('posDiscount');
-		var discPctEl = document.getElementById('posDiscountPct');
-		var discTypeEl = document.getElementById('posDiscountType');
-		if (discEl) discEl.value = discAmt > 0 ? String(discAmt) : '';
-		if (discPctEl) discPctEl.value = '';
-		if (discTypeEl) discTypeEl.value = 'amount';
-
-		var phone = String(order.user_phone || order.user_mobile || order.customer_phone || order.mobile_no || '').replace(/\D+/g, '');
-		if (phone.length > 10) phone = phone.slice(-10);
-		var name = String(order.user_name || order.customer_name || order.name || '').trim();
-		document.getElementById('posCustomerPhone').value = phone;
-		document.getElementById('posCustomerName').value = name;
-		var cuid = document.getElementById('posCustomerUserId');
-		if (cuid) cuid.value = String(parseInt(order.user_id, 10) || 0);
-		setCustomerFieldsLocked(true);
-
-		var stu = editOrder.student || {};
-		var stuFirst = String(stu.f_name || '').trim();
-		var stuLast = String(stu.s_name || '').trim();
-		if (stuFirst && !stuLast && /\s+/.test(stuFirst)) {
-			var stuParts = stuFirst.split(/\s+/);
-			stuFirst = stuParts.shift() || '';
-			stuLast = stuParts.join(' ');
-		}
-		document.getElementById('posStuFirst').value = stuFirst;
-		document.getElementById('posStuLast').value = stuLast;
-		document.getElementById('posStuDob').value = stu.dob || '';
-		document.getElementById('posStuRoll').value = stu.roll_no || '';
-
-		var deliver = editOrder.delivery_mode || 'store';
-		var initialEditMode = (deliver === 'store') ? 'order_deliver_pay' : 'order_pay';
-		document.getElementById('posSaleMode').value = initialEditMode;
-		document.querySelectorAll('#posSaleModeChips .posb-mode-btn').forEach(function (b) {
-			b.classList.toggle('active', b.getAttribute('data-mode') === initialEditMode);
-		});
-		setDeliverMode(deliver);
-
-		var addr = editOrder.address || null;
-		if (addr) {
-			var shipAddrIdEl = document.getElementById('posShipAddressId');
-			if (shipAddrIdEl && addr.id) shipAddrIdEl.value = String(parseInt(addr.id, 10) || 0);
-			document.getElementById('posShipName').value = addr.name || name || '';
-			document.getElementById('posShipMobile').value = addr.mobile_no || phone || '';
-			document.getElementById('posShipPincode').value = addr.pincode || '';
-			document.getElementById('posShipAddressLine').value = addr.address || '';
-			document.getElementById('posShipLandmark').value = addr.landmark || '';
-			document.getElementById('posShipAltMobile').value = addr.alter_mobile_no || '';
-			fillStatesSelect();
-			var stateSel = document.getElementById('posShipState');
-			if (stateSel && addr.state) {
-				for (var si = 0; si < stateSel.options.length; si++) {
-					if ((stateSel.options[si].value || '').toLowerCase() === String(addr.state).toLowerCase()) {
-						stateSel.selectedIndex = si;
-						break;
-					}
-				}
-				loadCitiesForState({ preferCity: addr.city || '' });
-			}
-		}
-
-		document.getElementById('posPayChannel').value = 'mark';
-		document.querySelectorAll('#posPayChannelChips .posb-pay-channel-btn').forEach(function (b) {
-			b.classList.toggle('active', b.getAttribute('data-pay-channel') === 'mark');
-		});
-		var existingPayMethod = String(order.payment_method || '').toLowerCase().trim();
-		var matchedPayMethod = 'cash';
-		document.querySelectorAll('#posPayChips .posb-pay-btn').forEach(function (b) {
-			if (b.getAttribute('data-pay') === existingPayMethod) matchedPayMethod = existingPayMethod;
-		});
-		document.querySelectorAll('#posPayChips .posb-pay-btn').forEach(function (b) {
-			b.classList.toggle('active', b.getAttribute('data-pay') === matchedPayMethod);
-		});
-		var paySel = document.getElementById('posPayment');
-		if (paySel) paySel.value = matchedPayMethod;
-		var markRefund = document.getElementById('posEditMarkRefunded');
-		if (markRefund) markRefund.checked = !!(editOrder.is_refund);
-
-		var locFromOrder = parseInt(order.location_id || order.warehouse_id || 0, 10) || 0;
-		if (locFromOrder > 0) {
-			var locEl = document.getElementById('posLocation');
-			if (locEl && locEl.querySelector('option[value="' + String(locFromOrder) + '"]')) {
-				locEl.value = String(locFromOrder);
-				if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
-					window.jQuery(locEl).trigger('change.select2');
-				}
-			}
-		}
-
-		renderCart();
-		syncEditPaymentPanel();
-		setCheckoutStep(1, { pane: 'type' });
-		openCatalogForOrderCart(editOriginalCart);
-		setMsg('Editing order <strong>' + escapeHtml(order.order_unique_id) + '</strong> — add new items from the left, or click <strong>Continue without editing items</strong> to keep existing items.', true);
-	}
-
-	function bootEditFromUrl() {
-		var ref = editRefFromUrl();
-		if (!ref) return false;
-		setMsg('Loading order ' + escapeHtml(ref) + ' for edit…', true);
-		fetch(urls.editOrder + '?order=' + encodeURIComponent(ref) + '&location_id=' + encodeURIComponent(locId()), {
-			headers: { 'Accept': 'application/json' }
-		})
-			.then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
-			.then(function (res) {
-				if (!res.body || res.body.status !== 'success') {
-					editOrder = null;
-					setMsg((res.body && res.body.message) ? res.body.message : 'Could not load order for edit.', false);
-					return;
-				}
-				applyEditOrder(res.body);
-			})
-			.catch(function () {
-				editOrder = null;
-				setMsg('Network error loading order for edit.', false);
-			});
-		return true;
-	}
-
-	function submitUpdateOrder() {
-		if (!isEditMode()) return;
-		if (!cart.length) {
-			setMsg('Cart is empty.', false);
-			return;
-		}
-		if (locId() <= 0) {
-			setMsg('Select a warehouse first.', false);
-			return;
-		}
-		var deliverMode = (editOrder && editOrder.delivery_mode) ? editOrder.delivery_mode : (getDeliverMode() || 'store');
-		if (deliverMode === 'home') {
-			var addrErr = validateAddressForm();
-			if (addrErr) {
-				setMsg(addrErr, false);
-				setCheckoutStep(paneKindToStep('address'), { pane: 'address' });
-				return;
-			}
-		}
-		var totals = computeCartTotals();
-		var newTotal = totals.payable || 0;
-		var paid = editAlreadyPaid();
-		var delta = Math.round((newTotal - paid) * 100) / 100;
-		var collectRemaining = delta > 0.009;
-		if (collectRemaining) {
-			var payGateErr = validatePayForm();
-			if (payGateErr) {
-				setMsg(payGateErr, false);
-				setCheckoutStep(paneKindToStep('payment'), { pane: 'payment' });
-				return;
-			}
-		}
-		var paymentMethod = document.getElementById('posPayment').value || 'cash';
-		var shipping = null;
-		if (deliverMode === 'home') {
-			shipping = {
-				address_id: parseInt((document.getElementById('posShipAddressId') || {}).value, 10) || 0,
-				name: (document.getElementById('posShipName').value || '').trim(),
-				mobile_no: (document.getElementById('posShipMobile').value || '').trim(),
-				pincode: (document.getElementById('posShipPincode').value || '').trim(),
-				state: (document.getElementById('posShipState').value || '').trim(),
-				city: (document.getElementById('posShipCity').value || '').trim(),
-				address: (document.getElementById('posShipAddressLine').value || '').trim(),
-				landmark: (document.getElementById('posShipLandmark').value || '').trim(),
-				alter_mobile_no: (document.getElementById('posShipAltMobile').value || '').trim()
-			};
-		}
-		var items = cart.map(function (l) {
-			var row = {
-				line_type: l.line_type,
-				product_id: l.product_id || 0,
-				bookset_id: l.bookset_id || 0,
-				package_id: l.package_id || 0,
-				name: l.name,
-				qty: l.qty,
-				unit_price: l.unit_price,
-				discount: l.discount || 0
-			};
-			if (l.line_type === 'bookset_package' && Array.isArray(l.components) && l.components.length) {
-				row.selected_component_ids = [];
-				row.deliver_later_component_ids = [];
-				l.components.forEach(function (c, cIdx) {
-					if (c.id) row.selected_component_ids.push(String(c.id));
-					if (c.legacy_product_id || c.product_id) row.selected_component_ids.push('lp:' + (c.legacy_product_id || c.product_id));
-					if (c.erp_product_id) row.selected_component_ids.push('ep:' + c.erp_product_id);
-					var dlKey1 = String(l.package_id || '') + ':' + String(c._orig_idx !== undefined ? c._orig_idx : cIdx);
-					if (deliverLaterItemsMap[dlKey1]) {
-						if (c.id) row.deliver_later_component_ids.push(String(c.id));
-						if (c.legacy_product_id || c.product_id) row.deliver_later_component_ids.push('lp:' + (c.legacy_product_id || c.product_id));
-						if (c.erp_product_id) row.deliver_later_component_ids.push('ep:' + c.erp_product_id);
-					}
-				});
-			}
-			return row;
-		});
-		var markRefunded = !!(document.getElementById('posEditMarkRefunded') && document.getElementById('posEditMarkRefunded').checked);
-		var payload = {
-			order_unique_id: editOrder.order.order_unique_id,
-			order_id: editOrder.order.id,
-			location_id: locId(),
-			customer_name: (document.getElementById('posCustomerName').value || '').trim(),
-			customer_phone: (document.getElementById('posCustomerPhone').value || '').trim(),
-			student: {
-				f_name: (document.getElementById('posStuFirst').value || '').trim(),
-				s_name: (document.getElementById('posStuLast').value || '').trim(),
-				dob: (document.getElementById('posStuDob').value || '').trim(),
-				roll_no: (document.getElementById('posStuRoll').value || '').trim()
-			},
-			delivery_mode: deliverMode,
-			delivery_charge: totals.shipping || 0,
-			shipping: shipping,
-			discount_type: (document.getElementById('posDiscountType') || {}).value || 'amount',
-			discount_amt: parseFloat((document.getElementById('posDiscount') || {}).value) || 0,
-			discount_value: parseFloat((document.getElementById('posDiscount') || {}).value) || 0,
-			items: items,
-			collect_remaining: collectRemaining ? 1 : 0,
-			mark_refunded: markRefunded ? 1 : 0,
-			payment_method: collectRemaining ? paymentMethod : '',
-			payment_info: collectRemaining ? {
-				channel: 'edit',
-				tender: paymentMethod,
-				amount_received: Math.round(delta),
-				reference: '',
-				notes: getUnselectedNotesText()
-			} : (getUnselectedNotesText() ? { notes: getUnselectedNotesText() } : {})
-		};
-		var btn = document.getElementById('posCheckoutBtn');
-		btn.disabled = true;
-		setMsg('Saving order edits…', true);
-		fetch(urls.updateOrder, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(payload)
-		})
-			.then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
-			.then(function (res) {
-				btn.disabled = false;
-				if (!res.body || res.body.status !== 'success') {
-					setMsg((res.body && res.body.message) ? res.body.message : 'Failed to update order.', false);
-					return;
-				}
-				var ouid = res.body.order_unique_id || editOrder.order.order_unique_id;
-				var viewUrl = urls.ordersView + encodeURIComponent(ouid);
-				var invoiceUrl = (res.body.invoice_url) ? res.body.invoice_url : (urls.downloadInvoice + encodeURIComponent(ouid));
-				var extra = '';
-				if (res.body.refund_amt > 0) {
-					extra = res.body.is_refund
-						? (' · Refund ₹' + Math.round(res.body.refund_amt) + ' marked')
-						: (' · Refund due ₹' + Math.round(res.body.refund_amt));
-				} else if (res.body.delta > 0) {
-					extra = ' · Collected remaining';
-				}
-				var payOk = String(res.body.payment_status || '') === 'success' || !!res.body.invoice_url;
-				setMsg('Order <strong>' + escapeHtml(ouid) + '</strong> updated' + extra +
-					' · <a href="' + viewUrl + '">View order</a>' +
-					(payOk ? (' ' + invoiceDownloadBtn(invoiceUrl)) : ''), true);
-				editOrder = null;
-				editOriginalCart = [];
-				removedBooksetPackages = {};
-				unselectedBooksetNotes = {};
-				setCustomerFieldsLocked(false);
-				promptAfterSaveOrder(ouid, viewUrl, invoiceUrl, payOk);
-				try {
-					var u = new URL(window.location.href);
-					u.searchParams.delete('edit');
-					window.history.replaceState({}, '', u.pathname + (u.search || '') + (u.hash || ''));
-				} catch (e) { /* ignore */ }
-				cart = [];
-				saleRef = 'POSB' + Date.now() + Math.floor(Math.random() * 900 + 100);
-				document.getElementById('posDiscount').value = '';
-				var pctReset = document.getElementById('posDiscountPct');
-				if (pctReset) pctReset.value = '';
-				document.getElementById('posDiscountType').value = 'amount';
-				document.getElementById('posCustomerName').value = '';
-				document.getElementById('posCustomerPhone').value = '';
-				var cuid2 = document.getElementById('posCustomerUserId');
-				if (cuid2) cuid2.value = '0';
-				document.getElementById('posSaleMode').value = '';
-				document.querySelectorAll('#posSaleModeChips .posb-mode-btn').forEach(function (b) { b.classList.remove('active'); });
-				['posStuFirst','posStuLast','posStuDob','posStuRoll','posShipName','posShipMobile','posShipPincode','posShipAddressLine','posShipLandmark','posShipAltMobile','posPayAmtReceived'].forEach(function (id) {
-					var el = document.getElementById(id);
-					if (el) el.value = '';
-				});
-				var markRefund2 = document.getElementById('posEditMarkRefunded');
-				if (markRefund2) markRefund2.checked = false;
-				syncEditPaymentPanel();
-				setCheckoutStep(1);
-				renderCart();
-			})
-			.catch(function () {
-				btn.disabled = false;
-				setMsg('Network error while updating order.', false);
-			});
-	}
-
-	function promptDeliverAfterPayment(ouid, viewUrl, invoiceUrl) {
-		var runDeliver = function () {
-			var fd = new FormData();
-			fd.append('order_unique_id', ouid);
-			setMsg('Marking order <strong>' + escapeHtml(ouid) + '</strong> as delivered…', true);
-			fetch(urls.markDelivered, { method: 'POST', body: fd })
-				.then(function (r) { return r.json(); })
-				.then(function (dRes) {
-					if (dRes && String(dRes.status) === '200') {
-						setMsg('Payment marked &amp; order <strong>' + escapeHtml(ouid) + '</strong> marked as <strong>Delivered</strong> · <a href="' + viewUrl + '">View order</a> ' + invoiceDownloadBtn(invoiceUrl), true);
-					} else {
-						setMsg('Payment marked for <strong>' + escapeHtml(ouid) + '</strong>, but delivery could not be marked: ' + escapeHtml((dRes && dRes.message) ? dRes.message : 'Please mark delivery from order page.') + ' · <a href="' + viewUrl + '">View order</a> ' + invoiceDownloadBtn(invoiceUrl), false);
-					}
-				})
-				.catch(function () {
-					setMsg('Payment marked for <strong>' + escapeHtml(ouid) + '</strong>, but network error occurred while marking delivery. · <a href="' + viewUrl + '">View order</a> ' + invoiceDownloadBtn(invoiceUrl), false);
-				});
-		};
-
-		if (window.Swal && typeof window.Swal.fire === 'function') {
-			window.Swal.fire({
-				title: 'Mark Delivery Now?',
-				html: 'Payment has been recorded for <strong>' + escapeHtml(ouid) + '</strong>.<br>Do you want to mark this order as <strong>Delivered</strong> too?',
-				icon: 'question',
-				showCancelButton: true,
-				confirmButtonText: 'Yes, Mark Delivered',
-				cancelButtonText: 'No, Deliver Later',
-				confirmButtonColor: '#059669'
-			}).then(function (choice) {
-				if (choice && choice.isConfirmed) {
-					runDeliver();
-				}
-			});
-		} else if (window.confirm('Payment recorded for ' + ouid + '. Do you want to mark this order as Delivered too?')) {
-			runDeliver();
-		}
-	}
-
-	function openInvoicePrintModal(printUrl, ouid) {
-		var modalEl = document.getElementById('posInvoicePrintModal');
-		var frameEl = document.getElementById('posInvoicePrintFrame');
-		var titleEl = document.getElementById('posInvoicePrintModalLabel');
-		var printBtn = document.getElementById('posInvoicePrintBtn');
-		if (!modalEl || !frameEl) {
-			window.open(printUrl, '_blank');
-			return;
-		}
-		if (titleEl) titleEl.textContent = ouid ? ('Invoice · ' + ouid) : 'Invoice';
-		frameEl.src = printUrl;
-		if (printBtn) {
-			printBtn.onclick = function () {
-				try {
-					if (frameEl.contentWindow) {
-						frameEl.contentWindow.focus();
-						frameEl.contentWindow.print();
-					}
-				} catch (e) { /* ignore */ }
-			};
-		}
-		if (window.bootstrap && window.bootstrap.Modal) {
-			window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
-		} else if (window.jQuery && window.jQuery.fn && window.jQuery.fn.modal) {
-			window.jQuery(modalEl).modal('show');
-		}
-	}
-
-	function promptAfterSaveOrder(ouid, viewUrl, invoiceUrl, payOk, actionLabel, alreadyDelivered) {
-		var verb = actionLabel || 'updated';
-		var printUrl = invoiceUrl + (invoiceUrl.indexOf('?') >= 0 ? '&print=1' : '?print=1');
-		var runDeliver = function () {
-			var fd = new FormData();
-			fd.append('order_unique_id', ouid);
-			setMsg('Marking order <strong>' + escapeHtml(ouid) + '</strong> as delivered…', true);
-			fetch(urls.markDelivered, { method: 'POST', body: fd })
-				.then(function (r) { return r.json(); })
-				.then(function (dRes) {
-					if (dRes && String(dRes.status) === '200') {
-						setMsg('Order <strong>' + escapeHtml(ouid) + '</strong> ' + verb + ' &amp; marked as <strong>Delivered</strong> · <a href="' + viewUrl + '">View order</a> ' + (payOk ? invoiceDownloadBtn(invoiceUrl) : ''), true);
-					} else {
-						setMsg('Order <strong>' + escapeHtml(ouid) + '</strong> ' + verb + ', but delivery could not be marked: ' + escapeHtml((dRes && dRes.message) ? dRes.message : 'Please mark delivery from order page.') + ' · <a href="' + viewUrl + '">View order</a> ' + (payOk ? invoiceDownloadBtn(invoiceUrl) : ''), false);
-					}
-				})
-				.catch(function () {
-					setMsg('Order <strong>' + escapeHtml(ouid) + '</strong> ' + verb + ', but network error occurred while marking delivery. · <a href="' + viewUrl + '">View order</a> ' + (payOk ? invoiceDownloadBtn(invoiceUrl) : ''), false);
-				});
-		};
-
-		if (window.Swal && typeof window.Swal.fire === 'function') {
-			window.Swal.fire({
-				title: verb === 'placed' ? 'Order Placed!' : 'Order Saved!',
-				html: 'Order <strong>' + escapeHtml(ouid) + '</strong> has been ' + verb + '.<br>What would you like to do next?',
-				icon: 'success',
-				showConfirmButton: !!payOk,
-				confirmButtonText: 'Print Invoice',
-				confirmButtonColor: '#2563eb',
-				showDenyButton: !alreadyDelivered,
-				denyButtonText: 'Mark Delivery',
-				denyButtonColor: '#059669',
-				showCancelButton: true,
-				cancelButtonText: 'Start New Order'
-			}).then(function (choice) {
-				if (!choice) return;
-				if (choice.isConfirmed && payOk) {
-					openInvoicePrintModal(printUrl, ouid);
-				} else if (choice.isDenied) {
-					runDeliver();
-				} else if (choice.isDismissed) {
-					window.location.href = <?php echo json_encode(base_url('pos-books')); ?>;
-				}
-			});
-		} else {
-			if (payOk && window.confirm('Order ' + ouid + ' saved. Print invoice now?')) {
-				openInvoicePrintModal(printUrl, ouid);
-			}
-			if (window.confirm('Do you want to mark order ' + ouid + ' as Delivered?')) {
-				runDeliver();
-			}
-		}
-	}
-
 	function submitMarkPayment() {
 		if (!isCollectMode()) return;
-		var deliverMode = (collectOrder && collectOrder.delivery_mode) ? collectOrder.delivery_mode : getDeliverMode();
+		var deliverMode = getDeliverMode();
 		if (!deliverMode) {
-			deliverMode = 'store';
+			setMsg('Select a delivery method.', false);
+			setCheckoutStep(paneKindToStep('details'), { pane: 'details' });
+			return;
 		}
 		if (deliverMode === 'home') {
 			var addrErr = validateAddressForm();
@@ -8325,7 +5930,6 @@
 			setCheckoutStep(paneKindToStep('payment'), { pane: 'payment' });
 			return;
 		}
-		var payChannel = getPayChannel();
 		var paymentMethod = document.getElementById('posPayment').value || 'cash';
 		var checkoutTotals = computeCartTotals();
 		var shipping = null;
@@ -8342,36 +5946,6 @@
 				alter_mobile_no: (document.getElementById('posShipAltMobile').value || '').trim()
 			};
 		}
-		var btn = document.getElementById('posCheckoutBtn');
-		if (payChannel === 'online') {
-			btn.disabled = true;
-			setMsg('Starting online payment…', true);
-			fetch(urls.initiateOnline, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					order_unique_id: collectOrder.order.order_unique_id,
-					order_id: collectOrder.order.id
-				})
-			})
-				.then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
-				.then(function (res) {
-					btn.disabled = false;
-					if (!res.body || res.body.status !== 'success') {
-						setMsg((res.body && res.body.message) ? res.body.message : 'Could not start online payment.', false);
-						return;
-					}
-					startOnlinePaymentFlow(res.body, {
-						order_id: res.body.order_id,
-						order_unique_id: res.body.order_unique_id
-					});
-				})
-				.catch(function () {
-					btn.disabled = false;
-					setMsg('Network error starting online payment.', false);
-				});
-			return;
-		}
 		var payload = {
 			order_unique_id: collectOrder.order.order_unique_id,
 			order_id: collectOrder.order.id,
@@ -8381,12 +5955,13 @@
 				tender: paymentMethod,
 				amount_received: roundedPayableAmount() || checkoutTotals.payable,
 				reference: '',
-				notes: getUnselectedNotesText()
+				notes: ''
 			},
 			delivery_mode: deliverMode,
 			delivery_charge: checkoutTotals.shipping,
 			shipping: shipping
 		};
+		var btn = document.getElementById('posCheckoutBtn');
 		btn.disabled = true;
 		setMsg('Marking payment…', true);
 		fetch(urls.markPayment, {
@@ -8404,13 +5979,10 @@
 				var ouid = res.body.order_unique_id || collectOrder.order.order_unique_id;
 				var oid = res.body.order_id || collectOrder.order.id;
 				var viewUrl = urls.ordersView + encodeURIComponent(ouid);
-				var invoiceUrl = (res.body.invoice_url) ? res.body.invoice_url : (urls.downloadInvoice + encodeURIComponent(ouid));
 				setMsg('Payment marked for <strong>' + escapeHtml(ouid) + '</strong>' +
 					(res.body.marked_by ? (' by ' + escapeHtml(res.body.marked_by)) : '') +
 					(res.body.marked_at ? (' at ' + escapeHtml(res.body.marked_at)) : '') +
-					' · <a href="' + viewUrl + '">View order</a>' +
-					' ' + invoiceDownloadBtn(invoiceUrl), true);
-				promptDeliverAfterPayment(ouid, viewUrl, invoiceUrl);
+					' · <a href="' + viewUrl + '">View order</a>', true);
 				collectOrder = null;
 				try {
 					var u = new URL(window.location.href);
@@ -8453,16 +6025,6 @@
 	}
 
 	function checkout() {
-		if (isEditMode()) {
-			var footEdit = document.getElementById('posCartFoot');
-			var paneEdit = footEdit ? (footEdit.getAttribute('data-checkout-pane') || '') : '';
-			if (paneEdit !== 'summary') {
-				setCheckoutStep(paneKindToStep('summary'), { forceSummary: true, pane: 'summary' });
-				return;
-			}
-			submitUpdateOrder();
-			return;
-		}
 		if (isCollectMode()) {
 			var footCollect = document.getElementById('posCartFoot');
 			var paneCollect = footCollect ? (footCollect.getAttribute('data-checkout-pane') || '') : '';
@@ -8563,18 +6125,16 @@
 		var checkoutTotals = computeCartTotals();
 		var payChannel = mode === 'order_only' ? '' : getPayChannel();
 		var paymentMethod = 'pending';
-		var paymentInfo = getUnselectedNotesText() ? { notes: getUnselectedNotesText() } : null;
+		var paymentInfo = null;
 		if (mode !== 'order_only') {
-			paymentMethod = (payChannel === 'online')
-				? ((paymentConfig && paymentConfig.checkout_method) || 'online')
-				: (document.getElementById('posPayment').value || 'cash');
+			paymentMethod = document.getElementById('posPayment').value || 'cash';
 			syncPayAmountReceived();
 			paymentInfo = {
 				channel: payChannel,
 				tender: paymentMethod,
 				amount_received: roundedPayableAmount() || checkoutTotals.payable,
 				reference: '',
-				notes: getUnselectedNotesText()
+				notes: ''
 			};
 		}
 
@@ -8607,14 +6167,6 @@
 				} else {
 					row.bookset_id = l.bookset_id;
 					row.package_id = l.package_id;
-					if (Array.isArray(l.components) && l.components.length) {
-						row.selected_component_ids = [];
-						l.components.forEach(function (c) {
-							if (c.id) row.selected_component_ids.push(String(c.id));
-							if (c.legacy_product_id || c.product_id) row.selected_component_ids.push('lp:' + (c.legacy_product_id || c.product_id));
-							if (c.erp_product_id) row.selected_component_ids.push('ep:' + c.erp_product_id);
-						});
-					}
 				}
 				return row;
 			})
@@ -8634,30 +6186,56 @@
 				}
 				var oid = res.body.order_id;
 				var ouid = res.body.order_unique_id;
-				if (res.body.awaiting_online_payment && res.body.payment) {
-					setMsg('Order <strong>' + escapeHtml(ouid) + '</strong> created — opening online payment…', true);
-					startOnlinePaymentFlow(res.body, { order_id: oid, order_unique_id: ouid });
-					return;
-				}
 				var inv = res.body.invoice_url || '';
 				var doneLabel = mode === 'order_only' ? 'Order placed (payment pending)' : (mode === 'order_pay' ? 'Order paid' : 'Sale completed');
 				var viewUrl = urls.ordersView + encodeURIComponent(ouid);
-				var invoiceUrl = inv || (urls.downloadInvoice + encodeURIComponent(ouid));
 				var custNote = '';
 				if (res.body.customer_user_id) {
 					custNote = res.body.customer_created
 						? ' · New customer created'
 						: ' · Linked to existing customer';
 				}
-				// Invoice download only when payment was recorded (not order_only).
-				var payOk = (mode !== 'order_only');
-				var alreadyDelivered = (mode === 'deliver_pay');
 				setMsg(doneLabel + ': <strong>' + escapeHtml(ouid) + '</strong>' +
 					' · <a href="' + viewUrl + '">View</a>' +
 					custNote +
-					(payOk ? (' ' + invoiceDownloadBtn(invoiceUrl)) : ''), true);
-				promptAfterSaveOrder(ouid, viewUrl, invoiceUrl, payOk, 'placed', alreadyDelivered);
-				resetPosCounterAfterSale();
+					(inv && mode !== 'order_only' ? ' · <a href="' + inv + '" target="_blank">Invoice</a>' : ''), true);
+				cart = [];
+				saleRef = 'POSB' + Date.now() + Math.floor(Math.random() * 900 + 100);
+				document.getElementById('posDiscount').value = '';
+				var pctReset = document.getElementById('posDiscountPct');
+				if (pctReset) pctReset.value = '';
+				var descReset = document.getElementById('posDiscountDesc');
+				if (descReset) descReset.value = '';
+				document.getElementById('posDiscountType').value = 'amount';
+				document.getElementById('posCustomerName').value = '';
+				document.getElementById('posCustomerPhone').value = '';
+				var cuid = document.getElementById('posCustomerUserId');
+				if (cuid) cuid.value = '0';
+				hideCustomerSuggest();
+				setCustomerHint('Enter phone to pick an existing customer, or continue to add a new one.');
+				document.getElementById('posSaleMode').value = '';
+				document.querySelectorAll('#posSaleModeChips .posb-mode-btn').forEach(function (b) { b.classList.remove('active'); });
+				['posStuFirst','posStuLast','posStuDob','posStuRoll','posShipName','posShipMobile','posShipPincode','posShipAddressLine','posShipLandmark','posShipAltMobile','posPayAmtReceived'].forEach(function (id) {
+					var el = document.getElementById(id);
+					if (el) el.value = '';
+				});
+				document.getElementById('posPayChannel').value = '';
+				document.querySelectorAll('#posPayChannelChips .posb-pay-channel-btn').forEach(function (b) { b.classList.remove('active'); });
+				document.querySelectorAll('#posPayChips .posb-pay-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-pay') === 'cash'); });
+				var paySel = document.getElementById('posPayment');
+				if (paySel) paySel.value = 'cash';
+				syncPayChannelUI();
+				document.getElementById('posDeliverMode').value = '';
+				document.querySelectorAll('#posDeliverChips .posb-deliver-btn').forEach(function (b) { b.classList.remove('active'); });
+				var stateSel = document.getElementById('posShipState');
+				var citySel = document.getElementById('posShipCity');
+				if (stateSel) stateSel.value = '';
+				if (citySel) { citySel.innerHTML = '<option value="">Select city</option>'; citySel.disabled = true; }
+				resetSavedAddressUi();
+				syncDeliverUI();
+				setCheckoutStep(1);
+				renderCart();
+				document.getElementById('posSearch').focus();
 			})
 			.catch(function () {
 				btn.disabled = false;
@@ -8738,8 +6316,6 @@
 
 	document.querySelectorAll('#posSaleModeChips .posb-mode-btn').forEach(function (btn) {
 		btn.addEventListener('click', function () {
-			if (btn.disabled) return;
-			if ((isEditMode() || isCollectMode()) && btn.getAttribute('data-mode') === 'order_only') return;
 			document.querySelectorAll('#posSaleModeChips .posb-mode-btn').forEach(function (b) { b.classList.remove('active'); });
 			btn.classList.add('active');
 			document.getElementById('posSaleMode').value = btn.getAttribute('data-mode') || 'order_deliver_pay';
@@ -8751,7 +6327,6 @@
 	var customerPhoneEl = document.getElementById('posCustomerPhone');
 	if (customerPhoneEl) {
 		customerPhoneEl.addEventListener('input', function () {
-			if (isEditMode()) return;
 			var idEl = document.getElementById('posCustomerUserId');
 			if (idEl) idEl.value = '0';
 			clearTimeout(customerLookupTimer);
@@ -8759,31 +6334,16 @@
 			refreshLeftSummary();
 		});
 		customerPhoneEl.addEventListener('focus', function () {
-			if (isEditMode()) return;
 			var digits = (customerPhoneEl.value || '').replace(/\D+/g, '');
 			if (digits.length >= 3) lookupCustomersByPhone();
 		});
 		customerPhoneEl.addEventListener('keydown', function (e) {
-			if (isEditMode()) {
-				e.preventDefault();
-				return;
-			}
 			if (e.key === 'Escape') hideCustomerSuggest();
-		});
-	}
-	var customerNameEl = document.getElementById('posCustomerName');
-	if (customerNameEl) {
-		customerNameEl.addEventListener('keydown', function (e) {
-			if (isEditMode()) e.preventDefault();
 		});
 	}
 	var customerSuggestEl = document.getElementById('posCustomerSuggest');
 	if (customerSuggestEl) {
 		customerSuggestEl.addEventListener('click', function (e) {
-			if (isEditMode()) {
-				e.preventDefault();
-				return;
-			}
 			var neu = e.target.closest('[data-customer-new]');
 			if (neu) {
 				e.preventDefault();
@@ -8805,20 +6365,13 @@
 	});
 
 	document.getElementById('posBackToProducts').addEventListener('click', function () {
-		if (isCollectMode() && !isEditMode() && collectOrder && collectOrder.order && collectOrder.order.order_unique_id) {
-			window.location.href = '<?php echo base_url('pos-books'); ?>?edit=' + encodeURIComponent(collectOrder.order.order_unique_id);
-			return;
-		}
 		setCheckoutStep(1);
 		setPosPhase('browse');
 		setMsg('Add or change products, then continue checkout.', true);
 	});
 	document.querySelectorAll('#posDeliverChips .posb-deliver-btn').forEach(function (btn) {
 		btn.addEventListener('click', function () {
-			if (isCollectMode() || isEditMode()) {
-				return;
-			}
-			if (getSaleMode() === 'order_deliver_pay' && btn.getAttribute('data-deliver') !== 'store') {
+			if (!isCollectMode() && getSaleMode() === 'order_deliver_pay' && btn.getAttribute('data-deliver') !== 'store') {
 				setDeliverMode('store');
 				setMsg('Delivery + pay now is store delivery only.', false);
 				return;
@@ -8828,22 +6381,19 @@
 			syncCheckoutStepDots(getCheckoutStep());
 			renderCart();
 			refreshLeftSummary();
+			if (isCollectMode() && getDeliverMode() === 'home') {
+				var footPane = document.getElementById('posCartFoot');
+				var curPane = footPane ? (footPane.getAttribute('data-checkout-pane') || '') : '';
+				if (curPane === 'payment' || curPane === 'summary') {
+					setMsg('Home delivery selected — confirm address next.', true);
+				}
+			}
 		});
 	});
 	var shipStateEl = document.getElementById('posShipState');
 	if (shipStateEl) {
-		var onShipStateChange = function () {
+		shipStateEl.addEventListener('change', function () {
 			loadCitiesForState();
-			refreshLeftSummary();
-		};
-		shipStateEl.addEventListener('change', onShipStateChange);
-		if (window.jQuery) {
-			window.jQuery(shipStateEl).on('change.posShip', onShipStateChange);
-		}
-	}
-	var shipCityEl = document.getElementById('posShipCity');
-	if (shipCityEl && window.jQuery) {
-		window.jQuery(shipCityEl).on('change.posShip', function () {
 			refreshLeftSummary();
 		});
 	}
@@ -8931,6 +6481,7 @@
 		var stayCollect = e.target.closest('[data-collect-stay]');
 		if (stayCollect) {
 			e.preventDefault();
+			setMsg('Change delivery if needed, then continue to payment.', true);
 			return;
 		}
 		var backBtn = e.target.closest('[data-checkout-back]');
@@ -8938,10 +6489,9 @@
 			e.preventDefault();
 			var backTo = parseInt(backBtn.getAttribute('data-checkout-back'), 10) || 1;
 			var backPane = stepToPaneKind(backTo);
-			// Collect mode never returns to checkout-type or details selection
-			if (isCollectMode() && (backPane === 'type' || backPane === 'details')) {
-				var firstCollectPane = getCheckoutFlowPanes()[0] || 'payment';
-				setCheckoutStep(paneKindToStep(firstCollectPane), { pane: firstCollectPane });
+			// Collect mode never returns to checkout-type selection
+			if (isCollectMode() && backPane === 'type') {
+				setCheckoutStep(paneKindToStep('details'), { pane: 'details' });
 				return;
 			}
 			setCheckoutStep(backTo, { pane: backPane });
@@ -8950,16 +6500,10 @@
 
 	document.querySelectorAll('#posPayChannelChips .posb-pay-channel-btn').forEach(function (btn) {
 		btn.addEventListener('click', function () {
-			var ch = btn.getAttribute('data-pay-channel') || '';
-			if (ch === 'online' && !(paymentConfig && paymentConfig.configured)) {
-				setMsg('Online payment gateway is not configured. Set Razorpay, CCAvenue, or HDFC in Admin → Vendor → Payment Gateway.', false);
-				return;
-			}
-			document.getElementById('posPayChannel').value = ch;
+			document.getElementById('posPayChannel').value = btn.getAttribute('data-pay-channel') || '';
 			syncPayChannelUI();
 		});
 	});
-	refreshOnlinePayHint();
 	document.querySelectorAll('#posPayChips .posb-pay-btn').forEach(function (btn) {
 		btn.addEventListener('click', function () {
 			document.querySelectorAll('#posPayChips .posb-pay-btn').forEach(function (b) { b.classList.remove('active'); });
@@ -9021,89 +6565,15 @@
 		if (changed) renderCart();
 	}
 
-	function handleLocationChange() {
-		doSearch(false);
-		if (document.getElementById('posTabBooksets') && !document.getElementById('posTabBooksets').classList.contains('d-none')) {
-			if (typeof loadBooksets === 'function') loadBooksets();
-		}
-		if (isCollectMode() && collectOrder && collectOrder.order) {
-			fetch(urls.pendingOrder + '?order=' + encodeURIComponent(collectOrder.order.order_unique_id) + '&location_id=' + encodeURIComponent(locId()), {
-				headers: { 'Accept': 'application/json' }
-			})
-				.then(function (r) { return r.json(); })
-				.then(function (body) {
-					if (body && body.status === 'success') {
-						cart = mapPendingItemsToCart(body.items || [], body.bookset_products || []);
-						renderCart();
-					}
-				})
-				.catch(function () {});
-		} else if (isEditMode() && editOrder && editOrder.order) {
-			fetch(urls.editOrder + '?order=' + encodeURIComponent(editOrder.order.order_unique_id) + '&location_id=' + encodeURIComponent(locId()), {
-				headers: { 'Accept': 'application/json' }
-			})
-				.then(function (r) { return r.json(); })
-				.then(function (body) {
-					if (body && body.status === 'success') {
-						var fresh = mapPendingItemsToCart(body.items || [], body.bookset_products || [], { locked: false });
-						var stockByCompKey = {};
-						fresh.forEach(function (fl) {
-							(fl.components || []).forEach(function (fc) {
-								var k = String(fc.erp_product_id || fc.product_id || fc.display_name || '');
-								if (k) stockByCompKey[k] = fc.qty_available;
-							});
-						});
-						cart.forEach(function (l) {
-							(l.components || []).forEach(function (c) {
-								var k = String(c.erp_product_id || c.product_id || c.display_name || '');
-								if (k && Object.prototype.hasOwnProperty.call(stockByCompKey, k)) {
-									c.qty_available = stockByCompKey[k];
-								}
-							});
-						});
-						renderCart();
-					}
-				})
-				.catch(function () {});
-		}
-	}
-
-	function bindLocationSelect2Change() {
-		var locEl = document.getElementById('posLocation');
-		if (!locEl || !window.jQuery) return;
-		window.jQuery(locEl).off('change.posLoc select2:select.posLoc').on('change.posLoc select2:select.posLoc', function () {
-			handleLocationChange();
-		});
-	}
-
-	function ensureLocationsLoaded() {
-		var locEl = document.getElementById('posLocation');
-		if (!locEl) return;
-		if (locEl.classList.contains('no-select2') || document.getElementById('posLocationLocked')) return;
-		if (locId() > 0) return;
-		fetch(urls.locations, { headers: { 'Accept': 'application/json' } })
-			.then(function (r) { return r.json(); })
-			.then(function (res) {
-				var items = (res && Array.isArray(res.locations)) ? res.locations : [];
-				if (!items.length) return;
-				var html = '';
-				items.forEach(function (loc, idx) {
-					html += '<option value="' + String(parseInt(loc.id, 10) || 0) + '"' + (idx === 0 ? ' selected' : '') + '>' + escapeHtml(loc.name || '') + '</option>';
-				});
-				locEl.innerHTML = html;
-				if (select2Ready()) {
-					initOneSelect2(locEl);
-					bindLocationSelect2Change();
-				}
-				handleLocationChange();
-			})
-			.catch(function () {});
-	}
-
 	(function bindLocationChange() {
 		var locEl = document.getElementById('posLocation');
 		if (!locEl) return;
-		locEl.addEventListener('change', handleLocationChange);
+		locEl.addEventListener('change', function () {
+		doSearch(false);
+			if (document.getElementById('posTabBooksets') && !document.getElementById('posTabBooksets').classList.contains('d-none')) {
+				if (typeof loadBooksets === 'function') loadBooksets();
+			}
+	});
 	})();
 
 	document.getElementById('posSearchResults').addEventListener('click', function (e) {
@@ -9192,16 +6662,6 @@
 	});
 
 	document.getElementById('posBooksetDetail').addEventListener('change', function (e) {
-		if (e.target.matches('.posb-pkg-item-check')) {
-			var row = e.target.closest('[data-pkg-row]');
-			if (row) {
-				var pkgCb = row.querySelector('.posb-pkg-check');
-				var anyChecked = row.querySelectorAll('.posb-pkg-item-check:checked').length > 0;
-				if (pkgCb) pkgCb.checked = anyChecked;
-			}
-			syncBooksetSelectionUI();
-			return;
-		}
 		if (!e.target.matches('.posb-pkg-check')) return;
 		var type = e.target.getAttribute('data-pkg-type') || '';
 		var detail = document.getElementById('posBooksetDetail')._detail;
@@ -9216,45 +6676,12 @@
 				setMsg('You can select only ' + requiredMo + ' Mand.+Opt. package' + (requiredMo === 1 ? '' : 's') + '.', false);
 			}
 		}
-		var pkgRow = e.target.closest('[data-pkg-row]');
-		if (pkgRow) {
-			pkgRow.querySelectorAll('.posb-pkg-item-check').forEach(function (icb) {
-				icb.checked = !!e.target.checked;
-			});
-		}
 		syncBooksetSelectionUI();
 	});
 	document.getElementById('posBooksetDetail').addEventListener('click', function (e) {
-		var incBtn = e.target.closest('#posBooksetQtyInc');
-		var decBtn = e.target.closest('#posBooksetQtyDec');
-		if (incBtn || decBtn) {
-			var box = document.getElementById('posBooksetDetail');
-			var detail = box && box._detail;
-			if (!detail || !detail.id) return;
-			var delta = incBtn ? 1 : -1;
-			var changed = false;
-			for (var ci = cart.length - 1; ci >= 0; ci--) {
-				var cl = cart[ci];
-				if (cl && cl.line_type === 'bookset_package' && Number(cl.bookset_id) === Number(detail.id)) {
-					var nextQty = (Number(cl.qty) || 1) + delta;
-					if (nextQty <= 0) {
-						cart.splice(ci, 1);
-					} else {
-						cl.qty = nextQty;
-					}
-					changed = true;
-				}
-			}
-			if (changed) {
-				renderCart();
-				syncBooksetSelectionUI();
-			}
-			return;
-		}
 		var btn = e.target.closest('#posBooksetAddSelected');
 		if (!btn) return;
 		addBooksetSelectionToCart();
-		syncBooksetSelectionUI();
 	});
 
 	function onCartQtyInput(e) {
@@ -9265,24 +6692,7 @@
 	function onCartQtyClick(e) {
 		var rem = e.target.closest('[data-remove]');
 		if (rem) {
-			var rIdx = parseInt(rem.getAttribute('data-remove'), 10);
-			var removedLine = cart[rIdx];
-			if (removedLine && removedLine.line_type === 'bookset_package' && removedLine.bookset_id) {
-				var rPkgType = String(removedLine.pkg_is_it || 'mandatory').toLowerCase();
-				if (rPkgType === 'mandatory' || rPkgType === 'mandatory+optional') {
-					var bsKey = String(removedLine.bookset_id);
-					if (!removedBooksetPackages[bsKey]) removedBooksetPackages[bsKey] = [];
-					var rPkgId = removedLine.package_id || 0;
-					var rPkgName = removedLine.package_name || removedLine.name || 'Package';
-					var alreadyTracked = removedBooksetPackages[bsKey].some(function (rp) {
-						return (rPkgId && rp.package_id === rPkgId) || rp.name === rPkgName;
-					});
-					if (!alreadyTracked) {
-						removedBooksetPackages[bsKey].push({ package_id: rPkgId, name: rPkgName, pkg_is_it: rPkgType });
-					}
-				}
-			}
-			cart.splice(rIdx, 1);
+			cart.splice(parseInt(rem.getAttribute('data-remove'), 10), 1);
 			renderCart();
 			return;
 		}
@@ -9296,23 +6706,6 @@
 		if (dec) {
 			var d = parseInt(dec.getAttribute('data-qty-dec'), 10);
 			if (cart[d] && canAdjustCartQty(d)) adjustCartQty(d, Math.max(1, cart[d].qty - 1));
-			return;
-		}
-		var keepBtn = e.target.closest('[data-edit-keep-items]');
-		if (keepBtn && isEditMode() && editOriginalCart.length) {
-			cart = editOriginalCart.map(function (item) { return Object.assign({}, item); });
-			renderCart();
-			syncEditPaymentPanel();
-			setCheckoutStep(paneKindToStep('details'), { pane: 'details' });
-			setMsg('Keeping existing order items for <strong>' + escapeHtml(editOrder.order.order_unique_id) + '</strong>. Review details and save.', true);
-			return;
-		}
-		var loadBtn = e.target.closest('[data-edit-load-items]');
-		if (loadBtn && isEditMode() && editOriginalCart.length) {
-			cart = editOriginalCart.map(function (item) { return Object.assign({}, item); });
-			renderCart();
-			syncEditPaymentPanel();
-			setMsg('Loaded existing items into cart. Add or remove items, then click Continue.', true);
 		}
 	}
 	document.getElementById('posCart').addEventListener('input', onCartQtyInput);
@@ -9326,7 +6719,6 @@
 		if (!cart.length) return;
 		if (confirm('Clear the current cart?')) {
 			cart = [];
-			removedBooksetPackages = {};
 			document.getElementById('posSaleMode').value = '';
 			document.querySelectorAll('#posSaleModeChips .posb-mode-btn').forEach(function (b) { b.classList.remove('active'); });
 			setCheckoutStep(1);
@@ -9380,64 +6772,21 @@
 
 	renderCart();
 	doSearch(false);
-	showBooksetStep(1);
-	loadBooksets();
-	if (!bootEditFromUrl()) {
-		bootCollectFromUrl();
-	}
+	bootCollectFromUrl();
 
 	function bootPosSelect2(tries) {
 		tries = tries || 0;
 		if (select2Ready()) {
-			var locElBoot = document.getElementById('posLocation');
-			if (locElBoot && !locElBoot.classList.contains('no-select2')) {
-				initOneSelect2(locElBoot);
-				bindLocationSelect2Change();
-				ensureLocationsLoaded();
-			} else if (locId() > 0) {
-				handleLocationChange();
-			}
+			initOneSelect2(document.getElementById('posLocation'));
 			initPosSelect2('#posBooksetFilters .posb-select2');
 			bindBooksetSelectChange();
 			setBooksetFilterEnabled(!!val('posSchool'));
-			if (!collectRefFromUrl() && !editRefFromUrl()) {
-				focusSchoolSearch();
-			}
 			return;
 		}
-		if (tries < 120) {
+		if (tries < 40) {
 			setTimeout(function () { bootPosSelect2(tries + 1); }, 50);
-		} else if (locId() > 0) {
-			handleLocationChange();
 		}
 	}
 	bootPosSelect2(0);
-
-	(function bindPosMsgAutoClear() {
-		var root = document.querySelector('.posb');
-		var foot = document.getElementById('posCartFoot');
-		function clearErrMsg() {
-			var msg = document.getElementById('posMsg');
-			if (msg && msg.classList.contains('err')) {
-				setMsg('', true);
-			}
-		}
-		if (foot) {
-			foot.addEventListener('input', clearErrMsg);
-			foot.addEventListener('change', clearErrMsg);
-			foot.addEventListener('click', function (e) {
-				if (e.target && e.target.closest('.posb-mode-btn, .posb-deliver-btn, .posb-pay-channel-btn, .posb-pay-btn, .posb-saved-addr-btn, .posb-saved-addr-new')) {
-					clearErrMsg();
-				}
-			});
-		}
-		if (root) {
-			root.addEventListener('click', function (e) {
-				if (e.target && e.target.closest('#posMsgClose')) {
-					setMsg('', true);
-				}
-			});
-		}
-	})();
 })();
 </script>

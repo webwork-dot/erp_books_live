@@ -13,6 +13,12 @@ $panel_text = isset($branding['panel_text']) ? $branding['panel_text'] : '#F7F4E
 $form_action = isset($branding['form_action']) ? $branding['form_action'] : 'auth/login';
 $page_title = isset($title) ? $title : 'Login';
 $is_vendor = ($mode === 'vendor');
+$login_redirect = isset($login_redirect) ? (string)$login_redirect : '';
+if ($login_redirect === '') {
+	$login_redirect = (string)$this->input->get_post('redirect');
+}
+$login_redirect = ltrim(trim($login_redirect), '/');
+$is_pos_login = ($login_redirect !== '' && preg_match('#^pos-app(/|$)#', $login_redirect));
 $initials = '';
 foreach (preg_split('/\s+/', trim($brand_name)) as $part) {
 	if ($part !== '') {
@@ -26,11 +32,12 @@ if ($initials === '') $initials = 'WW';
 <html lang="en">
 <head>
 	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title><?php echo htmlspecialchars($page_title); ?></title>
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+	<meta name="theme-color" content="<?php echo htmlspecialchars($primary); ?>">
+	<title><?php echo htmlspecialchars($is_pos_login ? ($brand_name . ' POS') : $page_title); ?></title>
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 	<link rel="stylesheet" href="<?php echo base_url('assets/template/css/iconsax.css'); ?>">
 	<link rel="stylesheet" href="<?php echo base_url('assets/template/plugins/toastr/toatr.css'); ?>">
 	<link rel="stylesheet" href="<?php echo base_url('assets/css/erp-toastr.css'); ?>">
@@ -247,6 +254,12 @@ if ($initials === '') $initials = 'WW';
 			object-fit: contain;
 		}
 
+		.pos-brand-sub {
+			font-size: 0.8rem;
+			color: var(--muted);
+			margin-top: 0.1rem;
+		}
+
 		.login-card-head h2 {
 			font-family: 'Inter', 'Segoe UI', Roboto, sans-serif;
 			font-size: 1.85rem;
@@ -434,10 +447,158 @@ if ($initials === '') $initials = 'WW';
 				box-shadow: 0 10px 24px rgba(11, 31, 58, 0.25);
 			}
 		}
+
+		/* —— Staff POS login: flat app screen, no card —— */
+		body.login--pos {
+			font-family: "Plus Jakarta Sans", Inter, "Segoe UI", sans-serif;
+			background: linear-gradient(165deg, var(--brand-primary) 0%, #1a3039 42%, #15252d 100%);
+			color: #fff;
+		}
+		body.login--pos .login-shell {
+			grid-template-columns: 1fr;
+			min-height: 100vh;
+			min-height: 100dvh;
+		}
+		body.login--pos .login-brand { display: none !important; }
+		body.login--pos .login-panel {
+			display: flex;
+			flex-direction: column;
+			align-items: stretch;
+			justify-content: flex-start;
+			padding: 0;
+			background: transparent;
+			width: 100%;
+			max-width: 420px;
+			margin: 0 auto;
+			min-height: 100vh;
+			min-height: 100dvh;
+		}
+		body.login--pos .login-card {
+			display: flex;
+			flex-direction: column;
+			flex: 1;
+			width: 100%;
+			max-width: none;
+			margin: 0;
+			padding: 0;
+			border: 0;
+			border-radius: 0;
+			box-shadow: none;
+			background: transparent;
+			animation: none;
+		}
+		body.login--pos .pos-login-hero {
+			padding: calc(2rem + env(safe-area-inset-top, 0px)) 1.5rem 1.75rem;
+			text-align: center;
+		}
+		body.login--pos .pos-login-logo {
+			width: 88px;
+			height: 88px;
+			margin: 0 auto 1rem;
+			border-radius: 22px;
+			background: #fff;
+			padding: 10px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+		}
+		body.login--pos .pos-login-logo img {
+			max-width: 100%;
+			max-height: 100%;
+			object-fit: contain;
+		}
+		body.login--pos .pos-login-hero h1 {
+			margin: 0 0 0.25rem;
+			font-size: 1.55rem;
+			font-weight: 800;
+			letter-spacing: -0.04em;
+			color: #fff;
+		}
+		body.login--pos .pos-login-hero .pos-login-tag {
+			display: inline-flex;
+			align-items: center;
+			gap: 0.35rem;
+			margin: 0.55rem 0 0.65rem;
+			padding: 0.32rem 0.75rem;
+			border-radius: 999px;
+			font-size: 0.7rem;
+			font-weight: 700;
+			letter-spacing: 0.08em;
+			text-transform: uppercase;
+			color: #fff;
+			background: rgba(255, 255, 255, 0.14);
+			border: 1px solid rgba(255, 255, 255, 0.2);
+		}
+		body.login--pos .pos-login-hero p {
+			margin: 0 auto;
+			max-width: 16rem;
+			font-size: 0.9rem;
+			font-weight: 500;
+			line-height: 1.4;
+			color: rgba(255, 255, 255, 0.72);
+		}
+		body.login--pos .pos-login-body {
+			flex: 1;
+			background: #f4f7f8;
+			color: var(--ink);
+			border-radius: 28px 28px 0 0;
+			padding: 1.6rem 1.35rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+			box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.12);
+		}
+		body.login--pos .login-card-head { display: none; }
+		body.login--pos .pos-login-body h2 {
+			margin: 0 0 0.25rem;
+			font-size: 1.25rem;
+			font-weight: 800;
+			letter-spacing: -0.03em;
+			color: var(--ink);
+		}
+		body.login--pos .pos-login-body .pos-login-lead {
+			margin: 0 0 1.25rem;
+			font-size: 0.88rem;
+			font-weight: 500;
+			color: var(--muted);
+		}
+		body.login--pos .form-group label {
+			font-weight: 600;
+			font-size: 0.8rem;
+			color: #334155;
+		}
+		body.login--pos .form-control {
+			height: 52px;
+			border-radius: 14px;
+			font-weight: 500;
+			background: #fff;
+			border-color: #d8e2e8;
+		}
+		body.login--pos .form-control:focus {
+			border-color: var(--brand-primary);
+			box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-primary) 16%, transparent);
+		}
+		body.login--pos .btn-login {
+			height: 54px;
+			margin-top: 0.65rem;
+			border-radius: 14px;
+			font-weight: 700;
+			font-size: 1rem;
+			box-shadow: 0 10px 22px color-mix(in srgb, var(--brand-primary) 32%, transparent);
+		}
+		body.login--pos .btn-login:hover {
+			background: color-mix(in srgb, var(--brand-primary) 88%, #000);
+			border-color: color-mix(in srgb, var(--brand-primary) 88%, #000);
+		}
+		body.login--pos .login-meta {
+			margin-top: 1.15rem;
+			font-size: 0.78rem;
+			font-weight: 500;
+			color: #8b95a7;
+		}
 	</style>
 </head>
-<body>
+<body class="<?php echo $is_pos_login ? 'login--pos' : ''; ?>">
 	<div class="login-shell">
+		<?php if (!$is_pos_login): ?>
 		<aside class="login-brand" aria-hidden="false">
 			<div class="brand-top">
 				<div class="brand-mark">
@@ -476,17 +637,31 @@ if ($initials === '') $initials = 'WW';
 				© <?php echo date('Y'); ?> <?php echo htmlspecialchars($brand_name); ?>
 			</div>
 		</aside>
+		<?php endif; ?>
 
 		<main class="login-panel">
 			<div class="login-card">
+				<?php if ($is_pos_login): ?>
+				<div class="pos-login-hero">
+					<div class="pos-login-logo">
+						<img src="<?php echo htmlspecialchars($logo); ?>" alt="<?php echo htmlspecialchars($brand_name); ?>" onerror="this.style.display='none'">
+					</div>
+					<h1><?php echo htmlspecialchars($brand_name); ?></h1>
+					<span class="pos-login-tag"><i class="isax isax-mobile"></i> App login</span>
+					<p>Staff credentials for scan, sell &amp; collect</p>
+				</div>
+				<div class="pos-login-body">
+					<h2>Sign in</h2>
+					<p class="pos-login-lead">App-only staff can use this screen — not the web ERP.</p>
+				<?php else: ?>
 				<div class="login-card-head">
 					<div class="mobile-brand">
 						<span class="mini-logo">
-							<img src="<?php echo htmlspecialchars($logo); ?>" alt="" onerror="this.style.display='none'">
+							<img src="<?php echo htmlspecialchars($logo); ?>" alt="<?php echo htmlspecialchars($brand_name); ?>" onerror="this.style.display='none'">
 						</span>
 						<div>
 							<strong><?php echo htmlspecialchars($brand_name); ?></strong>
-							<div style="font-size: 0.8rem; color: var(--muted);"><?php echo $is_vendor ? 'Vendor login' : 'Admin login'; ?></div>
+							<div class="pos-brand-sub"><?php echo $is_vendor ? 'Vendor login' : 'Admin login'; ?></div>
 						</div>
 					</div>
 					<span class="mode-chip">
@@ -498,6 +673,7 @@ if ($initials === '') $initials = 'WW';
 						? 'Use your ' . htmlspecialchars($brand_name) . ' credentials to open the dashboard.'
 						: 'Sign in with your platform account to manage vendors and settings.'; ?></p>
 				</div>
+				<?php endif; ?>
 
 				<?php
 				$login_toasts = array();
@@ -515,6 +691,9 @@ if ($initials === '') $initials = 'WW';
 				<?php endif; ?>
 
 				<?php echo form_open($form_action, array('class' => 'login-form', 'autocomplete' => 'on')); ?>
+					<?php if ($is_pos_login): ?>
+						<input type="hidden" name="redirect" value="<?php echo htmlspecialchars($login_redirect, ENT_QUOTES, 'UTF-8'); ?>">
+					<?php endif; ?>
 					<div class="form-group">
 						<label for="username">Username</label>
 						<div class="input-shell">
@@ -552,16 +731,20 @@ if ($initials === '') $initials = 'WW';
 						<?php echo form_error('password', '<div class="form-error">', '</div>'); ?>
 					</div>
 
-					<button type="submit" class="btn-login">Sign In</button>
+					<button type="submit" class="btn-login"><?php echo $is_pos_login ? 'Open POS' : 'Sign In'; ?></button>
 				<?php echo form_close(); ?>
 
 				<div class="login-meta">
-					<?php if ($is_vendor && !empty($vendor_domain)): ?>
+					<?php if ($is_pos_login): ?>
+						POS app · <?php echo htmlspecialchars($brand_name); ?>
+						· <a href="<?php echo site_url('pos-app/get'); ?>" style="color:inherit;font-weight:650;">Install steps</a>
+					<?php elseif ($is_vendor && !empty($vendor_domain)): ?>
 						Signed branding for <strong><?php echo htmlspecialchars($vendor_domain); ?></strong>
 					<?php else: ?>
 						Secure access · ERP Admin console
 					<?php endif; ?>
 				</div>
+				<?php if ($is_pos_login): ?></div><?php endif; ?>
 			</div>
 		</main>
 	</div>

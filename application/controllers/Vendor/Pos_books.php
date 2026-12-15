@@ -15,6 +15,23 @@ class Pos_books extends Vendor_base
 		$this->requireStaffModule('pos');
 
 		if (!$this->checkFeatureAccess('pos-books') && !$this->checkFeatureAccess('pos_books')) {
+			$msg = 'POS Books is not enabled for this account.';
+			$wants_json = $this->input->is_ajax_request()
+				|| strtoupper((string)$this->input->method(TRUE)) === 'POST'
+				|| (isset($_SERVER['HTTP_ACCEPT']) && stripos((string)$_SERVER['HTTP_ACCEPT'], 'application/json') !== false);
+			if ($wants_json) {
+				header('Content-Type: application/json; charset=utf-8');
+				http_response_code(403);
+				echo json_encode(array('status' => '403', 'message' => $msg));
+				exit;
+			}
+			/* App-only staff must never hit web ERP dashboard (triggers App-only loop). */
+			if ((int) $this->session->userdata('vendor_staff_app_only') === 1) {
+				$this->session->set_flashdata('error', $msg);
+				redirect('pos-app', 'refresh');
+				return;
+			}
+			$this->session->set_flashdata('error', $msg);
 			redirect('dashboard');
 			return;
 		}
@@ -67,11 +84,35 @@ class Pos_books extends Vendor_base
 
 	public function index()
 	{
+		/* Staff PWA must not skin/override this desktop counter — Sell will be its own screen. */
+		$this->session->unset_userdata('pos_app_mode');
+
 		$data['title'] = 'POS for Books - ' . $this->current_vendor['name'];
 		$data['locations'] = $this->getPosLocationsForCurrentUser();
 		$data['staff_warehouse_locked'] = (!$this->isVendorOwner() && count($data['locations']) === 1);
 		$data['schools'] = $this->Pos_books_model->get_schools();
 		$data['default_product_image'] = $this->Pos_books_model->get_default_product_image_url();
+		$data['pos_app_embed'] = false;
+		$app_school = (int)$this->session->userdata('vendor_staff_app_school_id');
+		$app_ctype = (string)$this->session->userdata('vendor_staff_app_counter_type');
+		$default_school_id = 0;
+		$staff_school_locked = false;
+		if ($app_ctype === 'school' && $app_school > 0) {
+			$default_school_id = $app_school;
+			$staff_school_locked = true;
+		} else {
+			// Stall / store: preselect school linked to the assigned warehouse.
+			$wh_ids = array();
+			if (!$this->isVendorOwner()) {
+				$wh_ids = array_values(array_unique(array_filter(array_map('intval', $this->getStaffWarehouseIds()))));
+			}
+			if (empty($wh_ids) && !empty($data['locations'][0]['location_ref_id'])) {
+				$wh_ids[] = (int)$data['locations'][0]['location_ref_id'];
+			}
+			$default_school_id = $this->resolve_school_id_for_warehouses($wh_ids);
+		}
+		$data['default_school_id'] = $default_school_id;
+		$data['staff_school_locked'] = $staff_school_locked;
 
 		$this->load->model('Purchase_in_model');
 		$filters = $this->Purchase_in_model->get_product_filter_options($this->ownerId());
@@ -176,6 +217,9 @@ class Pos_books extends Vendor_base
 			$filters['date_to'] = '';
 		}
 
+		$this->session->unset_userdata('pos_app_mode');
+		$data['pos_app_embed'] = false;
+
 		$data['title'] = 'POS Books Sales - ' . $this->current_vendor['name'];
 		$data['filters'] = $filters;
 		$data['total_items'] = $this->Pos_books_model->count_sales($filters);
@@ -249,6 +293,56 @@ class Pos_books extends Vendor_base
 	 *
 	 * @return	array
 	 */
+	/**
+	 * Prefer warehouse.school_id, then schools.default_stall_id, then erp_stall_schools.
+	 */
+	private function resolve_school_id_for_warehouses($wh_ids)
+	{
+		$wh_ids = array_values(array_unique(array_filter(array_map('intval', (array)$wh_ids))));
+		if (empty($wh_ids) || !$this->db->table_exists('erp_purchase_warehouses')) {
+			return 0;
+		}
+		if ($this->db->field_exists('school_id', 'erp_purchase_warehouses')) {
+			$row = $this->db->select('school_id')
+				->from('erp_purchase_warehouses')
+				->where_in('id', $wh_ids)
+				->where('school_id IS NOT NULL', null, false)
+				->where('school_id >', 0)
+				->order_by('id', 'ASC')
+				->limit(1)
+				->get()
+				->row_array();
+			if (!empty($row['school_id'])) {
+				return (int)$row['school_id'];
+			}
+		}
+		if ($this->db->table_exists('erp_schools') && $this->db->field_exists('default_stall_id', 'erp_schools')) {
+			$row = $this->db->select('id')
+				->from('erp_schools')
+				->where_in('default_stall_id', $wh_ids)
+				->order_by('id', 'ASC')
+				->limit(1)
+				->get()
+				->row_array();
+			if (!empty($row['id'])) {
+				return (int)$row['id'];
+			}
+		}
+		if ($this->db->table_exists('erp_stall_schools')) {
+			$row = $this->db->select('school_id')
+				->from('erp_stall_schools')
+				->where_in('stall_id', $wh_ids)
+				->order_by('school_id', 'ASC')
+				->limit(1)
+				->get()
+				->row_array();
+			if (!empty($row['school_id'])) {
+				return (int)$row['school_id'];
+			}
+		}
+		return 0;
+	}
+
 	private function getPosLocationsForCurrentUser()
 	{
 		$all = $this->Pos_books_model->get_locations();

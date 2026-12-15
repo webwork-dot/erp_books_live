@@ -72,6 +72,9 @@ class Vendor_base extends CI_Controller
 		// Keep staff module/warehouse grants in sync when admin edits them.
 		$this->refreshStaffSessionPermissions();
 
+		// App-only staff may use POS shell (+ related APIs), not full web ERP
+		$this->enforceAppOnlyStaff();
+
 		// Initialize accounting period & year-rollover state
 		$this->initAccountingPeriod();
 	}
@@ -108,10 +111,175 @@ class Vendor_base extends CI_Controller
 			}
 			$this->session->set_userdata('vendor_staff_modules', array_values($modules));
 			$this->session->set_userdata('vendor_staff_warehouse_ids', array_values(array_filter(array_map('intval', $warehouses))));
+			$staff_row = $this->Vendor_staff_model->get_by_id($staff_id);
+			if (is_array($staff_row)) {
+				$this->session->set_userdata('vendor_staff_app_only', !empty($staff_row['app_only']) ? 1 : 0);
+				$this->session->set_userdata('vendor_staff_app_counter_type', !empty($staff_row['app_counter_type']) ? (string) $staff_row['app_counter_type'] : null);
+				$this->session->set_userdata('vendor_staff_app_school_id', !empty($staff_row['app_school_id']) ? (int) $staff_row['app_school_id'] : 0);
+			}
 			$this->session->set_userdata($cache_key, array('ts' => time()));
 		} catch (Exception $e) {
 			log_message('error', 'Failed to refresh staff permissions: ' . $e->getMessage());
 		}
+	}
+
+	/**
+	 * Keep App-only staff inside POS app / counter / related order APIs.
+	 *
+	 * @return	void
+	 */
+	protected function enforceAppOnlyStaff()
+	{
+		if ((int) $this->session->userdata('vendor_staff_app_only') !== 1) {
+			return;
+		}
+
+		/*
+		 * Prefer router class: pretty URLs / subdirs / Vendor/… rewrites can make
+		 * uri_string() miss "pos-app" / "pos-books" while the controller is correct.
+		 */
+		$class = strtolower((string) $this->router->fetch_class());
+		$method = strtolower((string) $this->router->fetch_method());
+		if ($class === 'pos_app' || $class === 'pos_books'
+			|| strpos($class, 'pos_app') !== false
+			|| strpos($class, 'pos_books') !== false) {
+			$this->clearAppOnlyFlash();
+			return;
+		}
+		if ($class === 'auth' && ($method === 'logout' || $method === 'login')) {
+			return;
+		}
+
+		$uri = trim((string) uri_string(), '/');
+		if (stripos($uri, 'index.php/') === 0) {
+			$uri = substr($uri, 10);
+		}
+		$request_path = '';
+		if (!empty($_SERVER['REQUEST_URI'])) {
+			$request_path = (string) parse_url((string) $_SERVER['REQUEST_URI'], PHP_URL_PATH);
+		}
+		$haystack = strtolower($uri . ' ' . str_replace('\\', '/', $request_path) . ' ' . $class . '/' . $method);
+
+		$allowed_needles = array(
+			'pos-app',
+			'pos_app',
+			'pos-books',
+			'pos_books',
+			'auth/logout',
+			'orders/scan_lookup',
+			'orders/move_to_delivered_single',
+			'orders/revert_delivered_single',
+			'orders/revert_payment_single',
+			'orders/get_order_timeline',
+			'orders/download_invoice',
+			'reverse-delivery',
+			'reverse-payment',
+			'reverse_delivery',
+			'reverse_payment',
+		);
+
+		foreach ($allowed_needles as $needle) {
+			if ($needle !== '' && strpos($haystack, strtolower($needle)) !== false) {
+				$this->clearAppOnlyFlash();
+				return;
+			}
+		}
+
+		if ($class === 'orders' && in_array($method, array(
+			'scan_lookup',
+			'move_to_delivered_single',
+			'revert_delivered_single',
+			'revert_payment_single',
+			'get_order_timeline',
+			'download_invoice',
+		), true)) {
+			$this->clearAppOnlyFlash();
+			return;
+		}
+
+		$wants_json = $this->input->is_ajax_request()
+			|| strtoupper((string)$this->input->method(TRUE)) === 'POST'
+			|| (isset($_SERVER['HTTP_ACCEPT']) && stripos((string)$_SERVER['HTTP_ACCEPT'], 'application/json') !== false);
+
+		if ($wants_json) {
+			header('Content-Type: application/json; charset=utf-8');
+			http_response_code(403);
+			echo json_encode(array(
+				'status' => '403',
+				'message' => 'This account is App-only. Use the POS app.',
+			));
+			exit;
+		}
+
+		/* No flashdata — CI flash + parallel POS AJAX races stick the toast on every page. */
+		$this->clearAppOnlyFlash();
+		redirect('pos-app', 'refresh');
+	}
+
+	/**
+	 * Drop sticky App-only error flash left by older redirects / AJAX races.
+	 *
+	 * @return	void
+	 */
+	protected function clearAppOnlyFlash()
+	{
+		$needle = 'This account is App-only';
+		/* Consume flash if present */
+		$flash = $this->session->flashdata('error');
+		if (!(is_string($flash) && strpos($flash, $needle) !== false)) {
+			/* still scrub userdata leftovers below */
+		}
+		$err = $this->session->userdata('error');
+		if (is_string($err) && strpos($err, $needle) !== false) {
+			$this->session->unset_userdata('error');
+		}
+	}
+
+	/**
+	 * POS shell AJAX endpoints under Orders that App-only staff may call.
+	 *
+	 * @return	bool
+	 */
+	protected function isAppOnlyPosOrdersAjax()
+	{
+		if ((int) $this->session->userdata('vendor_staff_app_only') !== 1) {
+			return FALSE;
+		}
+		$class = strtolower((string) $this->router->fetch_class());
+		$method = strtolower((string) $this->router->fetch_method());
+		if ($class === 'orders' && in_array($method, array(
+			'scan_lookup',
+			'move_to_delivered_single',
+			'revert_delivered_single',
+			'revert_payment_single',
+			'get_order_timeline',
+			'download_invoice',
+		), true)) {
+			return TRUE;
+		}
+		$uri = strtolower(trim((string) uri_string(), '/'));
+		if (stripos($uri, 'index.php/') === 0) {
+			$uri = substr($uri, 10);
+		}
+		$path = '';
+		if (!empty($_SERVER['REQUEST_URI'])) {
+			$path = strtolower((string) parse_url((string) $_SERVER['REQUEST_URI'], PHP_URL_PATH));
+		}
+		$haystack = $uri . ' ' . $path;
+		$needles = array(
+			'orders/scan_lookup',
+			'orders/move_to_delivered_single',
+			'orders/revert_delivered_single',
+			'orders/revert_payment_single',
+			'orders/get_order_timeline',
+			'orders/download_invoice',
+		);
+		foreach ($needles as $needle) {
+			if (strpos($haystack, $needle) !== false) {
+				return TRUE;
+			}
+		}
+		return FALSE;
 	}
 
 	/**
@@ -279,7 +447,15 @@ class Vendor_base extends CI_Controller
 				}
 			}
 			
-			// Redirect to login page (no vendor domain in URL)
+			// Redirect to login; preserve safe return path (e.g. pos-app)
+			$return = trim((string) uri_string(), '/');
+			$qs = $this->input->server('QUERY_STRING');
+			if ($qs) {
+				$return .= '?' . $qs;
+			}
+			if ($return !== '' && preg_match('#^pos-app(/|$)#', $return)) {
+				redirect('auth/login?redirect=' . rawurlencode($return), 'refresh');
+			}
 			redirect('auth/login', 'refresh');
 		}
 	}
@@ -685,7 +861,7 @@ class Vendor_base extends CI_Controller
 			'stock_management' => 'products/stock_management',
 			'warehouses' => 'warehouses',
 			'schools' => 'schools',
-			'pos' => 'pos-books',
+			'pos' => 'pos-app',
 			'purchase_in' => 'purchase-in/orders',
 			'customers' => 'customers',
 			'reports' => 'reports',

@@ -83,6 +83,17 @@ class Vendor_staff_model extends CI_Model
 				KEY `idx_warehouse_id` (`warehouse_id`)
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
 		}
+
+		// App-only staff: POS app login allowed, web ERP login blocked
+		if ($this->db->table_exists('vendor_staff') && !$this->db->field_exists('app_only', 'vendor_staff')) {
+			$this->db->query("ALTER TABLE `vendor_staff` ADD COLUMN `app_only` tinyint(1) NOT NULL DEFAULT 0 AFTER `status`");
+		}
+		if ($this->db->table_exists('vendor_staff') && !$this->db->field_exists('app_counter_type', 'vendor_staff')) {
+			$this->db->query("ALTER TABLE `vendor_staff` ADD COLUMN `app_counter_type` varchar(16) NULL DEFAULT NULL COMMENT 'store|stall|school' AFTER `app_only`");
+		}
+		if ($this->db->table_exists('vendor_staff') && !$this->db->field_exists('app_school_id', 'vendor_staff')) {
+			$this->db->query("ALTER TABLE `vendor_staff` ADD COLUMN `app_school_id` int(11) unsigned NULL DEFAULT NULL AFTER `app_counter_type`");
+		}
 	}
 
 	/**

@@ -32,7 +32,10 @@ class Orders extends Vendor_base
 		$this->load->model('Courier_model');
 		$this->load->model('Purchase_in_model');
 		$this->load->model('Inventory_stock_model');
-		$this->requireStaffModule('orders');
+		/* App-only POS may call allowlisted order AJAX without full Orders module. */
+		if (!$this->isAppOnlyPosOrdersAjax()) {
+			$this->requireStaffModule('orders');
+		}
 	}
 
 	/**
@@ -3130,6 +3133,7 @@ class Orders extends Vendor_base
 		$data['order_data'] = $order_data;
 		$data['timeline_items'] = $timeline_items;
 		$data['order_no'] = $order_no;
+		$data['timeline_embed'] = (strtolower(trim((string)$this->input->get('embed'))) === 'pos');
 
 		$this->load->view('vendor/orders/timeline_partial', $data);
 	}
@@ -3315,7 +3319,10 @@ class Orders extends Vendor_base
 			$part = trim($part);
 			if ($part === '') continue;
 			if (stripos($part, 'Who:') === 0) {
-				$out['who'] = trim(substr($part, 4));
+				$who = trim(substr($part, 4));
+				$who = preg_replace('/\s*\(user\s*#?\s*\d+\)\s*/i', '', $who);
+				$who = preg_replace('/\s*\(user\s*#\s*\d+\)\s*/i', '', $who);
+				$out['who'] = trim($who);
 			} elseif (stripos($part, 'When:') === 0) {
 				$out['when'] = trim(substr($part, 5));
 			} elseif (stripos($part, 'From:') === 0) {
@@ -3342,7 +3349,9 @@ class Orders extends Vendor_base
 			'6' => 'Ready for Shipment',
 			'7' => 'Return',
 			'Payment Marked' => 'Payment Marked',
+			'Payment Reversed' => 'Payment Reversed',
 			'Delivery Updated' => 'Delivery Updated',
+			'Delivery Reversed' => 'Delivery Reversed',
 			'Deliver Later · Handed Over' => 'Deliver Later · Handed Over',
 			'Deliver Later · Reverted' => 'Deliver Later · Reverted',
 		);
@@ -3682,20 +3691,20 @@ class Orders extends Vendor_base
 					$status = 'POS Checkout';
 				}
 
-				// Skip near-duplicates of status rows (same minute + similar title)
+				// Skip near-duplicates of status rows (same window + similar title)
 				$dup = false;
 				$row_ts = !empty($row->created_at) ? strtotime($row->created_at) : 0;
+				$is_checkout_act = (strpos($action, 'checkout_') === 0);
 				foreach ($timeline_items as $item) {
 					$item_ts = !empty($item['date']) ? strtotime($item['date']) : 0;
-					$same_minute = ($row_ts > 0 && $item_ts > 0 && abs($row_ts - $item_ts) <= 90);
-					$similar = (stripos($item['status'], 'Payment Marked') !== false && stripos($status, 'Payment Marked') !== false)
-						|| (stripos($item['status'], 'Order Placed') !== false && stripos($status, 'Order Placed') !== false)
-						|| (stripos($item['status'], 'POS Sale') !== false && stripos($item['notes'], 'Who:') !== false && stripos($status, 'POS Sale') !== false);
-					if ($same_minute && $similar) {
-						// Enrich existing item if it lacks who/from
-						if (empty($item['who']) && !empty($row->actor_name)) {
-							// cannot mutate foreach copy meaningfully in PHP for outer array without ref
-						}
+					$same_window = ($row_ts > 0 && $item_ts > 0 && abs($row_ts - $item_ts) <= 180);
+					$st = isset($item['status']) ? (string)$item['status'] : '';
+					$similar = (stripos($st, 'Payment Marked') !== false && stripos($status, 'Payment Marked') !== false)
+						|| (stripos($st, 'Order Placed') !== false && (stripos($status, 'Order Placed') !== false || $is_checkout_act))
+						|| (stripos($st, 'POS Sale') !== false && $is_checkout_act)
+						|| (stripos($st, 'Pending') !== false && $is_checkout_act)
+						|| (stripos($st, 'Delivered') !== false && ($action === 'checkout_order_deliver_pay' || stripos($status, 'Delivered') !== false));
+					if ($same_window && $similar) {
 						$dup = true;
 						break;
 					}
@@ -3783,23 +3792,62 @@ class Orders extends Vendor_base
 			unset($item);
 		}
 
-		// Avoid showing both synthetic "Order Placed" and the initial "New Order / Pending" ("Your Order has been placed.") row
-		$has_order_placed = false;
-		foreach ($timeline_items as $_ti_chk) {
+		// Collapse checkout noise: synthetic Order Placed + tbl_order_status Pending/Delivered + POS activity
+		$placed_ix = -1;
+		$placed_ts = 0;
+		foreach ($timeline_items as $_i => $_ti_chk) {
 			if (isset($_ti_chk['status']) && stripos((string)$_ti_chk['status'], 'Order Placed') !== false) {
-				$has_order_placed = true;
+				$placed_ix = (int)$_i;
+				$placed_ts = !empty($_ti_chk['date']) ? (int)strtotime((string)$_ti_chk['date']) : 0;
 				break;
 			}
 		}
-		if ($has_order_placed) {
-			$timeline_items = array_values(array_filter($timeline_items, function ($item) {
+		if ($placed_ix >= 0) {
+			$kept = array();
+			foreach ($timeline_items as $ix => $item) {
+				if ((int)$ix === $placed_ix) {
+					$kept[] = $item;
+					continue;
+				}
 				$st = isset($item['status']) ? trim((string)$item['status']) : '';
 				$nt = isset($item['notes']) ? strtolower(trim((string)$item['notes'])) : '';
-				if ($st === 'New Order / Pending' && ($nt === '' || strpos($nt, 'order has been placed') !== false)) {
-					return false;
+				$item_ts = !empty($item['date']) ? (int)strtotime((string)$item['date']) : 0;
+				$near_placed = ($placed_ts > 0 && $item_ts > 0 && abs($item_ts - $placed_ts) <= 180);
+
+				/* Generic web "order has been placed" pending row */
+				if (($st === 'New Order / Pending' || $st === 'Pending') && ($nt === '' || strpos($nt, 'order has been placed') !== false)) {
+					continue;
 				}
-				return true;
-			}));
+
+				$is_pos_checkout_row = (strpos($nt, 'pos for books') !== false)
+					|| (strpos($nt, 'from: pos counter') !== false)
+					|| (stripos($st, 'POS ') === 0);
+				/* Keep real Delivered / Payment Marked steps; only drop checkout echo rows */
+				$is_checkout_dup_title = (
+					$st === 'Pending'
+					|| $st === 'New Order / Pending'
+					|| stripos($st, 'POS Order') !== false
+					|| stripos($st, 'POS Sale') !== false
+					|| stripos($st, 'POS Checkout') !== false
+				);
+				if ($near_placed && $is_pos_checkout_row && $is_checkout_dup_title) {
+					$pi = count($kept) - 1;
+					while ($pi >= 0 && stripos((string)$kept[$pi]['status'], 'Order Placed') === false) {
+						$pi--;
+					}
+					if ($pi >= 0) {
+						if (empty($kept[$pi]['who']) && !empty($item['who'])) {
+							$kept[$pi]['who'] = $item['who'];
+						}
+						if (empty($kept[$pi]['from']) && !empty($item['from'])) {
+							$kept[$pi]['from'] = $item['from'];
+						}
+					}
+					continue;
+				}
+				$kept[] = $item;
+			}
+			$timeline_items = $kept;
 		}
 
 		usort($timeline_items, function ($a, $b) {
@@ -6057,26 +6105,51 @@ class Orders extends Vendor_base
 			}
 		}
 
-		// Update order status
+		// Update order status (+ who delivered)
 		$delivery_date = date("Y-m-d H:i:s");
+		$actor_id = (int)$this->session->userdata('user_id');
+		if ($actor_id <= 0) {
+			$actor_id = !empty($this->current_vendor['id']) ? (int)$this->current_vendor['id'] : 0;
+		}
+		$actor_name = trim((string)$this->session->userdata('vendor_staff_name'));
+		if ($actor_name === '') {
+			$actor_name = trim((string)$this->session->userdata('vendor_name'));
+		}
+		if ($actor_name === '' && !empty($this->current_vendor['name'])) {
+			$actor_name = (string)$this->current_vendor['name'];
+		}
+		if ($actor_name === '') {
+			$actor_name = 'Staff';
+		}
+		$deliver_update = array(
+			'order_status' => '4',
+			'delivery_date' => $delivery_date
+		);
+		if ($this->db->field_exists('delivered_by_user_id', 'tbl_order_details')) {
+			$deliver_update['delivered_by_user_id'] = $actor_id > 0 ? $actor_id : NULL;
+		}
+		if ($this->db->field_exists('delivered_by_name', 'tbl_order_details')) {
+			$deliver_update['delivered_by_name'] = $actor_name;
+		}
 		$this->db->where('id', $order_id);
 		if (!$is_pickup_order && !$via_scan) {
 			$this->db->where('order_status', '3');
 		}
-		$this->db->update('tbl_order_details', array(
-			'order_status' => '4',
-			'delivery_date' => $delivery_date
-		));
+		$this->db->update('tbl_order_details', $deliver_update);
 
 		if ($this->db->affected_rows() > 0) {
 			// Update order items status
 			$this->db->where('order_id', $order_id);
 			$this->db->update('tbl_order_items', array('pro_order_status' => '4'));
 
-			// Add status history (timeline)
-			$status_desc = $via_scan
-				? 'Order delivered via QR / barcode scan'
-				: 'Order delivered';
+			$ip = isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '';
+			$dm_label = $dm !== '' ? $dm : ($dt !== '' ? $dt : 'counter');
+			$status_desc = 'Order delivered'
+				. ' · Who: ' . $actor_name
+				. ' · When: ' . $delivery_date
+				. ' · From: POS Counter'
+				. ' · Delivery: ' . $dm_label
+				. ($via_scan ? ' · via POS mark delivery' : '');
 			$this->db->insert('tbl_order_status', array(
 				'order_id' => $order_id,
 				'user_id' => $order_data->user_id,
@@ -6087,9 +6160,21 @@ class Orders extends Vendor_base
 			));
 
 			if ($is_pickup_order) {
+				// warehouse_id = erp_purchase_warehouses.id (stall). Never pass inventory location id.
 				$wh_for_deduct = (int)$this->input->post('warehouse_id');
-				if ($wh_for_deduct <= 0 && !empty($order_data->pos_location_id)) {
-					$wh_for_deduct = (int)$order_data->pos_location_id;
+				if ($wh_for_deduct <= 0 && $this->db->field_exists('stall_id', 'tbl_order_details') && !empty($order_data->stall_id)) {
+					$wh_for_deduct = (int)$order_data->stall_id;
+				}
+				if ($wh_for_deduct <= 0 && !empty($order_data->pos_location_id) && $this->db->table_exists('inventory_locations')) {
+					$loc_ref = $this->db->select('location_ref_id')
+						->from('inventory_locations')
+						->where('id', (int)$order_data->pos_location_id)
+						->limit(1)
+						->get()
+						->row_array();
+					if (!empty($loc_ref['location_ref_id'])) {
+						$wh_for_deduct = (int)$loc_ref['location_ref_id'];
+					}
 				}
 				$pi_settings = $this->Purchase_in_model->get_settings((int)$this->current_vendor['id']);
 				$manual_mode = $this->shouldDeductOrderStock()
@@ -6165,36 +6250,70 @@ class Orders extends Vendor_base
 			return;
 		}
 
+		$actor_id = (int)$this->session->userdata('user_id');
+		if ($actor_id <= 0) {
+			$actor_id = !empty($this->current_vendor['id']) ? (int)$this->current_vendor['id'] : 0;
+		}
+		$actor_name = trim((string)$this->session->userdata('vendor_staff_name'));
+		if ($actor_name === '') {
+			$actor_name = trim((string)$this->session->userdata('vendor_name'));
+		}
+		if ($actor_name === '' && !empty($this->current_vendor['name'])) {
+			$actor_name = (string)$this->current_vendor['name'];
+		}
+		if ($actor_name === '') {
+			$actor_name = 'Staff';
+		}
+
 		$now = date('Y-m-d H:i:s');
-		$this->db->where('id', $order_id);
-		$this->db->update('tbl_order_details', array(
-			'order_status' => '1',
-			'delivery_date' => NULL
+		$prev_who = isset($order_data->delivered_by_name) ? trim((string)$order_data->delivered_by_name) : '';
+		$prev_when = !empty($order_data->delivery_date) ? (string)$order_data->delivery_date : '';
+
+		$this->db->set('order_status', '1');
+		$this->db->set('delivery_date', 'NULL', FALSE);
+		if ($this->db->field_exists('delivered_by_user_id', 'tbl_order_details')) {
+			$this->db->set('delivered_by_user_id', 'NULL', FALSE);
+		}
+		if ($this->db->field_exists('delivered_by_name', 'tbl_order_details')) {
+			$this->db->set('delivered_by_name', 'NULL', FALSE);
+		}
+		$this->db->where('id', $order_id)->where('order_status', '4');
+		$this->db->update('tbl_order_details');
+
+		$check = $this->db->select('order_status')->from('tbl_order_details')->where('id', $order_id)->limit(1)->get()->row_array();
+		if (empty($check) || (string)$check['order_status'] === '4') {
+			echo json_encode(array('status' => '400', 'message' => 'Failed to revert delivery status.'));
+			return;
+		}
+
+		$this->db->where('order_id', $order_id);
+		$this->db->update('tbl_order_items', array('pro_order_status' => '1'));
+
+		$status_desc = 'Delivery reversed'
+			. ' · Who: ' . $actor_name
+			. ' · When: ' . $now
+			. ' · From: POS Counter'
+			. ' · Status: Paid · pending delivery';
+		if ($prev_who !== '') {
+			$status_desc .= ' · Previously delivered by: ' . $prev_who;
+		}
+		if ($prev_when !== '') {
+			$status_desc .= ' · Previously delivered at: ' . $prev_when;
+		}
+
+		$this->db->insert('tbl_order_status', array(
+			'order_id' => $order_id,
+			'user_id' => $order_data->user_id,
+			'product_id' => 0,
+			'status_title' => 'Delivery Reversed',
+			'status_desc' => $status_desc,
+			'created_at' => $now
 		));
 
-		if ($this->db->affected_rows() > 0) {
-			$this->db->where('order_id', $order_id);
-			$this->db->update('tbl_order_items', array('pro_order_status' => '1'));
-
-			$this->db->insert('tbl_order_status', array(
-				'order_id' => $order_id,
-				'user_id' => $order_data->user_id,
-				'product_id' => 0,
-				'status_title' => '1',
-				'status_desc' => 'Delivery reverted to Paid & Pending Delivery',
-				'created_at' => $now
-			));
-
-			echo json_encode([
-				'status' => '200',
-				'message' => 'Delivery status reverted successfully.',
-			]);
-		} else {
-			echo json_encode([
-				'status' => '400',
-				'message' => 'Failed to revert delivery status.',
-			]);
-		}
+		echo json_encode(array(
+			'status' => '200',
+			'message' => 'Delivery reversed. Order is paid and pending delivery again.',
+		));
 	}
 
 	/**
@@ -6220,11 +6339,11 @@ class Orders extends Vendor_base
 		$order_id = $order_data->id;
 
 		if ((string)$order_data->order_status === '4') {
-			echo json_encode(['status' => '400', 'message' => 'Revert delivery first before reverting payment.']);
+			echo json_encode(['status' => '400', 'message' => 'Reverse delivery first before reversing payment.']);
 			return;
 		}
 		if ((string)$order_data->order_status === '5') {
-			echo json_encode(['status' => '400', 'message' => 'Cannot revert payment for a cancelled order.']);
+			echo json_encode(['status' => '400', 'message' => 'Cannot reverse payment for a cancelled order.']);
 			return;
 		}
 
@@ -6234,30 +6353,69 @@ class Orders extends Vendor_base
 			return;
 		}
 
+		$actor_name = trim((string)$this->session->userdata('vendor_staff_name'));
+		if ($actor_name === '') {
+			$actor_name = trim((string)$this->session->userdata('vendor_name'));
+		}
+		if ($actor_name === '' && !empty($this->current_vendor['name'])) {
+			$actor_name = (string)$this->current_vendor['name'];
+		}
+		if ($actor_name === '') {
+			$actor_name = 'Staff';
+		}
+
 		$now = date('Y-m-d H:i:s');
+		$prev_method = isset($order_data->payment_method) ? strtolower(trim((string)$order_data->payment_method)) : '';
+		$prev_amt = isset($order_data->payment_amount) ? (float)$order_data->payment_amount : 0;
+		if ($prev_amt <= 0 && isset($order_data->payable_amt)) {
+			$prev_amt = (float)$order_data->payable_amt;
+		}
+		$pay_update = array(
+			'payment_status' => 'pending',
+			'payment_method' => 'pending',
+			'payment_amount' => 0
+		);
+		if ($this->db->field_exists('is_payment_required', 'tbl_order_details')) {
+			$pay_update['is_payment_required'] = 1;
+		}
+		foreach (array_keys($pay_update) as $col) {
+			if (!$this->db->field_exists($col, 'tbl_order_details')) {
+				unset($pay_update[$col]);
+			}
+		}
 		$this->db->where('id', $order_id);
-		$this->db->update('tbl_order_details', array(
-			'payment_status' => 'pending'
-		));
+		$this->db->update('tbl_order_details', $pay_update);
 
 		if ($this->db->affected_rows() > 0) {
+			$status_desc = 'Payment reversed'
+				. ' · Who: ' . $actor_name
+				. ' · When: ' . $now
+				. ' · From: POS Counter'
+				. ' · Status: Payment pending';
+			if ($prev_method !== '' && $prev_method !== 'pending') {
+				$status_desc .= ' · Was: ' . ucwords(str_replace('_', ' ', $prev_method));
+			}
+			if ($prev_amt > 0) {
+				$status_desc .= ' · Amount: ₹' . number_format($prev_amt, 2);
+			}
+
 			$this->db->insert('tbl_order_status', array(
 				'order_id' => $order_id,
 				'user_id' => $order_data->user_id,
 				'product_id' => 0,
-				'status_title' => (string)$order_data->order_status,
-				'status_desc' => 'Payment status reverted to Pending',
+				'status_title' => 'Payment Reversed',
+				'status_desc' => $status_desc,
 				'created_at' => $now
 			));
 
 			echo json_encode([
 				'status' => '200',
-				'message' => 'Payment reverted to pending successfully.',
+				'message' => 'Payment reversed to pending.',
 			]);
 		} else {
 			echo json_encode([
 				'status' => '400',
-				'message' => 'Failed to revert payment status.',
+				'message' => 'Failed to reverse payment status.',
 			]);
 		}
 	}

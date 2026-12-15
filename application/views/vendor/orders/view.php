@@ -4898,6 +4898,9 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
                       <?php if (!empty($_dli['package_name'])): ?>
                         <div class="text-muted" style="font-size:0.75rem;">from <?= htmlspecialchars($_dli['package_name']) ?> · Qty <?= (int) $_dli['quantity'] ?></div>
                       <?php endif; ?>
+                      <?php if (!empty($_dli['note'])): ?>
+                        <div class="mt-1" style="font-size:0.78rem;color:#1e3a8a;"><strong>Note:</strong> <?= htmlspecialchars((string) $_dli['note']) ?></div>
+                      <?php endif; ?>
                       <div class="mt-1 dl-status">
                         <?php if ($_done): ?>
                           <span class="badge bg-success">Delivered</span>

@@ -14,6 +14,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  */
 class Auth extends CI_Controller
 {
+	/** @var string Set when staff credentials match but login is blocked (e.g. app_only). */
+	private $staff_login_block_reason = '';
+
 	/**
 	 * Constructor
 	 *
@@ -44,7 +47,7 @@ class Auth extends CI_Controller
 		
 		if ($this->session->userdata('vendor_logged_in'))
 		{
-			redirect('dashboard', 'refresh');
+			redirect($this->safe_post_login_redirect('dashboard'), 'refresh');
 			return;
 		}
 
@@ -56,7 +59,9 @@ class Auth extends CI_Controller
 		
 		if ($this->form_validation->run() == FALSE)
 		{
-			$this->load->view('auth/login', $this->prepare_login_view_data($resolved));
+			$view = $this->prepare_login_view_data($resolved);
+			$view['login_redirect'] = $this->read_login_redirect_param();
+			$this->load->view('auth/login', $view);
 			return;
 		}
 
@@ -90,7 +95,7 @@ class Auth extends CI_Controller
 					}
 					$this->set_vendor_session($vendor, $user);
 					$this->Erp_user_model->updateLastLogin($user['id']);
-					redirect('dashboard', 'refresh');
+					redirect($this->safe_post_login_redirect('dashboard'), 'refresh');
 					return;
 				}
 
@@ -140,7 +145,7 @@ class Auth extends CI_Controller
 				return;
 			}
 			$this->set_vendor_session($vendor);
-			redirect('dashboard', 'refresh');
+			redirect($this->safe_post_login_redirect('dashboard'), 'refresh');
 			return;
 		}
 
@@ -154,12 +159,21 @@ class Auth extends CI_Controller
 			$staff_ok = $this->try_vendor_staff_login_across_tenants($username, $password);
 		}
 		if ($staff_ok) {
-			redirect($this->resolve_staff_home_path(), 'refresh');
+			$home = $this->resolve_staff_home_path();
+			if ((int) $this->session->userdata('vendor_staff_app_only') === 1) {
+				$home = 'pos-app';
+			}
+			redirect($this->safe_post_login_redirect($home), 'refresh');
 			return;
 		}
 
 		$data = $this->prepare_login_view_data($resolved);
-		$data['error'] = 'Invalid username or password.';
+		$data['login_redirect'] = $this->read_login_redirect_param();
+		if ($this->staff_login_block_reason === 'app_only') {
+			$data['error'] = 'This staff account is App-only. Sign in using the POS app link — web ERP login is not allowed.';
+		} else {
+			$data['error'] = 'Invalid username or password.';
+		}
 		$this->load->view('auth/login', $data);
 	}
 	
@@ -448,6 +462,9 @@ class Auth extends CI_Controller
 			'vendor_staff_name' => null,
 			'vendor_staff_modules' => array(),
 			'vendor_staff_warehouse_ids' => array(),
+			'vendor_staff_app_only' => 0,
+			'vendor_staff_app_counter_type' => null,
+			'vendor_staff_app_school_id' => 0,
 		);
 
 		if ($user) {
@@ -466,6 +483,9 @@ class Auth extends CI_Controller
 			$session_data['vendor_staff_warehouse_ids'] = isset($staff['_warehouse_ids']) && is_array($staff['_warehouse_ids'])
 				? $staff['_warehouse_ids']
 				: array();
+			$session_data['vendor_staff_app_only'] = !empty($staff['app_only']) ? (int) $staff['app_only'] : 0;
+			$session_data['vendor_staff_app_counter_type'] = !empty($staff['app_counter_type']) ? (string) $staff['app_counter_type'] : null;
+			$session_data['vendor_staff_app_school_id'] = !empty($staff['app_school_id']) ? (int) $staff['app_school_id'] : 0;
 		}
 
 		$this->session->set_userdata($session_data);
@@ -502,15 +522,26 @@ class Auth extends CI_Controller
 			return FALSE;
 		}
 
+		$app_only = !empty($staff['app_only']) && (int) $staff['app_only'] === 1;
+		$redir = $this->read_login_redirect_param();
+		$is_pos_login = ($redir !== '' && preg_match('#^pos-app(/|$)#', $redir));
+		if ($app_only && !$is_pos_login) {
+			$this->staff_login_block_reason = 'app_only';
+			return FALSE;
+		}
+
 		$staff['_modules'] = $this->Vendor_staff_model->get_permission_keys((int) $staff['id']);
 		$staff['_warehouse_ids'] = $this->Vendor_staff_model->get_warehouse_ids((int) $staff['id']);
 		$this->Vendor_staff_model->touch_last_login((int) $staff['id']);
 		$this->set_vendor_session($vendor, null, $staff);
-		$staff_label = !empty($staff['name']) ? trim((string) $staff['name']) : trim((string) $staff['username']);
-		$this->session->set_flashdata(
-			'success',
-			'Staff login' . ($staff_label !== '' ? (': ' . $staff_label) : '') . '.'
-		);
+		// POS app already shows staff in the shell — skip ERP-style login toast there.
+		if (!$is_pos_login) {
+			$staff_label = !empty($staff['name']) ? trim((string) $staff['name']) : trim((string) $staff['username']);
+			$this->session->set_flashdata(
+				'success',
+				'Staff login' . ($staff_label !== '' ? (': ' . $staff_label) : '') . '.'
+			);
+		}
 		return TRUE;
 	}
 
@@ -560,6 +591,42 @@ class Auth extends CI_Controller
 	}
 
 	/**
+	 * Allow only safe internal redirects after login (e.g. pos-app).
+	 *
+	 * @param	string	$default
+	 * @return	string
+	 */
+	private function read_login_redirect_param()
+	{
+		$raw = $this->input->post('redirect');
+		if ($raw === null || $raw === '') {
+			$raw = $this->input->get('redirect');
+		}
+		$raw = trim((string) $raw);
+		if ($raw === '') {
+			return '';
+		}
+		$raw = ltrim($raw, '/');
+		if (preg_match('#^(https?:)?//#i', $raw) || strpos($raw, '..') !== false) {
+			return '';
+		}
+		if (!preg_match('#^(pos-app)(/.*)?(\?.*)?$#', $raw)) {
+			return '';
+		}
+		return $raw;
+	}
+
+	/**
+	 * @param	string	$default
+	 * @return	string
+	 */
+	private function safe_post_login_redirect($default)
+	{
+		$r = $this->read_login_redirect_param();
+		return $r !== '' ? $r : $default;
+	}
+
+	/**
 	 * Home path after staff login based on assigned modules.
 	 *
 	 * @return	string
@@ -572,7 +639,7 @@ class Auth extends CI_Controller
 			'products' => 'dashboard',
 			'stock_management' => 'products/stock_management',
 			'schools' => 'schools',
-			'pos' => 'pos-books',
+			'pos' => 'pos-app',
 			'purchase_in' => 'purchase-in/orders',
 			'customers' => 'customers',
 			'reports' => 'reports',

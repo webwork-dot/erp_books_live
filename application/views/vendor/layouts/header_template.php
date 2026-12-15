@@ -5,9 +5,21 @@
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <title><?php echo isset($title) ? $title . ' | ' : ''; ?><?php echo isset($current_vendor['name']) ? htmlspecialchars($current_vendor['name']) : 'Vendor'; ?> Dashboard</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<?php
+	$pos_app_embed_early = !empty($pos_app_embed)
+		|| ((string)$this->input->get('from') === 'pos-app')
+		|| ((int)$this->session->userdata('pos_app_mode') === 1 && strpos((string)uri_string(), 'pos-books') === 0);
+?>
+    <meta name="viewport" content="<?php echo $pos_app_embed_early
+		? 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover'
+		: 'width=device-width, initial-scale=1.0'; ?>">
+<?php if ($pos_app_embed_early): ?>
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+	<meta name="mobile-web-app-capable" content="yes">
+<?php endif; ?>
 	<meta name="description" content="Vendor Dashboard">
-	<meta name="keywords" content="vendor, dashboard, erp">
+    <meta name="keywords" content="vendor, dashboard, erp">
 	<meta name="author" content="ERP Team">
 
 	<!-- Favicon -->
@@ -226,7 +238,16 @@
 	}
 	?>
 	<?php echo $inline_style; ?>
-
+<?php
+	$pos_app_embed = !empty($pos_app_embed)
+		|| ((string)$this->input->get('from') === 'pos-app')
+		|| ((int)$this->session->userdata('pos_app_mode') === 1 && strpos((string)uri_string(), 'pos-books') === 0);
+	if ($pos_app_embed) {
+		$body_attr = trim($body_attr . ' class="pos-app-embed pos-app--sell"');
+		echo '<link rel="stylesheet" href="' . base_url('assets/css/pos-app.css') . '?v=44">' . "\n";
+		echo '<script>window.POS_APP_EMBED=1;</script>' . "\n";
+	}
+?>
 </head>
 
 <body <?php echo $body_attr; ?> autocomplete="off">
@@ -241,7 +262,56 @@
 	</script>
 
 	<!-- Begin Wrapper -->
-	<div class="main-wrapper">		
+	<div class="main-wrapper<?php echo $pos_app_embed ? ' pos-app-frame' : ''; ?>">
+		<?php if ($pos_app_embed): ?>
+		<?php
+			$embed_primary = !empty($current_vendor['sidebar_color']) && preg_match('/^#[0-9A-Fa-f]{6}$/', (string)$current_vendor['sidebar_color'])
+				? (string)$current_vendor['sidebar_color']
+				: '#14548f';
+		?>
+		<style>:root { --pos-blue: <?php echo htmlspecialchars($embed_primary); ?>; }</style>
+		<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+			<symbol id="pos-i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+			<symbol id="pos-i-bag" viewBox="0 0 24 24"><path d="M4 8h16l-1 12H5zM8 8V7a4 4 0 0 1 8 0v1"/></symbol>
+			<symbol id="pos-i-list" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></symbol>
+			<symbol id="pos-i-qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v6h-6v-2M18 17h.01"/></symbol>
+			<symbol id="pos-i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6"/></symbol>
+			<symbol id="pos-i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+			<symbol id="pos-i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+			<symbol id="pos-i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+			<symbol id="pos-i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+			<symbol id="pos-i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+			<symbol id="pos-i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+			<symbol id="pos-i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5L4 5z"/></symbol>
+			<symbol id="pos-i-school" viewBox="0 0 24 24"><path d="m2.5 9 9.5-4.5L21.5 9 12 13.5zM6.5 11v5c3 2.5 8 2.5 11 0v-5M21.5 9v5"/></symbol>
+		</svg>
+		<header class="pos-sell-top" id="posSellTop">
+			<div class="pos-sell-hr">
+				<button type="button" class="pos-sell-sel" id="posSellSchoolBtn" title="Choose school" aria-haspopup="dialog" aria-controls="posSchoolSheet">
+					<span class="pos-sell-sel-ico" aria-hidden="true"><svg class="i"><use href="#pos-i-school"/></svg></span>
+					<span class="pos-sell-sel-copy">
+						<small>School</small>
+						<em id="posSellSchoolLabel">Select school</em>
+					</span>
+					<span class="pos-sell-sel-chev" aria-hidden="true"><svg class="i"><use href="#pos-i-down"/></svg></span>
+				</button>
+			</div>
+			<div class="pos-sell-hr" style="margin-top:8px">
+				<label class="pos-sell-sbox" for="posSellSearch">
+					<svg class="i"><use href="#pos-i-search"/></svg>
+					<input type="search" id="posSellSearch" placeholder="Book name, SKU or ISBN" autocomplete="off">
+				</label>
+				<button type="button" class="pos-sell-filter-btn" id="posSellFilterBtn" title="Product filters" aria-label="Product filters" hidden>
+					<svg class="i"><use href="#pos-i-filter"/></svg>
+					<span class="pos-sell-filter-dot" id="posSellFilterDot" hidden></span>
+				</button>
+			</div>
+			<div class="pos-sell-seg" role="tablist" aria-label="Catalog">
+				<button type="button" role="tab" class="is-on" data-pos-tab="booksets" id="posSellTabSets" aria-selected="true">Booksets</button>
+				<button type="button" role="tab" data-pos-tab="products" id="posSellTabProd" aria-selected="false">Products</button>
+			</div>
+		</header>
+		<?php endif; ?>
 
 		<!-- Topbar Start -->
 		<div class="header">						
