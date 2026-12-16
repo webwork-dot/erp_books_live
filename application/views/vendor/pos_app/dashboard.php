@@ -32,6 +32,17 @@ $delivery_cards = isset($delivery_cards) && is_array($delivery_cards) ? $deliver
 		</div>
 	</header>
 
+	<div class="pos-big">
+		<a href="<?php echo base_url('pos-app/sell'); ?>">
+			<svg class="i"><use href="#pos-i-bag"/></svg>
+			<span>New sale<small>Booksets and products</small></span>
+		</a>
+		<button type="button" data-pos-open-scan>
+			<svg class="i"><use href="#pos-i-qr"/></svg>
+			<span>Scan order<small>Take payment or give books</small></span>
+		</button>
+	</div>
+
 	<div class="pos-day-stack">
 		<?php if (empty($delivery_cards)): ?>
 			<div class="pos-card pos-day">
@@ -48,9 +59,11 @@ $delivery_cards = isset($delivery_cards) && is_array($delivery_cards) ? $deliver
 					$orders_word = ($total_n === 1) ? 'order' : 'orders';
 					$place = isset($card['label']) ? (string)$card['label'] : 'Orders';
 					$href = isset($card['href']) ? (string)$card['href'] : base_url('pos-app/orders');
+					$key = isset($card['key']) ? preg_replace('/[^a-z]/', '', strtolower((string)$card['key'])) : '';
+					$day_class = 'pos-card pos-day' . ($key !== '' ? ' pos-day--' . $key : '');
 				?>
-				<a href="<?php echo htmlspecialchars($href); ?>" class="pos-card pos-day">
-					<p><?php echo htmlspecialchars($place); ?><em>Pending delivery</em></p>
+				<a href="<?php echo htmlspecialchars($href); ?>" class="<?php echo $day_class; ?>">
+					<p><span><?php echo htmlspecialchars($place); ?></span><em>Pending delivery</em></p>
 					<strong class="num"><?php echo number_format($total_n); ?> <span><?php echo $orders_word; ?></span></strong>
 					<div>
 						<span>Payment paid<b class="num">₹<?php echo number_format($paid_amt, 0); ?></b></span>
@@ -59,17 +72,6 @@ $delivery_cards = isset($delivery_cards) && is_array($delivery_cards) ? $deliver
 				</a>
 			<?php endforeach; ?>
 		<?php endif; ?>
-	</div>
-
-	<div class="pos-big">
-		<a href="<?php echo base_url('pos-app/sell'); ?>">
-			<svg class="i"><use href="#pos-i-bag"/></svg>
-			<span>New sale<small>Booksets and products</small></span>
-		</a>
-		<button type="button" data-pos-open-scan>
-			<svg class="i"><use href="#pos-i-qr"/></svg>
-			<span>Scan order<small>Take payment or give books</small></span>
-		</button>
 	</div>
 
 </div>

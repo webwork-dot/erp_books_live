@@ -1812,7 +1812,25 @@
 		}
 	});
 
-	addRow();
+	var seedLines = <?php echo json_encode(isset($prefill_lines) && is_array($prefill_lines) ? array_values($prefill_lines) : array(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+	if (seedLines.length) {
+		var firstSeed = null;
+		seedLines.forEach(function (p) {
+			var tr = addRow(p);
+			var qty = tr.querySelector('.qty');
+			if (qty && p.qty !== '' && p.qty !== null && !isNaN(Number(p.qty))) qty.value = p.qty;
+			var rate = tr.querySelector('.rate');
+			if (rate && Number(p.rate) > 0) rate.value = p.rate;
+			if (!firstSeed) firstSeed = tr;
+		});
+		recalc();
+		if (firstSeed) {
+			setActive(firstSeed);
+			focusField(firstSeed.querySelector('.qty'));
+		}
+	} else {
+		addRow();
+	}
 	function bootSelects(){
 		initPoSelect2();
 		applyDefaultSelections();

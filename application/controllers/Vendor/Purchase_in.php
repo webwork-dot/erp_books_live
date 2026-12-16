@@ -681,6 +681,9 @@ class Purchase_in extends Vendor_base
 			$this->checkFeatureAccess('uniforms') || $this->checkFeatureAccess('uniform')
 		);
 		$data['has_shoe_feature'] = (bool)$this->checkFeatureAccess('shoes');
+		$prefill = $this->session->userdata('requirement_po_lines');
+		$this->session->unset_userdata('requirement_po_lines');
+		$data['prefill_lines'] = is_array($prefill) ? array_values($prefill) : array();
 		$data['breadcrumb'] = array(
 			array('label' => 'Purchase In', 'url' => '#'),
 			array('label' => 'Purchase Order', 'url' => base_url('purchase-in/orders')),

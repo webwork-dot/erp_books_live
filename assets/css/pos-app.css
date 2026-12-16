@@ -24,17 +24,12 @@
 	--pos-tap: 48px;
 	--pos-nav-h: 64px;
 	--pos-font: "Plus Jakarta Sans", system-ui, Roboto, sans-serif;
-	/* Same phone UI on all sizes; only the column width grows */
+	/* Phone column. A tablet fills the screen in portrait and landscape. */
 	--pos-app-max: 520px;
 }
 @media (min-width: 740px) {
 	:root {
-		--pos-app-max: min(720px, 100vw);
-	}
-}
-@media (min-width: 1024px) {
-	:root {
-		--pos-app-max: min(820px, 100vw);
+		--pos-app-max: 100%;
 	}
 }
 @media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
@@ -169,7 +164,7 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 	padding: calc(10px + var(--pos-safe-t)) 16px 14px;
 	flex: none;
 }
-.pos-top.hero { padding-bottom: 62px; }
+.pos-top.hero { padding-bottom: 14px; }
 .pos-hr { display: flex; align-items: center; gap: 12px; }
 .pos-wm {
 	display: inline-flex;
@@ -300,9 +295,17 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .pos-day-stack {
 	display: grid;
 	gap: 10px;
-	margin: -48px 16px 0;
+	margin: 10px 16px 0;
 	position: relative;
 	z-index: 1;
+}
+@media (min-width: 740px) {
+	.pos-day-stack {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+	.pos-day-stack > :last-child:nth-child(odd) {
+		grid-column: 1 / -1;
+	}
 }
 .pos-day {
 	display: block;
@@ -310,22 +313,49 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 	padding: 16px 16px 14px;
 	text-decoration: none;
 	color: inherit;
+	min-width: 0;
+	max-width: 100%;
 }
 .pos-day > p {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
 	margin: 0;
 	color: var(--pos-ink);
 	font-weight: 750;
 	font-size: 1rem;
 	line-height: 1.25;
 }
-.pos-day > p em {
-	display: block;
-	margin-top: 2px;
-	font-style: normal;
-	font-weight: 550;
-	font-size: 0.82rem;
-	color: var(--pos-mute);
+.pos-day > p span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
+.pos-day > p em {
+	flex: none;
+	margin: 0;
+	font-style: normal;
+	font-weight: 650;
+	font-size: 0.75rem;
+	line-height: 1;
+	color: inherit;
+	padding: 5px 8px;
+	border-radius: 999px;
+	background: rgba(255, 255, 255, 0.72);
+	white-space: nowrap;
+}
+.pos-day--store { background: linear-gradient(180deg, #d9ebf8 0%, #fff 70%); }
+.pos-day--stall { background: linear-gradient(180deg, #ffe8c2 0%, #fff 70%); }
+.pos-day--school { background: linear-gradient(180deg, #d7f3e4 0%, #fff 70%); }
+.pos-day--home { background: linear-gradient(180deg, #e6ddf8 0%, #fff 70%); }
+.pos-day--store > strong { color: #14548f; }
+.pos-day--stall > strong { color: #8a5200; }
+.pos-day--school > strong { color: #157347; }
+.pos-day--home > strong { color: #5b3aa8; }
+.pos-day > div span:first-child b { color: #157347; }
+.pos-day > div span:last-child b { color: #c0272d; }
 .pos-day > strong {
 	display: block;
 	margin-top: 4px;
@@ -366,7 +396,10 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	gap: 10px;
-	padding: 10px 16px 4px;
+	margin: 12px 16px 0;
+	padding: 0;
+	position: relative;
+	z-index: 1;
 }
 .pos-big a, .pos-big button {
 	border-radius: 14px;
@@ -458,6 +491,8 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 	text-decoration: none;
 	color: inherit;
 	border-radius: 16px;
+	min-width: 0;
+	max-width: 100%;
 }
 .pos-oc .t { flex: 1; display: grid; gap: 3px; padding: 2px 6px 2px 10px; min-width: 0; }
 .pos-oc-top {
@@ -898,6 +933,8 @@ body.pos-app-embed.pos-app--browser .pos-dock::after {
 	border-bottom: 0;
 	background: transparent;
 	flex: none;
+	min-width: 0;
+	max-width: 100%;
 }
 .pos-order-tabs::-webkit-scrollbar { display: none; }
 .pos-order-tab {
@@ -1501,7 +1538,31 @@ body.pos-app--order .pos-main {
 	min-height: 48px;
 	font-size: 0.95rem;
 }
-.pos-timeline { padding: 8px 14px 14px; font-size: 0.85rem; max-height: 260px; overflow: auto; }
+.pos-timeline { padding: 0 14px 14px; font-size: 0.85rem; max-height: 260px; overflow: auto; }
+.pos-timeline[hidden] { display: none; }
+.pos-timeline-toggle {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-height: 48px;
+	padding: 12px 14px;
+	font-size: 0.72rem;
+	font-weight: 800;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--pos-mute);
+	text-align: left;
+}
+.pos-timeline-toggle .i {
+	width: 18px;
+	height: 18px;
+	transition: transform 0.15s ease;
+}
+.pos-timeline-card.is-open .pos-timeline-toggle .i {
+	transform: rotate(180deg);
+}
 
 .pos-order-sheet {
 	left: 50%;
@@ -1584,7 +1645,7 @@ body.pos-app--order .pos-main {
 
 @media (min-width: 768px) {
 	.pos-shell { max-width: var(--pos-app-max, 1100px); left: 0; right: 0; }
-	.pos-big { grid-template-columns: 1fr 1fr; max-width: 640px; }
+	.pos-big { grid-template-columns: 1fr 1fr; max-width: none; }
 	body.pos-app--order .pos-order-pad,
 	.pos-order-pad.is-summary {
 		grid-template-columns: minmax(0, 1fr);
@@ -5035,5 +5096,85 @@ body > .pos-sheet.open {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 10px;
 		padding: 12px 20px 32px;
+	}
+}
+
+/* Tablet, portrait and landscape: fill the screen, and never paint past the right edge. */
+@media (min-width: 740px) {
+	:root {
+		--pos-app-max: 100%;
+	}
+	html,
+	body.pos-app,
+	body.pos-app-embed {
+		overflow-x: hidden;
+		max-width: 100%;
+	}
+	.pos-shell,
+	.pos-app-frame {
+		width: 100%;
+		max-width: 100%;
+		margin-left: 0;
+		margin-right: 0;
+		overflow-x: hidden;
+	}
+	.pos-dock {
+		left: 0;
+		right: 0;
+		width: auto;
+		max-width: none;
+		transform: none;
+	}
+	.pos-sheet {
+		max-width: 100%;
+	}
+	.pos-big,
+	.pos-day-stack,
+	.pos-ol,
+	body.pos-app--sell .pos-sell-shelf {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		max-width: 100%;
+	}
+	.pos-day,
+	.pos-oc,
+	.pos-sell-cl,
+	.pos-sell-pr {
+		min-width: 0;
+		max-width: 100%;
+	}
+	body.pos-app--order .pos-order-pad,
+	.pos-order-pad.is-summary,
+	.pos-order-pad:not(.is-summary) {
+		max-width: none;
+	}
+	body.pos-app--order .pos-order-actions,
+	.pos-order-pad.is-summary .pos-order-actions,
+	.pos-order-actions.is-focus {
+		max-width: none;
+		left: 0;
+		right: 0;
+		width: auto;
+	}
+	.pos-co-cs {
+		width: min(960px, 100%);
+		margin-inline: auto;
+	}
+	body.pos-app--sell .pos-sell-shelf {
+		display: grid;
+		align-content: start;
+	}
+	body.pos-app--sell .pos-sell-shelf > .pos-sell-empty,
+	body.pos-app--sell .pos-sell-shelf > .pos-sell-bs-bar {
+		grid-column: 1 / -1;
+	}
+	.pos-sell-plist {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		max-width: 100%;
+	}
+	.pos-sell-plist > .pos-sell-empty {
+		grid-column: 1 / -1;
+	}
+	.pos-ol {
+		align-items: start;
 	}
 }

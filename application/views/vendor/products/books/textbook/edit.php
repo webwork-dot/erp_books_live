@@ -189,7 +189,7 @@ $grade_age_type = isset($textbook['grade_age_type']) ? $textbook['grade_age_type
 									<option value=""></option>
 									<?php if (!empty($publishers)): ?>
 										<?php foreach ($publishers as $publisher): ?>
-											<option value="<?php echo $publisher['id']; ?>" <?php echo ($textbook['publisher_id'] == $publisher['id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($publisher['name']); ?></option>
+											<option value="<?php echo $publisher['id']; ?>" data-purchase-vendor="<?php echo isset($publisher['purchase_vendor_id']) ? (int) $publisher['purchase_vendor_id'] : 0; ?>" <?php echo ($textbook['publisher_id'] == $publisher['id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($publisher['name']); ?></option>
 										<?php endforeach; ?>
 									<?php endif; ?>
 								</select>
@@ -200,6 +200,35 @@ $grade_age_type = isset($textbook['grade_age_type']) ? $textbook['grade_age_type
 							<?php echo form_error('publisher_id', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
 						</div>
 					</div>
+					<?php
+					$pub_vendor_selected = (int) set_value('publisher_purchase_vendor_id');
+					if ($pub_vendor_selected <= 0 && !empty($publishers) && !empty($textbook['publisher_id'])) {
+						foreach ($publishers as $publisher_row) {
+							if ((int) $publisher_row['id'] === (int) $textbook['publisher_id']) {
+								$pub_vendor_selected = isset($publisher_row['purchase_vendor_id']) ? (int) $publisher_row['purchase_vendor_id'] : 0;
+								break;
+							}
+						}
+					}
+					$this->load->view('vendor/products/_purchase_vendor_field', array(
+						'field_name' => 'publisher_purchase_vendor_id',
+						'field_id' => 'publisher_purchase_vendor_id',
+						'field_label' => 'Publisher purchase vendor',
+						'field_hint' => 'Who you buy this publisher’s books from. Used when the book has no supplier of its own.',
+						'field_selected' => $pub_vendor_selected,
+						'field_wrap' => 'tbx-field',
+						'purchase_vendors' => isset($purchase_vendors) ? $purchase_vendors : array(),
+					));
+					$this->load->view('vendor/products/_purchase_vendor_field', array(
+						'field_name' => 'purchase_vendor_id',
+						'field_id' => 'purchase_vendor_id',
+						'field_label' => 'Preferred supplier',
+						'field_hint' => 'Optional. Overrides the publisher purchase vendor for this book only.',
+						'field_selected' => (int) set_value('purchase_vendor_id', isset($purchase_vendor_id) ? $purchase_vendor_id : 0),
+						'field_wrap' => 'tbx-field',
+						'purchase_vendors' => isset($purchase_vendors) ? $purchase_vendors : array(),
+					));
+					?>
 					<div class="col-md-6">
 						<div class="tbx-field">
 							<label class="form-label">Board <span class="text-danger">*</span></label>
@@ -585,9 +614,18 @@ $grade_age_type = isset($textbook['grade_age_type']) ? $textbook['grade_age_type
 						<label class="form-label">Name <span class="text-danger">*</span></label>
 						<input type="text" name="name" id="publisher_name" class="form-control form-control-sm" required>
 					</div>
-					<div class="mb-0">
+					<div class="mb-2">
 						<label class="form-label">Description</label>
 						<textarea name="description" id="publisher_description" class="form-control form-control-sm" rows="2"></textarea>
+					</div>
+					<div class="mb-0">
+						<label class="form-label">Purchase vendor</label>
+						<select id="new_publisher_purchase_vendor_id" class="form-select form-select-sm">
+							<option value="">Select purchase vendor</option>
+							<?php if (!empty($purchase_vendors)): foreach ($purchase_vendors as $pv): ?>
+								<option value="<?php echo (int) $pv['id']; ?>"><?php echo htmlspecialchars($pv['vendor_name']); ?></option>
+							<?php endforeach; endif; ?>
+						</select>
 					</div>
 				</form>
 			</div>
@@ -900,15 +938,24 @@ $grade_age_type = isset($textbook['grade_age_type']) ? $textbook['grade_age_type
 	window.addPublisher = function () {
 		var name = document.getElementById('publisher_name').value;
 		var description = document.getElementById('publisher_description').value;
+		var purchaseVendor = document.getElementById('new_publisher_purchase_vendor_id');
 		if (!name) { alert('Please enter a name'); return; }
 		var formData = new FormData();
 		formData.append('name', name);
 		formData.append('description', description);
+		formData.append('purchase_vendor_id', purchaseVendor ? purchaseVendor.value : '');
 		fetch('<?php echo base_url('products/textbook/add_publisher'); ?>', { method: 'POST', body: formData })
 			.then(function (r) { return r.json(); })
 			.then(function (data) {
 				if (data.status === 'success') {
 					reinitSelect($('#publisher_id'), data.id, data.name, false);
+					var added = document.querySelector('#publisher_id option[value="' + data.id + '"]');
+					if (added) added.setAttribute('data-purchase-vendor', data.purchase_vendor_id || '');
+					var linked = document.getElementById('publisher_purchase_vendor_id');
+					if (linked) {
+						linked.value = data.purchase_vendor_id || '';
+						if (window.jQuery) jQuery(linked).trigger('change');
+					}
 					document.getElementById('addPublisherForm').reset();
 					var nameInput = document.getElementById('publisher_name');
 					nameInput.placeholder = 'Added: ' + data.name + ' (add another or close)';
@@ -991,7 +1038,18 @@ $grade_age_type = isset($textbook['grade_age_type']) ? $textbook['grade_age_type
 
 	$(function () {
 		initTbxSelect($('#publisher_id'), { placeholder: 'Select Publisher', allowClear: true });
+		initTbxSelect($('#publisher_purchase_vendor_id'), { placeholder: 'Select purchase vendor', allowClear: true });
+		initTbxSelect($('#purchase_vendor_id'), { placeholder: 'Select supplier', allowClear: true });
 		initTbxSelect($('#board_id'), { placeholder: 'Select Board', allowClear: true });
+		$('#publisher_id').on('change', function () {
+			var opt = this.options[this.selectedIndex];
+			var vendorId = opt ? (opt.getAttribute('data-purchase-vendor') || '') : '';
+			var linked = document.getElementById('publisher_purchase_vendor_id');
+			if (linked) {
+				linked.value = vendorId;
+				$(linked).trigger('change');
+			}
+		});
 		initTbxSelect($('#grade_age_type'), { placeholder: 'Select Option', allowClear: true, minimumResultsForSearch: Infinity });
 		initTbxSelect($('#subjects'), { placeholder: 'Select Subject', allowClear: true });
 		$('#grade_age_type').on('change', toggleGradeAgeFields);

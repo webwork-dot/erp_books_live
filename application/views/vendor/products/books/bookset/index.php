@@ -1,5 +1,15 @@
 <?php
+$copy_next_period = isset($copy_next_period) && is_array($copy_next_period) ? $copy_next_period : null;
+$carried_bookset_ids = isset($carried_bookset_ids) && is_array($carried_bookset_ids) ? $carried_bookset_ids : array();
 ob_start();
+if (!empty($copy_next_period)): ?>
+	<button type="button" class="btn btn-outline-primary btn-sm" onclick="submitBooksetCopy('selected')">
+		<i class="isax isax-copy me-1"></i> Copy selected to <?php echo htmlspecialchars($copy_next_period['label']); ?>
+	</button>
+	<button type="button" class="btn btn-primary btn-sm" onclick="submitBooksetCopy('all')">
+		<i class="isax isax-copy me-1"></i> Copy all to <?php echo htmlspecialchars($copy_next_period['label']); ?>
+	</button>
+<?php endif;
 if (isset($active_tab) && $active_tab == 'with_product'): ?>
 	<a href="<?php echo base_url('products/bookset/package/add_with_products'); ?>" class="btn btn-primary btn-sm">
 		<i class="isax isax-add me-1"></i> Add Bookset with Products
@@ -319,6 +329,8 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 </style>
 
 <!-- Bookset List -->
+<form method="post" action="<?php echo base_url('products/bookset/copy-next-year'); ?>" id="booksetCopyForm">
+	<input type="hidden" name="copy_mode" id="booksetCopyMode" value="selected">
 <div class="erp-table-card card">
 	<div class="erp-table-card-head">
 		<h6>Booksets</h6>
@@ -342,9 +354,19 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 					}
 				}
 				?>
+				<?php $already_copied = !empty($carried_bookset_ids[(int) $bookset_id]); ?>
 				<div class="bookset-card" data-bookset-card>
 					<div class="bookset-card-head" data-bs-toggle="collapse" data-bs-target="#bookset_<?php echo $bookset_id; ?>" aria-expanded="false" aria-controls="bookset_<?php echo $bookset_id; ?>">
 						<div class="bookset-school">
+							<?php if (!empty($copy_next_period) && $is_bookset): ?>
+								<div onclick="event.stopPropagation();">
+									<?php if ($already_copied): ?>
+										<span class="erp-badge erp-badge-green">In <?php echo htmlspecialchars($copy_next_period['label']); ?></span>
+									<?php else: ?>
+										<input type="checkbox" class="form-check-input" name="bookset_ids[]" value="<?php echo (int) $bookset_id; ?>" aria-label="Select bookset">
+									<?php endif; ?>
+								</div>
+							<?php endif; ?>
 							<?php if ($image_url): ?>
 								<img class="bookset-thumb" src="<?php echo htmlspecialchars($image_url); ?>" alt="" onerror="<?php echo vendor_product_img_fallback_onerror(); ?>">
 							<?php else: ?>
@@ -501,8 +523,25 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 		<?php endif; ?>
 	</div>
 </div>
+</form>
 
 <script>
+function submitBooksetCopy(mode) {
+	var form = document.getElementById('booksetCopyForm');
+	var modeInput = document.getElementById('booksetCopyMode');
+	if (!form || !modeInput) return;
+	modeInput.value = mode;
+	if (mode === 'all') {
+		if (!confirm('Copy every bookset in this year into the next year? Products stay as they are, and set counts are not copied.')) return;
+	} else {
+		var checked = form.querySelectorAll('input[name="bookset_ids[]"]:checked');
+		if (!checked.length) {
+			alert('Select at least one bookset.');
+			return;
+		}
+	}
+	form.submit();
+}
 document.addEventListener('DOMContentLoaded', function() {
 	document.querySelectorAll('[data-bookset-card]').forEach(function(card) {
 		var trigger = card.querySelector('.bookset-card-head');

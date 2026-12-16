@@ -88,6 +88,7 @@ class Product_model extends CI_Model
 			'size' => "VARCHAR(100) DEFAULT NULL AFTER `binding_type`",
 			'barcode' => "VARCHAR(100) DEFAULT NULL AFTER `sku`",
 			'show_on_website' => "TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1=Visible on website, 0=System/POS only' AFTER `is_individual`",
+			'purchase_vendor_id' => "INT UNSIGNED DEFAULT NULL",
 		);
 		foreach ($columns as $col => $definition) {
 			if ($this->db->field_exists($col, 'erp_products')) {
@@ -95,6 +96,9 @@ class Product_model extends CI_Model
 			}
 			try {
 				$this->db->query("ALTER TABLE `erp_products` ADD COLUMN `{$col}` {$definition}");
+				if (isset($this->db->data_cache['field_names']['erp_products'])) {
+					unset($this->db->data_cache['field_names']['erp_products']);
+				}
 			} catch (Exception $e) {
 				log_message('error', 'ensure_unified_product_columns ' . $col . ': ' . $e->getMessage());
 			}

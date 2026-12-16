@@ -905,6 +905,7 @@
 								$pi_vendors_active = strpos($current_uri, 'purchase-in/vendors') !== false ? 'active' : '';
 								$pi_companies_active = strpos($current_uri, 'purchase-in/companies') !== false ? 'active' : '';
 								$pi_orders_active = strpos($current_uri, 'purchase-in/orders') !== false ? 'active' : '';
+								$pi_requirements_active = strpos($current_uri, 'purchase-in/requirements') !== false ? 'active' : '';
 								$pi_receipts_active = strpos($current_uri, 'purchase-in/receipts') !== false ? 'active' : '';
 								$pi_logs_active = strpos($current_uri, 'purchase-in/logs') !== false ? 'active' : '';
 							?>
@@ -924,6 +925,11 @@
 									<li>
 										<a href="<?php echo base_url('purchase-in/orders'); ?>" class="<?php echo $pi_orders_active; ?>">
 											<i class="isax isax-clipboard-text"></i><span>Purchase Order</span>
+										</a>
+									</li>
+									<li>
+										<a href="<?php echo base_url('purchase-in/requirements'); ?>" class="<?php echo $pi_requirements_active; ?>">
+											<i class="isax isax-book"></i><span>School Requirements</span>
 										</a>
 									</li>
 									<li>

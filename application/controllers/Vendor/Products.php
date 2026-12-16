@@ -8465,6 +8465,8 @@ class Products extends Vendor_base
 			array('label' => 'Add New', 'active' => true)
 		);
 		
+		$data['purchase_vendors'] = $this->purchaseVendorOptions();
+		$data['purchase_vendor_id'] = 0;
 		$data['content'] = $this->load->view('vendor/products/stationery/add', $data, TRUE);
 		$this->load->view('vendor/layouts/index_template', $data);
 	}
@@ -8551,6 +8553,8 @@ class Products extends Vendor_base
 			array('label' => 'Edit', 'active' => true)
 		);
 		
+		$data['purchase_vendors'] = $this->purchaseVendorOptions();
+		$data['purchase_vendor_id'] = $this->legacyProductPurchaseVendorId('erp_stationery', (int) $id);
 		$data['content'] = $this->load->view('vendor/products/stationery/edit', $data, TRUE);
 		$this->load->view('vendor/layouts/index_template', $data);
 	}
@@ -9125,6 +9129,7 @@ class Products extends Vendor_base
 	{
 		$this->load->library('form_validation');
 		$this->load->model('School_board_model');
+		$this->ensurePurchaseSupplierColumns();
 		
 		// Load models (you'll need to create these models)
 		// $this->load->model('Textbook_model');
@@ -9224,6 +9229,7 @@ class Products extends Vendor_base
 				
 				if ($textbook_id)
 				{
+					$this->savePublisherPurchaseVendor((int) $textbook_data['publisher_id']);
 					$this->upsertUnifiedLegacyProduct(
 						'erp_textbooks',
 						$textbook_id,
@@ -9430,7 +9436,8 @@ class Products extends Vendor_base
 			array('label' => 'Add New', 'active' => true)
 		);
 		
-		// Load content view
+		$data['purchase_vendors'] = $this->purchaseVendorOptions();
+		$data['purchase_vendor_id'] = 0;
 		$data['content'] = $this->load->view('vendor/products/books/textbook/add', $data, TRUE);
 		
 		// Load main layout
@@ -9452,6 +9459,7 @@ class Products extends Vendor_base
 		
 		$this->load->library('form_validation');
 		$this->load->model('School_board_model');
+		$this->ensurePurchaseSupplierColumns();
 		
 		// Load models (you'll need to create these models)
 		// $this->load->model('Textbook_model');
@@ -9591,6 +9599,7 @@ class Products extends Vendor_base
 				$fresh_textbook = $this->db->where('id', $id)->where('vendor_id', $this->current_vendor['id'])->get('erp_textbooks')->row_array();
 				if ($fresh_textbook)
 				{
+					$this->savePublisherPurchaseVendor((int) $fresh_textbook['publisher_id']);
 					$payload = $this->textbookUnifiedProductPayload($fresh_textbook, $id);
 					$this->upsertUnifiedLegacyProduct('erp_textbooks', $id, $payload);
 				}
@@ -9865,6 +9874,8 @@ class Products extends Vendor_base
 		);
 		
 		// Load content view
+		$data['purchase_vendors'] = $this->purchaseVendorOptions();
+		$data['purchase_vendor_id'] = $this->legacyProductPurchaseVendorId('erp_textbooks', (int) $id);
 		$data['content'] = $this->load->view('vendor/products/books/textbook/edit', $data, TRUE);
 		
 		// Load main layout
@@ -10248,12 +10259,16 @@ class Products extends Vendor_base
 		
 		$name = $this->input->post('name');
 		$description = $this->input->post('description');
+		$purchase_vendor_id = (int) $this->input->post('purchase_vendor_id');
 		
 		if (empty($name))
 		{
 			echo json_encode(array('status' => 'error', 'message' => 'Name is required'));
 			return;
 		}
+
+		$this->ensurePurchaseSupplierColumns();
+		$purchase_vendor_value = $purchase_vendor_id > 0 ? $purchase_vendor_id : NULL;
 		
 		// Check if publisher already exists for this vendor
 		$this->db->where('vendor_id', $this->current_vendor['id']);
@@ -10262,10 +10277,19 @@ class Products extends Vendor_base
 		
 		if ($existing)
 		{
+			if ($this->db->field_exists('purchase_vendor_id', 'erp_textbook_publishers') && $this->input->post('purchase_vendor_id') !== NULL) {
+				$this->db->where('id', (int) $existing['id']);
+				$this->db->where('vendor_id', (int) $this->current_vendor['id']);
+				$this->db->update('erp_textbook_publishers', array(
+					'purchase_vendor_id' => $purchase_vendor_value,
+					'updated_at' => date('Y-m-d H:i:s'),
+				));
+			}
 			echo json_encode(array(
 				'status' => 'success',
 				'id' => $existing['id'],
-				'name' => $existing['name']
+				'name' => $existing['name'],
+				'purchase_vendor_id' => $purchase_vendor_id
 			));
 			return;
 		}
@@ -10279,6 +10303,9 @@ class Products extends Vendor_base
 			'created_at' => date('Y-m-d H:i:s'),
 			'updated_at' => date('Y-m-d H:i:s')
 		);
+		if ($this->db->field_exists('purchase_vendor_id', 'erp_textbook_publishers')) {
+			$data['purchase_vendor_id'] = $purchase_vendor_value;
+		}
 		
 		$this->db->insert('erp_textbook_publishers', $data);
 		$id = $this->db->insert_id();
@@ -10286,7 +10313,8 @@ class Products extends Vendor_base
 		echo json_encode(array(
 			'status' => 'success',
 			'id' => $id,
-			'name' => $name
+			'name' => $name,
+			'purchase_vendor_id' => $purchase_vendor_id
 		));
 	}
 	
@@ -10809,6 +10837,7 @@ class Products extends Vendor_base
 				array('label' => 'Books', 'url' => 'products/bookset?tab=with_product'),
 				array('label' => 'Booksets', 'active' => true)
 			);
+			$data = array_merge($data, $this->booksetCopyContext());
 			$data['content'] = $this->load->view('vendor/products/books/bookset/index', $data, TRUE);
 			$this->load->view('vendor/layouts/index_template', $data);
 			return;
@@ -11133,13 +11162,105 @@ class Products extends Vendor_base
 			array('label' => 'Booksets', 'active' => true)
 		);
 		
-		// Load content view
+		$data = array_merge($data, $this->booksetCopyContext());
 		$data['content'] = $this->load->view('vendor/products/books/bookset/index', $data, TRUE);
 		
 		// Load main layout
 		$this->load->view('vendor/layouts/index_template', $data);
 	}
 	
+	/**
+	 * Copy booksets from the year on screen into the following year.
+	 * Products stay shared. Set counts are not copied.
+	 */
+	public function bookset_copy_next_year()
+	{
+		if (strtoupper((string) $this->input->method()) !== 'POST') {
+			redirect('products/bookset');
+			return;
+		}
+		$this->load->model('Vendor_site_settings_model');
+		$context = $this->booksetCopyContext();
+		if (empty($context['copy_next_period'])) {
+			$this->session->set_flashdata('error', 'There is no next year to copy these booksets into.');
+			redirect('products/bookset');
+			return;
+		}
+		$target = $context['copy_next_period']['period_key'];
+		$source = $this->getActivePeriodKey();
+		$vendor_id = (int) $this->current_vendor['id'];
+		$mode = (string) $this->input->post('copy_mode');
+		$ids = array();
+		if ($mode === 'all') {
+			$this->db->select('id');
+			$this->db->from('erp_booksets');
+			$this->db->where('vendor_id', $vendor_id);
+			$this->db->where('accounting_period', $source);
+			foreach ($this->db->get()->result_array() as $row) {
+				$ids[] = (int) $row['id'];
+			}
+		} else {
+			$posted = $this->input->post('bookset_ids');
+			$ids = is_array($posted) ? array_values(array_unique(array_map('intval', $posted))) : array();
+		}
+		if (empty($ids)) {
+			$this->session->set_flashdata('error', 'Select at least one bookset to copy.');
+			redirect('products/bookset');
+			return;
+		}
+
+		$copied = 0;
+		$skipped = 0;
+		$this->db->trans_start();
+		foreach ($ids as $old_id) {
+			if ($old_id <= 0) {
+				continue;
+			}
+			if ($this->Vendor_site_settings_model->clone_bookset($old_id, $target, $vendor_id)) {
+				$copied++;
+			} else {
+				$skipped++;
+			}
+		}
+		$this->db->trans_complete();
+		if ($this->db->trans_status() === FALSE) {
+			$this->session->set_flashdata('error', 'Could not copy the booksets. Try again.');
+			redirect('products/bookset');
+			return;
+		}
+		$label = isset($context['copy_next_period']['label']) ? $context['copy_next_period']['label'] : $target;
+		$this->session->set_flashdata('success', 'Copied ' . $copied . ' bookset' . ($copied === 1 ? '' : 's') . ' into ' . $label . '. ' . $skipped . ' already there or skipped. Products were not duplicated.');
+		redirect('products/bookset');
+	}
+
+	protected function booksetCopyContext()
+	{
+		$this->load->model('Vendor_site_settings_model');
+		$active = $this->active_period;
+		$current = $this->current_period;
+		$next = $this->Vendor_site_settings_model->next_period_info($active);
+		$allowed = !empty($next['period_key'])
+			&& !empty($active['period_key'])
+			&& $next['period_key'] !== $active['period_key']
+			&& isset($next['start_year'], $current['start_year'])
+			&& (int) $next['start_year'] <= (int) $current['start_year'];
+		$carried = array();
+		if ($allowed && $this->db->table_exists('erp_booksets') && $this->db->field_exists('carried_from_id', 'erp_booksets')) {
+			$rows = $this->db->select('carried_from_id')->from('erp_booksets')
+				->where('vendor_id', (int) $this->current_vendor['id'])
+				->where('accounting_period', $next['period_key'])
+				->where('carried_from_id IS NOT NULL', NULL, FALSE)
+				->get()->result_array();
+			foreach ($rows as $row) {
+				$carried[(int) $row['carried_from_id']] = TRUE;
+			}
+		}
+		return array(
+			'copy_next_period' => $allowed ? $next : NULL,
+			'carried_bookset_ids' => $carried,
+		);
+	}
+
 	/**
 	 * AJAX: Add Bookset Category
 	 */
@@ -13166,6 +13287,8 @@ class Products extends Vendor_base
 		);
 		
 		// Load content view
+		$data['purchase_vendors'] = $this->purchaseVendorOptions();
+		$data['purchase_vendor_id'] = 0;
 		$data['content'] = $this->load->view('vendor/products/books/notebooks/add', $data, TRUE);
 		
 		// Load main layout
@@ -13323,6 +13446,8 @@ class Products extends Vendor_base
 		);
 		
 		// Load content view
+		$data['purchase_vendors'] = $this->purchaseVendorOptions();
+		$data['purchase_vendor_id'] = $this->legacyProductPurchaseVendorId('erp_notebooks', (int) $id);
 		$data['content'] = $this->load->view('vendor/products/books/notebooks/edit', $data, TRUE);
 		
 		// Load main layout
@@ -13899,10 +14024,74 @@ class Products extends Vendor_base
 		return TRUE;
 	}
 
+	protected function ensurePurchaseSupplierColumns()
+	{
+		$this->load->model('Purchase_in_model');
+		$this->Purchase_in_model->ensureSchoolRequirementSchema();
+		$this->load->model('Product_model');
+		$this->Product_model->ensure_unified_product_columns();
+	}
+
+	protected function purchaseVendorOptions()
+	{
+		$this->ensurePurchaseSupplierColumns();
+		if (!$this->db->table_exists('erp_purchase_vendors')) {
+			return array();
+		}
+		return $this->db->select('id, vendor_name')->from('erp_purchase_vendors')
+			->where('vendor_id', (int) $this->current_vendor['id'])
+			->where('status', 1)
+			->order_by('vendor_name', 'ASC')
+			->get()->result_array();
+	}
+
+	protected function legacyProductPurchaseVendorId($legacy_table, $legacy_id)
+	{
+		$legacy_id = (int) $legacy_id;
+		if ($legacy_id <= 0 || !$this->db->table_exists('erp_products') || !$this->db->field_exists('purchase_vendor_id', 'erp_products')) {
+			return 0;
+		}
+		$row = $this->db->select('purchase_vendor_id')->from('erp_products')
+			->where('vendor_id', (int) $this->current_vendor['id'])
+			->where('legacy_table', $legacy_table)
+			->where('legacy_id', $legacy_id)
+			->limit(1)->get()->row_array();
+		return $row ? (int) $row['purchase_vendor_id'] : 0;
+	}
+
+	protected function appendPostedPurchaseVendor(array $payload)
+	{
+		if ($this->input->post('purchase_vendor_id') === NULL) {
+			return $payload;
+		}
+		$id = (int) $this->input->post('purchase_vendor_id');
+		$payload['purchase_vendor_id'] = $id > 0 ? $id : NULL;
+		return $payload;
+	}
+
+	protected function savePublisherPurchaseVendor($publisher_id)
+	{
+		$publisher_id = (int) $publisher_id;
+		if ($publisher_id <= 0 || $this->input->post('publisher_purchase_vendor_id') === NULL) {
+			return;
+		}
+		$this->ensurePurchaseSupplierColumns();
+		if (!$this->db->field_exists('purchase_vendor_id', 'erp_textbook_publishers')) {
+			return;
+		}
+		$vendor_id = (int) $this->input->post('publisher_purchase_vendor_id');
+		$this->db->where('id', $publisher_id);
+		$this->db->where('vendor_id', (int) $this->current_vendor['id']);
+		$this->db->update('erp_textbook_publishers', array(
+			'purchase_vendor_id' => $vendor_id > 0 ? $vendor_id : NULL,
+			'updated_at' => date('Y-m-d H:i:s'),
+		));
+	}
+
 	protected function stationeryUnifiedProductPayload(array $stationery_data, $stationery_id)
 	{
 		$show = isset($stationery_data['show_on_website']) ? (int) $stationery_data['show_on_website'] : 1;
-		return array(
+		$payload = array(
 			'vendor_id' => (int) $this->current_vendor['id'],
 			'category_id' => isset($stationery_data['category_id']) ? $stationery_data['category_id'] : NULL,
 			'type' => 'stationery',
@@ -13939,12 +14128,13 @@ class Products extends Vendor_base
 			'legacy_table' => 'erp_stationery',
 			'legacy_id' => (int) $stationery_id,
 		);
+		return $this->appendPostedPurchaseVendor($payload);
 	}
 
 	protected function textbookUnifiedProductPayload(array $textbook_data, $textbook_id)
 	{
 		$show = isset($textbook_data['show_on_website']) ? (int) $textbook_data['show_on_website'] : 1;
-		return array(
+		$payload = array(
 			'vendor_id' => (int) $this->current_vendor['id'],
 			'category_id' => NULL,
 			'type' => 'textbook',
@@ -13987,12 +14177,13 @@ class Products extends Vendor_base
 			'legacy_table' => 'erp_textbooks',
 			'legacy_id' => (int) $textbook_id,
 		);
+		return $this->appendPostedPurchaseVendor($payload);
 	}
 
 	protected function notebookUnifiedProductPayload(array $notebook_data, $notebook_id)
 	{
 		$show = isset($notebook_data['show_on_website']) ? (int) $notebook_data['show_on_website'] : 1;
-		return array(
+		$payload = array(
 			'vendor_id' => (int) $this->current_vendor['id'],
 			'category_id' => NULL,
 			'type' => 'notebook',
@@ -14038,6 +14229,7 @@ class Products extends Vendor_base
 			'legacy_table' => 'erp_notebooks',
 			'legacy_id' => (int) $notebook_id,
 		);
+		return $this->appendPostedPurchaseVendor($payload);
 	}
 
 	protected function individualUnifiedProductPayload(array $product_data, $legacy_id)

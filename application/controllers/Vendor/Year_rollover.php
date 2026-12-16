@@ -208,63 +208,9 @@ class Year_rollover extends Vendor_base
 	 */
 	private function _clone_bookset($old_id, $target_period)
 	{
-		if (!$this->db->table_exists('erp_booksets')) {
-			return false;
-		}
-		// Idempotency guard
-		$exists = $this->db->select('id')
-			->from('erp_booksets')
-			->where('accounting_period', $target_period)
-			->where('carried_from_id', $old_id)
-			->limit(1)->get()->row_array();
-		if (!empty($exists)) {
-			return false;
-		}
-
-		$row = $this->db->where('id', $old_id)->get('erp_booksets')->row_array();
-		if (empty($row)) {
-			return false;
-		}
-		unset($row['id']);
-		$row['accounting_period'] = $target_period;
-		$row['carried_from_id'] = $old_id;
-		$row['created_at'] = date('Y-m-d H:i:s');
-		$row['updated_at'] = date('Y-m-d H:i:s');
-		if (!empty($row['slug'])) {
-			$row['slug'] = $row['slug'] . '-' . strtolower(preg_replace('/[^A-Za-z0-9]/', '', $target_period));
-		}
-
-		$this->db->insert('erp_booksets', $row);
-		$new_bs_id = (int)$this->db->insert_id();
-		if ($new_bs_id <= 0) {
-			return false;
-		}
-
-		if ($this->db->table_exists('erp_bookset_packages')) {
-			$pkgs = $this->db->where('bookset_id', $old_id)->get('erp_bookset_packages')->result_array();
-			foreach ($pkgs as $pkg) {
-				$old_pkg_id = (int)$pkg['id'];
-				unset($pkg['id']);
-				$pkg['bookset_id'] = $new_bs_id;
-				if (isset($pkg['created_at'])) $pkg['created_at'] = date('Y-m-d H:i:s');
-				if (isset($pkg['updated_at'])) $pkg['updated_at'] = date('Y-m-d H:i:s');
-				$this->db->insert('erp_bookset_packages', $pkg);
-				$new_pkg_id = (int)$this->db->insert_id();
-
-				if ($new_pkg_id > 0 && $this->db->table_exists('erp_bookset_package_products')) {
-					$prods = $this->db->where('package_id', $old_pkg_id)->get('erp_bookset_package_products')->result_array();
-					foreach ($prods as $p) {
-						unset($p['id']);
-						$p['package_id'] = $new_pkg_id;
-						if (isset($p['created_at'])) $p['created_at'] = date('Y-m-d H:i:s');
-						if (isset($p['updated_at'])) $p['updated_at'] = date('Y-m-d H:i:s');
-						$this->db->insert('erp_bookset_package_products', $p);
-					}
-				}
-			}
-		}
-
-		return true;
+		$this->load->model('Vendor_site_settings_model');
+		$vendor_id = !empty($this->current_vendor['id']) ? (int) $this->current_vendor['id'] : 0;
+		return $this->Vendor_site_settings_model->clone_bookset($old_id, $target_period, $vendor_id);
 	}
 
 	/**

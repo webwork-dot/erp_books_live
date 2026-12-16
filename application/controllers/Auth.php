@@ -184,8 +184,19 @@ class Auth extends CI_Controller
 	 */
 	public function logout()
 	{
+		$next = $this->read_login_redirect_param();
+		if ($next === '') {
+			$ref = isset($_SERVER['HTTP_REFERER']) ? (string)$_SERVER['HTTP_REFERER'] : '';
+			$path = (string)parse_url($ref, PHP_URL_PATH);
+			if ($path !== '' && preg_match('#/pos-app(/|$)#', $path)) {
+				$next = 'pos-app';
+			}
+		}
 		$this->session->sess_destroy();
 		$this->session->set_flashdata('success', 'You have been logged out successfully.');
+		if ($next !== '') {
+			redirect('auth/login?redirect=' . rawurlencode($next), 'refresh');
+		}
 		redirect('auth/login', 'refresh');
 	}
 	

@@ -249,6 +249,7 @@ class Purchase_in_model extends CI_Model
 		$this->ensureSiteSettingsPoColumns();
 		$this->ensurePurchaseSettingsColumns();
 		$this->ensureProductCostPriceColumns();
+		$this->ensureSchoolRequirementSchema();
 		// Older PRs posted stock to Main Admin; move those qty onto the PR warehouse.
 		// NOTE: reassignPurchaseReceiptStockToWarehouses() was removed from ensureTables()
 		// because running it on live page loads scans & locks inventory_stock_movements.
@@ -545,6 +546,56 @@ class Purchase_in_model extends CI_Model
 				$this->db->query($sql);
 			}
 		}
+	}
+
+	/**
+	 * Publisher-to-supplier link, preferred supplier, and school requirement tables.
+	 */
+	public function ensureSchoolRequirementSchema()
+	{
+		if ($this->db->table_exists('erp_textbook_publishers') && !$this->db->field_exists('purchase_vendor_id', 'erp_textbook_publishers')) {
+			$this->db->query("ALTER TABLE `erp_textbook_publishers` ADD COLUMN `purchase_vendor_id` INT UNSIGNED DEFAULT NULL");
+			if (isset($this->db->data_cache['field_names']['erp_textbook_publishers'])) {
+				unset($this->db->data_cache['field_names']['erp_textbook_publishers']);
+			}
+		}
+		if ($this->db->table_exists('erp_products') && !$this->db->field_exists('purchase_vendor_id', 'erp_products')) {
+			$this->db->query("ALTER TABLE `erp_products` ADD COLUMN `purchase_vendor_id` INT UNSIGNED DEFAULT NULL");
+			if (isset($this->db->data_cache['field_names']['erp_products'])) {
+				unset($this->db->data_cache['field_names']['erp_products']);
+			}
+		}
+		if (!$this->db->table_exists('erp_bookset_requirements')) {
+			$this->db->query("CREATE TABLE IF NOT EXISTS `erp_bookset_requirements` (
+				`id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+				`vendor_id` INT UNSIGNED NOT NULL,
+				`bookset_id` INT UNSIGNED NOT NULL,
+				`sets_required` INT UNSIGNED NOT NULL DEFAULT 0,
+				`created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+				`updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+				PRIMARY KEY (`id`),
+				UNIQUE KEY `uniq_bookset_requirement` (`bookset_id`),
+				KEY `idx_vendor_id` (`vendor_id`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+		}
+		if ($this->db->table_exists('erp_bookset_requirements') && !$this->db->field_exists('included', 'erp_bookset_requirements')) {
+			$this->db->query("ALTER TABLE `erp_bookset_requirements` ADD COLUMN `included` TINYINT(1) NOT NULL DEFAULT 1");
+			if (isset($this->db->data_cache['field_names']['erp_bookset_requirements'])) {
+				unset($this->db->data_cache['field_names']['erp_bookset_requirements']);
+			}
+		}
+		if (!$this->db->table_exists('erp_bookset_requirement_extras')) {
+			$this->db->query("CREATE TABLE IF NOT EXISTS `erp_bookset_requirement_extras` (
+				`id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+				`requirement_id` INT UNSIGNED NOT NULL,
+				`package_product_id` INT UNSIGNED NOT NULL,
+				`created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+				PRIMARY KEY (`id`),
+				UNIQUE KEY `uniq_requirement_line` (`requirement_id`,`package_product_id`),
+				KEY `idx_requirement_id` (`requirement_id`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+		}
+		return TRUE;
 	}
 
 	protected function ensurePurchaseVendorBankColumns()

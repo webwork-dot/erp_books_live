@@ -594,6 +594,24 @@ if ($initials === '') $initials = 'WW';
 			font-weight: 500;
 			color: #8b95a7;
 		}
+		/* Tablet: the POS login fills the screen in portrait and landscape. */
+		@media (min-width: 740px) {
+			body.login--pos .login-panel {
+				max-width: none;
+				width: 100%;
+			}
+			body.login--pos .pos-login-hero {
+				padding-left: 2.5rem;
+				padding-right: 2.5rem;
+			}
+			body.login--pos .pos-login-hero p {
+				max-width: 36rem;
+			}
+			body.login--pos .pos-login-body {
+				padding-left: 2.5rem;
+				padding-right: 2.5rem;
+			}
+		}
 	</style>
 </head>
 <body class="<?php echo $is_pos_login ? 'login--pos' : ''; ?>">

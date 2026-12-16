@@ -182,6 +182,15 @@
 							<?php echo form_error('brand_id', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
 						</div>
 					</div>
+					<?php $this->load->view('vendor/products/_purchase_vendor_field', array(
+						'field_name' => 'purchase_vendor_id',
+						'field_id' => 'purchase_vendor_id',
+						'field_label' => 'Preferred supplier',
+						'field_hint' => 'The wholesaler you buy this notebook from.',
+						'field_selected' => (int) set_value('purchase_vendor_id', isset($purchase_vendor_id) ? $purchase_vendor_id : 0),
+						'field_wrap' => 'nb-field',
+						'purchase_vendors' => isset($purchase_vendors) ? $purchase_vendors : array(),
+					)); ?>
 					<div class="col-md-6">
 						<div class="nb-field">
 							<label class="form-label">Product Name <span class="text-danger">*</span></label>
@@ -635,6 +644,7 @@
 
 	$(function () {
 		initNbSelect($('#brand_id'), { placeholder: 'Select Brand', allowClear: true });
+		initNbSelect($('#purchase_vendor_id'), { placeholder: 'Select supplier', allowClear: true });
 		initNbSelect($('#binding_type'), { placeholder: 'Select binding', allowClear: true, minimumResultsForSearch: Infinity });
 
 		var mrpInput = document.getElementById('mrp');

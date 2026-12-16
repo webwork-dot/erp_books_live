@@ -445,9 +445,12 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 		</section>
 
 		<?php if (!$just_placed): ?>
-		<section class="pos-card">
-			<div class="pos-card-head">Timeline</div>
-			<div class="pos-timeline" id="posAppTimeline">Loading…</div>
+		<section class="pos-card pos-timeline-card" id="posTimelineCard">
+			<button type="button" class="pos-timeline-toggle" id="posTimelineToggle" aria-expanded="false" aria-controls="posAppTimeline">
+				<span>Timeline</span>
+				<svg class="i" aria-hidden="true"><use href="#pos-i-down"/></svg>
+			</button>
+			<div class="pos-timeline" id="posAppTimeline" hidden></div>
 		</section>
 		<?php endif; ?>
 
@@ -594,11 +597,26 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 	var justDelivered = <?php echo !empty($just_delivered) ? 'true' : 'false'; ?>;
 
 	var el = document.getElementById('posAppTimeline');
-	if (el) {
+	var toggle = document.getElementById('posTimelineToggle');
+	var timelineLoaded = false;
+	function loadTimeline() {
+		if (!el || timelineLoaded) return;
+		timelineLoaded = true;
+		el.textContent = 'Loading…';
 		fetch(timelineUrl, { credentials: 'same-origin' })
 			.then(function (r) { return r.text(); })
 			.then(function (html) { el.innerHTML = html || '<p style="color:var(--pos-mute)">No timeline yet.</p>'; })
 			.catch(function () { el.innerHTML = '<p style="color:var(--pos-mute)">Could not load timeline.</p>'; });
+	}
+	if (toggle && el) {
+		toggle.addEventListener('click', function () {
+			var open = toggle.getAttribute('aria-expanded') === 'true';
+			toggle.setAttribute('aria-expanded', open ? 'false' : 'true');
+			el.hidden = open;
+			var card = document.getElementById('posTimelineCard');
+			if (card) card.classList.toggle('is-open', !open);
+			if (!open) loadTimeline();
+		});
 	}
 
 	function openSheet(veilId, sheetId) {

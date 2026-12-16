@@ -952,6 +952,105 @@ class Vendor_site_settings_model extends CI_Model
 	}
 
 	/**
+	 * Return the immediately following period info.
+	 *
+	 * @param	array	$period_info
+	 * @return	array
+	 */
+	public function next_period_info($period_info)
+	{
+		$reset_month = isset($period_info['reset_month']) ? (int) $period_info['reset_month'] : 4;
+		$next_start_year = (isset($period_info['start_year']) ? (int) $period_info['start_year'] : (int) date('Y')) + 1;
+		return $this->build_period_info($reset_month, sprintf('%04d-%02d-15', $next_start_year, $reset_month));
+	}
+
+	/**
+	 * Copy a bookset shell, its packages, and its package products into another year.
+	 * Product rows are reused. Set counts are not copied.
+	 *
+	 * @param	int	$old_id
+	 * @param	string	$target_period
+	 * @param	int	$vendor_id
+	 * @return	bool
+	 */
+	public function clone_bookset($old_id, $target_period, $vendor_id = 0)
+	{
+		$old_id = (int) $old_id;
+		$vendor_id = (int) $vendor_id;
+		$target_period = trim((string) $target_period);
+		if ($old_id <= 0 || $target_period === '' || !$this->db->table_exists('erp_booksets')) {
+			return FALSE;
+		}
+
+		$exists = $this->db->select('id')
+			->from('erp_booksets')
+			->where('accounting_period', $target_period)
+			->where('carried_from_id', $old_id)
+			->limit(1)->get()->row_array();
+		if (!empty($exists)) {
+			return FALSE;
+		}
+
+		$this->db->where('id', $old_id);
+		if ($vendor_id > 0) {
+			$this->db->where('vendor_id', $vendor_id);
+		}
+		$row = $this->db->get('erp_booksets')->row_array();
+		if (empty($row)) {
+			return FALSE;
+		}
+
+		unset($row['id']);
+		$row['accounting_period'] = $target_period;
+		$row['carried_from_id'] = $old_id;
+		$row['created_at'] = date('Y-m-d H:i:s');
+		$row['updated_at'] = date('Y-m-d H:i:s');
+		if (!empty($row['slug'])) {
+			$row['slug'] = $row['slug'] . '-' . strtolower(preg_replace('/[^A-Za-z0-9]/', '', $target_period));
+		}
+
+		$this->db->insert('erp_booksets', $row);
+		$new_bs_id = (int) $this->db->insert_id();
+		if ($new_bs_id <= 0) {
+			return FALSE;
+		}
+
+		if ($this->db->table_exists('erp_bookset_packages')) {
+			$pkgs = $this->db->where('bookset_id', $old_id)->get('erp_bookset_packages')->result_array();
+			foreach ($pkgs as $pkg) {
+				$old_pkg_id = (int) $pkg['id'];
+				unset($pkg['id']);
+				$pkg['bookset_id'] = $new_bs_id;
+				if (isset($pkg['created_at'])) {
+					$pkg['created_at'] = date('Y-m-d H:i:s');
+				}
+				if (isset($pkg['updated_at'])) {
+					$pkg['updated_at'] = date('Y-m-d H:i:s');
+				}
+				$this->db->insert('erp_bookset_packages', $pkg);
+				$new_pkg_id = (int) $this->db->insert_id();
+
+				if ($new_pkg_id > 0 && $this->db->table_exists('erp_bookset_package_products')) {
+					$prods = $this->db->where('package_id', $old_pkg_id)->get('erp_bookset_package_products')->result_array();
+					foreach ($prods as $p) {
+						unset($p['id']);
+						$p['package_id'] = $new_pkg_id;
+						if (isset($p['created_at'])) {
+							$p['created_at'] = date('Y-m-d H:i:s');
+						}
+						if (isset($p['updated_at'])) {
+							$p['updated_at'] = date('Y-m-d H:i:s');
+						}
+						$this->db->insert('erp_bookset_package_products', $p);
+					}
+				}
+			}
+		}
+
+		return TRUE;
+	}
+
+	/**
 	 * List available accounting periods for a vendor, dynamically anchored to
 	 * the vendor's start period / earliest data up to today's active period.
 	 * Never hardcodes 2026 for future vendors.

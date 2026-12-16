@@ -42,7 +42,7 @@ if (is_string($flash_error) && stripos($flash_error, 'App-only') !== false) {
 	<link rel="icon" href="<?php echo htmlspecialchars($vendor_app_icon); ?>">
 	<link rel="shortcut icon" href="<?php echo htmlspecialchars($vendor_app_icon); ?>">
 	<link rel="apple-touch-icon" href="<?php echo htmlspecialchars($vendor_app_icon); ?>">
-	<link rel="stylesheet" href="<?php echo base_url('assets/css/pos-app.css'); ?>?v=120">
+	<link rel="stylesheet" href="<?php echo base_url('assets/css/pos-app.css'); ?>?v=131">
 	<style>:root { --pos-blue: <?php echo htmlspecialchars($theme_primary); ?>; }</style>
 </head>
 <body class="pos-app pos-app--browser pos-app--<?php echo htmlspecialchars($nav_active); ?>">
@@ -140,7 +140,7 @@ if (is_string($flash_error) && stripos($flash_error, 'App-only') !== false) {
 				<svg class="i pos-more-chev"><use href="#pos-i-right"/></svg>
 			</a>
 		<?php endif; ?>
-		<a href="<?php echo base_url('auth/logout'); ?>" class="danger">
+		<a href="<?php echo base_url('auth/logout?redirect=pos-app'); ?>" class="danger">
 			<svg class="i"><use href="#pos-i-x"/></svg>
 			<span>Sign out</span>
 		</a>
@@ -552,6 +552,23 @@ window.posHandleBack = (function () {
 		if (goParent()) return 'handled';
 		return 'ask';
 	};
+})();
+
+/* iPhone back/swipe must stay inside the POS app. Android uses the app's own back button. */
+(function () {
+	var ua = navigator.userAgent || '';
+	var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+	if (!ios || /WebworkPOS\//.test(ua)) return;
+	var root = <?php echo json_encode(rtrim(base_url('pos-app'), '/')); ?>;
+	try { history.pushState({ posStay: 1 }, '', location.href); } catch (e) {}
+	window.addEventListener('popstate', function () {
+		try { history.pushState({ posStay: 1 }, '', location.href); } catch (e) {}
+		var result = 'ask';
+		try { result = window.posHandleBack ? window.posHandleBack() : 'ask'; } catch (err) {}
+		if (result !== 'handled' && location.href.indexOf(root) !== 0) {
+			location.assign(root);
+		}
+	});
 })();
 
 if ('serviceWorker' in navigator) {
