@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+	<meta name="theme-color" content="#0B1F3A">
+	<title>Webwork</title>
+	<style>
+		:root { --navy:#0B1F3A; --red:#C8102E; --ink:#15202b; --mute:#5a6673; --bg:#eef2f6; }
+		*{box-sizing:border-box}
+		html,body{margin:0;min-height:100%;font:500 16px/1.45 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+		.wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 20px;text-align:center}
+		.mark{
+			width:76px;height:76px;border-radius:20px;background:linear-gradient(145deg,var(--navy),#16365f);
+			color:#fff;display:grid;place-items:center;font-weight:800;font-size:1.35rem;letter-spacing:-.03em;
+			box-shadow:0 10px 28px rgba(11,31,58,.28);margin-bottom:18px;
+		}
+		.mark span{color:var(--red)}
+		h1{margin:0 0 8px;font-size:1.55rem;font-weight:800;letter-spacing:-.02em}
+		p{margin:0 0 22px;color:var(--mute);max-width:280px}
+		.spin{
+			width:28px;height:28px;border-radius:50%;
+			border:3px solid #d5dde6;border-top-color:var(--navy);
+			animation:spin .7s linear infinite;margin:0 auto 14px;
+		}
+		@keyframes spin{to{transform:rotate(360deg)}}
+		.btn{
+			display:inline-flex;align-items:center;justify-content:center;
+			min-height:48px;padding:0 22px;border-radius:12px;border:0;
+			background:var(--navy);color:#fff;font:inherit;font-weight:750;text-decoration:none;
+		}
+		.small{margin-top:16px;font-size:.8rem;color:var(--mute)}
+	</style>
+	<script src="config.js"></script>
+</head>
+<body>
+	<div class="wrap">
+		<div class="mark">W<span>W</span></div>
+		<h1 id="title">Webwork</h1>
+		<p id="copy">Opening secure staff login… After you sign in, your shop logo and data load automatically.</p>
+		<div class="spin" id="spin" aria-hidden="true"></div>
+		<a class="btn" id="open" href="#" style="display:none">Open login</a>
+		<p class="small" id="hint"></p>
+	</div>
+	<script>
+	(function () {
+		var cfg = window.POS_APP_CONFIG || {};
+		var name = cfg.appName || 'Webwork';
+		var login = cfg.loginUrl || 'https://erp.webwork.co.in/auth/login?redirect=pos-app';
+		document.getElementById('title').textContent = name;
+		document.title = name;
+
+		try {
+			var u = new URL(window.location.href);
+			var override = u.searchParams.get('login') || u.searchParams.get('host');
+			if (override) {
+				if (/^https?:\/\//i.test(override)) {
+					login = override;
+				} else {
+					login = 'https://' + override.replace(/^\/+/, '') + '/auth/login?redirect=pos-app';
+				}
+			}
+		} catch (e) {}
+
+		document.getElementById('hint').textContent = login.replace(/^https?:\/\//, '').split('?')[0];
+		var btn = document.getElementById('open');
+		btn.href = login;
+
+		setTimeout(function () {
+			window.location.replace(login);
+		}, 450);
+
+		setTimeout(function () {
+			document.getElementById('spin').style.display = 'none';
+			btn.style.display = 'inline-flex';
+			document.getElementById('copy').textContent = 'If nothing opened, tap below to sign in.';
+		}, 2500);
+	})();
+	</script>
+</body>
+</html>

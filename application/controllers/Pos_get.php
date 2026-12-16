@@ -2,12 +2,14 @@
 
 /**
  * Public POS install page — share this URL (or subdomain) before login.
- * iPhone: Add to Home Screen steps. Android: APK download steps.
+ * Android: APK download. iPhone: Add to Home Screen.
+ * Versions: uploads/pos-app/version.json (+ APK file meta).
  */
 class Pos_get extends CI_Controller
 {
-	/** Relative to FCPATH — replace with your built APK when ready. */
+	/** Relative to FCPATH */
 	const APK_REL = 'uploads/pos-app/pos-counter.apk';
+	const VERSION_REL = 'uploads/pos-app/version.json';
 
 	public function __construct()
 	{
@@ -28,8 +30,15 @@ class Pos_get extends CI_Controller
 		$apk = $this->apk_info();
 
 		$host = isset($_SERVER['HTTP_HOST']) ? preg_replace('/:\d+$/', '', (string)$_SERVER['HTTP_HOST']) : '';
-		$share_url = $host !== '' ? ('https://' . $host . '/pos-app/get') : base_url('pos-app/get');
-		$open_url = base_url('auth/login?redirect=' . rawurlencode('pos-app'));
+		$scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+		if ($host !== '' && (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string)$_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')) {
+			$scheme = 'https';
+		}
+		$share_url = $host !== '' ? ($scheme . '://' . $host . '/pos-app/get') : base_url('pos-app/get');
+		/* Central Webwork login — tenant DB + logo switch after auth */
+		$master_login = 'https://erp.webwork.co.in/auth/login?redirect=' . rawurlencode('pos-app');
+		$open_url = $master_login;
+		$pos_url = 'https://erp.webwork.co.in/pos-app';
 
 		$this->load->view('pos_get/index', array(
 			'brand' => $brand,
@@ -37,6 +46,8 @@ class Pos_get extends CI_Controller
 			'share_url' => $share_url,
 			'share_host' => $host !== '' ? $host : parse_url(base_url(), PHP_URL_HOST),
 			'open_url' => $open_url,
+			'pos_url' => $pos_url,
+			'master_host' => 'erp.webwork.co.in',
 			'download_url' => base_url('pos-app/download'),
 		));
 	}
@@ -45,13 +56,30 @@ class Pos_get extends CI_Controller
 	{
 		$apk = $this->apk_info();
 		if (empty($apk['ready']) || empty($apk['path'])) {
-			show_error('The Android app file is not uploaded yet. Place the APK at uploads/pos-app/pos-counter.apk', 404);
+			show_error('The Android app file is not ready yet. Ask your admin to upload uploads/pos-app/pos-counter.apk', 404);
 			return;
 		}
 
 		$filename = !empty($apk['filename']) ? $apk['filename'] : 'POS-Counter.apk';
-		$this->load->helper('download');
-		force_download($filename, file_get_contents($apk['path']));
+		$path = $apk['path'];
+		$size = (int)filesize($path);
+
+		header('Content-Type: application/vnd.android.package-archive');
+		header('Content-Disposition: attachment; filename="' . $filename . '"');
+		header('Content-Length: ' . $size);
+		header('X-POS-App-Version: ' . (isset($apk['version']) ? $apk['version'] : ''));
+		header('Cache-Control: no-store, no-cache, must-revalidate');
+		header('Pragma: no-cache');
+
+		$fp = fopen($path, 'rb');
+		if ($fp) {
+			fpassthru($fp);
+			fclose($fp);
+		} else {
+			$this->load->helper('download');
+			force_download($filename, file_get_contents($path));
+		}
+		exit;
 	}
 
 	private function resolve_vendor()
@@ -77,52 +105,92 @@ class Pos_get extends CI_Controller
 		return null;
 	}
 
-	private function branding($vendor)
+	/**
+	 * Install page is always Webwork-branded.
+	 * After staff login, POS uses the vendor DB + logo/colors.
+	 *
+	 * @param	mixed	$vendor	unused (kept for call-site compatibility)
+	 * @return	array
+	 */
+	private function branding($vendor = null)
 	{
-		$name = 'POS Counter';
-		$primary = '#14548f';
 		$icon = base_url('assets/img/pos-app-icon-192.png');
-		if ($vendor && is_array($vendor)) {
-			if (!empty($vendor['name'])) {
-				$name = (string)$vendor['name'];
-			}
-			if (!empty($vendor['sidebar_color']) && preg_match('/^#[0-9A-Fa-f]{6}$/', (string)$vendor['sidebar_color'])) {
-				$primary = (string)$vendor['sidebar_color'];
-			}
-			if (!empty($vendor['favicon'])) {
-				$rel = ltrim(str_replace('\\', '/', (string)$vendor['favicon']), '/');
-				if ($rel !== '' && is_file(FCPATH . $rel)) {
-					$icon = base_url($rel);
-				}
-			} elseif (!empty($vendor['logo'])) {
-				$rel = ltrim(str_replace('\\', '/', (string)$vendor['logo']), '/');
-				if ($rel !== '' && is_file(FCPATH . $rel)) {
-					$icon = base_url($rel);
-				}
-			}
+		$platform_logo = FCPATH . 'assets/images/logo.png';
+		if (is_file($platform_logo)) {
+			$icon = base_url('assets/images/logo.png');
 		}
 		return array(
-			'name' => $name,
-			'app_name' => $name . ' POS',
-			'primary' => $primary,
+			'name' => 'Webwork',
+			'app_name' => 'Webwork',
+			'primary' => '#0B1F3A',
 			'icon' => $icon,
+			'tagline' => 'One app for every store — your shop branding appears after login',
 		);
 	}
 
+	/**
+	 * Merge version.json + APK file stats for the install page.
+	 *
+	 * @return	array
+	 */
 	private function apk_info()
 	{
 		$path = FCPATH . self::APK_REL;
 		$ready = is_file($path) && filesize($path) > 50 * 1024;
-		$size = $ready ? filesize($path) : 0;
+		$size = $ready ? (int)filesize($path) : 0;
 		$mb = $ready ? (round($size / (1024 * 1024), 1) . ' MB') : '';
-		$updated = $ready ? date('d-m-Y H:i', filemtime($path)) : '';
+		$file_updated = $ready ? date('d-m-Y H:i', filemtime($path)) : '';
+
+		$meta = $this->read_version_meta();
+		$version = isset($meta['version']) ? (string)$meta['version'] : ($ready ? '1.0.0' : '');
+		$version_code = isset($meta['version_code']) ? (int)$meta['version_code'] : ($ready ? 1 : 0);
+		$notes = isset($meta['notes']) ? (string)$meta['notes'] : '';
+		$expected_mb = isset($meta['expected_size_mb']) ? (string)$meta['expected_size_mb'] : $mb;
+
+		/* Prefer explicit release timestamp from version.json when present */
+		$updated = $file_updated;
+		if (!empty($meta['updated_at'])) {
+			$ts = strtotime((string)$meta['updated_at']);
+			if ($ts) {
+				$updated = date('d-m-Y H:i', $ts);
+			}
+		} elseif (!empty($meta['updated'])) {
+			$updated = (string)$meta['updated'];
+		}
+
+		$size_label = $mb;
+		if ($expected_mb !== '' && $ready) {
+			$size_label = preg_match('/MB/i', $expected_mb) ? $expected_mb : ($expected_mb . ' MB');
+		}
+
 		return array(
 			'ready' => $ready,
 			'path' => $ready ? $path : '',
-			'size_label' => $mb,
+			'size_label' => $size_label,
+			'size_bytes' => $size,
 			'updated' => $updated,
-			'filename' => 'POS-Counter.apk',
-			'bytes' => $size,
+			'version' => $version,
+			'version_code' => $version_code,
+			'notes' => $notes,
+			'filename' => !empty($meta['filename']) ? (string)$meta['filename'] : 'POS-Counter.apk',
+			'changelog' => isset($meta['changelog']) && is_array($meta['changelog']) ? $meta['changelog'] : array(),
 		);
+	}
+
+	/**
+	 * @return	array
+	 */
+	private function read_version_meta()
+	{
+		$path = FCPATH . self::VERSION_REL;
+		if (!is_file($path)) {
+			return array();
+		}
+		$raw = @file_get_contents($path);
+		if ($raw === false || trim($raw) === '') {
+			return array();
+		}
+		$data = json_decode($raw, true);
+		return is_array($data) ? $data : array();
 	}
 }

@@ -9,14 +9,21 @@ $icon = !empty($brand['icon']) ? (string)$brand['icon'] : base_url('assets/img/p
 $share_url = isset($share_url) ? (string)$share_url : base_url('pos-app/get');
 $share_host = isset($share_host) ? (string)$share_host : '';
 $open_url = isset($open_url) ? (string)$open_url : base_url('auth/login?redirect=pos-app');
+$pos_url = isset($pos_url) ? (string)$pos_url : base_url('pos-app');
 $download_url = isset($download_url) ? (string)$download_url : base_url('pos-app/download');
 $apk_ready = !empty($apk['ready']);
 $apk_size = !empty($apk['size_label']) ? (string)$apk['size_label'] : '';
 $apk_updated = !empty($apk['updated']) ? (string)$apk['updated'] : '';
+$apk_version = !empty($apk['version']) ? (string)$apk['version'] : '';
+$apk_notes = !empty($apk['notes']) ? (string)$apk['notes'] : '';
+$apk_changelog = isset($apk['changelog']) && is_array($apk['changelog']) ? $apk['changelog'] : array();
+$tagline = !empty($brand['tagline']) ? (string)$brand['tagline'] : 'One app for every store — your shop branding appears after login';
+$master_host = isset($master_host) ? (string)$master_host : 'erp.webwork.co.in';
 $short_path = preg_replace('#^https?://[^/]+#i', '', $share_url);
 if ($short_path === '' || $short_path === '/') {
 	$short_path = '/pos-app/get';
 }
+$host_display = $share_host !== '' ? $share_host : $master_host;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -78,6 +85,18 @@ if ($short_path === '' || $short_path === '/') {
 			font-size: 0.92rem;
 			font-weight: 550;
 		}
+		.ver-chip {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			margin-top: 8px;
+			padding: 4px 10px;
+			border-radius: 999px;
+			background: rgba(20, 84, 143, 0.1);
+			color: var(--blue);
+			font-size: 0.75rem;
+			font-weight: 700;
+		}
 		.card {
 			background: var(--card);
 			border-radius: 18px;
@@ -86,10 +105,16 @@ if ($short_path === '' || $short_path === '/') {
 			box-shadow: 0 1px 2px rgba(18, 40, 63, 0.05), 0 8px 24px rgba(18, 40, 63, 0.06);
 		}
 		.card h2 {
-			margin: 0 0 14px;
-			font-size: 1.55rem;
+			margin: 0 0 6px;
+			font-size: 1.4rem;
 			font-weight: 800;
 			letter-spacing: -0.02em;
+		}
+		.card .lead {
+			margin: 0 0 16px;
+			color: var(--mute);
+			font-size: 0.9rem;
+			font-weight: 550;
 		}
 		.card ol {
 			margin: 0;
@@ -108,9 +133,10 @@ if ($short_path === '' || $short_path === '/') {
 			display: flex;
 			align-items: center;
 			justify-content: center;
+			gap: 8px;
 			width: 100%;
 			min-height: 52px;
-			margin-top: 18px;
+			margin-top: 4px;
 			border: 0;
 			border-radius: 14px;
 			background: var(--blue);
@@ -123,34 +149,95 @@ if ($short_path === '' || $short_path === '/') {
 			text-align: center;
 		}
 		.btn:active { filter: brightness(0.92); }
-		.btn[aria-disabled="true"] {
-			background: #c5ccd4;
-			color: #48525c;
-			pointer-events: none;
+		.btn-ghost {
+			background: #f1f5f9;
+			color: var(--ink);
+			margin-top: 10px;
 		}
-		.note {
-			margin: 12px 0 0;
-			font-size: 0.86rem;
+		.meta {
+			margin: 12px 0 16px;
+			font-size: 0.8rem;
+			font-weight: 550;
+			color: var(--mute);
+			line-height: 1.45;
+		}
+		.meta strong { color: var(--ink); font-weight: 700; }
+		.notes {
+			margin: 0 0 14px;
+			padding: 10px 12px;
+			border-radius: 12px;
+			background: #f8fafc;
+			border: 1px solid var(--line);
+			font-size: 0.84rem;
 			font-weight: 550;
 			color: var(--mute);
 			line-height: 1.4;
 		}
-		.meta {
-			margin: 10px 0 0;
+		.host-box {
+			margin: 0 0 14px;
+			padding: 12px 14px;
+			border-radius: 12px;
+			background: #f0f7ff;
+			border: 1px dashed rgba(20, 84, 143, 0.35);
+			font-size: 0.92rem;
+			font-weight: 700;
+			word-break: break-all;
+			color: var(--blue);
+		}
+		.host-box span {
+			display: block;
+			font-size: 0.72rem;
+			font-weight: 650;
+			color: var(--mute);
+			margin-bottom: 4px;
+			text-transform: uppercase;
+			letter-spacing: 0.04em;
+		}
+		.ios-toggle {
+			width: 100%;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			padding: 16px 18px;
+			border: 0;
+			border-radius: 18px;
+			background: var(--card);
+			box-shadow: 0 1px 2px rgba(18, 40, 63, 0.05), 0 8px 24px rgba(18, 40, 63, 0.06);
+			font: inherit;
+			font-weight: 750;
+			font-size: 1.05rem;
+			color: var(--ink);
+			cursor: pointer;
+			text-align: left;
+		}
+		.ios-toggle .hint {
 			font-size: 0.8rem;
 			font-weight: 550;
 			color: var(--mute);
-			line-height: 1.35;
+			display: block;
+			margin-top: 2px;
 		}
-		.card.is-android .btn { margin-top: 0; margin-bottom: 4px; }
-		.card.is-android ol { margin-top: 16px; }
+		.ios-toggle .chev {
+			flex: none;
+			width: 28px; height: 28px;
+			border-radius: 999px;
+			background: #f1f5f9;
+			display: grid;
+			place-items: center;
+			transition: transform .2s ease;
+		}
+		.ios-toggle[aria-expanded="true"] .chev { transform: rotate(180deg); }
+		.ios-panel {
+			display: none;
+			margin-top: 12px;
+		}
+		.ios-panel.is-open { display: block; }
+		.pill-wrap { text-align: center; margin-top: 18px; }
 		.pill {
-			position: sticky;
-			bottom: calc(10px + var(--safe-b));
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
-			margin: 18px auto 0;
 			padding: 8px 14px;
 			border-radius: 999px;
 			background: #fff;
@@ -163,14 +250,29 @@ if ($short_path === '' || $short_path === '/') {
 			text-overflow: ellipsis;
 			white-space: nowrap;
 		}
-		.pill-wrap { text-align: center; }
-		body.is-ios .card.is-android { order: 2; }
-		body.is-android .card.is-ios { order: 2; }
-		.stack { display: flex; flex-direction: column; }
-		.share-code {
-			display: inline;
-			font-weight: 750;
-			word-break: break-all;
+		.share-code { font-weight: 750; word-break: break-all; }
+		.changelog {
+			margin: 0 0 14px;
+			padding: 0;
+			list-style: none;
+		}
+		.changelog li {
+			margin: 0 0 8px;
+			padding: 8px 10px;
+			border-radius: 10px;
+			background: #f8fafc;
+			font-size: 0.82rem;
+			font-weight: 550;
+			color: var(--mute);
+		}
+		.changelog li b { color: var(--ink); }
+		.changelog li:last-child { margin-bottom: 0; }
+		.warn {
+			margin: 10px 0 0;
+			font-size: 0.82rem;
+			font-weight: 600;
+			color: #b45309;
+			line-height: 1.4;
 		}
 	</style>
 </head>
@@ -180,54 +282,118 @@ if ($short_path === '' || $short_path === '/') {
 			<img src="<?php echo htmlspecialchars($icon); ?>" alt="">
 			<div>
 				<h1><?php echo htmlspecialchars($app_name); ?></h1>
-				<p>Install the counter app, then sign in</p>
+				<p><?php echo htmlspecialchars($tagline); ?></p>
+				<?php if ($apk_version !== ''): ?>
+					<span class="ver-chip">v<?php echo htmlspecialchars($apk_version); ?><?php echo $apk_updated !== '' ? ' · ' . htmlspecialchars($apk_updated) : ''; ?></span>
+				<?php endif; ?>
 			</div>
 		</header>
 
-		<div class="stack" id="posGetStack">
-			<section class="card is-ios" id="posGetIos">
-				<h2>iPhone</h2>
-				<ol>
-					<li>Open <span class="share-code"><?php echo htmlspecialchars($share_host !== '' ? $share_host . $short_path : $short_path); ?></span> in <strong>Safari</strong> (not Chrome, not inside WhatsApp).</li>
-					<li>Tap the <strong>Share</strong> button (square with an arrow, at the bottom).</li>
-					<li>Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
-					<li>Open <strong><?php echo htmlspecialchars($app_name); ?></strong> from the home screen and log in.</li>
-					<li>When asked, allow <strong>Camera</strong> so you can scan order QR codes.</li>
-				</ol>
-				<a class="btn" href="<?php echo htmlspecialchars($open_url); ?>">Open <?php echo htmlspecialchars($app_name); ?></a>
-				<p class="note">On iPhone, always open the app from the home screen icon — not from Safari or WhatsApp — so it works as a full app.</p>
-			</section>
+		<section class="card is-android" id="posGetAndroid">
+			<h2>Android</h2>
+			<p class="lead">Install the <strong>Webwork</strong> app. After login, your shop database, logo, and colours load automatically.</p>
 
-			<section class="card is-android" id="posGetAndroid">
-				<?php if ($apk_ready): ?>
-					<a class="btn" href="<?php echo htmlspecialchars($download_url); ?>">Download the app<?php echo $apk_size !== '' ? ' (' . htmlspecialchars($apk_size) . ')' : ''; ?></a>
-					<p class="meta">Updated <?php echo htmlspecialchars($apk_updated); ?> · the downloaded file must be about <?php echo htmlspecialchars($apk_size); ?>. If it is only a few KB, delete it and download again from this page.</p>
-				<?php else: ?>
-					<a class="btn" href="<?php echo htmlspecialchars($download_url); ?>" aria-disabled="true">Download the app (coming soon)</a>
-					<p class="meta">Android APK is not uploaded yet. Place the file at <strong>uploads/pos-app/pos-counter.apk</strong> on the server, then this button will work.</p>
+			<?php if ($apk_ready): ?>
+				<a class="btn" id="posApkDownload" href="<?php echo htmlspecialchars($download_url); ?>">
+					Download the app<?php echo $apk_size !== '' ? ' (' . htmlspecialchars($apk_size) . ')' : ''; ?>
+				</a>
+				<p class="meta">
+					<?php if ($apk_version !== ''): ?><strong>Version <?php echo htmlspecialchars($apk_version); ?></strong> · <?php endif; ?>
+					Updated <?php echo htmlspecialchars($apk_updated !== '' ? $apk_updated : '—'); ?>
+					· the downloaded file must be about <strong><?php echo htmlspecialchars($apk_size !== '' ? $apk_size : '1.5 MB'); ?></strong>.
+					If it is only a few KB, delete it and download again from this page.
+				</p>
+				<?php if ($apk_notes !== ''): ?>
+					<p class="notes"><?php echo htmlspecialchars($apk_notes); ?></p>
 				<?php endif; ?>
+			<?php else: ?>
+				<a class="btn" href="<?php echo htmlspecialchars($download_url); ?>">Download the app</a>
+				<p class="warn">APK file is missing on the server. Upload <strong>uploads/pos-app/pos-counter.apk</strong> and bump <strong>version.json</strong>.</p>
+			<?php endif; ?>
+
+			<?php if (!empty($apk_changelog)): ?>
+				<ul class="changelog" aria-label="Recent updates">
+					<?php foreach (array_slice($apk_changelog, 0, 4) as $row): ?>
+						<?php
+							$cv = isset($row['version']) ? (string)$row['version'] : '';
+							$cd = isset($row['date']) ? (string)$row['date'] : '';
+							$ct = isset($row['text']) ? (string)$row['text'] : '';
+							if ($ct === '') continue;
+						?>
+						<li>
+							<?php if ($cv !== '' || $cd !== ''): ?>
+								<b><?php echo htmlspecialchars(trim($cv . ($cd !== '' ? ' · ' . $cd : ''))); ?></b><br>
+							<?php endif; ?>
+							<?php echo htmlspecialchars($ct); ?>
+						</li>
+					<?php endforeach; ?>
+				</ul>
+			<?php endif; ?>
+
+			<ol>
+				<li>Open this page in <strong>Chrome</strong> (not inside WhatsApp). Tap <strong>Download the app</strong>. If Chrome warns, tap <strong>Download anyway</strong>.</li>
+				<li>Open the phone’s <strong>Files</strong> app → <strong>Downloads</strong> → tap <strong>POS-Counter.apk</strong> / <strong>Webwork</strong> (do not open it from inside Chrome).</li>
+				<li>If asked, allow <strong>Install unknown apps</strong> for Files (only once), then tap <strong>Install</strong> → <strong>Open</strong>.</li>
+				<li>The app opens <strong>Webwork</strong> login. Sign in with the staff email / mobile and password from your manager.</li>
+				<li>After login, your shop name, logo, and orders appear (Kirti, Ganesh, etc. — whichever account you use).</li>
+				<li>Allow <strong>Camera</strong> when asked so you can scan order QR codes.</li>
+			</ol>
+			<a class="btn btn-ghost" href="<?php echo htmlspecialchars($open_url); ?>">Already installed? Open Webwork login</a>
+		</section>
+
+		<button type="button" class="ios-toggle" id="posIosToggle" aria-expanded="false" aria-controls="posGetIos">
+			<span>
+				Using iPhone?
+				<span class="hint">Tap to show Add to Home Screen steps</span>
+			</span>
+			<span class="chev" aria-hidden="true">
+				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+			</span>
+		</button>
+
+		<div class="ios-panel" id="posGetIos" hidden>
+			<section class="card is-ios" style="margin-top:0;">
+				<h2>iPhone</h2>
+				<p class="lead">No APK on iPhone — add <strong>Webwork</strong> to your Home Screen, then log in.</p>
 				<ol>
-					<li>Open this page in <strong>Chrome</strong> (not inside WhatsApp). Tap <strong>Download the app</strong>. If Chrome warns, tap <strong>Download anyway</strong>.</li>
-					<li>Open the phone’s <strong>Files</strong> app → <strong>Downloads</strong> → tap <strong>POS-Counter.apk</strong> (do not open it from inside Chrome).</li>
-					<li>If the phone asks, allow <strong>Install unknown apps</strong> for Files / Chrome (only once).</li>
-					<li>Tap <strong>Install</strong>, then <strong>Open</strong>.</li>
-					<li>Log in with the staff email / mobile and password from your manager.</li>
-					<li>When asked, allow <strong>Camera</strong> for scanning order QR codes.</li>
+					<li>Open <span class="share-code"><?php echo htmlspecialchars($master_host); ?>/pos-app</span> in <strong>Safari</strong> (not Chrome, not inside WhatsApp).</li>
+					<li>If asked to log in, sign in with your staff account first (or Add to Home Screen from the login / app screen).</li>
+					<li>Tap the <strong>Share</strong> button (square with an arrow, at the bottom).</li>
+					<li>Scroll and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong> (name it <strong>Webwork</strong> if asked).</li>
+					<li>Open <strong>Webwork</strong> from the home screen — your shop branding loads after login.</li>
+					<li>Allow <strong>Camera</strong> when asked for scanning QR codes.</li>
 				</ol>
+				<a class="btn" href="<?php echo htmlspecialchars($open_url); ?>">Open Webwork login</a>
+				<p class="meta">Always open from the home screen icon — not from Safari or WhatsApp — so it works as a full app.</p>
 			</section>
 		</div>
 
 		<div class="pill-wrap">
-			<span class="pill"><?php echo htmlspecialchars($share_host !== '' ? $share_host : 'POS install'); ?></span>
+			<span class="pill"><?php echo htmlspecialchars($host_display); ?><?php echo $apk_version !== '' ? ' · v' . htmlspecialchars($apk_version) : ''; ?></span>
 		</div>
 	</div>
 	<script>
 	(function () {
-		var ua = navigator.userAgent || '';
-		var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-		var android = /Android/i.test(ua);
-		document.body.classList.toggle('is-ios', ios);
-		document.body.classList.toggle('is-android', android && !ios);
+		var btn = document.getElementById('posIosToggle');
+		var panel = document.getElementById('posGetIos');
+		if (btn && panel) {
+			btn.addEventListener('click', function () {
+				var open = btn.getAttribute('aria-expanded') === 'true';
+				btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+				panel.hidden = open;
+				panel.classList.toggle('is-open', !open);
+			});
+			/* Auto-open iPhone steps on iOS devices */
+			var ua = navigator.userAgent || '';
+			var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+			if (ios) {
+				btn.click();
+				panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			}
+		}
+		try {
+			localStorage.setItem('pos_store_host', <?php echo json_encode($host_display); ?>);
+		} catch (e) {}
 	})();
 	</script>
 </body>
