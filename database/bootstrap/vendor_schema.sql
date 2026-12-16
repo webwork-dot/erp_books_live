@@ -478,6 +478,7 @@ CREATE TABLE `erp_booksets` (
   `note` text DEFAULT NULL COMMENT 'Optional bookset note (HTML)',
   `slug` varchar(255) DEFAULT NULL,
   `has_products` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1 = Bookset with products, 0 = Bookset without products',
+  `show_products_on_website` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1 = show products and item prices on the storefront, 0 = storefront shows the package only',
   `mandatory_packages` int(11) NOT NULL DEFAULT 0 COMMENT 'Number of mandatory packages required',
   `total_packages` int(11) NOT NULL DEFAULT 0 COMMENT 'Total number of packages in this bookset',
   `status` enum('active','inactive') NOT NULL DEFAULT 'active',

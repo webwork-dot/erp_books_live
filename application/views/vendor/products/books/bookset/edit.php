@@ -174,6 +174,22 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 				</select>
 			</div>
 		</div>
+		<?php
+		$show_products_on_website = 1;
+		if ($this->input->method() === 'post') {
+			$show_products_on_website = $this->input->post('show_products_on_website') ? 1 : 0;
+		} elseif (isset($bookset['show_products_on_website'])) {
+			$show_products_on_website = ((int) $bookset['show_products_on_website'] === 1) ? 1 : 0;
+		}
+		?>
+		<div class="mt-3">
+			<input type="hidden" name="show_products_on_website" value="0">
+			<label class="form-check form-switch mb-1 d-inline-flex align-items-center gap-2" for="show_products_on_website">
+				<input type="checkbox" class="form-check-input m-0" name="show_products_on_website" id="show_products_on_website" value="1" <?php echo $show_products_on_website ? 'checked' : ''; ?>>
+				<span class="fw-semibold">Show products on website</span>
+			</label>
+			<div class="text-muted fs-13">On by default. Turn this off to hide the product list and item prices on the storefront. Products stay on this bookset and on orders.</div>
+		</div>
 		<div class="mt-3">
 			<label class="form-label">Note <span class="text-muted">(optional)</span></label>
 			<textarea name="note" id="bookset_note" class="form-control" rows="3" placeholder="Optional bookset note"><?php echo set_value('note', isset($bookset['note']) ? $bookset['note'] : ''); ?></textarea>

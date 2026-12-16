@@ -11673,6 +11673,7 @@ class Products extends Vendor_base
 	{
 		$this->load->library('form_validation');
 		$this->load->model('School_board_model');
+		$this->ensure_bookset_show_products_column();
 
 		// Handle form submission
 		if ($this->input->method() == 'post')
@@ -11805,6 +11806,10 @@ class Products extends Vendor_base
 							'created_at' => date('Y-m-d H:i:s'),
 							'updated_at' => date('Y-m-d H:i:s')
 						);
+						$show_products_on_website = $this->bookset_show_products_on_website_value();
+						if ($show_products_on_website !== null) {
+							$bookset_data['show_products_on_website'] = $show_products_on_website;
+						}
 						
 						// Generate slug for the bookset
 						$bookset_data['slug'] = $this->generate_bookset_slug($bookset_data);
@@ -12356,6 +12361,7 @@ class Products extends Vendor_base
 		
 		$this->load->library('form_validation');
 		$this->load->model('School_board_model');
+		$this->ensure_bookset_show_products_column();
 		
 		// Get bookset data
 		$this->db->where('id', $bookset_id);
@@ -12482,6 +12488,12 @@ class Products extends Vendor_base
 						'status' => $this->input->post('status'),
 						'updated_at' => date('Y-m-d H:i:s')
 					);
+					if ($has_products) {
+						$show_products_on_website = $this->bookset_show_products_on_website_value();
+						if ($show_products_on_website !== null) {
+							$bookset_data['show_products_on_website'] = $show_products_on_website;
+						}
+					}
 					
 					// Generate slug for the bookset (only if name changed)
 					$current_bookset = $this->db->get_where('erp_booksets', ['id' => $bookset_id])->row_array();
@@ -12764,6 +12776,7 @@ class Products extends Vendor_base
 
 		$this->load->library('form_validation');
 		$this->load->model('School_board_model');
+		$this->ensure_bookset_show_products_column();
 
 		$this->db->where('id', $bookset_id);
 		$this->db->where('vendor_id', $this->current_vendor['id']);
@@ -12886,6 +12899,12 @@ class Products extends Vendor_base
 						'created_at' => date('Y-m-d H:i:s'),
 						'updated_at' => date('Y-m-d H:i:s')
 					);
+					if ($has_products) {
+						$show_products_on_website = $this->bookset_show_products_on_website_value();
+						if ($show_products_on_website !== null) {
+							$bookset_data['show_products_on_website'] = $show_products_on_website;
+						}
+					}
 					$bookset_data['slug'] = $this->generate_bookset_slug($bookset_data);
 					if ($this->db->field_exists('accounting_period', 'erp_booksets')) {
 						$bookset_data['accounting_period'] = $this->getActivePeriodKey();
@@ -15266,6 +15285,41 @@ class Products extends Vendor_base
 		}
 
 		return $new_relative_path;
+	}
+
+	/**
+	 * Ensure erp_booksets.show_products_on_website exists on older tenant DBs.
+	 * 1 = list products and item prices on the storefront. 0 = package only.
+	 *
+	 * @return void
+	 */
+	private function ensure_bookset_show_products_column()
+	{
+		if (!$this->db->table_exists('erp_booksets')) {
+			return;
+		}
+		if ($this->db->field_exists('show_products_on_website', 'erp_booksets')) {
+			return;
+		}
+		$this->db->query("ALTER TABLE `erp_booksets` ADD COLUMN `show_products_on_website` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1 = show products and item prices on the storefront, 0 = storefront shows the package only' AFTER `has_products`");
+		if (isset($this->db->data_cache['field_names']['erp_booksets'])) {
+			unset($this->db->data_cache['field_names']['erp_booksets']);
+		}
+	}
+
+	/**
+	 * Posted website visibility for a bookset with products.
+	 * Null when the column cannot be added.
+	 *
+	 * @return int|null
+	 */
+	private function bookset_show_products_on_website_value()
+	{
+		$this->ensure_bookset_show_products_column();
+		if (!$this->db->field_exists('show_products_on_website', 'erp_booksets')) {
+			return null;
+		}
+		return $this->input->post('show_products_on_website') ? 1 : 0;
 	}
 
 	/**
