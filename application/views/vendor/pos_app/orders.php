@@ -51,13 +51,11 @@ $list_base = base_url('pos-app/orders');
 				<?php echo $mode === 'list' ? htmlspecialchars($channel_label) : 'Orders'; ?>
 			</h2>
 		</div>
-		<?php if ($mode === 'list'): ?>
+		<?php if ($mode !== 'denied'): ?>
 			<form method="get" action="<?php echo htmlspecialchars($list_base); ?>" class="pos-hr" style="margin-top:6px;" id="posOrdersSearchForm">
-				<input type="hidden" name="type" value="<?php echo htmlspecialchars($channel_type); ?>">
-				<input type="hidden" name="filter" value="<?php echo htmlspecialchars($filter); ?>">
 				<label class="pos-sbox" for="posOrdersQ" style="background:rgba(255,255,255,.95);height:48px;">
 					<svg class="i"><use href="#pos-i-search"/></svg>
-					<input type="search" name="q" id="posOrdersQ" value="<?php echo htmlspecialchars($q); ?>" placeholder="Order no., name or phone" autocomplete="off">
+					<input type="search" name="q" id="posOrdersQ" value="<?php echo htmlspecialchars($q); ?>" placeholder="Order number or invoice number" autocomplete="off" enterkeyhint="search">
 				</label>
 				<button type="button" class="pos-btn lite sm" data-pos-open-scan style="width:46px;min-height:46px;padding:0;border-radius:14px;background:rgba(255,255,255,.14);color:#fff;" aria-label="Scan order">
 					<svg class="i"><use href="#pos-i-qr"/></svg>
@@ -72,6 +70,55 @@ $list_base = base_url('pos-app/orders');
 				<svg class="i" style="width:46px;height:46px;margin:0 auto 10px;color:#9aa5b0;"><use href="#pos-i-list"/></svg>
 				<b>No order lists available</b>
 				Ask admin to grant Orders — At Store / Stall / School / Home access.
+			</div>
+		</div>
+
+	<?php elseif ($mode === 'search'): ?>
+		<div class="pos-scroll">
+			<div class="pos-ol">
+				<?php if (empty($orders)): ?>
+					<div class="pos-card pos-empty">
+						<svg class="i" style="width:46px;height:46px;margin:0 auto 10px;color:#9aa5b0;"><use href="#pos-i-search"/></svg>
+						<b>No matching order</b>
+						Nothing for “<?php echo htmlspecialchars($q); ?>”. Try the full order number or invoice number.
+					</div>
+				<?php else: ?>
+					<?php foreach ($orders as $o): ?>
+						<?php
+							$name = trim((string)(isset($o->user_name) ? $o->user_name : ''));
+							if ($name === '') {
+								$name = 'Customer';
+							}
+							$oid = (string)$o->order_unique_id;
+							$inv = isset($o->invoice_no) ? trim((string)$o->invoice_no) : '';
+							$amt = isset($o->payable_amt) ? (float)$o->payable_amt : 0;
+							$when = '';
+							if (!empty($o->order_date)) {
+								$ts = strtotime((string)$o->order_date);
+								$when = $ts ? date('d M · H:i', $ts) : '';
+							}
+							$ini = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $name), 0, 1));
+							if ($ini === '') { $ini = '#'; }
+							$cov_class = 'c' . (abs(crc32($oid)) % 7);
+							$dtype = isset($o->delivery_type) ? strtolower(trim((string)$o->delivery_type)) : '';
+							$dmode = isset($o->delivery_mode) ? strtolower(trim((string)$o->delivery_mode)) : '';
+							$row_pickup = !in_array($dtype, array('home', 'delivery', 'address'), true)
+								&& !in_array($dmode, array('home', 'delivery', 'address'), true);
+						?>
+						<a class="pos-card pos-oc" href="<?php echo base_url('pos-app/order/' . rawurlencode($oid)); ?>">
+							<span class="pos-cov <?php echo $cov_class; ?>" aria-hidden="true"><?php echo htmlspecialchars($ini); ?></span>
+							<div class="t">
+								<span class="pos-oc-top">
+									<b><?php echo htmlspecialchars($name); ?></b>
+									<em>₹<?php echo number_format($amt, 0); ?></em>
+								</span>
+								<span class="pos-oc-meta">#<?php echo htmlspecialchars($oid); ?><?php if ($inv !== ''): ?> · Invoice <?php echo htmlspecialchars($inv); ?><?php endif; ?><?php echo $when !== '' ? ' · ' . htmlspecialchars($when) : ''; ?></span>
+								<?php echo pos_app_orders_pill($o, $row_pickup); ?>
+							</div>
+							<svg class="i" style="color:var(--pos-mute);"><use href="#pos-i-right"/></svg>
+						</a>
+					<?php endforeach; ?>
+				<?php endif; ?>
 			</div>
 		</div>
 
@@ -147,8 +194,11 @@ $list_base = base_url('pos-app/orders');
 						<a class="pos-card pos-oc" href="<?php echo base_url('pos-app/order/' . rawurlencode($oid)); ?>">
 							<span class="pos-cov <?php echo $cov_class; ?>" aria-hidden="true"><?php echo htmlspecialchars($ini); ?></span>
 							<div class="t">
-								<b><?php echo htmlspecialchars($name); ?></b>
-								<span>#<?php echo htmlspecialchars($oid); ?><?php echo $when !== '' ? ' · ' . htmlspecialchars($when) : ''; ?> · ₹<?php echo number_format($amt, 0); ?></span>
+								<span class="pos-oc-top">
+									<b><?php echo htmlspecialchars($name); ?></b>
+									<em>₹<?php echo number_format($amt, 0); ?></em>
+								</span>
+								<span class="pos-oc-meta">#<?php echo htmlspecialchars($oid); ?><?php echo $when !== '' ? ' · ' . htmlspecialchars($when) : ''; ?></span>
 								<?php echo pos_app_orders_pill($o, $is_pickup); ?>
 							</div>
 							<svg class="i" style="color:var(--pos-mute);"><use href="#pos-i-right"/></svg>
@@ -159,7 +209,7 @@ $list_base = base_url('pos-app/orders');
 		</div>
 	<?php endif; ?>
 </div>
-<?php if ($mode === 'list'): ?>
+<?php if ($mode !== 'denied'): ?>
 <script>
 (function () {
 	var form = document.getElementById('posOrdersSearchForm');

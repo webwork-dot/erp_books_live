@@ -214,53 +214,44 @@ class Pos_app extends Vendor_base
 	}
 
 	/**
-	 * Counter day-card: undelivered orders at this stall/store/school,
-	 * ₹ already received vs ₹ still due, plus waiting list for handover/payment.
+	 * One pending-delivery card per channel this staff can open.
 	 */
 	private function home_metrics()
 	{
-		$waiting = array();
-		$loc_type = $this->location_type_key();
+		$empty = array(
+			'total' => 0, 'pending' => 0, 'paid' => 0,
+			'total_amt' => 0.0, 'pending_amt' => 0.0, 'paid_amt' => 0.0,
+		);
+		$cards = array();
+		foreach ($this->orders_channels_allowed() as $key => $def) {
+			$scope = $this->orders_scope_sql_for_type($key, 'd');
+			$cards[] = array(
+				'key' => $key,
+				'label' => $def['label'],
+				'href' => base_url('pos-app/orders?type=' . rawurlencode($key)),
+				'stats' => $this->home_channel_stats($scope),
+			);
+		}
+		return array(
+			'delivery_cards' => $cards,
+			'delivery_stats' => isset($cards[0]['stats']) ? $cards[0]['stats'] : $empty,
+		);
+	}
+
+	/**
+	 * Undelivered orders in one channel: count plus ₹ paid vs ₹ still due.
+	 *
+	 * @param	string	$scope_sql
+	 * @return	array
+	 */
+	private function home_channel_stats($scope_sql)
+	{
 		$stats = array(
 			'total' => 0, 'pending' => 0, 'paid' => 0,
 			'total_amt' => 0.0, 'pending_amt' => 0.0, 'paid_amt' => 0.0,
 		);
-
 		if (!$this->db->table_exists('tbl_order_details')) {
-			return array(
-				'delivery_stats' => $stats,
-				'waiting_count' => 0,
-				'waiting_orders' => $waiting,
-			);
-		}
-
-		$wh_ids = $this->getStaffWarehouseIds();
-		// Stall counters fulfil school/stall pickup — most rows are NOT delivery_type=stall.
-		// Scope by stall warehouse → schools/location, not by delivery_type alone.
-		$delivery_sql = '';
-		$staff_sql = '';
-		if ($loc_type === 'stall') {
-			if (empty($wh_ids) && !$this->isVendorOwner()) {
-				// Staff with no warehouse assignment — nothing in scope.
-				$staff_sql = ' AND 1=0';
-			} elseif (!empty($wh_ids)) {
-				$staff_sql = $this->Order_model->build_staff_stall_filter_sql($wh_ids, 'd');
-			}
-			// Owner with no staff warehouses: show all undelivered school/stall pickups.
-			if ($staff_sql === '' && $this->isVendorOwner()) {
-				$stall_sql = $this->Order_model->build_delivery_type_sql('stall', 'd');
-				$school_sql = $this->Order_model->build_delivery_type_sql('school', 'd');
-				$parts = array();
-				foreach (array($stall_sql, $school_sql) as $frag) {
-					$frag = preg_replace('/^\s*AND\s+/i', '', (string)$frag);
-					if ($frag !== '') {
-						$parts[] = '(' . $frag . ')';
-					}
-				}
-				$delivery_sql = !empty($parts) ? (' AND (' . implode(' OR ', $parts) . ')') : '';
-			}
-		} else {
-			$delivery_sql = $this->Order_model->build_delivery_type_sql($loc_type, 'd');
+			return $stats;
 		}
 
 		$amt_expr = 'COALESCE(NULLIF(d.payable_amt, 0), NULLIF(d.total_amt, 0), 0)';
@@ -272,9 +263,9 @@ class Pos_app extends Vendor_base
 			$amt_expr = 'COALESCE(d.payable_amt, 0)';
 		}
 
-		// Paid = money already taken; pending = still to collect. Undelivered only.
 		$is_paid = "LOWER(TRIM(IFNULL(d.payment_status,''))) IN ('success','paid','captured')";
 		$undelivered = "IFNULL(d.order_status,'') NOT IN ('4','5')";
+		$scope_sql = (string)$scope_sql;
 
 		$sql = "SELECT
 				COUNT(*) AS total,
@@ -291,8 +282,7 @@ class Pos_app extends Vendor_base
 				FROM tbl_order_details d
 				WHERE {$undelivered}
 					AND EXISTS (SELECT 1 FROM tbl_order_items oi WHERE oi.order_id = d.id)
-					{$delivery_sql}
-					{$staff_sql}
+					{$scope_sql}
 				GROUP BY d.id
 			) x";
 		$row = $this->db->query($sql)->row_array();
@@ -306,26 +296,7 @@ class Pos_app extends Vendor_base
 				'paid_amt' => (float)$row['paid_amt'],
 			);
 		}
-
-		$waiting_sql = "SELECT d.order_unique_id, d.user_name, d.user_phone, d.payable_amt, d.payment_status, d.order_status, d.order_date
-			FROM tbl_order_details d
-			WHERE {$undelivered}
-			  AND (
-				NOT ({$is_paid})
-				OR IFNULL(d.order_status,'') NOT IN ('4')
-			  )
-			  AND EXISTS (SELECT 1 FROM tbl_order_items oi WHERE oi.order_id = d.id)
-			  {$delivery_sql}
-			  {$staff_sql}
-			ORDER BY d.id DESC
-			LIMIT 8";
-		$waiting = $this->db->query($waiting_sql)->result();
-
-		return array(
-			'delivery_stats' => $stats,
-			'waiting_count' => (int)$stats['total'],
-			'waiting_orders' => $waiting,
-		);
+		return $stats;
 	}
 
 	public function index()
@@ -660,9 +631,40 @@ class Pos_app extends Vendor_base
 		);
 	}
 
+	/**
+	 * OR of every channel this staff may open, so search is not stuck on one tab.
+	 *
+	 * @param	string	$alias
+	 * @return	string
+	 */
+	private function orders_access_scope_sql($alias = 'd')
+	{
+		$parts = array();
+		$open = false;
+		foreach ($this->orders_channels_allowed() as $key => $def) {
+			$frag = trim((string)preg_replace('/^\s*AND\s+/i', '', $this->orders_scope_sql_for_type($key, $alias)));
+			if ($frag === '' ) {
+				$open = true;
+				continue;
+			}
+			if (strcasecmp($frag, '1=0') === 0) {
+				continue;
+			}
+			$parts[] = '(' . $frag . ')';
+		}
+		if ($open) {
+			return '';
+		}
+		if (empty($parts)) {
+			return ' AND 1=0';
+		}
+		return ' AND (' . implode(' OR ', $parts) . ')';
+	}
+
 	public function orders()
 	{
 		$q = trim((string)$this->input->get('q'));
+		$q = ltrim($q, '#');
 		$type = strtolower(trim((string)$this->input->get('type')));
 		if ($type === 'address') {
 			$type = 'home';
@@ -670,6 +672,45 @@ class Pos_app extends Vendor_base
 		$filter = strtolower(trim((string)$this->input->get('filter')));
 
 		$channels = $this->orders_channels_allowed();
+		if ($q !== '' && !empty($channels) && $this->db->table_exists('tbl_order_details')) {
+			$esc = $this->db->escape_like_str($q);
+			$has_invoice = $this->db->field_exists('invoice_no', 'tbl_order_details');
+			$match = "d.order_unique_id LIKE '%{$esc}%'";
+			if ($has_invoice) {
+				$match .= " OR IFNULL(d.invoice_no,'') LIKE '%{$esc}%'";
+			}
+			$select_extra = $has_invoice ? ', d.invoice_no' : ", '' AS invoice_no";
+			if ($this->db->field_exists('delivery_type', 'tbl_order_details')) {
+				$select_extra .= ', d.delivery_type';
+			}
+			if ($this->db->field_exists('delivery_mode', 'tbl_order_details')) {
+				$select_extra .= ', d.delivery_mode';
+			}
+			$scope_sql = $this->orders_access_scope_sql('d');
+			$items = $this->db->query(
+				"SELECT d.order_unique_id, d.user_name, d.user_phone, d.payable_amt, d.payment_status, d.order_status, d.order_date, d.id, d.payment_method
+					{$select_extra}
+				FROM tbl_order_details d
+				WHERE EXISTS (SELECT 1 FROM tbl_order_items oi WHERE oi.order_id = d.id)
+					{$scope_sql}
+					AND ({$match})
+				ORDER BY d.id DESC
+				LIMIT 40"
+			)->result();
+			$data = array(
+				'title' => 'Orders',
+				'page' => 'orders',
+				'nav_active' => 'orders',
+				'orders_mode' => 'search',
+				'channels' => $channels,
+				'orders' => $items,
+				'q' => $q,
+				'scan_lookup_url' => base_url('orders/scan_lookup'),
+			);
+			$this->render_shell('vendor/pos_app/orders', $data);
+			return;
+		}
+
 		if (empty($channels)) {
 			$data = array(
 				'title' => 'Orders',
@@ -1112,7 +1153,7 @@ class Pos_app extends Vendor_base
 
 	public function manifest()
 	{
-		$name = !empty($this->current_vendor['name']) ? (string)$this->current_vendor['name'] : 'POS';
+		$name = 'Web Work POS';
 		$primary = !empty($this->current_vendor['sidebar_color']) ? (string)$this->current_vendor['sidebar_color'] : '#14548f';
 		if ($primary === 'custom' || !preg_match('/^#[0-9A-Fa-f]{6}$/', $primary)) {
 			$primary = '#14548f';
@@ -1129,7 +1170,7 @@ class Pos_app extends Vendor_base
 			$short = 'POS';
 		}
 		$payload = array(
-			'name' => $name . ' POS',
+			'name' => $name,
 			'short_name' => $short,
 			'description' => 'Staff POS — scan, collect payment, sell',
 			'start_url' => base_url('pos-app'),

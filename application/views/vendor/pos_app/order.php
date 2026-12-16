@@ -53,6 +53,8 @@ if ($cust === '') $cust = 'Customer';
 $phone = isset($o->user_phone) ? trim((string)$o->user_phone) : '';
 $sell_url = isset($sell_url) ? $sell_url : base_url('pos-app/sell');
 $can_print = !empty($can_print_invoice);
+$invoice_no = isset($o->invoice_no) ? trim((string)$o->invoice_no) : '';
+$show_invoice = !empty($is_paid) && $invoice_no !== '';
 $stu = (isset($student) && is_array($student)) ? $student : array();
 $stu_name = isset($stu['name']) ? trim((string)$stu['name']) : '';
 $stu_roll = isset($stu['roll']) ? trim((string)$stu['roll']) : '';
@@ -221,7 +223,7 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 					<span class="pos-sum-hero-ico" aria-hidden="true"><svg class="i"><use href="#pos-i-check"/></svg></span>
 					<div class="pos-sum-hero-copy">
 						<strong><?php echo !empty($just_delivered) ? 'Delivered' : 'Order placed'; ?></strong>
-						<span>#<?php echo htmlspecialchars((string)$o->order_unique_id); ?></span>
+						<span>#<?php echo htmlspecialchars((string)$o->order_unique_id); ?><?php if ($show_invoice): ?> · Invoice <?php echo htmlspecialchars($invoice_no); ?><?php endif; ?></span>
 					</div>
 					<div class="pos-sum-hero-amt num">₹<?php echo number_format($payable, 0); ?></div>
 				</div>
@@ -239,7 +241,7 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 			<header class="pos-order-head">
 				<h1><?php echo htmlspecialchars($cust); ?></h1>
 				<p class="pos-order-meta">
-					#<?php echo htmlspecialchars((string)$o->order_unique_id); ?>
+					#<?php echo htmlspecialchars((string)$o->order_unique_id); ?><?php if ($show_invoice): ?> · Invoice <?php echo htmlspecialchars($invoice_no); ?><?php endif; ?>
 					<?php if ($phone !== ''): ?> · <?php echo htmlspecialchars($phone); ?><?php endif; ?>
 					<?php if (!empty($o->order_date)): ?> · <?php echo htmlspecialchars(date('d M Y · H:i', strtotime((string)$o->order_date))); ?><?php endif; ?>
 				</p>

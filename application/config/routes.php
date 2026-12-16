@@ -481,6 +481,7 @@ $route['pos-app/sw.js'] = 'Vendor/pos_app/service_worker';
 // Public install page (share / subdomain) — before login
 $route['pos-app/get'] = 'pos_get/index';
 $route['pos-app/download'] = 'pos_get/download';
+$route['pos-app/app-version'] = 'pos_get/app_version';
 $route['get-pos'] = 'pos_get/index';
 
 // POS for Books (vendor web counter)

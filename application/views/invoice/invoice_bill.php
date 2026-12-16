@@ -502,6 +502,24 @@ if (!empty($order->razorpay_order_id)) {
     .dn-slip .dn-val {
       font-weight: bold;
     }
+    .dn-slip .dn-qr {
+      width: 104px;
+      text-align: center;
+      vertical-align: middle;
+      padding: 6px 8px;
+    }
+    .inv-qr {
+      width: 86px;
+      height: 86px;
+      display: block;
+    }
+    .inv-qr-cap {
+      margin: 2px 0 0;
+      font-size: 8px;
+      line-height: 1.25;
+      color: #64748b;
+      font-weight: bold;
+    }
     <?php if ($is_thermal): ?>
     body.invoice.invoice-thermal {
       font-size: 9px;
@@ -877,6 +895,15 @@ if (!empty($order->razorpay_order_id)) {
       font-size: 8px;
       word-break: break-word;
     }
+    .invoice-thermal .inv-qr {
+      width: 96px;
+      height: 96px;
+      margin: 0 auto;
+    }
+    .invoice-thermal .inv-qr-wrap {
+      text-align: center;
+      margin: 8px 0 4px;
+    }
     <?php endif; ?>
   </style>
 </head>
@@ -906,6 +933,23 @@ if (!empty($order->razorpay_order_id)) {
       $txn_show = $order->txn_id;
     }
     $order_no_show = isset($d['order_unique_id']) ? $d['order_unique_id'] : (isset($order->order_unique_id) ? $order->order_unique_id : '-');
+    $order_qr_src = '';
+    $order_qr_id = trim((string) $order_no_show);
+    if ($order_qr_id !== '' && $order_qr_id !== '-') {
+      try {
+        $qr_ci = function_exists('get_instance') ? get_instance() : null;
+        if ($qr_ci) {
+          $qr_ci->load->helper('qrcode');
+          $qr_ci->load->model('Pdf_model');
+          $qr_payload = erp_order_qr_payload($order_qr_id);
+          if ($qr_payload !== '') {
+            $order_qr_src = $qr_ci->Pdf_model->generate_qr_base64($qr_payload);
+          }
+        }
+      } catch (Exception $e) {
+        $order_qr_src = '';
+      }
+    }
     ?>
     <?php if ($is_thermal): ?>
     <div class="th-brand">
@@ -933,7 +977,7 @@ if (!empty($order->razorpay_order_id)) {
     <?php else: ?>
     <table class="invoice-header" style="width: 100%; border-collapse: collapse; margin: 0 0 8px 0;">
       <tr>
-        <td style="width: 34%; text-align: left; vertical-align: middle; padding: 0;">
+        <td style="width: 28%; text-align: left; vertical-align: middle; padding: 0;">
           <?php if (!empty($logo_src)): ?>
             <img src="<?= htmlspecialchars($logo_src) ?>" alt="Logo" class="logo" style="display: block;">
           <?php elseif (!empty($d['logo_placeholder'])): ?>
@@ -942,13 +986,25 @@ if (!empty($order->razorpay_order_id)) {
             <p style="font-size: 15px; color: #0f172a; margin: 0;"><b><?= htmlspecialchars($company_name) ?></b></p>
           <?php endif; ?>
         </td>
-        <td style="width: 32%; text-align: center; vertical-align: middle; padding: 0 6px;">
+        <td style="width: 34%; text-align: center; vertical-align: middle; padding: 0 8px;">
           <h1 class="inv-title"><?= htmlspecialchars($doc_title) ?></h1>
           <span class="inv-sub"><?= htmlspecialchars($doc_sub) ?></span>
         </td>
-        <td class="th-meta" style="width: 34%; text-align: right; vertical-align: middle; padding: 0; font-size: 10px; line-height: 1.55;">
-          <div><span style="color:#64748b;">Invoice No</span><br><b><?= htmlspecialchars(isset($d['invoice_no']) ? $d['invoice_no'] : '-') ?></b></div>
-          <div style="margin-top: 6px;"><span style="color:#64748b;">Invoice Date</span><br><b><?= htmlspecialchars(isset($d['invoice_date']) ? $d['invoice_date'] : '-') ?></b></div>
+        <td style="width: 38%; vertical-align: middle; padding: 0;">
+          <table style="width: 100%; border-collapse: collapse;">
+            <tr>
+              <td style="text-align: right; vertical-align: middle; padding: 0 10px 0 0; font-size: 10px; line-height: 1.45;">
+                <div><span style="color:#64748b;">Invoice No</span><br><b><?= htmlspecialchars(isset($d['invoice_no']) ? $d['invoice_no'] : '-') ?></b></div>
+                <div style="margin-top: 6px;"><span style="color:#64748b;">Invoice Date</span><br><b><?= htmlspecialchars(isset($d['invoice_date']) ? $d['invoice_date'] : '-') ?></b></div>
+              </td>
+              <?php if ($order_qr_src !== ''): ?>
+              <td style="width: 92px; text-align: center; vertical-align: middle; padding: 0;">
+                <img class="inv-qr" src="<?= htmlspecialchars($order_qr_src) ?>" width="84" height="84" alt="Order QR" style="display: block; margin: 0 auto;">
+                <p class="inv-qr-cap" style="text-align: center;">Scan order</p>
+              </td>
+              <?php endif; ?>
+            </tr>
+          </table>
         </td>
       </tr>
     </table>
@@ -1949,10 +2005,32 @@ if (!empty($order->razorpay_order_id)) {
       <?php endif; ?>
     </table>
 
+    <?php if ($is_thermal && $order_qr_src !== ''): ?>
+    <div class="inv-qr-wrap">
+      <img class="inv-qr" src="<?= htmlspecialchars($order_qr_src) ?>" width="88" height="88" alt="Order QR" style="display: block; margin: 0 auto;">
+      <p class="inv-qr-cap" style="text-align: center;">Scan order</p>
+    </div>
+    <?php endif; ?>
+
     <?php if (!empty($d['show_delivery_slip'])):
       $dn_order = isset($d['order_unique_id']) ? $d['order_unique_id'] : (isset($order->order_unique_id) ? $order->order_unique_id : '-');
       $dn_invoice = isset($d['invoice_no']) ? $d['invoice_no'] : (isset($order->invoice_no) ? $order->invoice_no : '-');
       $dn_customer = $bill_name !== '' ? $bill_name : '-';
+      $dn_school = !empty($order->school_name) ? trim((string) $order->school_name) : '';
+      if ($dn_school === '' && !empty($items_arr) && is_array($items_arr)) {
+        foreach ($items_arr as $_dn_it) {
+          $sn = '';
+          if (is_object($_dn_it) && !empty($_dn_it->school_name)) {
+            $sn = trim((string) $_dn_it->school_name);
+          } elseif (is_array($_dn_it) && !empty($_dn_it['school_name'])) {
+            $sn = trim((string) $_dn_it['school_name']);
+          }
+          if ($sn !== '') {
+            $dn_school = $sn;
+            break;
+          }
+        }
+      }
       $dn_students = array();
       if (!empty($student_details) && is_array($student_details)) {
         foreach ($student_details as $_dn_s) {
@@ -1982,10 +2060,13 @@ if (!empty($order->razorpay_order_id)) {
     ?>
     <div class="dn-cut">
       <p class="dn-cut-hint">✂ Cut here — Delivery Note</p>
+      <?php
+        $dn_detail_rows = 3 + (!empty($dn_students) ? count($dn_students) : 1);
+      ?>
       <table class="dn-slip">
         <thead>
           <tr>
-            <th colspan="4">Delivery Note</th>
+            <th colspan="<?= $order_qr_src !== '' ? 5 : 4 ?>">Delivery Note</th>
           </tr>
         </thead>
         <tbody>
@@ -1994,10 +2075,20 @@ if (!empty($order->razorpay_order_id)) {
             <td class="dn-val"><?= htmlspecialchars((string) $dn_order) ?></td>
             <td class="dn-lbl">Invoice No</td>
             <td class="dn-val"><?= htmlspecialchars((string) $dn_invoice) ?></td>
+            <?php if ($order_qr_src !== ''): ?>
+            <td class="dn-qr" rowspan="<?= (int) $dn_detail_rows ?>">
+              <img class="inv-qr" src="<?= htmlspecialchars($order_qr_src) ?>" width="84" height="84" alt="Order QR" style="display: block; margin: 0 auto;">
+              <p class="inv-qr-cap" style="text-align: center;">Scan order</p>
+            </td>
+            <?php endif; ?>
           </tr>
           <tr>
             <td class="dn-lbl">Customer</td>
             <td class="dn-val" colspan="3"><?= htmlspecialchars((string) $dn_customer) ?></td>
+          </tr>
+          <tr>
+            <td class="dn-lbl">School</td>
+            <td class="dn-val" colspan="3"><?= htmlspecialchars($dn_school !== '' ? $dn_school : '-') ?></td>
           </tr>
           <?php if (!empty($dn_students)): ?>
             <?php foreach ($dn_students as $i => $dn_stu): ?>
@@ -2016,7 +2107,7 @@ if (!empty($order->razorpay_order_id)) {
           <?php endif; ?>
           <tr>
             <td class="dn-lbl">Received by</td>
-            <td colspan="3" style="height: 28px;"></td>
+            <td colspan="<?= $order_qr_src !== '' ? 4 : 3 ?>" style="height: 28px;"></td>
           </tr>
         </tbody>
       </table>

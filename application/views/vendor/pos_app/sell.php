@@ -52,7 +52,7 @@ if ($default_school_name !== '') {
 					<svg class="i"><use href="#pos-i-search"/></svg>
 					<input type="search" id="posSellSearch" placeholder="Book name, SKU or ISBN" autocomplete="off">
 				</label>
-				<button type="button" class="pos-sell-filter-btn" id="posSellFilterBtn" title="Product filters" aria-label="Product filters" hidden>
+				<button type="button" class="pos-sell-filter-btn" id="posSellFilterBtn" title="Filters" aria-label="Filters">
 					<svg class="i"><use href="#pos-i-filter"/></svg>
 					<span class="pos-sell-filter-dot" id="posSellFilterDot" hidden></span>
 				</button>
@@ -270,18 +270,28 @@ if ($default_school_name !== '') {
 		<button type="button" class="pos-product-filter-clear" id="posSellFilterClear">Clear</button>
 	</div>
 	<div class="pos-product-filter-body" id="posSellFilterBody">
-		<p class="pos-sell-flt-label">Product type</p>
-		<div class="pos-sell-flt-chips" role="group" aria-label="Product type">
-			<button type="button" class="pos-chip is-on" data-sell-type="" aria-pressed="true">All</button>
-			<button type="button" class="pos-chip" data-sell-type="textbook" aria-pressed="false">Textbooks</button>
-			<button type="button" class="pos-chip" data-sell-type="notebook" aria-pressed="false">Notebooks</button>
-			<button type="button" class="pos-chip" data-sell-type="stationery" aria-pressed="false">Stationery</button>
-			<button type="button" class="pos-chip" data-sell-type="individual" aria-pressed="false">Individual</button>
+		<div id="posSellFilterSets">
+			<p class="pos-sell-flt-label">Booksets</p>
+			<div class="pos-sell-flt-chips" role="group" aria-label="Booksets">
+				<button type="button" class="pos-chip is-on" data-sell-has="" aria-pressed="true">All</button>
+				<button type="button" class="pos-chip" data-sell-has="1" aria-pressed="false">With products</button>
+				<button type="button" class="pos-chip" data-sell-has="0" aria-pressed="false">Without products</button>
+			</div>
 		</div>
-		<label class="pos-sell-flt-stock">
-			<input type="checkbox" id="posSellFilterStock">
-			<span>In stock only</span>
-		</label>
+		<div id="posSellFilterProd" hidden>
+			<p class="pos-sell-flt-label">Product type</p>
+			<div class="pos-sell-flt-chips" role="group" aria-label="Product type">
+				<button type="button" class="pos-chip is-on" data-sell-type="" aria-pressed="true">All</button>
+				<button type="button" class="pos-chip" data-sell-type="textbook" aria-pressed="false">Textbooks</button>
+				<button type="button" class="pos-chip" data-sell-type="notebook" aria-pressed="false">Notebooks</button>
+				<button type="button" class="pos-chip" data-sell-type="stationery" aria-pressed="false">Stationery</button>
+				<button type="button" class="pos-chip" data-sell-type="individual" aria-pressed="false">Individual</button>
+			</div>
+			<label class="pos-sell-flt-stock">
+				<input type="checkbox" id="posSellFilterStock">
+				<span>In stock only</span>
+			</label>
+		</div>
 	</div>
 	<button type="button" class="pos-btn" id="posSellFilterApply">Show results</button>
 </div>
@@ -328,4 +338,4 @@ window.POS_SELL_CFG = {
 	payment: <?php echo json_encode(isset($payment_config) && is_array($payment_config) ? $payment_config : array('configured' => false, 'checkout_method' => '', 'label' => 'Pay Online')); ?>
 };
 </script>
-<script src="<?php echo base_url('assets/js/pos-app-sell.js'); ?>?v=50"></script>
+<script src="<?php echo base_url('assets/js/pos-app-sell.js'); ?>?v=53"></script>

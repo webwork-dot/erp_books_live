@@ -1,9 +1,15 @@
 {
   "appId": "com.webwork.poscounter",
-  "appName": "Webwork",
+  "appName": "Web Work POS",
   "webDir": "www",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "allowNavigation": [
+      "erp.webwork.co.in",
+      "*.webwork.co.in",
+      "*.webowork.co.in",
+      "*.kirtibook.in"
+    ]
   },
   "android": {
     "allowMixedContent": true

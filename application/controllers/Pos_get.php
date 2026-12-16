@@ -20,11 +20,6 @@ class Pos_get extends CI_Controller
 
 	public function index()
 	{
-		if ($this->session->userdata('vendor_logged_in') || $this->session->userdata('vendor_staff_id')) {
-			redirect('pos-app', 'refresh');
-			return;
-		}
-
 		$vendor = $this->resolve_vendor();
 		$brand = $this->branding($vendor);
 		$apk = $this->apk_info();
@@ -35,7 +30,7 @@ class Pos_get extends CI_Controller
 			$scheme = 'https';
 		}
 		$share_url = $host !== '' ? ($scheme . '://' . $host . '/pos-app/get') : base_url('pos-app/get');
-		/* Central Webwork login — tenant DB + logo switch after auth */
+		/* Central Web Work login — tenant DB + logo switch after auth */
 		$master_login = 'https://erp.webwork.co.in/auth/login?redirect=' . rawurlencode('pos-app');
 		$open_url = $master_login;
 		$pos_url = 'https://erp.webwork.co.in/pos-app';
@@ -52,6 +47,26 @@ class Pos_get extends CI_Controller
 		));
 	}
 
+	/**
+	 * Public JSON the POS shell reads to decide if the installed APK is too old.
+	 * min_version_code 0 means do not prompt.
+	 */
+	public function app_version()
+	{
+		$info = $this->apk_info();
+		$meta = $this->read_version_meta();
+		$min = isset($meta['min_version_code']) ? (int)$meta['min_version_code'] : 0;
+		header('Content-Type: application/json; charset=utf-8');
+		header('Cache-Control: no-store, no-cache, must-revalidate');
+		echo json_encode(array(
+			'version' => isset($info['version']) ? (string)$info['version'] : '',
+			'version_code' => isset($info['version_code']) ? (int)$info['version_code'] : 0,
+			'min_version_code' => $min,
+			'update_url' => 'https://erp.webwork.co.in/pos-app/get',
+		));
+		exit;
+	}
+
 	public function download()
 	{
 		$apk = $this->apk_info();
@@ -60,25 +75,30 @@ class Pos_get extends CI_Controller
 			return;
 		}
 
-		$filename = !empty($apk['filename']) ? $apk['filename'] : 'POS-Counter.apk';
+		$filename = !empty($apk['filename']) ? $apk['filename'] : 'Web Work.apk';
 		$path = $apk['path'];
 		$size = (int)filesize($path);
+
+		/* Drop any buffered text (including a UTF-8 BOM) so it is not glued
+		   onto the APK. That extra prefix is what makes Android say
+		   "problem parsing the package". */
+		@ini_set('zlib.output_compression', '0');
+		if (function_exists('apache_setenv')) {
+			@apache_setenv('no-gzip', '1');
+		}
+		while (ob_get_level() > 0) {
+			ob_end_clean();
+		}
 
 		header('Content-Type: application/vnd.android.package-archive');
 		header('Content-Disposition: attachment; filename="' . $filename . '"');
 		header('Content-Length: ' . $size);
+		header('Content-Transfer-Encoding: binary');
 		header('X-POS-App-Version: ' . (isset($apk['version']) ? $apk['version'] : ''));
 		header('Cache-Control: no-store, no-cache, must-revalidate');
 		header('Pragma: no-cache');
 
-		$fp = fopen($path, 'rb');
-		if ($fp) {
-			fpassthru($fp);
-			fclose($fp);
-		} else {
-			$this->load->helper('download');
-			force_download($filename, file_get_contents($path));
-		}
+		readfile($path);
 		exit;
 	}
 
@@ -106,7 +126,7 @@ class Pos_get extends CI_Controller
 	}
 
 	/**
-	 * Install page is always Webwork-branded.
+	 * Install page is always Web Work-branded.
 	 * After staff login, POS uses the vendor DB + logo/colors.
 	 *
 	 * @param	mixed	$vendor	unused (kept for call-site compatibility)
@@ -114,16 +134,17 @@ class Pos_get extends CI_Controller
 	 */
 	private function branding($vendor = null)
 	{
-		$icon = base_url('assets/img/pos-app-icon-192.png');
-		$platform_logo = FCPATH . 'assets/images/logo.png';
-		if (is_file($platform_logo)) {
-			$icon = base_url('assets/images/logo.png');
-		}
+		$logo = base_url('assets/images/logo.png');
+		$favicon = base_url('assets/img/webwork-favicon.png');
+		$favicon32 = base_url('assets/img/webwork-favicon.png');
 		return array(
-			'name' => 'Webwork',
-			'app_name' => 'Webwork',
+			'name' => 'Web Work',
+			'app_name' => 'Web Work POS',
 			'primary' => '#0B1F3A',
-			'icon' => $icon,
+			'icon' => $favicon,
+			'favicon' => $favicon,
+			'favicon32' => $favicon32,
+			'logo' => $logo,
 			'tagline' => 'One app for every store — your shop branding appears after login',
 		);
 	}

@@ -296,25 +296,35 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 	box-shadow: var(--pos-sh);
 	overflow: hidden;
 }
-/* Home day card — app mockup style (not ERP dashboard) */
-.pos-day {
-	display: block;
+/* Home day cards — one per place this staff can open */
+.pos-day-stack {
+	display: grid;
+	gap: 10px;
 	margin: -48px 16px 0;
-	padding: 16px 16px 14px;
 	position: relative;
 	z-index: 1;
+}
+.pos-day {
+	display: block;
+	margin: 0;
+	padding: 16px 16px 14px;
 	text-decoration: none;
 	color: inherit;
 }
 .pos-day > p {
 	margin: 0;
-	color: var(--pos-mute);
-	font-weight: 550;
-	font-size: 0.95rem;
+	color: var(--pos-ink);
+	font-weight: 750;
+	font-size: 1rem;
 	line-height: 1.25;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+}
+.pos-day > p em {
+	display: block;
+	margin-top: 2px;
+	font-style: normal;
+	font-weight: 550;
+	font-size: 0.82rem;
+	color: var(--pos-mute);
 }
 .pos-day > strong {
 	display: block;
@@ -412,14 +422,14 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 	font-size: 0.92rem;
 }
 
-.pos-ol { padding: 0 16px 22px; display: grid; gap: 10px; }
+.pos-ol { padding: 4px 12px 22px; display: grid; gap: 8px; }
 .pos-cov {
 	--c: #2f76c8;
 	position: relative;
 	display: grid;
 	place-items: center;
-	width: 46px;
-	height: 56px;
+	width: 42px;
+	height: 52px;
 	margin-left: 12px;
 	border-radius: 4px 8px 8px 4px;
 	background:
@@ -427,7 +437,7 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 		var(--c);
 	color: #fff;
 	font-weight: 750;
-	font-size: 1.35rem;
+	font-size: 1.2rem;
 	line-height: 1;
 	flex: none;
 	padding: 3px 0 0 5px;
@@ -443,14 +453,45 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .pos-oc {
 	display: flex;
 	align-items: center;
-	gap: 4px;
-	padding-right: 12px;
+	gap: 2px;
+	padding: 10px 10px 10px 0;
 	text-decoration: none;
 	color: inherit;
+	border-radius: 16px;
 }
-.pos-oc .t { flex: 1; display: grid; gap: 2px; padding: 12px 8px 12px 10px; min-width: 0; }
-.pos-oc .t b { font-size: 1.05rem; font-weight: 650; line-height: 1.15; }
-.pos-oc .t span { font-size: 0.92rem; color: var(--pos-mute); }
+.pos-oc .t { flex: 1; display: grid; gap: 3px; padding: 2px 6px 2px 10px; min-width: 0; }
+.pos-oc-top {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 10px;
+	min-width: 0;
+}
+.pos-oc-top b {
+	font-size: 1rem;
+	font-weight: 750;
+	line-height: 1.2;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.pos-oc-top em {
+	font-style: normal;
+	font-size: 0.98rem;
+	font-weight: 800;
+	color: var(--pos-ink);
+	flex: none;
+}
+.pos-oc-meta {
+	font-size: 0.8rem;
+	font-weight: 600;
+	color: var(--pos-mute);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.pos-oc .i { width: 18px; height: 18px; flex: none; }
 .pos-pill {
 	display: inline-flex;
 	align-items: center;
@@ -653,6 +694,26 @@ body.pos-app-embed.pos-app--browser .pos-dock::after {
 }
 .pos-sheet.open { transform: none; pointer-events: auto; visibility: visible; }
 .pos-sheet h2 { font-size: 1.25rem; font-weight: 800; margin-bottom: 0.75rem; }
+.pos-scan-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 0.75rem;
+}
+.pos-scan-head h2 { margin: 0; }
+.pos-scan-x {
+	width: 40px;
+	height: 40px;
+	border-radius: 999px;
+	background: #fff;
+	color: var(--pos-ink);
+	display: grid;
+	place-items: center;
+	flex: none;
+	box-shadow: inset 0 0 0 1px #e6ebf0;
+}
+.pos-scan-x .i { width: 22px; height: 22px; }
 .pos-sbox {
 	display: flex;
 	align-items: center;
@@ -677,9 +738,78 @@ body.pos-app-embed.pos-app--browser .pos-dock::after {
 	width: 100%;
 }
 .pos-scan-actions { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; margin-top: 0.75rem; }
-.pos-scan-reader { width: 100%; border-radius: 14px; overflow: hidden; background: #0f172a; margin-top: 0.65rem; }
-.pos-scan-reader:empty { display: none; }
-.pos-scan-reader:not(:empty) { min-height: 220px; }
+.pos-scan-stage {
+	position: relative;
+	margin-top: 0.65rem;
+}
+/* Do not use display:none here. The scanner reads this box's width while it
+   is still empty; a hidden box is 0px wide and the preview never appears. */
+.pos-scan-reader { display: block; width: 100%; background: transparent; }
+.pos-sheet.is-scanning .pos-scan-reader {
+	min-height: 240px;
+	background: #0f172a;
+	border-radius: 14px;
+}
+.pos-scan-reader video {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: 14px;
+	background: #0f172a;
+}
+.pos-scan-line {
+	display: none;
+	position: absolute;
+	left: 8%;
+	right: 8%;
+	height: 2px;
+	top: 12%;
+	z-index: 6;
+	pointer-events: none;
+	background: #e11d48;
+	box-shadow: 0 0 10px 2px rgba(225, 29, 72, 0.85);
+}
+.pos-sheet.is-scanning .pos-scan-line {
+	display: block;
+	animation: pos-scan-sweep 1.5s ease-in-out infinite;
+}
+@keyframes pos-scan-sweep {
+	0% { top: 10%; }
+	50% { top: 86%; }
+	100% { top: 10%; }
+}
+.pos-sheet.is-scanning {
+	transform: none !important;
+	-webkit-transform: none !important;
+	overflow: visible;
+}
+.pos-update {
+	position: fixed;
+	inset: 0;
+	z-index: 5000;
+	background: rgba(12, 24, 36, 0.55);
+	display: grid;
+	align-items: end;
+	justify-items: center;
+	padding: 16px 16px calc(16px + var(--pos-safe-b));
+}
+.pos-update-card {
+	width: min(420px, 100%);
+	background: #fff;
+	border-radius: 18px;
+	padding: 18px 16px 16px;
+	box-shadow: var(--pos-sh);
+}
+.pos-update-card h2 {
+	font-size: 1.2rem;
+	font-weight: 800;
+	margin: 0 0 6px;
+}
+.pos-update-card p {
+	color: var(--pos-mute);
+	font-size: 0.92rem;
+	margin: 0 0 14px;
+}
 .pos-scan-status { min-height: 1.2rem; margin-top: 0.5rem; font-size: 0.85rem; font-weight: 600; color: var(--pos-mute); }
 .pos-scan-status.is-err { color: var(--pos-red); }
 
@@ -754,19 +884,19 @@ body.pos-app-embed.pos-app--browser .pos-dock::after {
 	flex: none;
 }
 
-/* Orders — admin-style underline tabs */
+/* Orders — scrollable status chips */
 .pos-order-tabs {
 	display: flex;
 	flex-wrap: nowrap;
 	align-items: center;
-	gap: 0;
+	gap: 8px;
 	overflow-x: auto;
 	scrollbar-width: none;
 	-webkit-overflow-scrolling: touch;
-	padding: 0 12px;
+	padding: 10px 12px 8px;
 	margin: 0;
-	border-bottom: 1px solid #e2e8f0;
-	background: #f8fafc;
+	border-bottom: 0;
+	background: transparent;
 	flex: none;
 }
 .pos-order-tabs::-webkit-scrollbar { display: none; }
@@ -775,33 +905,42 @@ body.pos-app-embed.pos-app--browser .pos-dock::after {
 	align-items: center;
 	gap: 6px;
 	flex: none;
-	padding: 12px 12px;
-	font-size: 0.84rem;
-	font-weight: 500;
-	color: #64748b;
+	min-height: 36px;
+	padding: 0 12px;
+	font-size: 0.8rem;
+	font-weight: 700;
+	color: #3d4b5c;
 	text-decoration: none;
-	border: 0;
-	border-bottom: 2px solid transparent;
-	margin-bottom: -1px;
+	border: 1px solid #e1e6ec;
+	border-radius: 999px;
 	white-space: nowrap;
-	line-height: 1.2;
-	background: transparent;
+	line-height: 1;
+	background: #fff;
 }
 .pos-order-tab:hover {
 	color: var(--pos-ink, #0f172a);
 }
 .pos-order-tab.is-active {
-	color: var(--pos-green, #0f7a45);
-	border-bottom-color: var(--pos-green, #0f7a45);
-	font-weight: 700;
+	color: #fff;
+	background: var(--pos-navy, #0f2744);
+	border-color: var(--pos-navy, #0f2744);
+	font-weight: 750;
 }
 .pos-order-tab-count {
-	font-size: 0.72rem;
-	font-weight: 700;
-	color: #94a3b8;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 5px;
+	border-radius: 999px;
+	background: #eef2f6;
+	color: #5c6b7a;
+	font-size: 0.7rem;
+	font-weight: 800;
+	display: inline-grid;
+	place-items: center;
 }
 .pos-order-tab.is-active .pos-order-tab-count {
-	color: var(--pos-green, #0f7a45);
+	background: rgba(255, 255, 255, 0.22);
+	color: #fff;
 }
 /* legacy chip classes kept for any leftover markup */
 .pos-chips {
@@ -1841,6 +1980,11 @@ body.pos-app-embed #posSchool + .select2 {
 	gap: 12px;
 	z-index: 55;
 }
+/* Sell sheet must sit above .pos-sheet-veil (z-index 60). The lower rule
+   was painting the dim layer over the school list, so nothing could be tapped. */
+#posSellSchoolSheet.pos-school-sheet {
+	z-index: 62;
+}
 .pos-school-sheet .pos-school-search {
 	background: #fff;
 }
@@ -2796,7 +2940,7 @@ body.pos-app--sell .pos-sell-filter-dot {
 	border: 1.5px solid var(--pos-blue, #14548f);
 }
 body.pos-app--sell .pos-product-filter-sheet {
-	z-index: 56;
+	z-index: 81;
 	display: flex;
 	flex-direction: column;
 	max-height: min(86dvh, 720px);
@@ -2828,6 +2972,12 @@ body.pos-app--sell .pos-product-filter-body {
 	flex: 1;
 	min-height: 0;
 	overflow-y: auto;
+	display: grid;
+	gap: 14px;
+	align-content: start;
+}
+body.pos-app--sell #posSellFilterSets,
+body.pos-app--sell #posSellFilterProd {
 	display: grid;
 	gap: 14px;
 	align-content: start;
@@ -2966,9 +3116,20 @@ body.pos-sell-checkout-open .pos-dock {
 	box-shadow: none;
 	text-align: left;
 	min-width: 0;
-	margin-top: -1px;
+	margin-top: 0;
 }
-.pos-sell-cl:first-of-type { margin-top: 0; }
+body.pos-app--sell .pos-sell-shelf {
+	gap: 10px;
+}
+body.pos-app--sell .pos-sell-bs-bar {
+	margin-bottom: 2px;
+	border-radius: 14px;
+}
+body.pos-app--sell .pos-sell-bs-bar + .pos-sell-cl,
+body.pos-app--sell .pos-sell-cl {
+	margin-top: 0;
+	border-radius: 14px;
+}
 .pos-sell-cl:active { transform: none; background: #f7f9fc; }
 .pos-sell-cl.in {
 	box-shadow: inset 3px 0 0 var(--pos-blue);
@@ -4818,6 +4979,52 @@ body.pos-sell-checkout-open .pos-shell {
 	font-weight: 750;
 }
 .pos-sell-pkg-pb .pos-btn { flex: 1; }
+
+/* Every drawer sits above its dim layer. A lower z-index lets the veil
+   cover the drawer and block every tap. */
+.pos-sheet-veil,
+.pos-sheet-veil.open,
+#posSchoolVeil,
+#posBooksetVeil,
+#posProductFilterVeil,
+#posSellSchoolVeil,
+#posSellFilterVeil,
+#posSellPkgVeil,
+#posScanVeil,
+#posMoreVeil {
+	z-index: 80;
+}
+.pos-sheet,
+.pos-sheet.open,
+.pos-school-sheet,
+.pos-sell-pkg-sheet,
+.pos-sell-pkg-sheet.open,
+body.pos-app--sell .pos-product-filter-sheet,
+body.pos-app-embed .pos-product-filter-sheet,
+#posSchoolSheet,
+#posSchoolSheet.open,
+#posSellSchoolSheet,
+#posSellFilterSheet,
+#posSellPkgSheet,
+#posScanSheet,
+#posMoreSheet {
+	z-index: 81;
+}
+/* Open drawers are moved to <body>. Force them above the dim layer even when
+   a parent transform would otherwise paint the veil on top. */
+body > .pos-sheet-veil.open {
+	z-index: 4000 !important;
+}
+body > .pos-sheet.open {
+	z-index: 4001 !important;
+	transform: none !important;
+	-webkit-transform: none !important;
+	opacity: 1 !important;
+	filter: none !important;
+	visibility: visible !important;
+	pointer-events: auto !important;
+	background: #fff !important;
+}
 
 @media (min-width: 560px) {
 	.pos-sell-shelf {

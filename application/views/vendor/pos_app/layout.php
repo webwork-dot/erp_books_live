@@ -42,7 +42,7 @@ if (is_string($flash_error) && stripos($flash_error, 'App-only') !== false) {
 	<link rel="icon" href="<?php echo htmlspecialchars($vendor_app_icon); ?>">
 	<link rel="shortcut icon" href="<?php echo htmlspecialchars($vendor_app_icon); ?>">
 	<link rel="apple-touch-icon" href="<?php echo htmlspecialchars($vendor_app_icon); ?>">
-	<link rel="stylesheet" href="<?php echo base_url('assets/css/pos-app.css'); ?>?v=105">
+	<link rel="stylesheet" href="<?php echo base_url('assets/css/pos-app.css'); ?>?v=120">
 	<style>:root { --pos-blue: <?php echo htmlspecialchars($theme_primary); ?>; }</style>
 </head>
 <body class="pos-app pos-app--browser pos-app--<?php echo htmlspecialchars($nav_active); ?>">
@@ -87,18 +87,17 @@ if (is_string($flash_error) && stripos($flash_error, 'App-only') !== false) {
 <!-- Scan sheet -->
 <div class="pos-sheet-veil" id="posScanVeil"></div>
 <div class="pos-sheet" id="posScanSheet" role="dialog" aria-modal="true" aria-labelledby="posScanTitle">
-	<h2 id="posScanTitle">Scan order</h2>
-	<label class="pos-sbox" for="posAppScanInput">
-		<svg class="i"><use href="#pos-i-search"/></svg>
-		<input type="text" id="posAppScanInput" placeholder="Order # or scan QR" autocomplete="off" autocorrect="off" spellcheck="false">
-	</label>
-	<div class="pos-scan-actions">
-		<button type="button" class="pos-btn" id="posAppStartCam">Start camera</button>
-		<button type="button" class="pos-btn lite sm" id="posAppStopCam" disabled>Stop</button>
+	<div class="pos-scan-head">
+		<h2 id="posScanTitle">Scan order</h2>
+		<button type="button" class="pos-scan-x" id="posScanClose" aria-label="Close scanner">
+			<svg class="i"><use href="#pos-i-x"/></svg>
+		</button>
 	</div>
-	<div id="posAppScanReader" class="pos-scan-reader"></div>
+	<div class="pos-scan-stage">
+		<div id="posAppScanReader" class="pos-scan-reader"></div>
+		<div class="pos-scan-line" aria-hidden="true"></div>
+	</div>
 	<div class="pos-scan-status" id="posAppScanStatus"></div>
-	<button type="button" class="pos-btn lite" id="posScanClose" style="margin-top:0.75rem;">Close</button>
 </div>
 
 <!-- More sheet -->
@@ -156,7 +155,7 @@ if (is_string($flash_error) && stripos($flash_error, 'App-only') !== false) {
 	var ORDER_BASE = <?php echo json_encode(base_url('pos-app/order/')); ?>;
 	var html5Qr = null;
 	var busy = false;
-	var input = document.getElementById('posAppScanInput');
+	var scanGen = 0;
 	var statusEl = document.getElementById('posAppScanStatus');
 	var sheet = document.getElementById('posScanSheet');
 	var veil = document.getElementById('posScanVeil');
@@ -181,13 +180,13 @@ if (is_string($flash_error) && stripos($flash_error, 'App-only') !== false) {
 	}
 
 	function stopCamera() {
-		var stopBtn = document.getElementById('posAppStopCam');
-		var startBtn = document.getElementById('posAppStartCam');
-		if (html5Qr) {
-			html5Qr.stop().then(function () { html5Qr.clear(); html5Qr = null; }).catch(function () { html5Qr = null; });
+		scanGen++;
+		if (sheet) sheet.classList.remove('is-scanning');
+		var q = html5Qr;
+		html5Qr = null;
+		if (q) {
+			q.stop().then(function () { q.clear(); }).catch(function () {});
 		}
-		if (stopBtn) stopBtn.disabled = true;
-		if (startBtn) startBtn.disabled = false;
 	}
 
 	function lookupCode(code) {
@@ -217,22 +216,49 @@ if (is_string($flash_error) && stripos($flash_error, 'App-only') !== false) {
 
 	function startCamera() {
 		if (typeof Html5Qrcode === 'undefined') {
-			setStatus('Camera library failed to load.', true);
+			setStatus('Camera scanner library failed to load.', true);
 			return;
 		}
 		if (html5Qr) return;
-		html5Qr = new Html5Qrcode('posAppScanReader');
-		html5Qr.start(
+		busy = false;
+		var gen = ++scanGen;
+		var readerEl = document.getElementById('posAppScanReader');
+		if (readerEl) {
+			readerEl.style.display = 'block';
+			readerEl.style.width = '100%';
+		}
+		if (sheet) sheet.classList.add('is-scanning');
+		var scanner = new Html5Qrcode('posAppScanReader');
+		html5Qr = scanner;
+		var config = { fps: 12, qrbox: { width: 240, height: 240 }, aspectRatio: 1.0 };
+		scanner.start(
 			{ facingMode: 'environment' },
-			{ fps: 12, qrbox: { width: 240, height: 240 }, aspectRatio: 1 },
-			function (decoded) { if (!busy) lookupCode(decoded); },
+			config,
+			function (decoded) {
+				if (busy || gen !== scanGen) return;
+				lookupCode(decoded);
+			},
 			function () {}
 		).then(function () {
-			document.getElementById('posAppStartCam').disabled = true;
-			document.getElementById('posAppStopCam').disabled = false;
-			setStatus('Camera ready — point at order QR', false);
+			if (gen !== scanGen) {
+				if (html5Qr === scanner) html5Qr = null;
+				scanner.stop().then(function () { scanner.clear(); }).catch(function () {});
+				return;
+			}
+			setStatus('Point at the order QR', false);
+			var video = document.querySelector('#posAppScanReader video');
+			if (video) {
+				video.setAttribute('playsinline', 'true');
+				video.setAttribute('webkit-playsinline', 'true');
+				video.muted = true;
+				video.playsInline = true;
+				var play = video.play();
+				if (play && play.catch) play.catch(function () {});
+			}
 		}).catch(function (err) {
+			if (gen !== scanGen) return;
 			html5Qr = null;
+			if (sheet) sheet.classList.remove('is-scanning');
 			setStatus('Camera error: ' + (err && err.message ? err.message : 'permission denied'), true);
 		});
 	}
@@ -241,7 +267,7 @@ if (is_string($flash_error) && stripos($flash_error, 'App-only') !== false) {
 		openSheet(sheet, veil);
 		setStatus('', false);
 		busy = false;
-		if (input) { input.value = ''; setTimeout(function () { input.focus(); }, 50); }
+		startCamera();
 	}
 	function closeScan() {
 		stopCamera();
@@ -280,20 +306,6 @@ if (is_string($flash_error) && stripos($flash_error, 'App-only') !== false) {
 	}
 	applyHash();
 	window.addEventListener('hashchange', applyHash);
-
-	if (input) {
-		input.addEventListener('keydown', function (e) {
-			if (e.key === 'Enter') {
-				e.preventDefault();
-				lookupCode(input.value);
-				input.select();
-			}
-		});
-	}
-	var startCam = document.getElementById('posAppStartCam');
-	var stopCam = document.getElementById('posAppStopCam');
-	if (startCam) startCam.addEventListener('click', startCamera);
-	if (stopCam) stopCam.addEventListener('click', stopCamera);
 
 	window.posAppOpenScan = openScan;
 })();
@@ -356,8 +368,10 @@ if (is_string($flash_error) && stripos($flash_error, 'App-only') !== false) {
 	} catch (e) {}
 })();
 
-/* Pull-to-refresh (works in browser + installed app; native PTR is blocked by app shell) */
+/* Pull-to-refresh (works in browser + installed app; native PTR is blocked by app shell).
+   Sell and checkout keep the cart in the page — a reload would wipe it. */
 (function () {
+	if (document.body.classList.contains('pos-app--sell') || document.getElementById('posSellCheckout')) return;
 	var shell = document.querySelector('.pos-shell');
 	if (!shell) return;
 	var ptr = document.createElement('div');
@@ -467,9 +481,121 @@ if (is_string($flash_error) && stripos($flash_error, 'App-only') !== false) {
 	});
 })();
 
+/* Called by the Android app on back. "handled" stays in the app. "ask" shows Yes / No before close. */
+window.posHandleBack = (function () {
+	var root = <?php echo json_encode(rtrim(base_url('pos-app'), '/')); ?>;
+	function closeOverlay() {
+		var scan = document.getElementById('posScanSheet');
+		if (scan && scan.classList.contains('open')) {
+			var sx = document.getElementById('posScanClose');
+			if (sx) sx.click();
+			return true;
+		}
+		var more = document.getElementById('posMoreSheet');
+		if (more && more.classList.contains('open')) {
+			var mx = document.getElementById('posMoreClose');
+			if (mx) mx.click();
+			return true;
+		}
+		var school = document.getElementById('posSellSchoolSheet');
+		if (school && school.classList.contains('open')) {
+			school.classList.remove('open');
+			var sv = document.getElementById('posSellSchoolVeil');
+			if (sv) sv.classList.remove('open');
+			return true;
+		}
+		var filter = document.getElementById('posSellFilterSheet');
+		if (filter && filter.classList.contains('open')) {
+			filter.classList.remove('open');
+			var fv = document.getElementById('posSellFilterVeil');
+			if (fv) fv.classList.remove('open');
+			return true;
+		}
+		var pkg = document.getElementById('posSellPkgSheet');
+		if (pkg && pkg.classList.contains('open')) {
+			var px = document.getElementById('posSellPkgClose');
+			if (px) px.click();
+			else {
+				pkg.classList.remove('open');
+				var pv = document.getElementById('posSellPkgVeil');
+				if (pv) pv.classList.remove('open');
+			}
+			return true;
+		}
+		if (document.body.classList.contains('pos-sell-checkout-open')) {
+			var cb = document.getElementById('posSellCoBack');
+			if (cb) cb.click();
+			return true;
+		}
+		return false;
+	}
+	function goParent() {
+		var path = location.pathname;
+		var at = path.indexOf('/pos-app');
+		var rel = (at >= 0 ? path.slice(at) : path).replace(/\/+$/, '');
+		if (rel.indexOf('/pos-app/order/') === 0) {
+			location.assign(root + '/orders');
+			return true;
+		}
+		if (rel === '/pos-app/orders') {
+			location.assign(location.search ? (root + '/orders') : root);
+			return true;
+		}
+		if (rel === '/pos-app/sell') {
+			location.assign(root);
+			return true;
+		}
+		return false;
+	}
+	return function () {
+		if (closeOverlay()) return 'handled';
+		if (goParent()) return 'handled';
+		return 'ask';
+	};
+})();
+
 if ('serviceWorker' in navigator) {
-	navigator.serviceWorker.register(<?php echo json_encode(base_url('pos-app/sw.js')); ?>, { scope: <?php echo json_encode(base_url()); ?> }).catch(function () {});
+	navigator.serviceWorker.register(<?php echo json_encode(base_url('pos-app/sw.js')); ?>, { scope: <?php echo json_encode(rtrim(base_url('pos-app'), '/') . '/'); ?> }).catch(function () {});
 }
+
+/* Android app only. Prompts when version.json min_version_code is higher than this install. */
+(function () {
+	var ua = navigator.userAgent || '';
+	var native = false;
+	try {
+		native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+	} catch (e) {}
+	var stamped = ua.match(/WebworkPOS\/(\d+)/);
+	var inApp = native || !!stamped || /;\s*wv\)/i.test(ua);
+	if (!inApp) return;
+	var installed = stamped ? (parseInt(stamped[1], 10) || 0) : 0;
+	var dismissed = false;
+	try { dismissed = sessionStorage.getItem('posAppUpdateLater2') === '1'; } catch (e) {}
+	if (dismissed) return;
+	fetch(<?php echo json_encode(base_url('pos-app/app-version')); ?>, { credentials: 'same-origin', cache: 'no-store' })
+		.then(function (r) { return r.json(); })
+		.then(function (info) {
+			if (!info) return;
+			var min = parseInt(info.min_version_code, 10) || 0;
+			if (min < 1 || installed >= min) return;
+			var ver = info.version ? ('Version ' + info.version) : 'A new version';
+			var wrap = document.createElement('div');
+			wrap.className = 'pos-update';
+			wrap.innerHTML = '<div class="pos-update-card" role="dialog" aria-modal="true" aria-labelledby="posUpdateTitle">'
+				+ '<h2 id="posUpdateTitle">Update Web Work POS</h2>'
+				+ '<p>' + ver + ' installs over the app you already have. Do not delete it. Your browser will download the new file, then tap Update.</p>'
+				+ '<a class="pos-btn" href="https://href.li/?https://erp.webwork.co.in/pos-app/download">Update app</a>'
+				+ '<button type="button" class="pos-btn lite" id="posUpdateLater" style="margin-top:8px;">Later</button>'
+				+ '</div>';
+			document.body.appendChild(wrap);
+			var later = document.getElementById('posUpdateLater');
+			if (later) later.addEventListener('click', function () {
+				try { sessionStorage.setItem('posAppUpdateLater2', '1'); } catch (e) {}
+				if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+			});
+		})
+		.catch(function () {});
+})();
 </script>
 </body>
 </html>

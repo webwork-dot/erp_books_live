@@ -19,6 +19,7 @@
 		locationId: 0,
 		prodType: '',
 		prodStockOnly: false,
+		setHas: '', /* '' all, '1' with products, '0' without */
 		cart: [],
 		payChannel: 'mark', /* online | mark | later */
 		pay: 'cash', /* offline tender */
@@ -341,7 +342,7 @@
 			var items = p.items || [];
 			if (!items.length) {
 				if (!pkOn(p) && p.is === 'mandatory') {
-					unselected.push({ kind: 'pkg', id: p.id, n: p.n, from: 'Included', note: p.unselectedNote || '' });
+					unselected.push({ kind: 'pkg', id: p.id, n: p.n, from: 'Mandatory', note: p.unselectedNote || '' });
 				}
 				if (pkOn(p) && p.later) {
 					later.push({ kind: 'pkg', id: p.id, n: p.n, from: '', note: p.laterNote || '' });
@@ -1109,7 +1110,8 @@
 		if (box) box.innerHTML = '<div class="pos-sell-empty"><span>Loading…</span></div>';
 		var qs = '?school_id=' + encodeURIComponent(S.school) +
 			'&location_id=' + encodeURIComponent(S.locationId) +
-			'&q=' + encodeURIComponent(($('posSellSearch') && S.tab === 'sets' ? $('posSellSearch').value : '') || '');
+			'&q=' + encodeURIComponent(($('posSellSearch') && S.tab === 'sets' ? $('posSellSearch').value : '') || '') +
+			((S.setHas === '0' || S.setHas === '1') ? '&has_products=' + encodeURIComponent(S.setHas) : '');
 		fetch(urls.booksets + qs, { credentials: 'same-origin' })
 			.then(function (r) { return r.json(); })
 			.then(function (res) {
@@ -1126,18 +1128,33 @@
 		var btn = $('posSellFilterBtn');
 		var dot = $('posSellFilterDot');
 		if (!btn) return;
-		btn.hidden = S.tab !== 'prod';
-		var active = !!(S.prodType || S.prodStockOnly);
+		btn.hidden = false;
+		var active = S.tab === 'sets'
+			? (S.setHas === '0' || S.setHas === '1')
+			: !!(S.prodType || S.prodStockOnly);
 		if (dot) dot.hidden = !active;
 		btn.classList.toggle('is-active', active);
+		var label = S.tab === 'sets' ? 'Bookset filters' : 'Product filters';
+		btn.title = label;
+		btn.setAttribute('aria-label', label);
 	}
 
-	var filterDraft = { type: '', stock: false };
+	var filterDraft = { type: '', stock: false, has: '' };
 
 	function syncFilterSheetUi() {
-		var chips = document.querySelectorAll('#posSellFilterBody [data-sell-type]');
-		chips.forEach(function (chip) {
+		var sets = $('posSellFilterSets');
+		var prod = $('posSellFilterProd');
+		if (sets) sets.hidden = S.tab !== 'sets';
+		if (prod) prod.hidden = S.tab !== 'prod';
+		var typeChips = document.querySelectorAll('#posSellFilterProd [data-sell-type]');
+		typeChips.forEach(function (chip) {
 			var on = String(chip.getAttribute('data-sell-type') || '') === String(filterDraft.type || '');
+			chip.classList.toggle('is-on', on);
+			chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+		});
+		var hasChips = document.querySelectorAll('#posSellFilterSets [data-sell-has]');
+		hasChips.forEach(function (chip) {
+			var on = String(chip.getAttribute('data-sell-has') || '') === String(filterDraft.has || '');
 			chip.classList.toggle('is-on', on);
 			chip.setAttribute('aria-pressed', on ? 'true' : 'false');
 		});
@@ -1145,12 +1162,20 @@
 		if (stock) stock.checked = !!filterDraft.stock;
 	}
 
+	function liftSheet(sheet, veil) {
+		if (!sheet) return;
+		if (veil) document.body.appendChild(veil);
+		document.body.appendChild(sheet);
+	}
+
 	function openFilterSheet() {
 		filterDraft.type = S.prodType || '';
 		filterDraft.stock = !!S.prodStockOnly;
+		filterDraft.has = S.setHas || '';
 		syncFilterSheetUi();
 		var sheet = $('posSellFilterSheet');
 		var veil = $('posSellFilterVeil');
+		liftSheet(sheet, veil);
 		if (sheet) sheet.classList.add('open');
 		if (veil) veil.classList.add('open');
 	}
@@ -1226,6 +1251,7 @@
 		rPkg();
 		var sheet = $('posSellPkgSheet');
 		var veil = $('posSellPkgVeil');
+		liftSheet(sheet, veil);
 		if (sheet) sheet.classList.add('open');
 		if (veil) veil.classList.add('open');
 	}
@@ -1346,7 +1372,7 @@
 			'</div>';
 		}
 		if (mandatory.length) {
-			html += '<div class="pos-sell-sec">Included</div>';
+			html += '<div class="pos-sell-sec">Mandatory</div>';
 			mandatory.forEach(function (p) { html += pkgCard(p, 'checkbox'); });
 		}
 		if (choose.length) {
@@ -2555,6 +2581,7 @@
 		if (S.schoolLocked) return;
 		var sheet = $('posSellSchoolSheet');
 		var veil = $('posSellSchoolVeil');
+		liftSheet(sheet, veil);
 		if (sheet) sheet.classList.add('open');
 		if (veil) veil.classList.add('open');
 		buildSchoolList('');
@@ -2689,9 +2716,15 @@
 		var filterBody = $('posSellFilterBody');
 		if (filterBody) {
 			filterBody.addEventListener('click', function (e) {
-				var chip = e.target.closest('[data-sell-type]');
-				if (!chip) return;
-				filterDraft.type = String(chip.getAttribute('data-sell-type') || '');
+				var typeChip = e.target.closest('[data-sell-type]');
+				if (typeChip) {
+					filterDraft.type = String(typeChip.getAttribute('data-sell-type') || '');
+					syncFilterSheetUi();
+					return;
+				}
+				var hasChip = e.target.closest('[data-sell-has]');
+				if (!hasChip) return;
+				filterDraft.has = String(hasChip.getAttribute('data-sell-has') || '');
 				syncFilterSheetUi();
 			});
 			filterBody.addEventListener('change', function (e) {
@@ -2706,19 +2739,27 @@
 			if (stock) filterDraft.stock = !!stock.checked;
 			S.prodType = filterDraft.type || '';
 			S.prodStockOnly = !!filterDraft.stock;
+			S.setHas = filterDraft.has === '0' || filterDraft.has === '1' ? filterDraft.has : '';
 			syncFilterBtn();
 			closeFilterSheet();
 			if (S.tab === 'prod') loadProducts();
+			else loadBooksets();
 		});
 		var filterClear = $('posSellFilterClear');
 		if (filterClear) filterClear.addEventListener('click', function () {
-			filterDraft.type = '';
-			filterDraft.stock = false;
-			S.prodType = '';
-			S.prodStockOnly = false;
+			if (S.tab === 'sets') {
+				filterDraft.has = '';
+				S.setHas = '';
+			} else {
+				filterDraft.type = '';
+				filterDraft.stock = false;
+				S.prodType = '';
+				S.prodStockOnly = false;
+			}
 			syncFilterSheetUi();
 			syncFilterBtn();
 			if (S.tab === 'prod') loadProducts();
+			else loadBooksets();
 		});
 
 		var search = $('posSellSearch');

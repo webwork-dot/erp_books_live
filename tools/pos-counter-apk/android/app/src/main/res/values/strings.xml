@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Webwork</string>
-    <string name="title_activity_main">Webwork</string>
+    <string name="app_name">Web Work POS</string>
+    <string name="title_activity_main">Web Work POS</string>
     <string name="package_name">com.webwork.poscounter</string>
     <string name="custom_url_scheme">com.webwork.poscounter</string>
 </resources>
