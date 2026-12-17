@@ -100,7 +100,7 @@
 	if (!empty($filter_board_id)) $stock_extra++;
 	if (!$is_uniform_scope && !empty($filter_publisher_id)) $stock_extra++;
 	if (isset($stock_filter) && (string)$stock_filter !== 'ALL') $stock_extra++;
-	$show_stock_scope_tabs = ($show_stock_bookset_tab || $show_stock_uniform_tab);
+	$show_stock_scope_tabs = ($show_stock_bookset_tab && $show_stock_uniform_tab);
 ?>
 <?php if (!empty($tables_ready) && $show_stock_scope_tabs): ?>
 <div class="erp-tabs" role="tablist">
@@ -118,40 +118,43 @@
 <?php endif; ?>
 <style>
 .stock-page .erp-tabs { margin-bottom: 0.75rem; }
-.stock-page .stock-card {
-	background: #fff;
-	border: 1px solid #e8eef5;
-	border-radius: 10px;
-	overflow: hidden;
-	margin-bottom: 0.55rem;
-	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-	transition: border-color .15s ease, box-shadow .15s ease;
+.stock-page .stock-list {
+	width: 100%;
+	min-width: 760px;
+	table-layout: fixed;
+	margin-bottom: 0;
 }
-.stock-page .stock-card:hover {
-	border-color: #d5dee9;
-	box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
-}
-.stock-page .stock-card.is-open {
-	border-color: color-mix(in srgb, var(--vendor-primary, #0f766e) 35%, #e8eef5);
-}
-.stock-page .stock-card-head {
-	display: grid;
-	grid-template-columns: minmax(0, 1.7fr) minmax(90px, 0.45fr) minmax(100px, 0.55fr) auto;
-	gap: 0.55rem 0.7rem;
-	align-items: center;
-	padding: 0.5rem 0.75rem;
+.stock-page .stock-list col.st-col-wh { width: 150px; }
+.stock-page .stock-list col.st-col-school { width: 18%; }
+.stock-page .stock-list col.st-col-variant { width: 160px; }
+.stock-page .stock-list col.st-col-stock { width: 180px; }
+.stock-page .stock-list col.st-col-actions { width: 88px; }
+.page-wrapper .content .erp-table-card table.stock-list > tbody > tr.stock-row {
 	cursor: pointer;
-	background: linear-gradient(180deg, #fbfcfd 0%, #fff 100%);
-	border-bottom: 1px solid transparent;
-	overflow: hidden;
-	min-height: 0;
 }
-.stock-page .stock-card-head.is-uniform {
-	grid-template-columns: minmax(0, 1.4fr) minmax(90px, 0.6fr) minmax(90px, 0.55fr) minmax(100px, 0.55fr) auto;
+.page-wrapper .content .erp-table-card table.stock-list > tbody > tr.stock-row > td {
+	background-color: #fff;
+	vertical-align: middle;
 }
-.stock-page .stock-card.is-open .stock-card-head {
-	border-bottom-color: #eef2f7;
-	background: #fff;
+.page-wrapper .content .erp-table-card table.stock-list > tbody > tr.stock-row.is-alt > td {
+	background-color: #EEF2F6;
+}
+.page-wrapper .content .erp-table-card table.stock-list > tbody > tr.stock-row:hover > td,
+.page-wrapper .content .erp-table-card table.stock-list > tbody.is-open > tr.stock-row > td {
+	background-color: #E8F5EE;
+}
+.page-wrapper .content .erp-table-card table.stock-list > tbody > tr.stock-detail > td,
+.page-wrapper .content .erp-table-card table.stock-list > tbody > tr.stock-detail:hover > td {
+	padding: 0 !important;
+	border: 0 !important;
+	background: transparent !important;
+	line-height: 0;
+}
+.page-wrapper .content .erp-table-card table.stock-list > tbody.is-open > tr.stock-detail > td,
+.page-wrapper .content .erp-table-card table.stock-list > tbody.is-open > tr.stock-detail:hover > td {
+	border-bottom: 1px solid #E6E8EC !important;
+	background: #f8fafc !important;
+	line-height: normal;
 }
 .stock-page .stock-card-product {
 	display: flex;
@@ -217,7 +220,7 @@
 }
 .stock-page .stock-chips {
 	display: flex;
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
 	gap: 0.25rem;
 }
 .stock-page .stock-chip {
@@ -281,8 +284,24 @@
 	font-size: 0.8rem;
 }
 .stock-page .stock-wh-name {
-	font-weight: 650;
+	font-weight: 600;
 	color: #0f172a;
+}
+.stock-page .stock-warehouses {
+	width: 100%;
+	min-width: 640px;
+	table-layout: fixed;
+	margin-bottom: 0;
+}
+.stock-page .stock-warehouses col.st-col-qty { width: 90px; }
+.stock-page .stock-warehouses col.st-col-updated { width: 170px; }
+.stock-page .stock-warehouses col.st-col-by { width: 120px; }
+.stock-page .stock-warehouses col.st-col-action { width: 110px; }
+.stock-page .stock-warehouses th.st-qty,
+.stock-page .stock-warehouses td.st-qty,
+.stock-page .stock-warehouses th.st-act,
+.stock-page .stock-warehouses td.st-act {
+	text-align: center !important;
 }
 .stock-page .stock-actions {
 	display: inline-flex;
@@ -317,13 +336,6 @@
 	margin: 0;
 	color: #94a3b8;
 	font-size: 0.8rem;
-}
-@media (max-width: 991.98px) {
-	.stock-page .stock-card-head { grid-template-columns: 1fr 1fr; }
-	.stock-page .stock-actions { grid-column: 1 / -1; justify-content: flex-start; }
-}
-@media (max-width: 575.98px) {
-	.stock-page .stock-card-head { grid-template-columns: 1fr; }
 }
 </style>
 
@@ -536,7 +548,35 @@
 					? vendor_product_fallback_image_url()
 					: base_url('assets/template/img/favicon.png');
 				$vendor_logo_img = $placeholder_img;
+				$stock_uniform_cols = !empty($has_uniform_feature);
+				$stock_colspan = $stock_uniform_cols ? 5 : 4;
 			?>
+			<div class="table-responsive">
+			<table class="table table-hover align-middle erp-table stock-list<?php echo $stock_uniform_cols ? ' is-uniform' : ''; ?>">
+				<colgroup>
+					<col class="st-col-product">
+					<?php if ($stock_uniform_cols): ?>
+						<col class="st-col-school">
+						<col class="st-col-variant">
+					<?php else: ?>
+						<col class="st-col-wh">
+					<?php endif; ?>
+					<col class="st-col-stock">
+					<col class="st-col-actions">
+				</colgroup>
+				<thead>
+					<tr>
+						<th>Product</th>
+						<?php if ($stock_uniform_cols): ?>
+							<th>School</th>
+							<th>Size / Gender</th>
+						<?php else: ?>
+							<th>Warehouses</th>
+						<?php endif; ?>
+						<th>Stock</th>
+						<th class="text-end">Actions</th>
+					</tr>
+				</thead>
 			<?php foreach ($stock_rows as $i => $row): ?>
 				<?php
 					$qty_val = (float)$row['qty_available'];
@@ -603,8 +643,9 @@
 					if ($row_isbn !== '') { $code_parts[] = 'ISBN ' . $row_isbn; }
 					if ($row_publisher !== '' && $row_publisher !== '-') { $code_parts[] = $row_publisher; }
 				?>
-				<div class="stock-card" data-stock-card>
-					<div class="stock-card-head<?php echo !empty($has_uniform_feature) ? ' is-uniform' : ''; ?>" data-bs-toggle="collapse" data-bs-target="#<?php echo htmlspecialchars($acc_id); ?>" aria-expanded="false" aria-controls="<?php echo htmlspecialchars($acc_id); ?>">
+				<tbody class="stock-card" data-stock-card>
+					<tr class="stock-row stock-card-head<?php echo ($i % 2) ? ' is-alt' : ''; ?>" data-bs-toggle="collapse" data-bs-target="#<?php echo htmlspecialchars($acc_id); ?>" aria-expanded="false" aria-controls="<?php echo htmlspecialchars($acc_id); ?>">
+						<td>
 						<div class="stock-card-product">
 							<img
 								src="<?php echo htmlspecialchars($img_url); ?>"
@@ -622,26 +663,23 @@
 								<?php endif; ?>
 							</div>
 						</div>
-						<?php if (!empty($has_uniform_feature)): ?>
-							<div>
-								<span class="stock-meta-label">School</span>
+						</td>
+						<?php if ($stock_uniform_cols): ?>
+							<td>
 								<span class="stock-meta-value" title="<?php echo htmlspecialchars($school_label); ?>"><?php echo htmlspecialchars($school_label); ?></span>
 								<?php if (!empty($row['branch_name'])): ?>
 									<span class="stock-product-meta"><?php echo htmlspecialchars((string)$row['branch_name']); ?></span>
 								<?php endif; ?>
-							</div>
-							<div>
-								<span class="stock-meta-label">Size / Gender</span>
+							</td>
+							<td>
 								<span class="stock-meta-value"><?php echo htmlspecialchars($variant_label); ?><?php echo $gender_label !== '' ? ' · ' . htmlspecialchars($gender_label) : ''; ?></span>
-							</div>
+							</td>
 						<?php else: ?>
-							<div>
-								<span class="stock-meta-label">Warehouses</span>
+							<td>
 								<span class="stock-meta-value"><?php echo (int)$wh_count; ?> location<?php echo $wh_count === 1 ? '' : 's'; ?></span>
-							</div>
+							</td>
 						<?php endif; ?>
-						<div>
-							<span class="stock-meta-label">Stock</span>
+						<td>
 							<div class="stock-chips">
 								<?php if ($is_out): ?>
 									<span class="stock-chip is-oos">Out of Stock</span>
@@ -652,24 +690,34 @@
 									<?php endif; ?>
 								<?php endif; ?>
 							</div>
-						</div>
-						<div class="stock-actions">
-							<span class="stock-toggle"><i class="isax isax-arrow-down-1"></i></span>
-						</div>
-					</div>
-
+						</td>
+						<td>
+							<div class="stock-actions">
+								<span class="stock-toggle"><i class="isax isax-arrow-down-1"></i></span>
+							</div>
+						</td>
+					</tr>
+					<tr class="stock-detail">
+						<td colspan="<?php echo (int)$stock_colspan; ?>">
 					<div id="<?php echo htmlspecialchars($acc_id); ?>" class="collapse">
 						<div class="stock-body">
 							<?php if (!empty($wh_rows)): ?>
 								<div class="table-responsive">
-									<table class="table table-bordered table-hover align-middle erp-table mb-0">
+									<table class="table table-bordered table-hover align-middle erp-table stock-warehouses mb-0">
+										<colgroup>
+											<col>
+											<col class="st-col-qty">
+											<col class="st-col-updated">
+											<col class="st-col-by">
+											<col class="st-col-action">
+										</colgroup>
 										<thead>
 											<tr>
 												<th>Warehouse</th>
-												<th class="text-center" style="width:90px;">Qty</th>
-												<th style="width:170px;">Last Update</th>
-												<th style="width:110px;">By</th>
-												<th class="text-center" style="width:100px;">Action</th>
+												<th class="st-qty">Qty</th>
+												<th>Last Update</th>
+												<th>By</th>
+												<th class="st-act">Action</th>
 											</tr>
 										</thead>
 										<tbody>
@@ -702,7 +750,7 @@
 												?>
 												<tr>
 													<td class="stock-wh-name"><?php echo htmlspecialchars((string)$wh['warehouse_name']); ?></td>
-													<td class="text-center text-nowrap fw-semibold">
+													<td class="st-qty text-nowrap fw-semibold">
 														<?php if ($wh_qty <= 0): ?>
 															<span class="stock-oos-badge">0</span>
 														<?php else: ?>
@@ -717,7 +765,7 @@
 														<?php endif; ?>
 													</td>
 													<td><?php echo htmlspecialchars((string)(!empty($wh['last_actor']) ? $wh['last_actor'] : '-')); ?></td>
-													<td class="text-center">
+													<td class="st-act">
 														<div class="stock-row-actions justify-content-center">
 															<a href="<?php echo base_url('products/stock_management/update?' . $wh_update_qs); ?>" class="btn btn-sm btn-outline-primary stock-action-btn" title="Adjust for this warehouse" aria-label="Adjust" onclick="event.stopPropagation();">
 																<i class="isax isax-edit"></i>
@@ -737,8 +785,12 @@
 							<?php endif; ?>
 						</div>
 					</div>
-				</div>
+						</td>
+					</tr>
+				</tbody>
 			<?php endforeach; ?>
+			</table>
+			</div>
 		<?php else:
 			$this->load->view('vendor/layouts/partials/empty_state', array(
 				'icon' => 'box',
@@ -856,7 +908,7 @@ document.addEventListener('DOMContentLoaded', function() {
 		var targetSel = trigger ? trigger.getAttribute('data-bs-target') : '';
 		var panel = targetSel ? document.querySelector(targetSel) : null;
 		if (!panel) return;
-		panel.addEventListener('shown.bs.collapse', function() { card.classList.add('is-open'); });
+		panel.addEventListener('show.bs.collapse', function() { card.classList.add('is-open'); });
 		panel.addEventListener('hidden.bs.collapse', function() { card.classList.remove('is-open'); });
 	});
 

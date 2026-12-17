@@ -448,6 +448,7 @@ $route['products/notebooks/import'] = 'Vendor/products/notebook_import';
 $route['products/books/bookset'] = 'Vendor/products/bookset_index';
 $route['products/bookset'] = 'Vendor/products/bookset_index';
 $route['products/bookset/copy-next-year'] = 'Vendor/products/bookset_copy_next_year';
+$route['products/bookset/show-on-website/(:num)'] = 'Vendor/products/bookset_show_on_website/$1';
 $route['products/bookset/edit/(:num)'] = 'Vendor/products/bookset_edit/$1';
 $route['products/bookset/duplicate/(:num)'] = 'Vendor/products/bookset_duplicate/$1';
 $route['products/bookset/delete/(:num)'] = 'Vendor/products/bookset_delete/$1';

@@ -44,7 +44,7 @@
 	}
 	$is_uniform_scope = ($stock_scope === 'uniform');
 	$has_uniform_feature = $is_uniform_scope;
-	$show_stock_scope_tabs = ($show_stock_bookset_tab || $show_stock_uniform_tab);
+	$show_stock_scope_tabs = ($show_stock_bookset_tab && $show_stock_uniform_tab);
 	$adjust_colspan = $has_uniform_feature ? 9 : 7;
 	$back_qs = '?scope=' . urlencode($stock_scope);
 	$scope_wh_qs = $back_qs . ($selected_warehouse_id > 0 ? ('&warehouse_id=' . (int)$selected_warehouse_id) : '');

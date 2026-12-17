@@ -1,9 +1,18 @@
 <link rel="stylesheet" href="<?php echo base_url('assets/css/bookset-form.css'); ?>">
 <script src="<?php echo base_url('assets/js/bookset-form-select2.js'); ?>"></script>
 <script src="<?php echo base_url('assets/ckeditor/ckeditor.js'); ?>"></script>
-<?php echo form_open(base_url('products/bookset/package/add_with_products'), array('id' => 'bookset-with-products-form', 'class' => 'bookset-form')); ?>
 <?php
+$show_products_on_website = 1;
+if ($this->input->method() === 'post') {
+	$show_products_on_website = $this->input->post('show_products_on_website') ? 1 : 0;
+}
+echo form_open(base_url('products/bookset/package/add_with_products'), array('id' => 'bookset-with-products-form', 'class' => 'bookset-form'));
 $bookset_actions_html = '
+	<input type="hidden" name="show_products_on_website" value="0">
+	<label class="bookset-web-switch" for="show_products_on_website" title="Turn this off to hide the product list and item prices on the storefront. Products stay on this bookset and on orders.">
+		<input type="checkbox" class="form-check-input" name="show_products_on_website" id="show_products_on_website" value="1"' . ($show_products_on_website ? ' checked' : '') . '>
+		<span>Show products on website</span>
+	</label>
 	<a href="' . base_url('products/bookset?tab=with_product') . '" class="btn btn-outline-secondary btn-sm">
 		<i class="isax isax-close-circle me-1"></i>Cancel
 	</a>
@@ -158,20 +167,6 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 					<option value="inactive">Inactive</option>
 				</select>
 			</div>
-		</div>
-		<?php
-		$show_products_on_website = 1;
-		if ($this->input->method() === 'post') {
-			$show_products_on_website = $this->input->post('show_products_on_website') ? 1 : 0;
-		}
-		?>
-		<div class="mt-3">
-			<input type="hidden" name="show_products_on_website" value="0">
-			<label class="form-check form-switch mb-1 d-inline-flex align-items-center gap-2" for="show_products_on_website">
-				<input type="checkbox" class="form-check-input m-0" name="show_products_on_website" id="show_products_on_website" value="1" <?php echo $show_products_on_website ? 'checked' : ''; ?>>
-				<span class="fw-semibold">Show products on website</span>
-			</label>
-			<div class="text-muted fs-13">On by default. Turn this off to hide the product list and item prices on the storefront. Products stay on this bookset and on orders.</div>
 		</div>
 		<div class="mt-3">
 			<label class="form-label">Note <span class="text-muted">(optional)</span></label>

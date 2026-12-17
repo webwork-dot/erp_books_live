@@ -10817,6 +10817,9 @@ class Products extends Vendor_base
 	public function bookset_index()
 	{
 		$this->load->model('School_board_model');
+		if ($this->db->table_exists('erp_booksets')) {
+			$this->ensure_bookset_show_products_column();
+		}
 		
 		// Check if packages table exists
 		if (!$this->db->table_exists('erp_bookset_packages'))
@@ -12347,6 +12350,55 @@ class Products extends Vendor_base
 		redirect(vendor_base_url('products/bookset?tab=' . $tab, $vendor_domain));
 	}
 	
+	/**
+	 * Toggle whether a bookset with products lists its books on the storefront.
+	 */
+	public function bookset_show_on_website($bookset_id = NULL)
+	{
+		$bookset_id = (int) $bookset_id;
+		$fail = function ($message) {
+			$this->output
+				->set_content_type('application/json')
+				->set_output(json_encode(array('status' => 'error', 'message' => $message)));
+		};
+		if ($bookset_id <= 0 || !$this->db->table_exists('erp_booksets')) {
+			$fail('Invalid bookset.');
+			return;
+		}
+		$this->ensure_bookset_show_products_column();
+		if (!$this->db->field_exists('show_products_on_website', 'erp_booksets')) {
+			$fail('Could not save the website setting.');
+			return;
+		}
+		$bookset = $this->db->select('id, has_products')
+			->from('erp_booksets')
+			->where('id', $bookset_id)
+			->where('vendor_id', $this->current_vendor['id'])
+			->limit(1)
+			->get()
+			->row_array();
+		if (!$bookset || (int) $bookset['has_products'] !== 1) {
+			$fail('Bookset not found.');
+			return;
+		}
+		$show = $this->input->post('show_products_on_website') ? 1 : 0;
+		$this->db->where('id', $bookset_id);
+		$this->db->where('vendor_id', $this->current_vendor['id']);
+		$this->db->update('erp_booksets', array(
+			'show_products_on_website' => $show,
+			'updated_at' => date('Y-m-d H:i:s')
+		));
+		$this->output
+			->set_content_type('application/json')
+			->set_output(json_encode(array(
+				'status' => 'success',
+				'show_products_on_website' => $show,
+				'message' => $show
+					? 'Products will show on the website.'
+					: 'Products are hidden on the website.'
+			)));
+	}
+
 	/**
 	 * Bookset Edit
 	 */

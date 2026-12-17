@@ -126,94 +126,86 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 </form>
 
 <style>
-.bookset-card {
-	background: #fff;
-	border: 1px solid #e8eef5;
-	border-radius: 12px;
-	overflow: hidden;
-	margin-bottom: 0.85rem;
-	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-	transition: border-color .15s ease, box-shadow .15s ease;
+.bookset-list {
+	width: 100%;
+	min-width: 1040px;
+	table-layout: fixed;
+	margin-bottom: 0;
 }
-.bookset-card:hover {
-	border-color: #d5dee9;
-	box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
-}
-.bookset-card.is-open {
-	border-color: color-mix(in srgb, var(--vendor-primary, #0f766e) 35%, #e8eef5);
-}
-.bookset-card-head {
-	display: grid;
-	grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.7fr) minmax(0, 0.7fr) minmax(0, 1.1fr) auto;
-	gap: 0.85rem;
-	align-items: center;
-	padding: 0.9rem 1rem;
+.bookset-list col.bs-col-school { width: 22%; }
+.bookset-list col.bs-col-board { width: 11%; }
+.bookset-list col.bs-col-grade { width: 12%; }
+.bookset-list col.bs-col-web { width: 190px; }
+.bookset-list col.bs-col-actions { width: 188px; }
+.page-wrapper .content .erp-table-card table.bookset-list > tbody > tr.bookset-row {
 	cursor: pointer;
-	background: linear-gradient(180deg, #fbfcfd 0%, #fff 100%);
-	border-bottom: 1px solid transparent;
 }
-.bookset-card.is-open .bookset-card-head {
-	border-bottom-color: #eef2f7;
-	background: #fff;
+.page-wrapper .content .erp-table-card table.bookset-list > tbody > tr.bookset-row > td {
+	background-color: #fff;
+	vertical-align: middle;
+}
+.page-wrapper .content .erp-table-card table.bookset-list > tbody > tr.bookset-row.is-alt > td {
+	background-color: #EEF2F6;
+}
+.page-wrapper .content .erp-table-card table.bookset-list > tbody > tr.bookset-row:hover > td,
+.page-wrapper .content .erp-table-card table.bookset-list > tbody.is-open > tr.bookset-row > td {
+	background-color: #E8F5EE;
+}
+.page-wrapper .content .erp-table-card table.bookset-list > tbody > tr.bookset-detail > td,
+.page-wrapper .content .erp-table-card table.bookset-list > tbody > tr.bookset-detail:hover > td {
+	padding: 0 !important;
+	border: 0 !important;
+	background: transparent !important;
+	line-height: 0;
+}
+.page-wrapper .content .erp-table-card table.bookset-list > tbody.is-open > tr.bookset-detail > td,
+.page-wrapper .content .erp-table-card table.bookset-list > tbody.is-open > tr.bookset-detail:hover > td {
+	border-bottom: 1px solid #E6E8EC !important;
+	background: #f8fafc !important;
+	line-height: normal;
 }
 .bookset-school {
 	display: flex;
 	align-items: center;
-	gap: 0.7rem;
+	gap: 0.65rem;
 	min-width: 0;
 }
 .bookset-thumb,
 .bookset-thumb-fallback {
-	width: 48px;
+	width: 40px;
 	height: 48px;
-	border-radius: 10px;
-	flex: 0 0 48px;
+	border-radius: 6px;
+	flex: 0 0 40px;
 	object-fit: cover;
 	border: 1px solid #e8eef5;
 	background: #f1f5f9;
 }
-.bookset-thumb-fallback {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	color: #94a3b8;
-	font-size: 1.15rem;
-}
-.bookset-meta-label {
+.bookset-cell-text {
 	display: block;
-	font-size: 0.68rem;
-	font-weight: 700;
-	letter-spacing: .04em;
-	text-transform: uppercase;
-	color: #94a3b8;
-	margin-bottom: 0.15rem;
-}
-.bookset-meta-value {
-	display: block;
-	font-size: 0.9rem;
-	font-weight: 700;
-	color: #0f172a;
-	line-height: 1.25;
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+	font-weight: 600;
+	color: #0f172a;
 }
 .bookset-chips {
 	display: flex;
-	flex-wrap: wrap;
-	gap: 0.35rem;
+	flex-wrap: nowrap;
+	gap: 0.3rem;
 }
 .bookset-chip {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.25rem;
-	padding: 0.22rem 0.55rem;
+	padding: 0.12rem 0.45rem;
 	border-radius: 999px;
 	font-size: 0.72rem;
 	font-weight: 700;
 	background: #f1f5f9;
 	color: #334155;
 	border: 1px solid #e2e8f0;
+	white-space: nowrap;
 }
 .bookset-chip i { font-size: 0.78rem; }
 .bookset-actions {
@@ -221,6 +213,28 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 	align-items: center;
 	gap: 0.35rem;
 	justify-content: flex-end;
+}
+.bookset-web-switch {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	margin: 0;
+	padding: 0.22rem 0.5rem;
+	border: 1px solid #e2e8f0;
+	border-radius: 8px;
+	background: #fff;
+	font-size: 0.72rem;
+	font-weight: 700;
+	color: #0f172a;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.bookset-web-switch input {
+	margin: 0;
+	cursor: pointer;
+}
+.bookset-web-switch.is-saving {
+	opacity: 0.6;
 }
 .bookset-toggle {
 	width: 32px;
@@ -312,19 +326,34 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 	color: #94a3b8;
 	font-size: 0.8rem;
 }
-@media (max-width: 991.98px) {
-	.bookset-card-head {
-		grid-template-columns: 1fr 1fr;
-	}
-	.bookset-actions {
-		grid-column: 1 / -1;
-		justify-content: flex-start;
-	}
+.bookset-products-wrap {
+	width: 100%;
+	overflow-x: auto;
 }
-@media (max-width: 575.98px) {
-	.bookset-card-head {
-		grid-template-columns: 1fr;
-	}
+.bookset-products {
+	width: 100%;
+	min-width: 640px;
+	table-layout: fixed;
+	margin-bottom: 0;
+}
+.bookset-products col.bs-col-num { width: 48px; }
+.bookset-products col.bs-col-qty { width: 72px; }
+.bookset-products col.bs-col-mrp { width: 148px; }
+.bookset-products th.bs-num,
+.bookset-products td.bs-num,
+.bookset-products th.bs-qty,
+.bookset-products td.bs-qty {
+	text-align: center !important;
+}
+.bookset-products th.bs-mrp,
+.bookset-products td.bs-mrp {
+	text-align: right !important;
+	white-space: nowrap;
+}
+.bookset-products td.bs-name,
+.bookset-products td.bs-display {
+	overflow-wrap: anywhere;
+	word-break: break-word;
 }
 </style>
 
@@ -338,7 +367,28 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 	</div>
 	<div class="card-body pt-0">
 		<?php if (!empty($bookset_list)): ?>
-			<?php foreach ($bookset_list as $bookset): ?>
+			<?php $show_website_col = isset($active_tab) && $active_tab == 'with_product'; ?>
+			<div class="table-responsive">
+			<table class="table table-hover align-middle erp-table bookset-list">
+				<colgroup>
+					<col class="bs-col-school">
+					<col class="bs-col-board">
+					<col class="bs-col-grade">
+					<col class="bs-col-content">
+					<?php if ($show_website_col): ?><col class="bs-col-web"><?php endif; ?>
+					<col class="bs-col-actions">
+				</colgroup>
+				<thead>
+					<tr>
+						<th>School</th>
+						<th>Board</th>
+						<th>Grade</th>
+						<th>Content</th>
+						<?php if ($show_website_col): ?><th>Website</th><?php endif; ?>
+						<th class="text-end">Actions</th>
+					</tr>
+				</thead>
+			<?php $bookset_row = 0; foreach ($bookset_list as $bookset): $bookset_row++; ?>
 				<?php
 				$is_bookset = isset($bookset['type']) && $bookset['type'] == 'bookset';
 				$bookset_id = $bookset['id'];
@@ -355,46 +405,50 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 				}
 				?>
 				<?php $already_copied = !empty($carried_bookset_ids[(int) $bookset_id]); ?>
-				<div class="bookset-card" data-bookset-card>
-					<div class="bookset-card-head" data-bs-toggle="collapse" data-bs-target="#bookset_<?php echo $bookset_id; ?>" aria-expanded="false" aria-controls="bookset_<?php echo $bookset_id; ?>">
-						<div class="bookset-school">
-							<?php if (!empty($copy_next_period) && $is_bookset): ?>
-								<div onclick="event.stopPropagation();">
-									<?php if ($already_copied): ?>
-										<span class="erp-badge erp-badge-green">In <?php echo htmlspecialchars($copy_next_period['label']); ?></span>
-									<?php else: ?>
-										<input type="checkbox" class="form-check-input" name="bookset_ids[]" value="<?php echo (int) $bookset_id; ?>" aria-label="Select bookset">
-									<?php endif; ?>
-								</div>
-							<?php endif; ?>
-							<?php if ($image_url): ?>
-								<img class="bookset-thumb" src="<?php echo htmlspecialchars($image_url); ?>" alt="" onerror="<?php echo vendor_product_img_fallback_onerror(); ?>">
-							<?php else: ?>
-								<img class="bookset-thumb is-favicon-fallback" src="<?php echo htmlspecialchars(vendor_product_fallback_image_url()); ?>" alt="">
-							<?php endif; ?>
-							<div class="min-w-0">
-								<span class="bookset-meta-label">School</span>
-								<span class="bookset-meta-value" title="<?php echo htmlspecialchars($bookset['school_name'] ?: '-'); ?>"><?php echo htmlspecialchars($bookset['school_name'] ?: '-'); ?></span>
+				<tbody class="bookset-card" data-bookset-card>
+					<tr class="bookset-row bookset-card-head<?php echo ($bookset_row % 2 === 0) ? ' is-alt' : ''; ?>" data-bs-toggle="collapse" data-bs-target="#bookset_<?php echo $bookset_id; ?>" aria-expanded="false" aria-controls="bookset_<?php echo $bookset_id; ?>">
+						<td>
+							<div class="bookset-school">
+								<?php if (!empty($copy_next_period) && $is_bookset): ?>
+									<div onclick="event.stopPropagation();">
+										<?php if ($already_copied): ?>
+											<span class="erp-badge erp-badge-green">In <?php echo htmlspecialchars($copy_next_period['label']); ?></span>
+										<?php else: ?>
+											<input type="checkbox" class="form-check-input" name="bookset_ids[]" value="<?php echo (int) $bookset_id; ?>" aria-label="Select bookset">
+										<?php endif; ?>
+									</div>
+								<?php endif; ?>
+								<?php if ($image_url): ?>
+									<img class="bookset-thumb" src="<?php echo htmlspecialchars($image_url); ?>" alt="" onerror="<?php echo vendor_product_img_fallback_onerror(); ?>">
+								<?php else: ?>
+									<img class="bookset-thumb is-favicon-fallback" src="<?php echo htmlspecialchars(vendor_product_fallback_image_url()); ?>" alt="">
+								<?php endif; ?>
+								<span class="bookset-cell-text" title="<?php echo htmlspecialchars($bookset['school_name'] ?: '-'); ?>"><?php echo htmlspecialchars($bookset['school_name'] ?: '-'); ?></span>
 							</div>
-						</div>
-						<div>
-							<span class="bookset-meta-label">Board</span>
-							<span class="bookset-meta-value"><?php echo htmlspecialchars($bookset['board_name'] ?: '-'); ?></span>
-						</div>
-						<div>
-							<span class="bookset-meta-label">Grade</span>
-							<span class="bookset-meta-value"><?php echo htmlspecialchars($bookset['grade_name'] ?: '-'); ?></span>
-						</div>
-						<div>
-							<span class="bookset-meta-label">Content</span>
+						</td>
+						<td><span class="bookset-cell-text" title="<?php echo htmlspecialchars($bookset['board_name'] ?: '-'); ?>"><?php echo htmlspecialchars($bookset['board_name'] ?: '-'); ?></span></td>
+						<td><span class="bookset-cell-text" title="<?php echo htmlspecialchars($bookset['grade_name'] ?: '-'); ?>"><?php echo htmlspecialchars($bookset['grade_name'] ?: '-'); ?></span></td>
+						<td>
 							<div class="bookset-chips">
 								<?php if ($is_bookset): ?>
 									<span class="bookset-chip"><i class="isax isax-box-1"></i><?php echo $pkg_count; ?> package<?php echo $pkg_count === 1 ? '' : 's'; ?></span>
 								<?php endif; ?>
 								<span class="bookset-chip"><i class="isax isax-book"></i><?php echo $prod_count; ?> product<?php echo $prod_count === 1 ? '' : 's'; ?></span>
 							</div>
-						</div>
-						<div class="bookset-actions">
+						</td>
+						<?php if ($show_website_col): ?>
+							<td onclick="event.stopPropagation();">
+								<?php if ($is_bookset): ?>
+									<?php $show_on_website = !isset($bookset['show_products_on_website']) || (int) $bookset['show_products_on_website'] === 1; ?>
+									<label class="bookset-web-switch" title="Turn this off to hide the product list and item prices on the storefront. Products stay on this bookset and on orders.">
+										<input type="checkbox" class="form-check-input js-bookset-web" data-bookset-id="<?php echo (int) $bookset_id; ?>" <?php echo $show_on_website ? 'checked' : ''; ?> aria-label="Show products on website">
+										<span>Show on website</span>
+									</label>
+								<?php endif; ?>
+							</td>
+						<?php endif; ?>
+						<td>
+							<div class="bookset-actions">
 							<span class="bookset-toggle" id="icon_<?php echo $bookset_id; ?>"><i class="isax isax-arrow-down-1"></i></span>
 							<?php if ($is_bookset): ?>
 								<a href="<?php echo base_url('products/bookset/edit/' . $bookset_id); ?>" class="btn btn-sm btn-outline-primary bookset-action-btn" data-bs-toggle="tooltip" title="Edit" onclick="event.stopPropagation(); window.location.href = this.href; return false;">
@@ -411,9 +465,11 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 									<i class="isax isax-trash"></i>
 								</a>
 							<?php endif; ?>
-						</div>
-					</div>
-
+							</div>
+						</td>
+					</tr>
+					<tr class="bookset-detail">
+						<td colspan="<?php echo $show_website_col ? 6 : 5; ?>">
 					<div id="bookset_<?php echo $bookset_id; ?>" class="collapse">
 						<div class="bookset-body">
 							<?php if (!empty($bookset['packages'])): ?>
@@ -433,15 +489,22 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 											</div>
 										</div>
 										<?php if (!empty($package['products'])): ?>
-											<div class="table-responsive">
-												<table class="table table-bordered table-hover align-middle erp-table mb-0">
+											<div class="bookset-products-wrap">
+												<table class="table table-bordered table-hover align-middle erp-table bookset-products mb-0">
+													<colgroup>
+														<col class="bs-col-num">
+														<col class="bs-col-name">
+														<col class="bs-col-display">
+														<col class="bs-col-qty">
+														<col class="bs-col-mrp">
+													</colgroup>
 													<thead>
 														<tr>
-															<th>#</th>
+															<th class="bs-num">#</th>
 															<th>Product Name</th>
 															<th>Display Name</th>
-															<th class="text-center">Qty</th>
-															<th class="text-end">Discounted MRP</th>
+															<th class="bs-qty">Qty</th>
+															<th class="bs-mrp">Discounted MRP</th>
 														</tr>
 													</thead>
 													<tbody>
@@ -451,11 +514,11 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 															$dname = $product['display_name'] ?? $pname;
 															?>
 															<tr>
-																<td class="text-nowrap"><?php echo $idx + 1; ?></td>
-																<td><?php echo htmlspecialchars($pname); ?></td>
-																<td><?php echo htmlspecialchars($dname); ?></td>
-																<td class="text-center text-nowrap fw-semibold"><?php echo (int)$product['quantity']; ?></td>
-																<td class="text-end text-nowrap fw-semibold">₹<?php echo number_format((float)$product['discounted_mrp'], 2); ?></td>
+																<td class="bs-num"><?php echo $idx + 1; ?></td>
+																<td class="bs-name"><?php echo htmlspecialchars($pname); ?></td>
+																<td class="bs-display"><?php echo htmlspecialchars($dname); ?></td>
+																<td class="bs-qty fw-semibold"><?php echo (int)$product['quantity']; ?></td>
+																<td class="bs-mrp fw-semibold">₹<?php echo number_format((float)$product['discounted_mrp'], 2); ?></td>
 															</tr>
 														<?php endforeach; ?>
 													</tbody>
@@ -471,8 +534,12 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 							<?php endif; ?>
 						</div>
 					</div>
-				</div>
+						</td>
+					</tr>
+				</tbody>
 			<?php endforeach; ?>
+			</table>
+			</div>
 		<?php else:
 			$this->load->view('vendor/layouts/partials/empty_state', array(
 				'icon' => 'box',
@@ -543,12 +610,57 @@ function submitBooksetCopy(mode) {
 	form.submit();
 }
 document.addEventListener('DOMContentLoaded', function() {
+	document.querySelectorAll('.js-bookset-web').forEach(function(input) {
+		input.addEventListener('click', function(event) {
+			event.stopPropagation();
+		});
+		input.addEventListener('change', function() {
+			var box = this;
+			var booksetId = box.getAttribute('data-bookset-id');
+			var label = box.closest('.bookset-web-switch');
+			var previous = !box.checked;
+			if (label) label.classList.add('is-saving');
+			box.disabled = true;
+			var body = new URLSearchParams();
+			body.set('show_products_on_website', box.checked ? '1' : '0');
+			function notify(type, message) {
+				var options = { preventDuplicates: false, timeOut: 5000, extendedTimeOut: 1000, positionClass: 'toast-top-right', progressBar: true, closeButton: true };
+				if (window.ErpToast && typeof window.ErpToast[type] === 'function') {
+					window.ErpToast[type](message, '', options);
+					return;
+				}
+				if (window.toastr && typeof window.toastr[type] === 'function') {
+					window.toastr[type](message, type === 'success' ? 'Success' : 'Error', options);
+				}
+			}
+			fetch('<?php echo base_url('products/bookset/show-on-website/'); ?>' + booksetId, {
+				method: 'POST',
+				headers: { 'X-Requested-With': 'XMLHttpRequest' },
+				body: body
+			}).then(function(response) {
+				return response.json().catch(function() { return null; });
+			}).then(function(data) {
+				if (!data || data.status !== 'success') {
+					box.checked = previous;
+					notify('error', (data && data.message) ? data.message : 'Could not update the website setting.');
+					return;
+				}
+				notify('success', data.message || (box.checked ? 'Products will show on the website.' : 'Products are hidden on the website.'));
+			}).catch(function() {
+				box.checked = previous;
+				notify('error', 'Could not update the website setting.');
+			}).finally(function() {
+				box.disabled = false;
+				if (label) label.classList.remove('is-saving');
+			});
+		});
+	});
 	document.querySelectorAll('[data-bookset-card]').forEach(function(card) {
 		var trigger = card.querySelector('.bookset-card-head');
 		var targetSel = trigger ? trigger.getAttribute('data-bs-target') : '';
 		var panel = targetSel ? document.querySelector(targetSel) : null;
 		if (!panel) return;
-		panel.addEventListener('shown.bs.collapse', function() { card.classList.add('is-open'); });
+		panel.addEventListener('show.bs.collapse', function() { card.classList.add('is-open'); });
 		panel.addEventListener('hidden.bs.collapse', function() { card.classList.remove('is-open'); });
 	});
 });

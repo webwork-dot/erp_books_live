@@ -8,10 +8,21 @@ $bookset_form_action = $is_duplicate
 	: base_url('products/bookset/edit/' . $bookset['id']);
 $bookset_page_title = $is_duplicate ? 'Duplicate Bookset' : 'Edit Bookset';
 $bookset_submit_label = $is_duplicate ? 'Save Duplicate' : 'Update Bookset';
+$show_products_on_website = 1;
+if ($this->input->method() === 'post') {
+	$show_products_on_website = $this->input->post('show_products_on_website') ? 1 : 0;
+} elseif (isset($bookset['show_products_on_website'])) {
+	$show_products_on_website = ((int) $bookset['show_products_on_website'] === 1) ? 1 : 0;
+}
 ?>
 <?php echo form_open($bookset_form_action, array('id' => 'bookset-with-products-form', 'class' => 'bookset-form')); ?>
 <?php
 $bookset_actions_html = '
+	<input type="hidden" name="show_products_on_website" value="0">
+	<label class="bookset-web-switch" for="show_products_on_website" title="Turn this off to hide the product list and item prices on the storefront. Products stay on this bookset and on orders.">
+		<input type="checkbox" class="form-check-input" name="show_products_on_website" id="show_products_on_website" value="1"' . ($show_products_on_website ? ' checked' : '') . '>
+		<span>Show products on website</span>
+	</label>
 	<a href="' . base_url('products/bookset?tab=with_product') . '" class="btn btn-outline-secondary btn-sm">
 		<i class="isax isax-close-circle me-1"></i>Cancel
 	</a>
@@ -173,22 +184,6 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 					<option value="inactive" <?php echo (isset($bookset['status']) && $bookset['status'] == 'inactive') ? 'selected' : ''; ?>>Inactive</option>
 				</select>
 			</div>
-		</div>
-		<?php
-		$show_products_on_website = 1;
-		if ($this->input->method() === 'post') {
-			$show_products_on_website = $this->input->post('show_products_on_website') ? 1 : 0;
-		} elseif (isset($bookset['show_products_on_website'])) {
-			$show_products_on_website = ((int) $bookset['show_products_on_website'] === 1) ? 1 : 0;
-		}
-		?>
-		<div class="mt-3">
-			<input type="hidden" name="show_products_on_website" value="0">
-			<label class="form-check form-switch mb-1 d-inline-flex align-items-center gap-2" for="show_products_on_website">
-				<input type="checkbox" class="form-check-input m-0" name="show_products_on_website" id="show_products_on_website" value="1" <?php echo $show_products_on_website ? 'checked' : ''; ?>>
-				<span class="fw-semibold">Show products on website</span>
-			</label>
-			<div class="text-muted fs-13">On by default. Turn this off to hide the product list and item prices on the storefront. Products stay on this bookset and on orders.</div>
 		</div>
 		<div class="mt-3">
 			<label class="form-label">Note <span class="text-muted">(optional)</span></label>

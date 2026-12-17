@@ -25,6 +25,27 @@
 	gap: 0.5rem;
 }
 
+.bookset-form > .erp-page-topbar .bookset-web-switch {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45rem;
+	margin: 0;
+	padding: 0.28rem 0.7rem;
+	border: 1px solid #e2e8f0;
+	border-radius: 8px;
+	background: #fff;
+	font-size: 0.78rem;
+	font-weight: 650;
+	color: #0f172a;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.bookset-form > .erp-page-topbar .bookset-web-switch input {
+	margin: 0;
+	cursor: pointer;
+}
+
 .bookset-form .be-panel {
 	background: var(--be-panel-bg);
 	border: 1px solid var(--be-border);
@@ -521,5 +542,9 @@
 	}
 	.bookset-form > .erp-page-topbar .erp-page-topbar-right .btn {
 		flex: 1 1 auto;
+	}
+	.bookset-form > .erp-page-topbar .bookset-web-switch {
+		flex: 1 1 100%;
+		justify-content: flex-start;
 	}
 }
