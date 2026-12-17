@@ -462,6 +462,45 @@ CREATE TABLE `erp_bookset_packages` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `erp_bookset_requirement_extras`
+--
+
+DROP TABLE IF EXISTS `erp_bookset_requirement_extras`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `erp_bookset_requirement_extras` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `requirement_id` int(11) unsigned NOT NULL COMMENT 'Foreign key to erp_bookset_requirements table',
+  `package_product_id` int(11) unsigned NOT NULL COMMENT 'Optional package product left out of this requirement',
+  `created_at` timestamp NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_requirement_line` (`requirement_id`,`package_product_id`),
+  KEY `idx_requirement_id` (`requirement_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Optional bookset lines excluded from a school requirement';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `erp_bookset_requirements`
+--
+
+DROP TABLE IF EXISTS `erp_bookset_requirements`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `erp_bookset_requirements` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `vendor_id` int(11) unsigned NOT NULL COMMENT 'Foreign key to erp_clients table',
+  `bookset_id` int(11) unsigned NOT NULL COMMENT 'Foreign key to erp_booksets table',
+  `sets_required` int(11) unsigned NOT NULL DEFAULT 0 COMMENT 'Number of sets to buy for this bookset',
+  `included` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1 = included in the purchase, 0 = excluded',
+  `created_at` timestamp NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_bookset_requirement` (`bookset_id`),
+  KEY `idx_vendor_id` (`vendor_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='School requirement set counts per bookset';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `erp_booksets`
 --
 
@@ -1381,7 +1420,9 @@ CREATE TABLE `erp_products` (
   `manufacturer_details` text DEFAULT NULL,
   `packer_details` text DEFAULT NULL,
   `customer_details` text DEFAULT NULL,
+  `purchase_vendor_id` int(11) unsigned DEFAULT NULL COMMENT 'Optional purchase vendor (erp_purchase_vendors.id)',
   PRIMARY KEY (`id`),
+  KEY `idx_purchase_vendor_id` (`purchase_vendor_id`),
   KEY `vendor_type_status` (`vendor_id`,`type`,`status`),
   KEY `slug_idx` (`slug`),
   KEY `sku_idx` (`sku`),
@@ -2383,11 +2424,13 @@ CREATE TABLE `erp_textbook_publishers` (
   `name` varchar(255) NOT NULL,
   `description` text DEFAULT NULL,
   `status` enum('active','inactive') NOT NULL DEFAULT 'active',
+  `purchase_vendor_id` int(11) unsigned DEFAULT NULL COMMENT 'Optional purchase vendor (erp_purchase_vendors.id)',
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_vendor_id` (`vendor_id`),
-  KEY `idx_status` (`status`)
+  KEY `idx_status` (`status`),
+  KEY `idx_purchase_vendor_id` (`purchase_vendor_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=549 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Textbook Publishers';
 /*!40101 SET character_set_client = @saved_cs_client */;
 

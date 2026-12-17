@@ -540,6 +540,7 @@ $route['purchase-in/orders/save'] = 'Vendor/purchase_in/purchase_orders_save';
 $route['purchase-in/requirements'] = 'Vendor/school_requirements/index';
 $route['purchase-in/requirements/review'] = 'Vendor/school_requirements/review';
 $route['purchase-in/requirements/po'] = 'Vendor/school_requirements/start_po';
+$route['purchase-in/requirements/coverage'] = 'Vendor/school_requirements/purchase_coverage';
 $route['purchase-in/requirements/create'] = 'Vendor/school_requirements/create_orders';
 $route['purchase-in/party-details'] = 'Vendor/purchase_in/party_details';
 $route['purchase-in/warehouses-by-company'] = 'Vendor/purchase_in/warehouses_by_company';

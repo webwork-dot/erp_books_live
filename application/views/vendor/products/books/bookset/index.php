@@ -135,7 +135,7 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 .bookset-list col.bs-col-school { width: 22%; }
 .bookset-list col.bs-col-board { width: 11%; }
 .bookset-list col.bs-col-grade { width: 12%; }
-.bookset-list col.bs-col-web { width: 190px; }
+.bookset-list col.bs-col-web { width: 210px; }
 .bookset-list col.bs-col-actions { width: 188px; }
 .page-wrapper .content .erp-table-card table.bookset-list > tbody > tr.bookset-row {
 	cursor: pointer;
@@ -441,8 +441,8 @@ $bookset_reset = base_url('products/bookset?tab=' . (isset($active_tab) ? $activ
 								<?php if ($is_bookset): ?>
 									<?php $show_on_website = !isset($bookset['show_products_on_website']) || (int) $bookset['show_products_on_website'] === 1; ?>
 									<label class="bookset-web-switch" title="Turn this off to hide the product list and item prices on the storefront. Products stay on this bookset and on orders.">
-										<input type="checkbox" class="form-check-input js-bookset-web" data-bookset-id="<?php echo (int) $bookset_id; ?>" <?php echo $show_on_website ? 'checked' : ''; ?> aria-label="Show products on website">
-										<span>Show on website</span>
+										<input type="checkbox" class="form-check-input js-bookset-web" data-bookset-id="<?php echo (int) $bookset_id; ?>" <?php echo $show_on_website ? 'checked' : ''; ?> aria-label="<?php echo $show_on_website ? 'Visible products' : 'No visible products'; ?>">
+										<span><?php echo $show_on_website ? 'Visible products' : 'No visible products'; ?></span>
 									</label>
 								<?php endif; ?>
 							</td>
@@ -619,6 +619,13 @@ document.addEventListener('DOMContentLoaded', function() {
 			var booksetId = box.getAttribute('data-bookset-id');
 			var label = box.closest('.bookset-web-switch');
 			var previous = !box.checked;
+			function paintLabel() {
+				var text = box.checked ? 'Visible products' : 'No visible products';
+				var span = label ? label.querySelector('span') : null;
+				if (span) span.textContent = text;
+				box.setAttribute('aria-label', text);
+			}
+			paintLabel();
 			if (label) label.classList.add('is-saving');
 			box.disabled = true;
 			var body = new URLSearchParams();
@@ -642,12 +649,14 @@ document.addEventListener('DOMContentLoaded', function() {
 			}).then(function(data) {
 				if (!data || data.status !== 'success') {
 					box.checked = previous;
+					paintLabel();
 					notify('error', (data && data.message) ? data.message : 'Could not update the website setting.');
 					return;
 				}
 				notify('success', data.message || (box.checked ? 'Products will show on the website.' : 'Products are hidden on the website.'));
 			}).catch(function() {
 				box.checked = previous;
+				paintLabel();
 				notify('error', 'Could not update the website setting.');
 			}).finally(function() {
 				box.disabled = false;

@@ -73,6 +73,30 @@ class School_requirements extends Vendor_base
 			}
 			$items = $this->School_requirement_model->list_booksets($vendor_id, $period['period_key'], $list_filters, $per_page, $offset);
 		}
+		$purchase_bookset_ids = array();
+		$purchase_inputs = array('products' => array(), 'booksets' => array());
+		$purchase_filters = $this->purchase_list_filters();
+		$purchase_filter_options = array(
+			'publishers' => array(),
+			'grades' => array(),
+			'booksets' => array(),
+			'types' => array(),
+		);
+		$purchase_warehouses = array();
+		if ($school_id > 0) {
+			$purchase_warehouses = $this->Purchase_in_model->get_warehouses($vendor_id);
+			if ($tab !== 'excluded' && !empty($items)) {
+				$sheet = $this->School_requirement_model->purchase_inputs($vendor_id, $items, (int) $purchase_filters['warehouse_id']);
+				$purchase_inputs = array(
+					'products' => $sheet['products'],
+					'booksets' => $sheet['booksets'],
+				);
+				$purchase_filter_options = $sheet['filter_options'];
+				foreach ($items as $item) {
+					$purchase_bookset_ids[] = (int) $item['id'];
+				}
+			}
+		}
 		$total_pages = $per_page > 0 ? (int) ceil($total / $per_page) : 1;
 
 		$data['title'] = 'School Requirements - ' . $this->current_vendor['name'];
@@ -87,7 +111,27 @@ class School_requirements extends Vendor_base
 		$data['total_items'] = $total;
 		$data['current_page'] = $page;
 		$data['total_pages'] = max(1, $total_pages);
+		$data['purchase_inputs'] = $purchase_inputs;
+		$data['purchase_bookset_ids'] = $purchase_bookset_ids;
+		$data['purchase_filters'] = $purchase_filters;
+		$data['purchase_filter_options'] = $purchase_filter_options;
+		$data['purchase_warehouses'] = $purchase_warehouses;
 		$this->render('vendor/purchase_in/requirements/index', $data);
+	}
+
+	public function purchase_coverage()
+	{
+		$keys = $this->input->post('line_key');
+		if (!is_array($keys)) {
+			$keys = array();
+		}
+		$coverage = $this->School_requirement_model->coverage_for_keys($this->ownerId(), $keys, (int) $this->input->post('warehouse_id'));
+		$this->output
+			->set_content_type('application/json')
+			->set_output(json_encode(array(
+				'status' => 'success',
+				'coverage' => $coverage,
+			)));
 	}
 
 	public function review()
@@ -111,7 +155,7 @@ class School_requirements extends Vendor_base
 	public function start_po()
 	{
 		if (strtoupper((string) $this->input->method()) !== 'POST') {
-			redirect('purchase-in/requirements/review');
+			redirect('purchase-in/requirements');
 			return;
 		}
 
@@ -128,8 +172,7 @@ class School_requirements extends Vendor_base
 			}
 		}
 		if (empty($wanted)) {
-			$this->session->set_flashdata('error', 'Select at least one product.');
-			$this->review_redirect($filters);
+			$this->start_po_fail('Select at least one product.', $filters);
 			return;
 		}
 
@@ -154,12 +197,20 @@ class School_requirements extends Vendor_base
 			);
 		}
 		if (empty($lines)) {
-			$this->session->set_flashdata('error', 'Those products are not on this requirement.');
-			$this->review_redirect($filters);
+			$this->start_po_fail('Those products are not on this requirement.', $filters);
 			return;
 		}
 
 		$this->session->set_userdata('requirement_po_lines', $lines);
+		if ($this->wants_ajax()) {
+			$this->output
+				->set_content_type('application/json')
+				->set_output(json_encode(array(
+					'status' => 'success',
+					'redirect' => base_url('purchase-in/orders/add'),
+				)));
+			return;
+		}
 		redirect('purchase-in/orders/add');
 	}
 
@@ -307,13 +358,72 @@ class School_requirements extends Vendor_base
 		$read = $method === 'post'
 			? function ($key) { return $this->input->post($key); }
 			: function ($key) { return $this->input->get($key); };
+		$posted_ids = $read('bookset_ids');
+		$bookset_ids = array();
+		if (is_array($posted_ids)) {
+			foreach ($posted_ids as $bookset_id) {
+				$bookset_id = (int) $bookset_id;
+				if ($bookset_id > 0) {
+					$bookset_ids[$bookset_id] = $bookset_id;
+				}
+			}
+		}
 		return array(
 			'publisher_id' => (int) $read('publisher_id'),
 			'warehouse_id' => (int) $read('warehouse_id'),
 			'grade_id' => (int) $read('grade_id'),
 			'bookset_id' => (int) $read('bookset_id'),
+			'bookset_ids' => array_values($bookset_ids),
+			'sets' => $this->School_requirement_model->set_overrides_from_post($read('sets')),
+			'type' => $type,
+			'return_query' => trim((string) $read('return_query')),
+		);
+	}
+
+	private function purchase_list_filters()
+	{
+		$type = strtolower(trim((string) $this->input->get('po_type', TRUE)));
+		if (!in_array($type, array('textbook', 'notebook', 'stationery'), TRUE)) {
+			$type = '';
+		}
+		return array(
+			'publisher_id' => (int) $this->input->get('po_publisher_id'),
+			'warehouse_id' => (int) $this->input->get('po_warehouse_id'),
+			'grade_id' => (int) $this->input->get('po_grade_id'),
+			'bookset_id' => (int) $this->input->get('po_bookset_id'),
 			'type' => $type,
 		);
+	}
+
+	private function wants_ajax()
+	{
+		return strtolower((string) $this->input->get_request_header('X-Requested-With')) === 'xmlhttprequest';
+	}
+
+	private function start_po_fail($message, array $filters)
+	{
+		if ($this->wants_ajax()) {
+			$this->output
+				->set_status_header(400)
+				->set_content_type('application/json')
+				->set_output(json_encode(array(
+					'status' => 'error',
+					'message' => $message,
+				)));
+			return;
+		}
+		$this->session->set_flashdata('error', $message);
+		$this->purchase_list_redirect($filters);
+	}
+
+	private function purchase_list_redirect(array $filters)
+	{
+		$back = isset($filters['return_query']) ? trim((string) $filters['return_query']) : '';
+		if ($back !== '') {
+			redirect('purchase-in/requirements?' . $back);
+			return;
+		}
+		$this->review_redirect($filters);
 	}
 
 	private function review_redirect(array $filters)
@@ -343,6 +453,16 @@ class School_requirements extends Vendor_base
 		$saved = $this->School_requirement_model->save_sets($this->ownerId(), $this->active_period['period_key'], $sets, $extras);
 		$include_id = (int) $this->input->post('include_bookset');
 		$exclude_id = (int) $this->input->post('exclude_bookset');
+		$wants_json = strtolower((string) $this->input->get_request_header('X-Requested-With')) === 'xmlhttprequest';
+		if ($wants_json && $include_id <= 0 && $exclude_id <= 0) {
+			$this->output
+				->set_content_type('application/json')
+				->set_output(json_encode(array(
+					'status' => 'success',
+					'saved' => (int) $saved,
+				)));
+			return;
+		}
 		if ($include_id > 0 || $exclude_id > 0) {
 			$bookset_id = $include_id > 0 ? $include_id : $exclude_id;
 			$this->School_requirement_model->set_included($this->ownerId(), $this->active_period['period_key'], $bookset_id, $include_id > 0);
@@ -353,8 +473,9 @@ class School_requirements extends Vendor_base
 		}
 		$action = (string) $this->input->post('action');
 		if ($redirect_review_on_request && $action === 'review') {
-			$this->session->set_flashdata('success', 'Set counts saved. Review the purchase quantities before confirming.');
-			redirect('purchase-in/requirements/review');
+			$this->session->set_flashdata('success', 'Set counts saved.');
+			$back = trim((string) $this->input->post('return_query'));
+			redirect('purchase-in/requirements' . ($back !== '' ? ('?' . $back) : ''));
 			return;
 		}
 		$this->session->set_flashdata('success', 'Saved set counts for ' . (int) $saved . ' bookset' . ($saved === 1 ? '' : 's') . '.');

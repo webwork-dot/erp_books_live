@@ -87,6 +87,166 @@ class School_requirement_model extends CI_Model
 		return (int) $this->db->count_all_results();
 	}
 
+	public function bookset_ids($vendor_id, $period_key, $filters = array())
+	{
+		$this->ensure_schema();
+		$this->db->select('bs.id');
+		$this->apply_bookset_filters($vendor_id, $period_key, $filters);
+		$this->db->order_by('bs.id', 'ASC');
+		$ids = array();
+		foreach ($this->db->get()->result_array() as $row) {
+			$ids[] = (int) $row['id'];
+		}
+		return $ids;
+	}
+
+	public function set_overrides_from_post($posted)
+	{
+		$sets = array();
+		if (!is_array($posted)) {
+			return $sets;
+		}
+		foreach ($posted as $bookset_id => $sets_required) {
+			$bookset_id = (int) $bookset_id;
+			if ($bookset_id > 0) {
+				$sets[$bookset_id] = max(0, (int) $sets_required);
+			}
+		}
+		return $sets;
+	}
+
+	public function purchase_inputs($vendor_id, array $items, $warehouse_id = 0)
+	{
+		$vendor_id = (int) $vendor_id;
+		$booksets = array();
+		$demand = array();
+		$known_types = array('textbook' => TRUE, 'notebook' => TRUE, 'stationery' => TRUE);
+		foreach ($items as $item) {
+			if (!is_array($item)) {
+				continue;
+			}
+			$bookset_id = (int) $item['id'];
+			if ($bookset_id <= 0) {
+				continue;
+			}
+			$bucket = array();
+			$source = isset($item['lines']) && is_array($item['lines']) ? $item['lines'] : array();
+			foreach ($source as $line) {
+				if (isset($line['included']) && !$line['included']) {
+					continue;
+				}
+				$per_set = (float) $line['quantity'];
+				$type = strtolower(trim((string) $line['product_type']));
+				$legacy_id = (int) $line['product_id'];
+				if ($per_set <= 0 || $legacy_id <= 0 || !isset($known_types[$type])) {
+					continue;
+				}
+				$key = $type . ':' . $legacy_id;
+				if (!isset($bucket[$key])) {
+					$bucket[$key] = array('key' => $key, 'mandatory' => 0, 'optional' => 0);
+				}
+				if (!empty($line['is_optional'])) {
+					$bucket[$key]['optional'] += $per_set;
+				} else {
+					$bucket[$key]['mandatory'] += $per_set;
+				}
+				if (!isset($demand[$key])) {
+					$name = isset($line['product_name']) ? trim((string) $line['product_name']) : '';
+					$demand[$key] = array(
+						'product_type' => $type,
+						'legacy_id' => $legacy_id,
+						'product_name' => $name !== '' ? $name : ('Product #' . $legacy_id),
+						'demand' => 0,
+						'parts' => array(),
+					);
+				}
+				$demand[$key]['parts'][] = array(
+					'bookset_id' => $bookset_id,
+					'grade_id' => isset($item['grade_id']) ? (int) $item['grade_id'] : 0,
+					'grade_name' => isset($item['grade_name']) ? (string) $item['grade_name'] : '',
+					'bookset_label' => isset($item['bookset_name']) ? (string) $item['bookset_name'] : ('Bookset #' . $bookset_id),
+					'role' => !empty($line['is_optional']) ? 'optional' : 'mandatory',
+					'qty' => $per_set,
+				);
+			}
+			$booksets[$bookset_id] = array(
+				'grade_id' => isset($item['grade_id']) ? (int) $item['grade_id'] : 0,
+				'lines' => array_values($bucket),
+			);
+		}
+
+		$products = $this->unified_products_for_demand($vendor_id, $demand);
+		$publisher_names = $this->publisher_name_map($vendor_id);
+		$product_ids = array();
+		foreach ($products as $product) {
+			$product_ids[] = (int) $product['id'];
+		}
+		$stock = $this->stock_by_product($vendor_id, $product_ids, (int) $warehouse_id);
+		$open = $this->open_po_by_product($vendor_id, $product_ids);
+		$labels = $this->review_type_labels();
+		$catalog = array();
+		foreach ($demand as $key => $row) {
+			$product = isset($products[$key]) ? $products[$key] : NULL;
+			$erp_id = $product ? (int) $product['id'] : 0;
+			$publisher_id = ($product && $row['product_type'] === 'textbook') ? (int) $product['brand_id'] : 0;
+			$catalog[$key] = array(
+				'line_key' => $key,
+				'product_name' => $product && $product['product_name'] !== '' ? $product['product_name'] : $row['product_name'],
+				'product_type' => $row['product_type'],
+				'type_label' => isset($labels[$row['product_type']]) ? $labels[$row['product_type']] : ucfirst((string) $row['product_type']),
+				'publisher_id' => $publisher_id,
+				'publisher_name' => ($publisher_id > 0 && isset($publisher_names[$publisher_id])) ? $publisher_names[$publisher_id] : '',
+				'stock' => round(($erp_id > 0 && isset($stock[$erp_id])) ? (float) $stock[$erp_id] : 0, 3),
+				'open_qty' => round(($erp_id > 0 && isset($open[$erp_id])) ? (float) $open[$erp_id] : 0, 3),
+			);
+		}
+
+		return array(
+			'products' => $catalog,
+			'booksets' => $booksets,
+			'filter_options' => $this->review_filter_options($demand, $products, $publisher_names),
+		);
+	}
+
+	public function coverage_for_keys($vendor_id, array $keys, $warehouse_id = 0)
+	{
+		$vendor_id = (int) $vendor_id;
+		$demand = array();
+		foreach ($keys as $key) {
+			$key = strtolower(trim((string) $key));
+			if (!preg_match('/^(textbook|notebook|stationery):(\d+)$/', $key, $match)) {
+				continue;
+			}
+			$demand[$key] = array(
+				'product_type' => $match[1],
+				'legacy_id' => (int) $match[2],
+				'product_name' => '',
+				'demand' => 0,
+				'parts' => array(),
+			);
+		}
+		$coverage = array();
+		if (empty($demand)) {
+			return $coverage;
+		}
+		$products = $this->unified_products_for_demand($vendor_id, $demand);
+		$product_ids = array();
+		foreach ($products as $product) {
+			$product_ids[] = (int) $product['id'];
+		}
+		$stock = $this->stock_by_product($vendor_id, $product_ids, (int) $warehouse_id);
+		$open = $this->open_po_by_product($vendor_id, $product_ids);
+		foreach ($demand as $key => $row) {
+			$product = isset($products[$key]) ? $products[$key] : NULL;
+			$erp_id = $product ? (int) $product['id'] : 0;
+			$coverage[$key] = array(
+				'stock' => round(($erp_id > 0 && isset($stock[$erp_id])) ? (float) $stock[$erp_id] : 0, 3),
+				'open_qty' => round(($erp_id > 0 && isset($open[$erp_id])) ? (float) $open[$erp_id] : 0, 3),
+			);
+		}
+		return $coverage;
+	}
+
 	public function list_booksets($vendor_id, $period_key, $filters = array(), $limit = 20, $offset = 0)
 	{
 		$this->ensure_schema();
@@ -258,7 +418,15 @@ class School_requirement_model extends CI_Model
 		$this->db->where('bs.accounting_period', $period_key);
 		$this->db->where('r.sets_required >', 0);
 		$reqs = $this->db->get()->result_array();
-		if (empty($reqs)) {
+		$allowed_booksets = array();
+		foreach ($filters['bookset_ids'] as $bookset_id) {
+			$bookset_id = (int) $bookset_id;
+			if ($bookset_id > 0) {
+				$allowed_booksets[$bookset_id] = TRUE;
+			}
+		}
+		$sets_override = isset($filters['sets']) && is_array($filters['sets']) ? $filters['sets'] : array();
+		if (empty($reqs) && empty($sets_override)) {
 			return $empty;
 		}
 
@@ -267,13 +435,37 @@ class School_requirement_model extends CI_Model
 		$sets_by_bookset = array();
 		$req_by_bookset = array();
 		foreach ($reqs as $req) {
+			$bookset_id = (int) $req['bookset_id'];
+			if (!empty($allowed_booksets) && !isset($allowed_booksets[$bookset_id])) {
+				continue;
+			}
 			if (isset($req['included']) && (int) $req['included'] === 0) {
 				continue;
 			}
-			$bookset_ids[] = (int) $req['bookset_id'];
+			$sets = array_key_exists($bookset_id, $sets_override) ? (int) $sets_override[$bookset_id] : (int) $req['sets_required'];
+			if ($sets <= 0) {
+				continue;
+			}
+			$bookset_ids[] = $bookset_id;
 			$req_ids[] = (int) $req['requirement_id'];
-			$sets_by_bookset[(int) $req['bookset_id']] = (int) $req['sets_required'];
-			$req_by_bookset[(int) $req['bookset_id']] = (int) $req['requirement_id'];
+			$sets_by_bookset[$bookset_id] = $sets;
+			$req_by_bookset[$bookset_id] = (int) $req['requirement_id'];
+		}
+		foreach ($sets_override as $bookset_id => $sets) {
+			$bookset_id = (int) $bookset_id;
+			$sets = (int) $sets;
+			if ($bookset_id <= 0 || $sets <= 0 || isset($sets_by_bookset[$bookset_id])) {
+				continue;
+			}
+			if (!empty($allowed_booksets) && !isset($allowed_booksets[$bookset_id])) {
+				continue;
+			}
+			$bookset_ids[] = $bookset_id;
+			$sets_by_bookset[$bookset_id] = $sets;
+			$req_by_bookset[$bookset_id] = 0;
+		}
+		if (empty($bookset_ids)) {
+			return $empty;
 		}
 		$lines = $this->lines_for_booksets($bookset_ids);
 		$extras = $this->extras_for_requirements($req_ids);
@@ -404,7 +596,7 @@ class School_requirement_model extends CI_Model
 			'unassigned' => $unassigned,
 			'covered' => $covered,
 			'lines' => $this->filtered_review_lines($demand, $products, $publisher_names, $display_stock, $open, $filters),
-			'filter_options' => $this->review_filter_options($demand, $products, $publisher_names),
+			'filter_options' => $this->review_filter_options($demand, $products, $publisher_names, $filters),
 		);
 	}
 
@@ -415,11 +607,22 @@ class School_requirement_model extends CI_Model
 		if (!in_array($type, array('textbook', 'notebook', 'stationery'), TRUE)) {
 			$type = '';
 		}
+		$bookset_ids = array();
+		if (!empty($filters['bookset_ids']) && is_array($filters['bookset_ids'])) {
+			foreach ($filters['bookset_ids'] as $bookset_id) {
+				$bookset_id = (int) $bookset_id;
+				if ($bookset_id > 0) {
+					$bookset_ids[$bookset_id] = $bookset_id;
+				}
+			}
+		}
 		return array(
 			'publisher_id' => isset($filters['publisher_id']) ? (int) $filters['publisher_id'] : 0,
 			'warehouse_id' => isset($filters['warehouse_id']) ? (int) $filters['warehouse_id'] : 0,
 			'grade_id' => isset($filters['grade_id']) ? (int) $filters['grade_id'] : 0,
 			'bookset_id' => isset($filters['bookset_id']) ? (int) $filters['bookset_id'] : 0,
+			'bookset_ids' => array_values($bookset_ids),
+			'sets' => $this->set_overrides_from_post(isset($filters['sets']) ? $filters['sets'] : array()),
 			'type' => $type,
 		);
 	}
@@ -489,14 +692,37 @@ class School_requirement_model extends CI_Model
 		);
 	}
 
-	private function review_filter_options(array $demand, array $products, array $publisher_names)
+	private function review_filter_options(array $demand, array $products, array $publisher_names, array $filters = array())
 	{
 		$publishers = array();
 		$grades = array();
 		$booksets = array();
 		$types = array();
 		$labels = $this->review_type_labels();
+		$allowed_booksets = array();
+		if (!empty($filters['bookset_ids']) && is_array($filters['bookset_ids'])) {
+			foreach ($filters['bookset_ids'] as $bookset_id) {
+				$bookset_id = (int) $bookset_id;
+				if ($bookset_id > 0) {
+					$allowed_booksets[$bookset_id] = TRUE;
+				}
+			}
+		}
 		foreach ($demand as $key => $row) {
+			$matched = FALSE;
+			foreach ($row['parts'] as $part) {
+				if (!empty($allowed_booksets) && !isset($allowed_booksets[(int) $part['bookset_id']])) {
+					continue;
+				}
+				$matched = TRUE;
+				if ((int) $part['grade_id'] > 0) {
+					$grades[(int) $part['grade_id']] = $part['grade_name'] !== '' ? $part['grade_name'] : ('Grade #' . (int) $part['grade_id']);
+				}
+				$booksets[(int) $part['bookset_id']] = (string) $part['bookset_label'];
+			}
+			if (!$matched) {
+				continue;
+			}
 			$type = (string) $row['product_type'];
 			if (isset($labels[$type])) {
 				$types[$type] = $labels[$type];
@@ -505,12 +731,6 @@ class School_requirement_model extends CI_Model
 			$publisher_id = ($product && $type === 'textbook') ? (int) $product['brand_id'] : 0;
 			if ($publisher_id > 0) {
 				$publishers[$publisher_id] = isset($publisher_names[$publisher_id]) ? $publisher_names[$publisher_id] : ('Publisher #' . $publisher_id);
-			}
-			foreach ($row['parts'] as $part) {
-				if ((int) $part['grade_id'] > 0) {
-					$grades[(int) $part['grade_id']] = $part['grade_name'] !== '' ? $part['grade_name'] : ('Grade #' . (int) $part['grade_id']);
-				}
-				$booksets[(int) $part['bookset_id']] = (string) $part['bookset_label'];
 			}
 		}
 		asort($publishers, SORT_NATURAL | SORT_FLAG_CASE);
@@ -529,6 +749,15 @@ class School_requirement_model extends CI_Model
 	{
 		$lines = array();
 		$labels = $this->review_type_labels();
+		$allowed_booksets = array();
+		if (!empty($filters['bookset_ids']) && is_array($filters['bookset_ids'])) {
+			foreach ($filters['bookset_ids'] as $bookset_id) {
+				$bookset_id = (int) $bookset_id;
+				if ($bookset_id > 0) {
+					$allowed_booksets[$bookset_id] = TRUE;
+				}
+			}
+		}
 		foreach ($demand as $key => $row) {
 			if ($filters['type'] !== '' && $row['product_type'] !== $filters['type']) {
 				continue;
@@ -544,6 +773,9 @@ class School_requirement_model extends CI_Model
 			$grades = array();
 			$booksets = array();
 			foreach ($row['parts'] as $part) {
+				if (!empty($allowed_booksets) && !isset($allowed_booksets[(int) $part['bookset_id']])) {
+					continue;
+				}
 				if ($filters['bookset_id'] > 0 && (int) $part['bookset_id'] !== $filters['bookset_id']) {
 					continue;
 				}

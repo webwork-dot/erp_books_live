@@ -1013,11 +1013,23 @@
 		renumber();
 		setActive(tr);
 		recalc();
-		focusField(tr.querySelector('.prod-search'));
+		if (prefill && tr.querySelector('.prod-id').value) {
+			hideProductDd();
+			focusField(tr.querySelector('.qty'));
+		} else {
+			var searchInput = tr.querySelector('.prod-search');
+			focusField(searchInput);
+			setTimeout(function () {
+				if (document.activeElement !== searchInput) return;
+				if ((tr.querySelector('.prod-id').value || '') !== '') return;
+				searchProducts(tr, searchInput.value, ddType);
+			}, 0);
+		}
 		return tr;
 	}
 
 	function hideProductDd(){
+		searchSeq++;
 		if (openDd) {
 			openDd.style.display = 'none';
 			openDd = null;
@@ -1769,6 +1781,12 @@
 			.then(function(res){
 				btn.disabled = false;
 				if (res.status === 'success') {
+					try {
+						localStorage.setItem('erp_req_po_saved', String(Date.now()));
+						if (window.opener && !window.opener.closed && typeof window.opener.reqPurchaseRefreshCoverage === 'function') {
+							window.opener.reqPurchaseRefreshCoverage();
+						}
+					} catch (e) {}
 					window.location.href = res.redirect || <?php echo json_encode(base_url('purchase-in/orders')); ?>;
 				} else {
 					alert(res.message || 'Failed to save');

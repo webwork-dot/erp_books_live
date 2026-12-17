@@ -9,32 +9,44 @@ $active_count = isset($active_count) ? (int) $active_count : 0;
 $excluded_count = isset($excluded_count) ? (int) $excluded_count : 0;
 $tab_query = $filters;
 unset($tab_query['list']);
+$purchase_filters = isset($purchase_filters) && is_array($purchase_filters) ? $purchase_filters : array();
+foreach (array(
+	'publisher_id' => 'po_publisher_id',
+	'warehouse_id' => 'po_warehouse_id',
+	'grade_id' => 'po_grade_id',
+	'bookset_id' => 'po_bookset_id',
+	'type' => 'po_type',
+) as $purchase_key => $purchase_param) {
+	if (!empty($purchase_filters[$purchase_key])) {
+		$tab_query[$purchase_param] = $purchase_filters[$purchase_key];
+	}
+}
 $period = isset($period) && is_array($period) ? $period : array('label' => '', 'period_key' => '');
 $total_items = isset($total_items) ? (int) $total_items : 0;
 $current_page = isset($current_page) ? max(1, (int) $current_page) : 1;
 $total_pages = isset($total_pages) ? (int) $total_pages : 1;
 $return_query = isset($_SERVER['QUERY_STRING']) ? (string) $_SERVER['QUERY_STRING'] : '';
 $reset_url = base_url('purchase-in/requirements');
-ob_start();
-?>
-<button type="submit" form="schoolReqForm" name="action" value="save" class="btn btn-outline-primary btn-sm">
-	<i class="isax isax-tick-circle me-1"></i>Save set counts
-</button>
-<button type="submit" form="schoolReqForm" name="action" value="review" class="btn btn-primary btn-sm">
-	<i class="isax isax-clipboard-text me-1"></i>Review purchase
-</button>
-<?php
-$actions = ob_get_clean();
 $this->load->view('vendor/layouts/partials/page_topbar', array(
 	'title' => 'School Requirements',
 	'subtitle' => 'Home · Purchase · ' . (isset($period['label']) ? $period['label'] : ''),
 	'back_url' => base_url('purchase-in/orders'),
-	'actions_html' => $actions,
 ));
 ?>
 
 <form method="get" action="<?php echo base_url('purchase-in/requirements'); ?>" class="erp-filter-bar" id="reqListFilters">
 	<input type="hidden" name="tab" value="<?php echo $tab === 'excluded' ? 'excluded' : 'booksets'; ?>">
+	<?php foreach (array(
+		'publisher_id' => 'po_publisher_id',
+		'warehouse_id' => 'po_warehouse_id',
+		'grade_id' => 'po_grade_id',
+		'bookset_id' => 'po_bookset_id',
+		'type' => 'po_type',
+	) as $purchase_key => $purchase_param): ?>
+		<?php if (!empty($purchase_filters[$purchase_key])): ?>
+			<input type="hidden" name="<?php echo $purchase_param; ?>" value="<?php echo htmlspecialchars((string) $purchase_filters[$purchase_key]); ?>">
+		<?php endif; ?>
+	<?php endforeach; ?>
 	<div class="erp-filter-row">
 		<div class="erp-filter-field">
 			<label class="erp-filter-label">School</label>
@@ -77,7 +89,6 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			</div>
 		</div>
 		<div class="erp-filter-actions">
-			<button type="submit" class="btn btn-primary btn-sm">Filter</button>
 			<a href="<?php echo htmlspecialchars($reset_url); ?>" class="erp-filter-reset">
 				<i class="isax isax-refresh"></i> Reset
 			</a>
@@ -103,13 +114,27 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			});
 		});
 		ready = true;
-	}
-	Array.prototype.forEach.call(form.querySelectorAll('select'), function (sel) {
-		sel.addEventListener('change', function () {
-			if (!ready) return;
-			form.submit();
+		jQuery(form).find('select').off('.reqList').on('select2:select.reqList select2:clear.reqList', function () {
+			submitFilters();
 		});
-	});
+	}
+	function submitFilters() {
+		if (!ready) return;
+		Array.prototype.forEach.call(form.querySelectorAll('input, select'), function (el) {
+			if (el.name !== 'tab' && (el.value === '' || el.value === '0')) {
+				el.disabled = true;
+			}
+		});
+		form.submit();
+	}
+	var search = form.querySelector('input[name="search"]');
+	var searchTimer = null;
+	if (search) {
+		search.addEventListener('input', function () {
+			clearTimeout(searchTimer);
+			searchTimer = setTimeout(submitFilters, 400);
+		});
+	}
 	if (document.readyState === 'loading') {
 		document.addEventListener('DOMContentLoaded', boot);
 	} else {
@@ -168,7 +193,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 						<tbody>
 							<?php foreach ($items as $item): ?>
 								<?php $bid = (int) $item['id']; ?>
-								<tr>
+								<tr class="<?php echo $tab === 'excluded' ? '' : 'req-bookset-row'; ?>" data-bookset-id="<?php echo $bid; ?>" data-grade-id="<?php echo (int) $item['grade_id']; ?>">
 									<td><?php
 										$bookset_label = trim((string) $item['bookset_name']);
 										echo htmlspecialchars($bookset_label !== '' ? $bookset_label : '—');
@@ -176,13 +201,13 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 									<td><?php echo htmlspecialchars($item['grade_name'] ?: '-'); ?></td>
 									<td><?php echo htmlspecialchars($item['board_name'] ?: '-'); ?></td>
 									<td>
-										<input type="number" min="0" step="1" class="form-control form-control-sm" name="sets[<?php echo $bid; ?>]" value="<?php echo (int) $item['sets_required']; ?>">
+										<input type="number" min="0" step="1" class="form-control form-control-sm<?php echo $tab === 'excluded' ? '' : ' js-req-sets'; ?>" name="sets[<?php echo $bid; ?>]" value="<?php echo (int) $item['sets_required']; ?>">
 									</td>
 									<td>
 										<?php if ($tab === 'excluded'): ?>
 											<button type="submit" name="include_bookset" value="<?php echo $bid; ?>" class="btn btn-sm btn-outline-primary">Include</button>
 										<?php else: ?>
-											<button type="submit" name="exclude_bookset" value="<?php echo $bid; ?>" class="btn btn-sm btn-outline-danger">Exclude</button>
+											<button type="button" class="btn btn-sm btn-outline-danger js-req-hide">Exclude</button>
 										<?php endif; ?>
 									</td>
 								</tr>
@@ -215,3 +240,457 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		</div>
 	</div>
 </form>
+<?php if ($school_selected): ?>
+	<?php
+	$purchase_inputs = isset($purchase_inputs) && is_array($purchase_inputs) ? $purchase_inputs : array('products' => array(), 'booksets' => array());
+	$purchase_filter_options = isset($purchase_filter_options) && is_array($purchase_filter_options) ? $purchase_filter_options : array();
+	$purchase_publishers = isset($purchase_filter_options['publishers']) ? $purchase_filter_options['publishers'] : array();
+	$purchase_grades = isset($purchase_filter_options['grades']) ? $purchase_filter_options['grades'] : array();
+	$purchase_booksets = isset($purchase_filter_options['booksets']) ? $purchase_filter_options['booksets'] : array();
+	$purchase_types = isset($purchase_filter_options['types']) ? $purchase_filter_options['types'] : array();
+	$purchase_warehouses = isset($purchase_warehouses) && is_array($purchase_warehouses) ? $purchase_warehouses : array();
+	$purchase_selected = function ($current, $value) {
+		return (string) $current === (string) $value ? 'selected' : '';
+	};
+	$purchase_reset = $filters;
+	unset($purchase_reset['list']);
+	$purchase_reset['tab'] = $tab;
+	$purchase_reset_url = base_url('purchase-in/requirements?' . http_build_query($purchase_reset));
+	?>
+	<form method="get" action="<?php echo base_url('purchase-in/requirements'); ?>" class="erp-filter-bar mt-3" id="reqPurchaseFilters">
+		<input type="hidden" name="school_id" value="<?php echo (int) $filters['school_id']; ?>">
+		<?php if (!empty($filters['board_id'])): ?>
+			<input type="hidden" name="board_id" value="<?php echo (int) $filters['board_id']; ?>">
+		<?php endif; ?>
+		<?php if (!empty($filters['grade_id'])): ?>
+			<input type="hidden" name="grade_id" value="<?php echo (int) $filters['grade_id']; ?>">
+		<?php endif; ?>
+		<?php if (!empty($filters['search'])): ?>
+			<input type="hidden" name="search" value="<?php echo htmlspecialchars($filters['search']); ?>">
+		<?php endif; ?>
+		<?php if ($tab === 'excluded'): ?>
+			<input type="hidden" name="tab" value="excluded">
+		<?php endif; ?>
+		<div class="erp-filter-row">
+			<div class="erp-filter-field">
+				<label class="erp-filter-label">Publisher</label>
+				<select name="po_publisher_id" class="form-select">
+					<option value="">All publishers</option>
+					<?php foreach ($purchase_publishers as $id => $name): ?>
+						<option value="<?php echo (int) $id; ?>" <?php echo $purchase_selected(isset($purchase_filters['publisher_id']) ? $purchase_filters['publisher_id'] : '', $id); ?>><?php echo htmlspecialchars($name); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</div>
+			<div class="erp-filter-field">
+				<label class="erp-filter-label">Warehouse</label>
+				<select name="po_warehouse_id" class="form-select">
+					<option value="">All warehouses</option>
+					<?php foreach ($purchase_warehouses as $wh): ?>
+						<option value="<?php echo (int) $wh['id']; ?>" <?php echo $purchase_selected(isset($purchase_filters['warehouse_id']) ? $purchase_filters['warehouse_id'] : '', $wh['id']); ?>><?php echo htmlspecialchars($wh['warehouse_name']); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</div>
+			<div class="erp-filter-field">
+				<label class="erp-filter-label">Grade</label>
+				<select name="po_grade_id" class="form-select">
+					<option value="">All grades</option>
+					<?php foreach ($purchase_grades as $id => $name): ?>
+						<option value="<?php echo (int) $id; ?>" <?php echo $purchase_selected(isset($purchase_filters['grade_id']) ? $purchase_filters['grade_id'] : '', $id); ?>><?php echo htmlspecialchars($name); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</div>
+			<div class="erp-filter-field">
+				<label class="erp-filter-label">Bookset</label>
+				<select name="po_bookset_id" class="form-select">
+					<option value="">All booksets</option>
+					<?php foreach ($purchase_booksets as $id => $name): ?>
+						<option value="<?php echo (int) $id; ?>" <?php echo $purchase_selected(isset($purchase_filters['bookset_id']) ? $purchase_filters['bookset_id'] : '', $id); ?>><?php echo htmlspecialchars($name); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</div>
+			<div class="erp-filter-field">
+				<label class="erp-filter-label">Type</label>
+				<select name="po_type" class="form-select">
+					<option value="">All types</option>
+					<?php foreach ($purchase_types as $id => $name): ?>
+						<option value="<?php echo htmlspecialchars($id); ?>" <?php echo $purchase_selected(isset($purchase_filters['type']) ? $purchase_filters['type'] : '', $id); ?>><?php echo htmlspecialchars($name); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</div>
+			<div class="erp-filter-actions">
+				<a href="<?php echo htmlspecialchars($purchase_reset_url); ?>" class="erp-filter-reset" title="Reset">
+					<i class="isax isax-refresh"></i>
+				</a>
+			</div>
+		</div>
+	</form>
+	<form method="post" action="<?php echo base_url('purchase-in/requirements/po'); ?>" id="reqPoForm" class="mt-3">
+		<input type="hidden" name="return_query" value="<?php echo htmlspecialchars($return_query); ?>">
+		<?php foreach (array('publisher_id', 'warehouse_id', 'grade_id', 'bookset_id', 'type') as $purchase_key): ?>
+			<input type="hidden" name="<?php echo $purchase_key; ?>" value="<?php echo htmlspecialchars((string) (isset($purchase_filters[$purchase_key]) ? $purchase_filters[$purchase_key] : '')); ?>">
+		<?php endforeach; ?>
+		<div id="reqPoScope"></div>
+		<div class="erp-table-card card">
+			<div class="erp-table-card-head">
+				<h6>Purchase list</h6>
+				<div class="erp-table-meta" id="reqPurchaseMeta">0 products</div>
+				<div class="erp-table-actions">
+					<button type="submit" class="btn btn-primary btn-sm" id="reqAddPo" disabled>
+						<i class="isax isax-add me-1"></i>Add purchase order
+					</button>
+				</div>
+			</div>
+			<div class="card-body pt-0">
+				<p class="text-muted small mb-2">Quantities follow the set counts of the booksets loaded above. An excluded bookset is left out.</p>
+				<p class="mb-0" id="reqPurchaseEmpty" hidden>No products to order for the booksets loaded above.</p>
+				<div class="table-responsive" id="reqPurchaseTableWrap">
+					<table class="table table-bordered table-hover align-middle erp-table mb-0">
+						<thead>
+							<tr>
+								<th style="width:36px;" class="text-center">
+									<input type="checkbox" class="form-check-input m-0" id="reqPickAll" title="Select all" aria-label="Select all">
+								</th>
+								<th>Product</th>
+								<th>Type</th>
+								<th>Publisher</th>
+								<th class="text-end">Mandatory required</th>
+								<th class="text-end">Optional required</th>
+								<th class="text-end">In stock</th>
+								<th class="text-end">Covered by stock</th>
+								<th class="text-end">Still to order</th>
+							</tr>
+						</thead>
+						<tbody id="reqPurchaseBody"></tbody>
+					</table>
+				</div>
+			</div>
+		</div>
+	</form>
+	<script>
+	(function () {
+		var form = document.getElementById('reqPurchaseFilters');
+		if (!form) return;
+		var ready = false;
+		function boot() {
+			if (!window.jQuery || !jQuery.fn || !jQuery.fn.select2) return;
+			jQuery(form).find('select').each(function () {
+				var $el = jQuery(this);
+				if ($el.data('select2')) $el.select2('destroy');
+				$el.select2({
+					theme: 'bootstrap-5',
+					width: '100%',
+					placeholder: $el.find('option:first').text() || 'Select',
+					allowClear: true,
+					minimumResultsForSearch: 0
+				});
+			});
+			ready = true;
+			jQuery(form).find('select').off('.reqPurchase').on('select2:select.reqPurchase select2:clear.reqPurchase', function () {
+				if (!ready) return;
+				submitFilters();
+			});
+		}
+		function submitFilters() {
+			Array.prototype.forEach.call(form.querySelectorAll('input, select'), function (el) {
+				if (el.name !== 'school_id' && el.name !== 'tab' && (el.value === '' || el.value === '0')) {
+					el.disabled = true;
+				}
+			});
+			form.submit();
+		}
+		form.addEventListener('submit', function () {
+			Array.prototype.forEach.call(form.querySelectorAll('input, select'), function (el) {
+				if (el.name !== 'school_id' && el.name !== 'tab' && (el.value === '' || el.value === '0')) {
+					el.disabled = true;
+				}
+			});
+		});
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', boot);
+		} else {
+			boot();
+		}
+	})();
+	(function () {
+		var form = document.getElementById('reqPoForm');
+		var body = document.getElementById('reqPurchaseBody');
+		if (!form || !body) return;
+		var sheet = <?php echo json_encode($purchase_inputs, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+		if (!sheet.products || Array.isArray(sheet.products)) sheet.products = {};
+		if (!sheet.booksets || Array.isArray(sheet.booksets)) sheet.booksets = {};
+		var all = document.getElementById('reqPickAll');
+		var btn = document.getElementById('reqAddPo');
+		var meta = document.getElementById('reqPurchaseMeta');
+		var empty = document.getElementById('reqPurchaseEmpty');
+		var wrap = document.getElementById('reqPurchaseTableWrap');
+		var scope = document.getElementById('reqPoScope');
+		function boxes() { return form.querySelectorAll('.req-pick'); }
+		function sync() {
+			var list = boxes();
+			var n = 0;
+			Array.prototype.forEach.call(list, function (cb) { if (cb.checked) n++; });
+			if (btn) btn.disabled = n === 0;
+			if (all) {
+				all.checked = list.length > 0 && n === list.length;
+				all.indeterminate = n > 0 && n < list.length;
+			}
+		}
+		function filterValue(name) {
+			var el = document.querySelector('#reqPurchaseFilters [name="' + name + '"]');
+			return el ? String(el.value || '') : '';
+		}
+		function fmtQty(n) {
+			var rounded = Math.round((Number(n) || 0) * 1000) / 1000;
+			var text = rounded.toFixed(3);
+			return text.replace(/\.?0+$/, '') || '0';
+		}
+		function escapeHtml(value) {
+			return String(value == null ? '' : value)
+				.replace(/&/g, '&amp;')
+				.replace(/</g, '&lt;')
+				.replace(/>/g, '&gt;')
+				.replace(/"/g, '&quot;');
+		}
+		function badgeClass(type) {
+			if (type === 'textbook') return 'erp-badge-blue';
+			if (type === 'notebook') return 'erp-badge-green';
+			if (type === 'stationery') return 'erp-badge-amber';
+			return 'erp-badge-gray';
+		}
+		function paint() {
+			var publisher = filterValue('po_publisher_id');
+			var grade = filterValue('po_grade_id');
+			var bookset = filterValue('po_bookset_id');
+			var type = filterValue('po_type');
+			var checked = {};
+			Array.prototype.forEach.call(boxes(), function (cb) {
+				if (cb.checked) checked[cb.value] = true;
+			});
+			var totals = {};
+			var scopeRows = [];
+			Array.prototype.forEach.call(document.querySelectorAll('#schoolReqForm tr.req-bookset-row'), function (row) {
+				var id = String(row.getAttribute('data-bookset-id') || '');
+				var input = row.querySelector('.js-req-sets');
+				var sets = input ? parseInt(input.value, 10) : 0;
+				if (isNaN(sets) || sets < 0) sets = 0;
+				if (bookset && id !== bookset) return;
+				if (grade && String(row.getAttribute('data-grade-id') || '') !== grade) return;
+				scopeRows.push({ id: id, sets: sets });
+				var spec = sheet.booksets[id];
+				if (!spec || !sets) return;
+				(spec.lines || []).forEach(function (line) {
+					var product = sheet.products[line.key];
+					if (!product) return;
+					if (type && product.product_type !== type) return;
+					if (publisher && String(product.publisher_id || 0) !== publisher) return;
+					if (!totals[line.key]) totals[line.key] = { mandatory: 0, optional: 0, product: product };
+					totals[line.key].mandatory += sets * (parseFloat(line.mandatory) || 0);
+					totals[line.key].optional += sets * (parseFloat(line.optional) || 0);
+				});
+			});
+			var keys = Object.keys(totals).filter(function (key) {
+				return (totals[key].mandatory + totals[key].optional) > 0;
+			});
+			keys.sort(function (a, b) {
+				return String(totals[a].product.product_name).localeCompare(String(totals[b].product.product_name));
+			});
+			body.innerHTML = keys.map(function (key) {
+				var row = totals[key];
+				var product = row.product;
+				var demand = row.mandatory + row.optional;
+				var stock = parseFloat(product.stock) || 0;
+				var openQty = parseFloat(product.open_qty) || 0;
+				var covered = Math.min(stock, demand);
+				var still = Math.max(0, demand - stock - openQty);
+				var publisherName = product.publisher_name ? product.publisher_name : '—';
+				return '<tr>'
+					+ '<td class="text-center"><input type="checkbox" class="form-check-input m-0 req-pick" name="line_key[]" value="' + escapeHtml(product.line_key) + '"' + (checked[product.line_key] ? ' checked' : '') + ' aria-label="' + escapeHtml(product.product_name) + '"></td>'
+					+ '<td>' + escapeHtml(product.product_name) + '</td>'
+					+ '<td><span class="erp-badge ' + badgeClass(product.product_type) + '">' + escapeHtml(product.type_label) + '</span></td>'
+					+ '<td>' + escapeHtml(publisherName) + '</td>'
+					+ '<td class="text-end">' + fmtQty(row.mandatory) + '</td>'
+					+ '<td class="text-end">' + fmtQty(row.optional) + '</td>'
+					+ '<td class="text-end">' + fmtQty(stock) + '</td>'
+					+ '<td class="text-end">' + fmtQty(covered) + '</td>'
+					+ '<td class="text-end">' + fmtQty(still) + '</td>'
+					+ '</tr>';
+			}).join('');
+			if (meta) meta.textContent = keys.length + (keys.length === 1 ? ' product' : ' products');
+			if (empty) empty.hidden = keys.length > 0;
+			if (wrap) wrap.hidden = keys.length === 0;
+			if (scope) {
+				scope.innerHTML = scopeRows.map(function (row) {
+					return '<input type="hidden" name="bookset_ids[]" value="' + escapeHtml(row.id) + '">'
+						+ '<input type="hidden" name="sets[' + escapeHtml(row.id) + ']" value="' + row.sets + '">';
+				}).join('');
+			}
+			sync();
+		}
+		window.reqPurchaseRefresh = paint;
+		var coverageUrl = <?php echo json_encode(base_url('purchase-in/requirements/coverage')); ?>;
+		var coverageRequest = null;
+		window.reqPurchaseRefreshCoverage = function () {
+			var keys = Object.keys(sheet.products || {});
+			if (!keys.length) return;
+			if (coverageRequest) coverageRequest.abort();
+			var controller = window.AbortController ? new AbortController() : null;
+			coverageRequest = controller;
+			var body = new URLSearchParams();
+			keys.forEach(function (key) { body.append('line_key[]', key); });
+			body.set('warehouse_id', filterValue('po_warehouse_id') || '0');
+			fetch(coverageUrl, {
+				method: 'POST',
+				headers: {
+					'X-Requested-With': 'XMLHttpRequest',
+					'Content-Type': 'application/x-www-form-urlencoded'
+				},
+				body: body.toString(),
+				credentials: 'same-origin',
+				signal: controller ? controller.signal : undefined
+			}).then(function (response) { return response.json(); }).then(function (data) {
+				if (!data || data.status !== 'success' || !data.coverage) return;
+				Object.keys(data.coverage).forEach(function (key) {
+					if (!sheet.products[key]) return;
+					sheet.products[key].stock = data.coverage[key].stock;
+					sheet.products[key].open_qty = data.coverage[key].open_qty;
+				});
+				paint();
+			}).catch(function (error) {
+				if (error && error.name === 'AbortError') return;
+			});
+		};
+		window.addEventListener('storage', function (event) {
+			if (event.key === 'erp_req_po_saved') window.reqPurchaseRefreshCoverage();
+		});
+		window.addEventListener('focus', function () {
+			window.reqPurchaseRefreshCoverage();
+		});
+		if (all) {
+			all.addEventListener('change', function () {
+				var on = all.checked;
+				Array.prototype.forEach.call(boxes(), function (cb) { cb.checked = on; });
+				sync();
+			});
+		}
+		body.addEventListener('change', function (e) {
+			if (e.target && e.target.classList.contains('req-pick')) sync();
+		});
+		var listForm = document.getElementById('schoolReqForm');
+		if (listForm) {
+			listForm.addEventListener('input', function (e) {
+				if (e.target && e.target.classList.contains('js-req-sets')) paint();
+			});
+		}
+		form.addEventListener('submit', function (e) {
+			e.preventDefault();
+			paint();
+			var n = 0;
+			Array.prototype.forEach.call(boxes(), function (cb) { if (cb.checked) n++; });
+			if (!n) return;
+			if (btn) btn.disabled = true;
+			fetch(form.action, {
+				method: 'POST',
+				body: new FormData(form),
+				headers: { 'X-Requested-With': 'XMLHttpRequest' },
+				credentials: 'same-origin'
+			}).then(function (response) {
+				return response.json().then(function (data) {
+					return { ok: response.ok, data: data };
+				});
+			}).then(function (result) {
+				if (btn) sync();
+				var data = result.data || {};
+				if (!result.ok || data.status !== 'success' || !data.redirect) {
+					var message = data.message || 'Could not open the purchase order.';
+					if (window.ErpToast) window.ErpToast.error(message);
+					return;
+				}
+				var link = document.createElement('a');
+				link.href = data.redirect;
+				link.target = '_blank';
+				link.rel = 'opener';
+				document.body.appendChild(link);
+				link.click();
+				link.remove();
+			}).catch(function () {
+				if (btn) sync();
+				if (window.ErpToast) window.ErpToast.error('Could not open the purchase order.');
+			});
+		});
+		paint();
+	})();
+	</script>
+<?php endif; ?>
+<script>
+(function () {
+	var form = document.getElementById('schoolReqForm');
+	if (!form) return;
+	var timers = {};
+	var requests = {};
+	function saveInput(input) {
+		var match = String(input.name || '').match(/^sets\[(\d+)\]$/);
+		if (!match) return;
+		var id = match[1];
+		var sets = parseInt(input.value, 10);
+		if (isNaN(sets) || sets < 0) sets = 0;
+		if (requests[id]) requests[id].abort();
+		var controller = window.AbortController ? new AbortController() : null;
+		if (controller) requests[id] = controller;
+		var body = new URLSearchParams();
+		body.set('action', 'save');
+		body.set('sets[' + id + ']', String(sets));
+		fetch(form.action, {
+			method: 'POST',
+			headers: {
+				'X-Requested-With': 'XMLHttpRequest',
+				'Content-Type': 'application/x-www-form-urlencoded'
+			},
+			body: body.toString(),
+			signal: controller ? controller.signal : undefined
+		}).then(function (response) {
+			if (!response.ok) throw new Error('save failed');
+			return response.json();
+		}).then(function (data) {
+			if (!data || data.status !== 'success') throw new Error('save failed');
+		}).catch(function (error) {
+			if (error && error.name === 'AbortError') return;
+			var message = 'Could not save the set count.';
+			if (window.ErpToast) window.ErpToast.error(message);
+			else if (window.toastr) window.toastr.error(message);
+		});
+	}
+	function schedule(input) {
+		var key = input.name;
+		clearTimeout(timers[key]);
+		timers[key] = setTimeout(function () { saveInput(input); }, 400);
+	}
+	window.reqSaveSetCounts = function () {
+		Array.prototype.forEach.call(form.querySelectorAll('.js-req-sets'), saveInput);
+	};
+	form.addEventListener('input', function (e) {
+		if (e.target && e.target.classList.contains('js-req-sets')) schedule(e.target);
+	});
+	form.addEventListener('change', function (e) {
+		if (e.target && e.target.classList.contains('js-req-sets')) saveInput(e.target);
+	});
+})();
+document.querySelectorAll('.js-req-hide').forEach(function (btn) {
+	btn.addEventListener('click', function () {
+		var row = btn.closest('tr');
+		if (!row) return;
+		row.remove();
+		if (window.reqPurchaseRefresh) window.reqPurchaseRefresh();
+		if (window.reqSaveSetCounts) window.reqSaveSetCounts();
+		var meta = document.querySelector('#schoolReqForm .erp-table-meta');
+		if (meta) {
+			var left = document.querySelectorAll('#schoolReqForm tbody tr').length;
+			meta.textContent = left + ' total';
+		}
+		var badge = document.querySelector('.erp-tab.active .badge');
+		if (badge) {
+			var count = parseInt(badge.textContent, 10);
+			if (!isNaN(count) && count > 0) badge.textContent = String(count - 1);
+		}
+	});
+});
+</script>
