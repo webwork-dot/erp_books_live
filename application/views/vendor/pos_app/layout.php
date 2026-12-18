@@ -42,13 +42,15 @@ if (is_string($flash_error) && stripos($flash_error, 'App-only') !== false) {
 	<link rel="icon" href="<?php echo htmlspecialchars($vendor_app_icon); ?>">
 	<link rel="shortcut icon" href="<?php echo htmlspecialchars($vendor_app_icon); ?>">
 	<link rel="apple-touch-icon" href="<?php echo htmlspecialchars($vendor_app_icon); ?>">
-	<link rel="stylesheet" href="<?php echo base_url('assets/css/pos-app.css'); ?>?v=131">
+	<link rel="stylesheet" href="<?php echo base_url('assets/css/pos-app.css'); ?>?v=151">
 	<style>:root { --pos-blue: <?php echo htmlspecialchars($theme_primary); ?>; }</style>
 </head>
 <body class="pos-app pos-app--browser pos-app--<?php echo htmlspecialchars($nav_active); ?>">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 	<symbol id="pos-i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 	<symbol id="pos-i-bag" viewBox="0 0 24 24"><path d="M4 8h16l-1 12H5zM8 8V7a4 4 0 0 1 8 0v1"/></symbol>
+	<symbol id="pos-i-box" viewBox="0 0 24 24"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5zM4 8.5l8 4.5 8-4.5M12 13v7"/></symbol>
+	<symbol id="pos-i-book" viewBox="0 0 24 24"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v16H7.5A2.5 2.5 0 0 0 5 21.5zM5 5.5V21.5"/></symbol>
 	<symbol id="pos-i-list" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></symbol>
 	<symbol id="pos-i-qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v6h-6v-2M18 17h.01"/></symbol>
 	<symbol id="pos-i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6"/></symbol>
@@ -65,10 +67,15 @@ if (is_string($flash_error) && stripos($flash_error, 'App-only') !== false) {
 	<symbol id="pos-i-store" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 9l2-5h14l2 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M10 20v-5h4v5"/></symbol>
 	<symbol id="pos-i-stall" viewBox="0 0 24 24"><path d="M4 9h16L18 4H6zM6 9v11M18 9v11M6 14h12"/></symbol>
 	<symbol id="pos-i-school" viewBox="0 0 24 24"><path d="m2.5 9 9.5-4.5L21.5 9 12 13.5zM6.5 11v5c3 2.5 8 2.5 11 0v-5M21.5 9v5"/></symbol>
+	<symbol id="pos-i-grad" viewBox="0 0 24 24"><path d="m2.5 10 9.5-4.5L21.5 10 12 14.5zM6 12v4.5c2.8 1.8 9.2 1.8 12 0V12M12 14.5V19"/><path d="M21.5 10v5"/></symbol>
+	<symbol id="pos-i-layers" viewBox="0 0 24 24"><path d="m4 14 8 4 8-4M4 10l8 4 8-4M4 6l8 4 8-4"/></symbol>
+	<symbol id="pos-i-hash" viewBox="0 0 24 24"><path d="M9 4v16M15 4v16M5 9h14M5 15h14"/></symbol>
 	<symbol id="pos-i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 	<symbol id="pos-i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
 	<symbol id="pos-i-truck" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></symbol>
 	<symbol id="pos-i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></symbol>
+	<symbol id="pos-i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M8 3.5v3M16 3.5v3M3.5 10h17"/></symbol>
+	<symbol id="pos-i-pin" viewBox="0 0 24 24"><path d="M12 21s6.5-5.2 6.5-11A6.5 6.5 0 0 0 5.5 10C5.5 15.8 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/></symbol>
 	<symbol id="pos-i-card" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 14h3"/></symbol>
 	<symbol id="pos-i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></symbol>
 	<symbol id="pos-i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 7zM7.5 8h.01"/></symbol>

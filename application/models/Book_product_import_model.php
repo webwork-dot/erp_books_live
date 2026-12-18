@@ -80,6 +80,13 @@ class Book_product_import_model extends CI_Model
 		'product_name*', 'isbn*', 'mrp*', 'selling_price*', 'gst_percentage', 'hsn',
 	);
 
+	/**
+	 * Textbook system template: same required fields as SYSTEM_HEADERS, plus optional publisher.
+	 */
+	const TEXTBOOK_SYSTEM_HEADERS = array(
+		'product_name*', 'isbn*', 'publisher', 'mrp*', 'selling_price*', 'gst_percentage', 'hsn',
+	);
+
 	protected function isSystemTarget($import_target)
 	{
 		return (strtolower(trim((string) $import_target)) === 'system');
@@ -120,8 +127,8 @@ class Book_product_import_model extends CI_Model
 
 		if ($this->isSystemTarget($import_target))
 		{
-			$this->writeHeaderRow($sheet, self::SYSTEM_HEADERS);
-			$sheet->fromArray(array('Sample Mathematics Book', '9780000000001', '500', '450', '5', '4901'), NULL, 'A2');
+			$this->writeHeaderRow($sheet, self::TEXTBOOK_SYSTEM_HEADERS);
+			$sheet->fromArray(array('Sample Mathematics Book', '9780000000001', 'Sample Publisher', '500', '450', '5', '4901'), NULL, 'A2');
 			return $spreadsheet;
 		}
 
@@ -415,15 +422,16 @@ class Book_product_import_model extends CI_Model
 				'new_flags' => array(),
 			);
 
+			if ($type === 'textbook' && $entry['publisher'] !== '' && !isset($lookups['publishers'][$this->normalizeLookupName($entry['publisher'])]))
+			{
+				$entry['new_flags']['publisher'] = TRUE;
+				$trackNewMaster('Publishers', $entry['publisher']);
+			}
+
 			if (!$is_system)
 			{
 				if ($type === 'textbook')
 				{
-					if ($entry['publisher'] !== '' && !isset($lookups['publishers'][$this->normalizeLookupName($entry['publisher'])]))
-					{
-						$entry['new_flags']['publisher'] = TRUE;
-						$trackNewMaster('Publishers', $entry['publisher']);
-					}
 					if ($entry['board'] !== '' && !isset($lookups['boards'][$this->normalizeLookupName($entry['board'])]))
 					{
 						$entry['new_flags']['board'] = TRUE;

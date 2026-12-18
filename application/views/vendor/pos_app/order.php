@@ -48,6 +48,8 @@ $pay_labels = array(
 $pay_label = isset($pay_labels[$pay_method]) ? $pay_labels[$pay_method] : ($pay_method !== '' ? ucfirst($pay_method) : '—');
 
 $payable = isset($o->payable_amt) ? (float)$o->payable_amt : 0;
+$delivery_charge = isset($o->delivery_charge) ? (float)$o->delivery_charge : 0;
+$show_delivery_line = ($origin_key === 'home' && $delivery_charge > 0.009);
 $cust = trim((string)(isset($o->user_name) ? $o->user_name : ''));
 if ($cust === '') $cust = 'Customer';
 $phone = isset($o->user_phone) ? trim((string)$o->user_phone) : '';
@@ -68,13 +70,42 @@ if ($stu_dob !== '') {
 }
 $has_student = ($stu_name !== '' || $stu_roll !== '' || $stu_dob_fmt !== '' || $stu_grade !== '');
 
+$ship = (isset($ship_address) && is_object($ship_address)) ? $ship_address : null;
+$home_addr_lines = array();
+$home_addr_name = '';
+$home_addr_phone = '';
+if ($origin_key === 'home' && $ship) {
+	$home_addr_name = isset($ship->name) ? trim((string)$ship->name) : '';
+	$home_addr_phone = isset($ship->mobile_no) ? trim((string)$ship->mobile_no) : '';
+	$line1 = isset($ship->address) ? trim((string)$ship->address) : '';
+	$landmark = isset($ship->landmark) ? trim((string)$ship->landmark) : '';
+	$city_bits = array_filter(array(
+		isset($ship->city) ? trim((string)$ship->city) : '',
+		isset($ship->state) ? trim((string)$ship->state) : '',
+		isset($ship->pincode) ? trim((string)$ship->pincode) : '',
+	));
+	if ($line1 !== '') $home_addr_lines[] = $line1;
+	if ($landmark !== '') $home_addr_lines[] = $landmark;
+	if (!empty($city_bits)) $home_addr_lines[] = implode(', ', $city_bits);
+}
+$has_home_addr = ($origin_key === 'home' && (!empty($home_addr_lines) || $home_addr_name !== '' || $home_addr_phone !== ''));
+
 if (!function_exists('pos_order_display_title')) {
 	function pos_order_display_title($s) {
-		$s = trim(preg_replace('/\s+/', ' ', (string)$s));
+		$s = trim((string)$s);
 		if ($s === '') return '';
-		return preg_replace_callback('/[A-Za-z][A-Za-z\'’-]*/', function ($m) {
+		/* Slug-like names: c-m-international-school-cbse-class-1 */
+		if (strpos($s, '-') !== false && strpos($s, ' ') === false) {
+			$s = str_replace('-', ' ', $s);
+		}
+		$s = trim(preg_replace('/\s+/', ' ', $s));
+		$keep = array('CBSE' => 1, 'ICSE' => 1, 'IGCSE' => 1, 'SSC' => 1, 'HSC' => 1, 'JEE' => 1, 'NEET' => 1, 'IIT' => 1, 'AND' => 1, 'OF' => 1);
+		return preg_replace_callback('/[A-Za-z0-9][A-Za-z0-9\'’.]*/', function ($m) use ($keep) {
 			$w = $m[0];
-			if (strlen($w) <= 3 && $w === strtoupper($w)) return $w;
+			$up = strtoupper($w);
+			if (isset($keep[$up])) return $up;
+			if (strlen($w) <= 3 && $w === $up) return $w;
+			if (preg_match('/^[0-9]+$/', $w)) return $w;
 			return strtoupper($w[0]) . strtolower(substr($w, 1));
 		}, $s);
 	}
@@ -107,6 +138,18 @@ if (!function_exists('pos_order_line_parts')) {
 		return array($title, '');
 	}
 }
+if (!function_exists('pos_order_pkg_type')) {
+	function pos_order_pkg_type($is_it) {
+		$t = strtolower(trim((string)$is_it));
+		if ($t === 'optional') {
+			return array('Optional', 'is-opt');
+		}
+		if ($t === 'mandatory+optional' || $t === 'mandatory_optional' || $t === 'choice') {
+			return array('Choice', 'is-mo');
+		}
+		return array('Mandatory', 'is-mand');
+	}
+}
 if (!function_exists('pos_order_prod_card')) {
 	function pos_order_prod_card($pr, $state = 'on') {
 		$name = isset($pr['display_name']) ? (string)$pr['display_name'] : (isset($pr['product_name']) ? (string)$pr['product_name'] : 'Item');
@@ -114,15 +157,15 @@ if (!function_exists('pos_order_prod_card')) {
 		$amt = isset($pr['total_price']) ? (float)$pr['total_price'] : ((isset($pr['unit_price']) ? (float)$pr['unit_price'] : 0) * max(1, $qty));
 		$note = isset($pr['note']) ? trim((string)$pr['note']) : '';
 		$state = in_array($state, array('on', 'off', 'later'), true) ? $state : 'on';
-		$lab = $state === 'later' ? 'Later' : ($state === 'off' ? 'Unselected' : 'Included');
 		$html = '<article class="pos-sum-pcard is-' . $state . '">';
-		$html .= '<div class="pos-sum-pcard-top">';
-		$html .= '<span class="pos-co-pill is-' . ($state === 'on' ? 'opt' : $state) . '">' . htmlspecialchars($lab) . '</span>';
+		$html .= '<span class="pos-sum-pcard-ico" aria-hidden="true"><svg class="i"><use href="#pos-i-book"/></svg></span>';
+		$html .= '<div class="pos-sum-pcard-main">';
+		$html .= '<div class="pos-sum-pcard-row">';
+		$html .= '<b class="pos-sum-pcard-n">' . htmlspecialchars(pos_order_display_title($name)) . '</b>';
 		if ($state === 'on' && abs($amt) > 0.009) {
 			$html .= '<span class="num pos-sum-pcard-amt">₹' . number_format($amt, 0) . '</span>';
 		}
 		$html .= '</div>';
-		$html .= '<b class="pos-sum-pcard-n">' . htmlspecialchars(pos_order_display_title($name)) . '</b>';
 		$meta = array();
 		if ($qty > 1) $meta[] = '×' . $qty;
 		if ($state === 'on' && abs($amt) > 0.009 && $qty > 1) {
@@ -134,7 +177,7 @@ if (!function_exists('pos_order_prod_card')) {
 		if ($note !== '') {
 			$html .= '<em class="pos-sum-pcard-note">' . htmlspecialchars($note) . '</em>';
 		}
-		$html .= '</article>';
+		$html .= '</div></article>';
 		return $html;
 	}
 }
@@ -223,30 +266,28 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 					<span class="pos-sum-hero-ico" aria-hidden="true"><svg class="i"><use href="#pos-i-check"/></svg></span>
 					<div class="pos-sum-hero-copy">
 						<strong><?php echo !empty($just_delivered) ? 'Delivered' : 'Order placed'; ?></strong>
-						<span>#<?php echo htmlspecialchars((string)$o->order_unique_id); ?><?php if ($show_invoice): ?> · Invoice <?php echo htmlspecialchars($invoice_no); ?><?php endif; ?></span>
+						<span>#<?php echo htmlspecialchars((string)$o->order_unique_id); ?><?php if ($show_invoice): ?> · <?php echo htmlspecialchars($invoice_no); ?><?php endif; ?></span>
 					</div>
 					<div class="pos-sum-hero-amt num">₹<?php echo number_format($payable, 0); ?></div>
 				</div>
-				<div class="pos-sum-hero-cust">
-					<b><?php echo htmlspecialchars($cust); ?></b>
-					<span>
-						<?php if ($phone !== ''): ?><?php echo htmlspecialchars($phone); ?><?php endif; ?>
-						<?php if (!empty($o->order_date)): ?>
-							<?php echo $phone !== '' ? ' · ' : ''; ?><?php echo htmlspecialchars(date('d M · H:i', strtotime((string)$o->order_date))); ?>
-						<?php endif; ?>
-					</span>
-				</div>
 			</section>
-		<?php else: ?>
-			<header class="pos-order-head">
+		<?php endif; ?>
+
+		<header class="pos-order-cust">
+			<span class="pos-order-cust-ico" aria-hidden="true"><svg class="i"><use href="#pos-i-user"/></svg></span>
+			<div class="pos-order-cust-body">
 				<h1><?php echo htmlspecialchars($cust); ?></h1>
 				<p class="pos-order-meta">
-					#<?php echo htmlspecialchars((string)$o->order_unique_id); ?><?php if ($show_invoice): ?> · Invoice <?php echo htmlspecialchars($invoice_no); ?><?php endif; ?>
-					<?php if ($phone !== ''): ?> · <?php echo htmlspecialchars($phone); ?><?php endif; ?>
-					<?php if (!empty($o->order_date)): ?> · <?php echo htmlspecialchars(date('d M Y · H:i', strtotime((string)$o->order_date))); ?><?php endif; ?>
+					<span>#<?php echo htmlspecialchars((string)$o->order_unique_id); ?></span><?php if ($show_invoice): ?><span class="pos-order-meta-sep" aria-hidden="true">·</span><span><?php echo htmlspecialchars($invoice_no); ?></span><?php endif; ?><?php if ($phone !== ''): ?><span class="pos-order-meta-sep" aria-hidden="true">·</span><span><?php echo htmlspecialchars($phone); ?></span><?php endif; ?>
 				</p>
-			</header>
-		<?php endif; ?>
+				<?php if (!empty($o->order_date)): ?>
+					<p class="pos-order-when">
+						<svg class="i" aria-hidden="true"><use href="#pos-i-cal"/></svg>
+						<span><?php echo htmlspecialchars(date('d M Y, H:i', strtotime((string)$o->order_date))); ?></span>
+					</p>
+				<?php endif; ?>
+			</div>
+		</header>
 
 		<section class="pos-sum-status" aria-label="Order status">
 			<span class="pos-sum-tag <?php echo $is_paid ? 'is-ok' : 'is-warn'; ?>">
@@ -268,42 +309,82 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 			</span>
 		</section>
 
+		<?php if ($has_home_addr): ?>
+			<section class="pos-order-ship" aria-label="Delivery address">
+				<span class="pos-order-ship-ico" aria-hidden="true"><svg class="i"><use href="#pos-i-pin"/></svg></span>
+				<div class="pos-order-ship-body">
+					<em>Delivery address</em>
+					<?php if ($home_addr_name !== '' || $home_addr_phone !== ''): ?>
+						<strong class="pos-order-ship-who">
+							<?php echo htmlspecialchars($home_addr_name !== '' ? $home_addr_name : 'Recipient'); ?>
+							<?php if ($home_addr_phone !== ''): ?>
+								<span>· <?php echo htmlspecialchars($home_addr_phone); ?></span>
+							<?php endif; ?>
+						</strong>
+					<?php endif; ?>
+					<?php if (!empty($home_addr_lines)): ?>
+						<p class="pos-order-ship-lines"><?php echo nl2br(htmlspecialchars(implode("\n", $home_addr_lines))); ?></p>
+					<?php else: ?>
+						<p class="pos-order-ship-lines is-mute">Address not recorded</p>
+					<?php endif; ?>
+				</div>
+			</section>
+		<?php endif; ?>
+
 		<?php if ($has_student): ?>
-			<section class="pos-card pos-order-student" aria-label="Student details">
-				<div class="pos-card-head">Student</div>
-				<div class="pos-order-student-row">
+			<section class="pos-order-student" aria-label="Student details">
+				<div class="pos-order-student-hd">
+					<svg class="i" aria-hidden="true"><use href="#pos-i-grad"/></svg>
+					<span>Student Details</span>
+				</div>
+				<div class="pos-order-student-grid">
 					<?php if ($stu_name !== ''): ?>
-						<div class="pos-order-student-cell is-name">
-							<em>Name</em>
-							<strong><?php echo htmlspecialchars($stu_name); ?></strong>
+						<div class="pos-order-student-field">
+							<span class="pos-order-student-fico" aria-hidden="true"><svg class="i"><use href="#pos-i-user"/></svg></span>
+							<div>
+								<em>Student Name</em>
+								<strong><?php echo htmlspecialchars($stu_name); ?></strong>
+							</div>
 						</div>
 					<?php endif; ?>
 					<?php if ($stu_grade !== ''): ?>
-						<div class="pos-order-student-cell">
-							<em>Class</em>
-							<strong><?php echo htmlspecialchars($stu_grade); ?></strong>
+						<div class="pos-order-student-field">
+							<span class="pos-order-student-fico" aria-hidden="true"><svg class="i"><use href="#pos-i-layers"/></svg></span>
+							<div>
+								<em>Class</em>
+								<strong><?php echo htmlspecialchars($stu_grade); ?></strong>
+							</div>
 						</div>
 					<?php endif; ?>
 					<?php if ($stu_roll !== ''): ?>
-						<div class="pos-order-student-cell">
-							<em>Roll</em>
-							<strong><?php echo htmlspecialchars($stu_roll); ?></strong>
+						<div class="pos-order-student-field">
+							<span class="pos-order-student-fico" aria-hidden="true"><svg class="i"><use href="#pos-i-hash"/></svg></span>
+							<div>
+								<em>Roll Number</em>
+								<strong><?php echo htmlspecialchars($stu_roll); ?></strong>
+							</div>
 						</div>
 					<?php endif; ?>
 					<?php if ($stu_dob_fmt !== ''): ?>
-						<div class="pos-order-student-cell">
-							<em>DOB</em>
-							<strong><?php echo htmlspecialchars($stu_dob_fmt); ?></strong>
+						<div class="pos-order-student-field">
+							<span class="pos-order-student-fico" aria-hidden="true"><svg class="i"><use href="#pos-i-cal"/></svg></span>
+							<div>
+								<em>Date of Birth</em>
+								<strong><?php echo htmlspecialchars($stu_dob_fmt); ?></strong>
+							</div>
 						</div>
 					<?php endif; ?>
 				</div>
 			</section>
 		<?php endif; ?>
 
-		<section class="pos-card pos-sum-items">
-			<div class="pos-card-head pos-sum-items-hd">
-				<span>Items</span>
-				<span class="pos-sum-items-count"><?php echo (int)$item_count; ?></span>
+		<section class="pos-sum-items">
+			<div class="pos-sum-items-hd">
+				<div class="pos-sum-items-title">
+					<svg class="i" aria-hidden="true"><use href="#pos-i-box"/></svg>
+					<span>Order Items</span>
+				</div>
+				<span class="pos-sum-items-count"><?php echo (int)$item_count; ?> Item<?php echo ((int)$item_count === 1) ? '' : 's'; ?></span>
 			</div>
 			<div class="pos-sum-lines">
 				<?php if (empty($display_lines)): ?>
@@ -311,53 +392,32 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 				<?php else: ?>
 					<?php foreach ($display_lines as $line):
 						if ($line['kind'] === 'bookset'):
-							$qty = (int)$line['qty'];
 							$amt = (float)$line['amt'];
 							$packages = is_array($line['packages']) ? $line['packages'] : array();
 							$bookset_clean = (string)$line['bookset_name'];
-							$on_count = 0;
-							$off_count = 0;
-							$later_count = 0;
-							$pkg_count = count($packages);
-							foreach ($packages as $pk) {
-								$pk_prods = !empty($pk['products']) && is_array($pk['products']) ? $pk['products'] : array();
-								$pk_off = !empty($pk['removed_products']) && is_array($pk['removed_products']) ? $pk['removed_products'] : array();
-								$pk_later = !empty($pk['deliver_later_products']) && is_array($pk['deliver_later_products']) ? $pk['deliver_later_products'] : array();
-								/* Only count product rows when the package actually has components */
-								if (!empty($pk_prods) || !empty($pk_off)) {
-									$on_count += count($pk_prods);
-									$off_count += count($pk_off);
-									$later_count += count($pk_later);
-								} elseif (!empty($pk_later)) {
-									$later_count += 1;
-								}
-							}
 					?>
 						<article class="pos-co-li is-set">
 							<div class="pos-co-li-hd">
-								<div class="pos-co-li-hd-t">
-									<div class="pos-co-li-kicker">
+								<div class="pos-co-li-top">
+									<div class="pos-co-li-name">
 										<span class="pos-co-kind is-bookset">Bookset</span>
-										<span class="num pos-co-li-amt">₹<?php echo number_format($amt, 0); ?></span>
+										<b class="pos-co-li-title"><?php echo htmlspecialchars(pos_order_display_title($bookset_clean)); ?></b>
 									</div>
-									<b class="pos-co-li-title"><?php echo htmlspecialchars(pos_order_display_title($bookset_clean)); ?></b>
-									<p class="pos-co-li-sub">
-										<span>×<?php echo $qty; ?></span>
-										<?php if ($pkg_count > 1): ?><span class="pos-co-pill is-opt"><?php echo (int)$pkg_count; ?> packages</span><?php endif; ?>
-										<?php if ($on_count): ?><span class="pos-co-pill is-opt"><?php echo (int)$on_count; ?> included</span><?php endif; ?>
-										<?php if ($off_count): ?><span class="pos-co-pill is-off"><?php echo (int)$off_count; ?> unselected</span><?php endif; ?>
-										<?php if ($later_count): ?><span class="pos-co-pill is-later"><?php echo (int)$later_count; ?> later</span><?php endif; ?>
-									</p>
+									<span class="num pos-co-li-amt">₹<?php echo number_format($amt, 0); ?></span>
 								</div>
 							</div>
 							<?php if (!empty($packages)): ?>
 								<div class="pos-sum-pkgs">
-									<?php foreach ($packages as $pk):
+									<?php
+									$all_removed = array();
+									$all_later = array();
+									foreach ($packages as $pk):
 										$pk_name = isset($pk['package_name']) ? (string)$pk['package_name'] : 'Package';
 										$pk_price = isset($pk['package_offer_price']) ? (float)$pk['package_offer_price'] : (isset($pk['package_price']) ? (float)$pk['package_price'] : 0);
 										$products = (!empty($pk['products']) && is_array($pk['products'])) ? $pk['products'] : array();
 										$removed = (!empty($pk['removed_products']) && is_array($pk['removed_products'])) ? $pk['removed_products'] : array();
 										$later_prods = (!empty($pk['deliver_later_products']) && is_array($pk['deliver_later_products'])) ? $pk['deliver_later_products'] : array();
+										if (!empty($removed)) $all_removed = array_merge($all_removed, $removed);
 										$later_ids = array();
 										foreach ($later_prods as $lp) {
 											$key = isset($lp['erp_product_id']) && (int)$lp['erp_product_id'] > 0
@@ -367,55 +427,98 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 										}
 										$has_comps = !empty($products) || !empty($removed);
 										$unit_later = !$has_comps && !empty($later_prods);
+										if (!empty($later_prods) && !$unit_later) {
+											$all_later = array_merge($all_later, $later_prods);
+										}
+										$included = array();
+										if ($has_comps) {
+											foreach ($products as $pr) {
+												$lk = isset($pr['erp_product_id']) && (int)$pr['erp_product_id'] > 0
+													? ('e' . (int)$pr['erp_product_id'])
+													: ('p' . (int)(isset($pr['product_id']) ? $pr['product_id'] : 0));
+												if (empty($later_ids[$lk])) $included[] = $pr;
+											}
+										}
+										if (empty($included) && !$unit_later) continue;
+										$pk_type = pos_order_pkg_type(isset($pk['is_it']) ? $pk['is_it'] : 'mandatory');
 									?>
 										<section class="pos-sum-pkg<?php echo $unit_later ? ' is-later' : ''; ?>">
-											<header class="pos-sum-pkg-hd">
+											<button type="button" class="pos-sum-pkg-hd" aria-expanded="false">
 												<div class="pos-sum-pkg-hd-t">
-													<span class="pos-co-pk-lab">Package</span>
-													<b><?php echo htmlspecialchars(pos_order_display_title($pk_name)); ?></b>
-													<?php if ($unit_later): ?><span class="pos-co-pill is-later">Deliver later</span><?php endif; ?>
+													<span class="pos-sum-pkg-ico" aria-hidden="true"><svg class="i"><use href="#pos-i-layers"/></svg></span>
+													<span class="pos-sum-pkg-copy">
+														<span class="pos-sum-pkg-lab">Package: <b><?php echo htmlspecialchars(pos_order_display_title($pk_name)); ?></b></span>
+														<span class="pos-sum-pkg-meta">
+															<span class="pos-co-pill <?php echo $pk_type[1]; ?>"><?php echo htmlspecialchars($pk_type[0]); ?></span>
+															<?php if ($unit_later): ?><span class="pos-co-pill is-later">Deliver later</span><?php endif; ?>
+														</span>
+													</span>
 												</div>
-												<span class="num pos-sum-pkg-amt">₹<?php echo number_format($pk_price, 0); ?></span>
-											</header>
-
-											<?php if ($has_comps):
-												$included = array();
-												foreach ($products as $pr) {
-													$lk = isset($pr['erp_product_id']) && (int)$pr['erp_product_id'] > 0
-														? ('e' . (int)$pr['erp_product_id'])
-														: ('p' . (int)(isset($pr['product_id']) ? $pr['product_id'] : 0));
-													if (empty($later_ids[$lk])) $included[] = $pr;
-												}
-											?>
+												<span class="pos-sum-pkg-hd-r">
+													<span class="num pos-sum-pkg-amt">₹<?php echo number_format($pk_price, 0); ?></span>
+													<svg class="pos-sum-chev i" aria-hidden="true"><use href="#pos-i-down"/></svg>
+												</span>
+											</button>
+											<div class="pos-sum-pkg-body" hidden>
 												<?php if (!empty($included)): ?>
-													<div class="pos-sum-pblock">
-														<div class="pos-sum-pblock-h">Included <span><?php echo count($included); ?></span></div>
-														<div class="pos-sum-pcards">
-															<?php foreach ($included as $pr) echo pos_order_prod_card($pr, 'on'); ?>
-														</div>
+													<div class="pos-sum-pcards">
+														<?php foreach ($included as $pr) echo pos_order_prod_card($pr, 'on'); ?>
 													</div>
 												<?php endif; ?>
-
-												<?php if (!empty($removed)): ?>
-													<div class="pos-sum-pblock is-off">
-														<div class="pos-sum-pblock-h">Unselected <span><?php echo count($removed); ?></span></div>
-														<div class="pos-sum-pcards">
-															<?php foreach ($removed as $pr) echo pos_order_prod_card($pr, 'off'); ?>
-														</div>
-													</div>
-												<?php endif; ?>
-
-												<?php if (!empty($later_prods)): ?>
-													<div class="pos-sum-pblock is-later">
-														<div class="pos-sum-pblock-h">Deliver later <span><?php echo count($later_prods); ?></span></div>
-														<div class="pos-sum-pcards">
-															<?php foreach ($later_prods as $pr) echo pos_order_prod_card($pr, 'later'); ?>
-														</div>
-													</div>
-												<?php endif; ?>
-											<?php endif; ?>
+											</div>
 										</section>
 									<?php endforeach; ?>
+
+									<?php if (!empty($all_removed)): ?>
+										<section class="pos-sum-pkg is-off">
+											<button type="button" class="pos-sum-pkg-hd" aria-expanded="false">
+												<div class="pos-sum-pkg-hd-t">
+													<span class="pos-sum-pkg-ico" aria-hidden="true"><svg class="i"><use href="#pos-i-book"/></svg></span>
+													<span class="pos-sum-pkg-copy">
+														<span class="pos-sum-pkg-lab">Unselected <b>(<?php echo count($all_removed); ?>)</b></span>
+													</span>
+												</div>
+												<span class="pos-sum-pkg-hd-r">
+													<svg class="pos-sum-chev i" aria-hidden="true"><use href="#pos-i-down"/></svg>
+												</span>
+											</button>
+											<div class="pos-sum-pkg-body" hidden>
+												<div class="pos-sum-pcards">
+													<?php foreach ($all_removed as $pr) echo pos_order_prod_card($pr, 'off'); ?>
+												</div>
+											</div>
+										</section>
+									<?php endif; ?>
+
+									<?php
+									$later_items = array();
+									foreach ($all_later as $lp) {
+										$ptype = isset($lp['product_type']) ? strtolower((string)$lp['product_type']) : '';
+										if ($ptype === 'package') continue;
+										$has_name = !empty($lp['display_name']) || !empty($lp['product_name']) || !empty($lp['name']) || !empty($lp['title']);
+										if ($has_name) $later_items[] = $lp;
+									}
+									?>
+									<?php if (!empty($later_items)): ?>
+										<section class="pos-sum-pkg is-later">
+											<button type="button" class="pos-sum-pkg-hd" aria-expanded="false">
+												<div class="pos-sum-pkg-hd-t">
+													<span class="pos-sum-pkg-ico" aria-hidden="true"><svg class="i"><use href="#pos-i-clock"/></svg></span>
+													<span class="pos-sum-pkg-copy">
+														<span class="pos-sum-pkg-lab">Deliver later <b>(<?php echo count($later_items); ?>)</b></span>
+													</span>
+												</div>
+												<span class="pos-sum-pkg-hd-r">
+													<svg class="pos-sum-chev i" aria-hidden="true"><use href="#pos-i-down"/></svg>
+												</span>
+											</button>
+											<div class="pos-sum-pkg-body" hidden>
+												<div class="pos-sum-pcards">
+													<?php foreach ($later_items as $pr) echo pos_order_prod_card($pr, 'later'); ?>
+												</div>
+											</div>
+										</section>
+									<?php endif; ?>
 								</div>
 							<?php endif; ?>
 						</article>
@@ -428,7 +531,7 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 						<article class="pos-co-li is-prod">
 							<div class="t">
 								<div class="pos-co-li-kicker">
-									<span class="pos-co-kind is-product">Product</span>
+									<span class="pos-co-kind is-product"><svg class="i" aria-hidden="true"><use href="#pos-i-book"/></svg> Product</span>
 									<span class="num pos-co-li-amt">₹<?php echo number_format($amt, 0); ?></span>
 								</div>
 								<div class="a"><span><?php echo htmlspecialchars($title); ?></span></div>
@@ -438,6 +541,15 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 					<?php endif; endforeach; ?>
 				<?php endif; ?>
 			</div>
+			<?php if ($show_delivery_line): ?>
+				<div class="pos-order-shipfee">
+					<span class="pos-order-shipfee-l">
+						<svg class="i" aria-hidden="true"><use href="#pos-i-truck"/></svg>
+						Delivery
+					</span>
+					<strong class="num">₹<?php echo number_format($delivery_charge, 2); ?></strong>
+				</div>
+			<?php endif; ?>
 			<div class="pos-order-total">
 				<span>Total</span>
 				<strong class="num">₹<?php echo number_format($payable, 2); ?></strong>
@@ -445,10 +557,16 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 		</section>
 
 		<?php if (!$just_placed): ?>
-		<section class="pos-card pos-timeline-card" id="posTimelineCard">
+		<section class="pos-timeline-card" id="posTimelineCard">
 			<button type="button" class="pos-timeline-toggle" id="posTimelineToggle" aria-expanded="false" aria-controls="posAppTimeline">
-				<span>Timeline</span>
-				<svg class="i" aria-hidden="true"><use href="#pos-i-down"/></svg>
+				<span class="pos-timeline-toggle-l">
+					<span class="pos-timeline-toggle-ico" aria-hidden="true"><svg class="i"><use href="#pos-i-clock"/></svg></span>
+					<span class="pos-timeline-toggle-copy">
+						<strong>Timeline</strong>
+						<em>Order activity</em>
+					</span>
+				</span>
+				<svg class="pos-timeline-chev i" aria-hidden="true"><use href="#pos-i-down"/></svg>
 			</button>
 			<div class="pos-timeline" id="posAppTimeline" hidden></div>
 		</section>
@@ -602,11 +720,11 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 	function loadTimeline() {
 		if (!el || timelineLoaded) return;
 		timelineLoaded = true;
-		el.textContent = 'Loading…';
+		el.innerHTML = '<p class="pos-timeline-empty">Loading…</p>';
 		fetch(timelineUrl, { credentials: 'same-origin' })
 			.then(function (r) { return r.text(); })
-			.then(function (html) { el.innerHTML = html || '<p style="color:var(--pos-mute)">No timeline yet.</p>'; })
-			.catch(function () { el.innerHTML = '<p style="color:var(--pos-mute)">Could not load timeline.</p>'; });
+			.then(function (html) { el.innerHTML = html || '<p class="pos-timeline-empty">No timeline yet.</p>'; })
+			.catch(function () { el.innerHTML = '<p class="pos-timeline-empty">Could not load timeline.</p>'; });
 	}
 	if (toggle && el) {
 		toggle.addEventListener('click', function () {
@@ -618,6 +736,30 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 			if (!open) loadTimeline();
 		});
 	}
+
+	document.addEventListener('click', function (e) {
+		var pkgBtn = e.target && e.target.closest ? e.target.closest('.pos-sum-pkg-hd') : null;
+		if (pkgBtn) {
+			var pkg = pkgBtn.closest('.pos-sum-pkg');
+			var body = pkg ? pkg.querySelector('.pos-sum-pkg-body') : null;
+			if (!pkg || !body) return;
+			var open = pkgBtn.getAttribute('aria-expanded') === 'true';
+			pkgBtn.setAttribute('aria-expanded', open ? 'false' : 'true');
+			pkg.classList.toggle('is-open', !open);
+			body.hidden = open;
+			return;
+		}
+		var blockBtn = e.target && e.target.closest ? e.target.closest('.pos-sum-pblock-h') : null;
+		if (blockBtn) {
+			var block = blockBtn.closest('.pos-sum-pblock');
+			var cards = block ? block.querySelector('.pos-sum-pcards') : null;
+			if (!block || !cards) return;
+			var openBlock = blockBtn.getAttribute('aria-expanded') === 'true';
+			blockBtn.setAttribute('aria-expanded', openBlock ? 'false' : 'true');
+			block.classList.toggle('is-open', !openBlock);
+			cards.hidden = openBlock;
+		}
+	});
 
 	function openSheet(veilId, sheetId) {
 		var v = document.getElementById(veilId);

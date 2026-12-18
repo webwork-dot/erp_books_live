@@ -36,7 +36,7 @@
 								<input type="radio" name="import_target" value="system" class="form-check-input mt-1">
 								<span>
 									<strong class="d-block">System Only (POS / Internal)</strong>
-									<small class="text-muted">Only <strong>Product Name, ISBN, MRP, Selling Price</strong> required. Hidden from website.</small>
+									<small class="text-muted">Only <strong>Product Name, ISBN, MRP, Selling Price</strong> required. Publisher optional. Hidden from website.</small>
 								</span>
 							</label>
 						</div>

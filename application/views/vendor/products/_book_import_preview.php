@@ -156,7 +156,7 @@
 				</div>
 			</div>
 
-			<?php if ($is_website_preview && !empty($new_masters)): ?>
+			<?php if (!empty($new_masters)): ?>
 				<div class="alert alert-warning py-2 px-3 mb-3 small">
 					<strong>New master records will be auto-created on confirm</strong> (or switch them to an existing item in the dropdowns below):
 					<ul class="mb-0 mt-1 ps-3">
@@ -196,11 +196,13 @@
 								<th style="min-width:220px;">Product Name</th>
 								<th style="min-width:150px;">ISBN</th>
 								<th style="min-width:120px;">SKU</th>
-								<?php if ($is_website_preview && $preview_type === 'textbook'): ?>
+								<?php if ($preview_type === 'textbook'): ?>
 									<th style="min-width:205px;">Publisher</th>
-									<th style="min-width:155px;">Board</th>
-									<th style="min-width:170px;">Grades</th>
-									<th style="min-width:170px;">Subjects</th>
+									<?php if ($is_website_preview): ?>
+										<th style="min-width:155px;">Board</th>
+										<th style="min-width:170px;">Grades</th>
+										<th style="min-width:170px;">Subjects</th>
+									<?php endif; ?>
 								<?php elseif ($is_website_preview && $preview_type === 'notebook'): ?>
 									<th style="min-width:205px;">Brand</th>
 								<?php elseif ($is_website_preview && $preview_type === 'stationery'): ?>
@@ -253,25 +255,27 @@
 									<td>
 										<input type="text" name="rows[<?php echo $idx; ?>][sku]" value="<?php echo htmlspecialchars($pr['sku']); ?>" class="form-control form-control-sm">
 									</td>
-									<?php if ($is_website_preview && $preview_type === 'textbook'): ?>
+									<?php if ($preview_type === 'textbook'): ?>
 										<td>
 											<?php echo $render_master_select('rows[' . $idx . '][publisher]', isset($pr['publisher']) ? $pr['publisher'] : '', isset($lookup_options['publishers']) ? $lookup_options['publishers'] : array(), !empty($nf['publisher'])); ?>
 										</td>
-										<td>
-											<?php echo $render_master_select('rows[' . $idx . '][board]', isset($pr['board']) ? $pr['board'] : '', isset($lookup_options['boards']) ? $lookup_options['boards'] : array(), !empty($nf['board'])); ?>
-										</td>
-										<td>
-											<input type="text" list="previewGradesList" name="rows[<?php echo $idx; ?>][grades]" value="<?php echo htmlspecialchars(isset($pr['grades']) ? $pr['grades'] : ''); ?>" class="form-control form-control-sm" placeholder="Comma-separated">
-											<?php if (!empty($nf['grades'])): ?>
-												<span class="badge bg-warning text-dark mt-1 preview-new-badge">New: <?php echo htmlspecialchars(implode(', ', $nf['grades'])); ?></span>
-											<?php endif; ?>
-										</td>
-										<td>
-											<input type="text" list="previewSubjectsList" name="rows[<?php echo $idx; ?>][subjects]" value="<?php echo htmlspecialchars(isset($pr['subjects']) ? $pr['subjects'] : ''); ?>" class="form-control form-control-sm" placeholder="Comma-separated">
-											<?php if (!empty($nf['subjects'])): ?>
-												<span class="badge bg-warning text-dark mt-1 preview-new-badge">New: <?php echo htmlspecialchars(implode(', ', $nf['subjects'])); ?></span>
-											<?php endif; ?>
-										</td>
+										<?php if ($is_website_preview): ?>
+											<td>
+												<?php echo $render_master_select('rows[' . $idx . '][board]', isset($pr['board']) ? $pr['board'] : '', isset($lookup_options['boards']) ? $lookup_options['boards'] : array(), !empty($nf['board'])); ?>
+											</td>
+											<td>
+												<input type="text" list="previewGradesList" name="rows[<?php echo $idx; ?>][grades]" value="<?php echo htmlspecialchars(isset($pr['grades']) ? $pr['grades'] : ''); ?>" class="form-control form-control-sm" placeholder="Comma-separated">
+												<?php if (!empty($nf['grades'])): ?>
+													<span class="badge bg-warning text-dark mt-1 preview-new-badge">New: <?php echo htmlspecialchars(implode(', ', $nf['grades'])); ?></span>
+												<?php endif; ?>
+											</td>
+											<td>
+												<input type="text" list="previewSubjectsList" name="rows[<?php echo $idx; ?>][subjects]" value="<?php echo htmlspecialchars(isset($pr['subjects']) ? $pr['subjects'] : ''); ?>" class="form-control form-control-sm" placeholder="Comma-separated">
+												<?php if (!empty($nf['subjects'])): ?>
+													<span class="badge bg-warning text-dark mt-1 preview-new-badge">New: <?php echo htmlspecialchars(implode(', ', $nf['subjects'])); ?></span>
+												<?php endif; ?>
+											</td>
+										<?php endif; ?>
 									<?php elseif ($is_website_preview && $preview_type === 'notebook'): ?>
 										<td>
 											<?php echo $render_master_select('rows[' . $idx . '][brand]', isset($pr['brand']) ? $pr['brand'] : '', isset($lookup_options['brands']) ? $lookup_options['brands'] : array(), !empty($nf['brand'])); ?>

@@ -934,6 +934,19 @@ class Pos_app extends Vendor_base
 			}
 		}
 
+		$ship_address = null;
+		if ($this->db->table_exists('tbl_order_address')) {
+			$addr_row = $this->db->from('tbl_order_address')
+				->where('order_id', (int)$o->id)
+				->order_by('id', 'ASC')
+				->limit(1)
+				->get()
+				->row();
+			if ($addr_row) {
+				$ship_address = $addr_row;
+			}
+		}
+
 		$focus_screen = $just_placed || $just_delivered || $is_delivered;
 		$data = array(
 			'title' => $just_placed ? 'Order placed' : ($just_delivered ? 'Delivered' : ('Order #' . $o->order_unique_id)),
@@ -942,6 +955,7 @@ class Pos_app extends Vendor_base
 			'order' => $o,
 			'items' => $items,
 			'student' => $student,
+			'ship_address' => $ship_address,
 			'is_paid' => $is_paid,
 			'is_delivered' => $is_delivered,
 			'is_cancelled' => $is_cancelled,
@@ -1205,18 +1219,27 @@ class Pos_app extends Vendor_base
 		header('Content-Type: application/javascript; charset=utf-8');
 		header('Cache-Control: no-cache');
 		header('Service-Worker-Allowed: /');
-		$css = base_url('assets/css/pos-app.css?v=105');
-		$base = base_url('pos-app');
+		$path = FCPATH . 'pos-app' . DIRECTORY_SEPARATOR . 'sw.js';
+		if (is_file($path)) {
+			readfile($path);
+			exit;
+		}
+		$css = base_url('assets/css/pos-app.css?v=134');
+		$base = rtrim(base_url('pos-app'), '/');
 		echo <<<JS
-var CACHE = 'pos-app-shell-v72';
-var ASSETS = ['{$base}', '{$css}'];
+var CACHE = 'pos-app-shell-v74';
+var SHELL = '{$base}';
+var ASSETS = [SHELL, SHELL + '/', '{$css}'];
+function offlineResponse() {
+  return new Response('Offline', { status: 503, statusText: 'Offline', headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+}
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS).catch(function () {}); }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
     return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
- }).then(function () { return self.clients.claim(); }));
+  }).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener('fetch', function (e) {
   var req = e.request;
@@ -1226,7 +1249,14 @@ self.addEventListener('fetch', function (e) {
   if (/(orders\/scan_lookup|orders\/move_to_delivered|pos-books\/)/.test(url.pathname)) return;
   e.respondWith(
     fetch(req).then(function (res) { return res; }).catch(function () {
-      return caches.match(req).then(function (hit) { return hit || caches.match('{$base}'); });
+      return caches.match(req).then(function (hit) {
+        if (hit) return hit;
+        return caches.match(SHELL).then(function (shell) {
+          return shell || caches.match(SHELL + '/').then(function (shellSlash) {
+            return shellSlash || offlineResponse();
+          });
+        });
+      });
     })
   );
 });
