@@ -188,7 +188,10 @@ table { border-collapse: collapse; width: 100%; }
 		<tr>
 			<td class="center"><?php echo $sr++; ?></td>
 			<td class="center"><?php echo htmlspecialchars((string)($line['hsn'] ?: '-')); ?></td>
-			<td><?php echo htmlspecialchars((string)$line['product_name']); ?></td>
+			<td><?php echo htmlspecialchars((string)$line['product_name']); ?><?php
+				$school_name = isset($line['school_name']) ? trim((string)$line['school_name']) : '';
+				if ($school_name !== ''):
+			?><br><span style="font-size:8px;color:#444;">School: <?php echo htmlspecialchars($school_name); ?></span><?php endif; ?></td>
 			<td class="center"><?php echo $fmt($line['gst_percent']); ?></td>
 			<td class="right"><?php echo $fmtQty($line['qty']); ?></td>
 			<td class="center">Nos</td>
@@ -275,27 +278,9 @@ table { border-collapse: collapse; width: 100%; }
 
 <table class="border footer-box" width="100%" style="margin-top:-1px;">
 	<tr>
-		<td width="34%">
+		<td>
 			<div class="section-title">Terms &amp; Conditions</div>
-			<div class="small" style="min-height:70px; padding-top:4px;"><?php echo $rich($terms); ?></div>
-		</td>
-		<td width="33%">
-			<div class="section-title">Bank Details</div>
-			<div class="small" style="padding-top:4px;">
-				Bank: <?php echo htmlspecialchars((string)($supplier['bank_name'] ?? '-')); ?><br>
-				IFSC: <?php echo htmlspecialchars((string)($supplier['bank_ifsc'] ?? '-')); ?><br>
-				A/C No: <?php echo htmlspecialchars((string)($supplier['bank_account_no'] ?? '-')); ?><br>
-				Branch: <?php echo htmlspecialchars((string)($supplier['bank_branch'] ?? '-')); ?>
-			</div>
-		</td>
-		<td width="33%">
-			<div class="section-title">For <?php echo htmlspecialchars(strtoupper($company_name)); ?></div>
-			<div class="sign">
-				<?php if ($sign_src !== ''): ?>
-					<img src="<?php echo $sign_src; ?>" alt="Signature">
-				<?php endif; ?>
-			</div>
-			<div class="center small"><strong>Authorised Signatory</strong></div>
+			<div class="small" style="min-height:55px; padding-top:4px;"><?php echo $rich($terms); ?></div>
 		</td>
 	</tr>
 </table>

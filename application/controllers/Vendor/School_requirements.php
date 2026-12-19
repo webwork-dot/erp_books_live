@@ -177,6 +177,15 @@ class School_requirements extends Vendor_base
 		}
 
 		$preview = $this->School_requirement_model->build_preview($this->ownerId(), $this->active_period['period_key'], $filters);
+		$school_id = (int) $this->input->post('school_id');
+		$school_name = '';
+		if ($school_id > 0) {
+			$this->load->model('School_model');
+			$sch = $this->School_model->getSchoolById($school_id, $this->ownerId());
+			if ($sch && !empty($sch['school_name'])) {
+				$school_name = (string) $sch['school_name'];
+			}
+		}
 		$lines = array();
 		foreach ($preview['lines'] as $line) {
 			$key = isset($line['line_key']) ? (string) $line['line_key'] : '';
@@ -194,6 +203,8 @@ class School_requirements extends Vendor_base
 				'stock' => isset($line['stock']) ? (float) $line['stock'] : 0,
 				'qty' => $qty,
 				'rate' => $rate > 0 ? $rate : '',
+				'school_id' => $school_id > 0 ? $school_id : '',
+				'school_name' => $school_name,
 			);
 		}
 		if (empty($lines)) {

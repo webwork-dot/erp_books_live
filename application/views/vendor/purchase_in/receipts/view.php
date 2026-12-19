@@ -66,6 +66,7 @@
 					<tr>
 						<th>#</th>
 						<th>Product</th>
+						<th>School</th>
 						<th class="text-end">Ordered Qty</th>
 						<th class="text-end">Received Qty</th>
 						<th class="text-end">Rate</th>
@@ -76,12 +77,13 @@
 						<tr>
 							<td><?php echo $sr++; ?></td>
 							<td><?php echo htmlspecialchars((string)$line['product_name']); ?></td>
+							<td><?php echo htmlspecialchars((string)(!empty($line['school_name']) ? $line['school_name'] : '-')); ?></td>
 							<td class="text-end"><?php echo $fmtQty($line['ordered_qty']); ?></td>
 							<td class="text-end text-success fw-semibold"><?php echo $fmtQty($line['receive_qty']); ?></td>
 							<td class="text-end">₹<?php echo number_format((float)$line['rate'], 2); ?></td>
 						</tr>
 					<?php endforeach; else: ?>
-						<tr><td colspan="5" class="text-center text-muted">No lines</td></tr>
+						<tr><td colspan="6" class="text-center text-muted">No lines</td></tr>
 					<?php endif; ?>
 				</tbody>
 			</table>

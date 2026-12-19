@@ -3741,7 +3741,9 @@ class Pos_books_model extends CI_Model
 			return FALSE;
 		}
 		$dm = strtolower(trim((string)(isset($order['delivery_mode']) ? $order['delivery_mode'] : '')));
-		if ($dm === '' && isset($order['deliver_at_school'])) {
+		if ($dm === '' && isset($order['is_deliver_at_school'])) {
+			$dm = !empty($order['is_deliver_at_school']) ? 'school' : 'home';
+		} elseif ($dm === '' && isset($order['deliver_at_school'])) {
 			$dm = !empty($order['deliver_at_school']) ? 'school' : 'home';
 		}
 		$is_home = ($dm === '' || $dm === 'home' || $dm === 'delivery');
@@ -4148,7 +4150,14 @@ class Pos_books_model extends CI_Model
 			$this->db->trans_rollback();
 			return array('status' => 'error', 'message' => 'Failed to update order.');
 		}
-		$check = $this->db->select('order_status, order_unique_id, payment_status, delivery_mode, deliver_at_school')->where('id', $order_id)->get('tbl_order_details')->row_array();
+		$check_cols = array('order_status', 'order_unique_id', 'payment_status');
+		if ($this->db->field_exists('delivery_mode', 'tbl_order_details')) {
+			$check_cols[] = 'delivery_mode';
+		}
+		if ($this->db->field_exists('is_deliver_at_school', 'tbl_order_details')) {
+			$check_cols[] = 'is_deliver_at_school';
+		}
+		$check = $this->db->select(implode(', ', $check_cols))->where('id', $order_id)->get('tbl_order_details')->row_array();
 		if (empty($check) || !$this->is_order_editable($check)) {
 			$this->db->trans_rollback();
 			return array('status' => 'error', 'message' => 'Order is no longer editable.');

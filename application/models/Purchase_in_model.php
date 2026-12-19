@@ -125,6 +125,9 @@ class Purchase_in_model extends CI_Model
 				`igst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00,
 				`grand_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00,
 				`status` VARCHAR(30) NOT NULL DEFAULT 'draft',
+				`deleted_at` DATETIME NULL DEFAULT NULL,
+				`merged_into_po_id` INT UNSIGNED NULL DEFAULT NULL,
+				`merge_note` TEXT NULL DEFAULT NULL,
 				`created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 				`updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 				PRIMARY KEY (`id`),
@@ -133,7 +136,8 @@ class Purchase_in_model extends CI_Model
 				KEY `idx_company_id` (`company_id`),
 				KEY `idx_warehouse_id` (`warehouse_id`),
 				KEY `idx_purchase_vendor_id` (`purchase_vendor_id`),
-				KEY `idx_fy_label` (`fy_label`)
+				KEY `idx_fy_label` (`fy_label`),
+				KEY `idx_deleted_at` (`deleted_at`)
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
 
 			"CREATE TABLE IF NOT EXISTS `erp_purchase_order_items` (
@@ -144,6 +148,8 @@ class Purchase_in_model extends CI_Model
 				`product_type` VARCHAR(50) DEFAULT NULL,
 				`product_name` VARCHAR(500) NOT NULL,
 				`hsn` VARCHAR(50) DEFAULT NULL,
+				`school_id` INT UNSIGNED DEFAULT NULL,
+				`school_name` VARCHAR(255) DEFAULT NULL,
 				`gst_percent` DECIMAL(8,2) NOT NULL DEFAULT 0.00,
 				`qty` DECIMAL(14,3) NOT NULL DEFAULT 1.000,
 				`rate` DECIMAL(14,2) NOT NULL DEFAULT 0.00,
@@ -155,7 +161,8 @@ class Purchase_in_model extends CI_Model
 				`created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 				PRIMARY KEY (`id`),
 				KEY `idx_po_id` (`po_id`),
-				KEY `idx_product_id` (`product_id`)
+				KEY `idx_product_id` (`product_id`),
+				KEY `idx_school_id` (`school_id`)
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
 
 			"CREATE TABLE IF NOT EXISTS `erp_purchase_activity_log` (
@@ -651,7 +658,10 @@ class Purchase_in_model extends CI_Model
 			'igst_amount' => "ALTER TABLE `{$table}` ADD COLUMN `igst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
 			'grand_total' => "ALTER TABLE `{$table}` ADD COLUMN `grand_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
 			'status' => "ALTER TABLE `{$table}` ADD COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'draft'",
-			'invoice_pdf_path' => "ALTER TABLE `{$table}` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL"
+			'invoice_pdf_path' => "ALTER TABLE `{$table}` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL",
+			'deleted_at' => "ALTER TABLE `{$table}` ADD COLUMN `deleted_at` DATETIME NULL DEFAULT NULL",
+			'merged_into_po_id' => "ALTER TABLE `{$table}` ADD COLUMN `merged_into_po_id` INT UNSIGNED NULL DEFAULT NULL",
+			'merge_note' => "ALTER TABLE `{$table}` ADD COLUMN `merge_note` TEXT NULL DEFAULT NULL"
 		));
 
 		if (!$this->db->table_exists($table)) {
@@ -683,6 +693,8 @@ class Purchase_in_model extends CI_Model
 			'product_type' => "ALTER TABLE `{$table}` ADD COLUMN `product_type` VARCHAR(50) DEFAULT NULL",
 			'product_name' => "ALTER TABLE `{$table}` ADD COLUMN `product_name` VARCHAR(500) NOT NULL DEFAULT ''",
 			'hsn' => "ALTER TABLE `{$table}` ADD COLUMN `hsn` VARCHAR(50) DEFAULT NULL",
+			'school_id' => "ALTER TABLE `{$table}` ADD COLUMN `school_id` INT UNSIGNED DEFAULT NULL",
+			'school_name' => "ALTER TABLE `{$table}` ADD COLUMN `school_name` VARCHAR(255) DEFAULT NULL",
 			'gst_percent' => "ALTER TABLE `{$table}` ADD COLUMN `gst_percent` DECIMAL(8,2) NOT NULL DEFAULT 0.00",
 			'qty' => "ALTER TABLE `{$table}` ADD COLUMN `qty` DECIMAL(14,3) NOT NULL DEFAULT 1.000",
 			'rate' => "ALTER TABLE `{$table}` ADD COLUMN `rate` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
@@ -692,6 +704,16 @@ class Purchase_in_model extends CI_Model
 			'gst_amount' => "ALTER TABLE `{$table}` ADD COLUMN `gst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
 			'line_total' => "ALTER TABLE `{$table}` ADD COLUMN `line_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00"
 		));
+		if ($this->db->table_exists($table) && $this->db->field_exists('school_id', $table)) {
+			try {
+				$idx = $this->db->query("SHOW INDEX FROM `{$table}` WHERE Key_name = 'idx_school_id'")->result_array();
+				if (empty($idx)) {
+					$this->db->query("ALTER TABLE `{$table}` ADD KEY `idx_school_id` (`school_id`)");
+				}
+			} catch (Exception $e) {
+				// no-op
+			}
+		}
 
 		if (!$this->db->table_exists($table)) {
 			return;
@@ -1586,6 +1608,10 @@ class Purchase_in_model extends CI_Model
 		$this->db->join('erp_purchase_warehouses pw', 'pw.id = po.warehouse_id', 'left');
 		$this->db->join('erp_purchase_vendors pv', 'pv.id = po.purchase_vendor_id', 'left');
 		$this->db->where('po.vendor_id', (int)$owner_vendor_id);
+		$include_deleted = !empty($filters['include_deleted']);
+		if (!$include_deleted && $this->db->field_exists('deleted_at', 'erp_purchase_orders')) {
+			$this->db->where('po.deleted_at IS NULL', NULL, FALSE);
+		}
 		if (!empty($filters['search'])) {
 			$q = trim((string)$filters['search']);
 			$this->db->group_start();
@@ -1640,8 +1666,202 @@ class Purchase_in_model extends CI_Model
 		if (!$row) {
 			return NULL;
 		}
+		if (!empty($row['deleted_at'])) {
+			return NULL;
+		}
 		$row['items'] = $this->get_purchase_order_items_with_receive((int)$row['id']);
 		return $row;
+	}
+
+	/**
+	 * Pending/draft POs eligible to merge (not soft-deleted, no receipts yet).
+	 */
+	public function get_mergeable_purchase_orders($owner_vendor_id, $limit = 200)
+	{
+		$owner_vendor_id = (int)$owner_vendor_id;
+		if ($owner_vendor_id <= 0) {
+			return array();
+		}
+		$this->ensureTables();
+		$this->db->select('po.id, po.po_no, po.po_date, po.status, po.grand_total, pc.company_name, pw.warehouse_name, pv.vendor_name AS supplier_name');
+		$this->db->from('erp_purchase_orders po');
+		$this->db->join('erp_purchase_companies pc', 'pc.id = po.company_id', 'left');
+		$this->db->join('erp_purchase_warehouses pw', 'pw.id = po.warehouse_id', 'left');
+		$this->db->join('erp_purchase_vendors pv', 'pv.id = po.purchase_vendor_id', 'left');
+		$this->db->where('po.vendor_id', $owner_vendor_id);
+		if ($this->db->field_exists('deleted_at', 'erp_purchase_orders')) {
+			$this->db->where('po.deleted_at IS NULL', NULL, FALSE);
+		}
+		$this->db->where_in('po.status', array('pending', 'draft'));
+		$this->db->order_by('po.id', 'DESC');
+		$this->db->limit(max(1, min(500, (int)$limit)));
+		$rows = $this->db->get()->result_array();
+		$out = array();
+		foreach ($rows as $row) {
+			$recv = $this->get_received_qty_map((int)$row['id']);
+			$any = FALSE;
+			foreach ($recv as $q) {
+				if ((float)$q > 0.0001) {
+					$any = TRUE;
+					break;
+				}
+			}
+			if ($any) {
+				continue;
+			}
+			$out[] = $row;
+		}
+		return $out;
+	}
+
+	/**
+	 * Load + combine line items from multiple POs for the add form.
+	 * Same product + same school rows are summed; different schools stay as separate lines.
+	 *
+	 * @param	int		$owner_vendor_id
+	 * @param	array	$po_ids
+	 * @return	array{status:string,message?:string,pos?:array,lines?:array,source_labels?:array}
+	 */
+	public function build_merge_prefill($owner_vendor_id, array $po_ids)
+	{
+		$owner_vendor_id = (int)$owner_vendor_id;
+		$ids = array();
+		foreach ($po_ids as $id) {
+			$id = (int)$id;
+			if ($id > 0) {
+				$ids[$id] = $id;
+			}
+		}
+		$ids = array_values($ids);
+		if (count($ids) < 2) {
+			return array('status' => 'error', 'message' => 'Select at least two purchase orders to merge.');
+		}
+
+		$pos = array();
+		$combined = array();
+		foreach ($ids as $po_id) {
+			$po = $this->get_purchase_order($po_id, $owner_vendor_id);
+			if (!$po) {
+				return array('status' => 'error', 'message' => 'Purchase order #' . $po_id . ' was not found.');
+			}
+			if (!empty($po['deleted_at'])) {
+				return array('status' => 'error', 'message' => $po['po_no'] . ' is already merged/deleted.');
+			}
+			$st = strtolower(trim((string)$po['status']));
+			if (!in_array($st, array('pending', 'draft'), TRUE)) {
+				return array('status' => 'error', 'message' => $po['po_no'] . ' cannot be merged (status: ' . $po['status'] . '). Only pending POs without receipts can be merged.');
+			}
+			foreach ((array)$po['items'] as $item) {
+				if ((float)(isset($item['qty_received']) ? $item['qty_received'] : 0) > 0.0001) {
+					return array('status' => 'error', 'message' => $po['po_no'] . ' has received quantities and cannot be merged.');
+				}
+			}
+			$pos[] = array(
+				'id' => (int)$po['id'],
+				'po_no' => (string)$po['po_no'],
+				'po_date' => isset($po['po_date']) ? (string)$po['po_date'] : '',
+				'status' => (string)$po['status'],
+				'grand_total' => (float)$po['grand_total']
+			);
+			foreach ((array)$po['items'] as $item) {
+				$pid = isset($item['product_id']) ? (int)$item['product_id'] : 0;
+				$name = isset($item['product_name']) ? trim((string)$item['product_name']) : '';
+				if ($name === '') {
+					continue;
+				}
+				$school_id = isset($item['school_id']) ? (int)$item['school_id'] : 0;
+				$school_name = isset($item['school_name']) ? trim((string)$item['school_name']) : '';
+				$key = ($pid > 0 ? ('p:' . $pid) : ('n:' . strtolower($name) . '|' . strtolower((string)(isset($item['product_type']) ? $item['product_type'] : ''))))
+					. '|s:' . $school_id;
+				$qty = (float)$item['qty'];
+				$rate = (float)$item['rate'];
+				$gst = (float)$item['gst_percent'];
+				$disc = isset($item['discount']) ? (float)$item['discount'] : 0.0;
+				if (!isset($combined[$key])) {
+					$combined[$key] = array(
+						'id' => $pid > 0 ? $pid : '',
+						'product_id' => $pid > 0 ? $pid : NULL,
+						'product_name' => $name,
+						'product_type' => isset($item['product_type']) ? (string)$item['product_type'] : '',
+						'hsn' => isset($item['hsn']) ? (string)$item['hsn'] : '',
+						'school_id' => $school_id > 0 ? $school_id : '',
+						'school_name' => $school_name,
+						'gst_percent' => $gst,
+						'stock' => '',
+						'qty' => $qty,
+						'rate' => $rate > 0 ? $rate : '',
+						'discount' => $disc
+					);
+				} else {
+					$combined[$key]['qty'] = round((float)$combined[$key]['qty'] + $qty, 3);
+					$combined[$key]['discount'] = round((float)$combined[$key]['discount'] + $disc, 2);
+					if ($rate > 0 && (!isset($combined[$key]['rate']) || $combined[$key]['rate'] === '' || (float)$combined[$key]['rate'] <= 0)) {
+						$combined[$key]['rate'] = $rate;
+					} elseif ($rate > 0 && (float)$combined[$key]['rate'] > 0) {
+						// Keep existing rate; quantities already summed.
+					}
+					if ($gst > 0 && (float)$combined[$key]['gst_percent'] <= 0) {
+						$combined[$key]['gst_percent'] = $gst;
+					}
+					if ($school_name !== '' && empty($combined[$key]['school_name'])) {
+						$combined[$key]['school_name'] = $school_name;
+					}
+				}
+			}
+		}
+
+		$labels = array();
+		foreach ($pos as $p) {
+			$labels[] = $p['po_no'];
+		}
+		return array(
+			'status' => 'success',
+			'pos' => $pos,
+			'lines' => array_values($combined),
+			'source_labels' => $labels,
+			'merge_po_ids' => $ids
+		);
+	}
+
+	/**
+	 * Soft-delete source POs after a successful merge into $into_po_id.
+	 */
+	public function soft_delete_merged_pos($owner_vendor_id, array $source_po_ids, $into_po_id, $into_po_no)
+	{
+		$this->ensureTables();
+		$owner_vendor_id = (int)$owner_vendor_id;
+		$into_po_id = (int)$into_po_id;
+		$into_po_no = trim((string)$into_po_no);
+		$now = date('Y-m-d H:i:s');
+		$updated = 0;
+		foreach ($source_po_ids as $sid) {
+			$sid = (int)$sid;
+			if ($sid <= 0 || $sid === $into_po_id) {
+				continue;
+			}
+			$po = $this->db->where('id', $sid)->where('vendor_id', $owner_vendor_id)->get('erp_purchase_orders')->row_array();
+			if (!$po || !empty($po['deleted_at'])) {
+				continue;
+			}
+			$note = 'Merged into ' . ($into_po_no !== '' ? $into_po_no : ('PO#' . $into_po_id)) . ' on ' . $now;
+			$upd = array(
+				'status' => 'merged',
+				'updated_at' => $now
+			);
+			if ($this->db->field_exists('deleted_at', 'erp_purchase_orders')) {
+				$upd['deleted_at'] = $now;
+			}
+			if ($this->db->field_exists('merged_into_po_id', 'erp_purchase_orders')) {
+				$upd['merged_into_po_id'] = $into_po_id;
+			}
+			if ($this->db->field_exists('merge_note', 'erp_purchase_orders')) {
+				$upd['merge_note'] = $note;
+			}
+			$upd = $this->filter_row_to_table($upd, 'erp_purchase_orders');
+			$this->db->where('id', $sid)->where('vendor_id', $owner_vendor_id)->update('erp_purchase_orders', $upd);
+			$updated++;
+		}
+		return $updated;
 	}
 
 	public function get_purchase_order_items($po_id)
@@ -1650,7 +1870,47 @@ class Purchase_in_model extends CI_Model
 		$this->db->where('po_id', (int)$po_id);
 		$this->db->order_by('line_no', 'ASC');
 		$this->db->order_by('id', 'ASC');
-		return $this->db->get()->result_array();
+		return $this->attach_item_school_names($this->db->get()->result_array());
+	}
+
+	/**
+	 * Fill school_name from erp_schools when a line has school_id.
+	 */
+	public function attach_item_school_names($items)
+	{
+		if (!is_array($items) || empty($items)) {
+			return is_array($items) ? $items : array();
+		}
+		$need = array();
+		foreach ($items as $item) {
+			$sid = isset($item['school_id']) ? (int)$item['school_id'] : 0;
+			$name = isset($item['school_name']) ? trim((string)$item['school_name']) : '';
+			if ($sid > 0 && $name === '') {
+				$need[$sid] = $sid;
+			}
+		}
+		$map = array();
+		if (!empty($need) && $this->db->table_exists('erp_schools')) {
+			$rows = $this->db->select('id, school_name')
+				->from('erp_schools')
+				->where_in('id', array_values($need))
+				->get()
+				->result_array();
+			foreach ($rows as $row) {
+				$map[(int)$row['id']] = trim((string)$row['school_name']);
+			}
+		}
+		foreach ($items as &$item) {
+			$sid = isset($item['school_id']) ? (int)$item['school_id'] : 0;
+			$name = isset($item['school_name']) ? trim((string)$item['school_name']) : '';
+			if ($name === '' && $sid > 0 && !empty($map[$sid])) {
+				$name = $map[$sid];
+			}
+			$item['school_id'] = $sid > 0 ? $sid : NULL;
+			$item['school_name'] = $name !== '' ? $name : NULL;
+		}
+		unset($item);
+		return $items;
 	}
 
 	public function get_received_qty_map($po_id)
@@ -1711,8 +1971,98 @@ class Purchase_in_model extends CI_Model
 		return $this->db->update('erp_purchase_orders', array('status' => $status));
 	}
 
+	/**
+	 * Update PO line rate/discount/amounts (e.g. overrides from receive delivery)
+	 * and roll header basic/taxable/GST/grand totals from all lines.
+	 */
+	public function update_purchase_order_item_amounts($po_id, array $updates, $owner_vendor_id)
+	{
+		$po_id = (int)$po_id;
+		$owner_vendor_id = (int)$owner_vendor_id;
+		if ($po_id <= 0 || empty($updates)) {
+			return FALSE;
+		}
+		$po = $this->db->from('erp_purchase_orders')
+			->where('id', $po_id)
+			->where('vendor_id', $owner_vendor_id)
+			->limit(1)
+			->get()
+			->row_array();
+		if (!$po) {
+			return FALSE;
+		}
+
+		foreach ($updates as $item_id => $fields) {
+			$item_id = (int)$item_id;
+			if ($item_id <= 0 || !is_array($fields) || empty($fields)) {
+				continue;
+			}
+			$row = $this->filter_row_to_table($fields, 'erp_purchase_order_items');
+			unset($row['id'], $row['po_id']);
+			if (empty($row)) {
+				continue;
+			}
+			$this->db->where('id', $item_id);
+			$this->db->where('po_id', $po_id);
+			$this->db->update('erp_purchase_order_items', $row);
+		}
+
+		$items = $this->get_purchase_order_items($po_id);
+		$basic_total = 0.0;
+		$taxable_total = 0.0;
+		$gst_total = 0.0;
+		foreach ($items as $item) {
+			$basic_total += isset($item['basic_amount']) ? (float)$item['basic_amount'] : 0.0;
+			$taxable_total += isset($item['taxable_amount']) ? (float)$item['taxable_amount'] : 0.0;
+			$gst_total += isset($item['gst_amount']) ? (float)$item['gst_amount'] : 0.0;
+		}
+
+		$discount_amount = isset($po['discount_amount']) ? (float)$po['discount_amount'] : 0.0;
+		$discount_percent = isset($po['discount_percent']) ? (float)$po['discount_percent'] : 0.0;
+		if ($discount_percent > 0 && $discount_amount <= 0) {
+			$discount_amount = round($taxable_total * $discount_percent / 100, 2);
+		}
+		$after_discount = max(0, $taxable_total - $discount_amount);
+
+		$was_igst = isset($po['igst_amount']) && (float)$po['igst_amount'] > 0;
+		$cgst = 0.0;
+		$sgst = 0.0;
+		$igst = 0.0;
+		if ($was_igst) {
+			$igst = round($gst_total, 2);
+		} else {
+			$cgst = round($gst_total / 2, 2);
+			$sgst = round($gst_total - $cgst, 2);
+		}
+
+		$transport_amount = isset($po['transport_amount']) ? (float)$po['transport_amount'] : 0.0;
+		$other_charges = isset($po['other_charges_amount']) ? (float)$po['other_charges_amount'] : 0.0;
+		$sub_grand = $after_discount + $gst_total + $transport_amount + $other_charges;
+		$round_off = 0.0;
+		if (!empty($po['apply_round_off'])) {
+			$rounded = round($sub_grand);
+			$round_off = round($rounded - $sub_grand, 2);
+			$sub_grand = $rounded;
+		}
+
+		$header = array(
+			'basic_amount' => round($basic_total, 2),
+			'taxable_amount' => round($taxable_total, 2),
+			'cgst_amount' => $cgst,
+			'sgst_amount' => $sgst,
+			'igst_amount' => $igst,
+			'round_off' => $round_off,
+			'grand_total' => round($sub_grand, 2)
+		);
+		$this->db->where('id', $po_id);
+		$this->db->where('vendor_id', $owner_vendor_id);
+		return $this->db->update('erp_purchase_orders', $header);
+	}
+
 	public function create_purchase_order($header, $items)
 	{
+		$this->ensureTables();
+		$header = $this->normalize_purchase_order_header($header);
 		$this->db->trans_begin();
 		$this->db->insert('erp_purchase_orders', $header);
 		$po_id = (int)$this->db->insert_id();
@@ -1723,8 +2073,7 @@ class Purchase_in_model extends CI_Model
 		$line = 1;
 		$this->load->model('Product_model');
 		foreach ($items as $item) {
-			$item['po_id'] = $po_id;
-			$item['line_no'] = $line++;
+			$item = $this->normalize_purchase_order_item($item, $po_id, $line++);
 			$this->db->insert('erp_purchase_order_items', $item);
 			if (!empty($item['product_id']) && isset($item['rate']) && (float)$item['rate'] > 0) {
 				$this->Product_model->fill_cost_price_if_empty((int)$item['product_id'], (float)$item['rate']);
@@ -1736,6 +2085,85 @@ class Purchase_in_model extends CI_Model
 		}
 		$this->db->trans_commit();
 		return $po_id;
+	}
+
+	/**
+	 * Some tenants still have legacy NOT NULL columns (po_number, remarks, created_by)
+	 * alongside the current po_no/notes schema. Fill both so strict inserts succeed.
+	 */
+	protected function normalize_purchase_order_header(array $header)
+	{
+		if ($this->db->field_exists('po_number', 'erp_purchase_orders')) {
+			if (empty($header['po_number']) && !empty($header['po_no'])) {
+				$header['po_number'] = $header['po_no'];
+			}
+			if (empty($header['po_no']) && !empty($header['po_number'])) {
+				$header['po_no'] = $header['po_number'];
+			}
+		}
+		if ($this->db->field_exists('remarks', 'erp_purchase_orders')) {
+			if ((!isset($header['remarks']) || $header['remarks'] === NULL || $header['remarks'] === '')
+				&& isset($header['notes']) && $header['notes'] !== NULL && $header['notes'] !== '') {
+				$header['remarks'] = $header['notes'];
+			}
+		}
+		$header = $this->filter_row_to_table($header, 'erp_purchase_orders');
+		return $header;
+	}
+
+	/**
+	 * Legacy item_type / item_ref_id / item_name / unit_price / gst_pct are NOT NULL
+	 * on some DBs. Mirror current product_* fields so inserts do not 500.
+	 */
+	protected function normalize_purchase_order_item(array $item, $po_id, $line_no)
+	{
+		$item['po_id'] = (int)$po_id;
+		$item['line_no'] = (int)$line_no;
+		$product_id = isset($item['product_id']) ? (int)$item['product_id'] : 0;
+		if ($product_id <= 0) {
+			$item['product_id'] = NULL;
+			$product_id = 0;
+		}
+		$product_type = isset($item['product_type']) ? trim((string)$item['product_type']) : '';
+		$product_name = isset($item['product_name']) ? (string)$item['product_name'] : '';
+		$rate = isset($item['rate']) ? (float)$item['rate'] : 0.0;
+		$gst_percent = isset($item['gst_percent']) ? (float)$item['gst_percent'] : 0.0;
+
+		if ($this->db->field_exists('item_type', 'erp_purchase_order_items')) {
+			if (!isset($item['item_type']) || trim((string)$item['item_type']) === '') {
+				$item['item_type'] = $product_type !== '' ? $product_type : 'product';
+			}
+		}
+		if ($this->db->field_exists('item_ref_id', 'erp_purchase_order_items')) {
+			if (!isset($item['item_ref_id']) || (int)$item['item_ref_id'] <= 0) {
+				$item['item_ref_id'] = $product_id > 0 ? $product_id : 0;
+			}
+		}
+		if ($this->db->field_exists('item_name', 'erp_purchase_order_items')) {
+			if (!isset($item['item_name']) || trim((string)$item['item_name']) === '') {
+				$item['item_name'] = $product_name !== '' ? substr($product_name, 0, 255) : NULL;
+			}
+		}
+		if ($this->db->field_exists('unit_price', 'erp_purchase_order_items') && !isset($item['unit_price'])) {
+			$item['unit_price'] = $rate;
+		}
+		if ($this->db->field_exists('gst_pct', 'erp_purchase_order_items') && !isset($item['gst_pct'])) {
+			$item['gst_pct'] = $gst_percent;
+		}
+		return $this->filter_row_to_table($item, 'erp_purchase_order_items');
+	}
+
+	protected function filter_row_to_table(array $row, $table)
+	{
+		if (!$this->db->table_exists($table)) {
+			return $row;
+		}
+		$fields = $this->db->list_fields($table);
+		if (!is_array($fields) || empty($fields)) {
+			return $row;
+		}
+		$allowed = array_fill_keys($fields, TRUE);
+		return array_intersect_key($row, $allowed);
 	}
 
 	public function get_product_filter_options($owner_vendor_id)
@@ -1834,6 +2262,7 @@ class Purchase_in_model extends CI_Model
 		$has_cp = $this->db->field_exists('cost_price', 'erp_products');
 		$has_code = $this->db->field_exists('product_code', 'erp_products');
 		$has_isbn = $this->db->field_exists('isbn', 'erp_products');
+		$has_show = $this->db->field_exists('show_on_website', 'erp_products');
 		$has_legacy = $this->db->field_exists('legacy_id', 'erp_products') && $this->db->field_exists('legacy_table', 'erp_products');
 		$select = 'p.id, p.product_name, p.type, p.hsn, p.gst, p.selling_price, p.product_mrp, p.sku';
 		if ($has_cp) {
@@ -1844,6 +2273,9 @@ class Purchase_in_model extends CI_Model
 		}
 		if ($has_isbn) {
 			$select .= ', p.isbn';
+		}
+		if ($has_show) {
+			$select .= ', p.show_on_website';
 		}
 		if ($has_legacy) {
 			$select .= ', p.legacy_id, p.legacy_table';
@@ -1883,21 +2315,43 @@ class Purchase_in_model extends CI_Model
 		}
 
 		// Unified-first filters on erp_products (+ product maps); legacy only as fallback.
+		// System/POS products (show_on_website=0) stay visible even when board/grade/age filters are set.
 		if ($publisher_id > 0) {
 			$this->db->where('p.brand_id', $publisher_id);
 		}
 		if ($board_id > 0) {
-			$this->db->where('p.board_id', $board_id);
+			if ($has_show) {
+				$this->db->group_start();
+				$this->db->where('p.board_id', $board_id);
+				$this->db->or_where('p.show_on_website', 0);
+				$this->db->group_end();
+			} else {
+				$this->db->where('p.board_id', $board_id);
+			}
 		}
 		if (($grade_age_type === 'grade' || $grade_age_type === 'age') && $has_grade_age_col) {
-			$this->db->where('p.grade_age_type', $grade_age_type);
+			if ($has_show) {
+				$this->db->group_start();
+				$this->db->where('p.grade_age_type', $grade_age_type);
+				$this->db->or_where('p.show_on_website', 0);
+				$this->db->group_end();
+			} else {
+				$this->db->where('p.grade_age_type', $grade_age_type);
+			}
 		} elseif (($grade_age_type === 'grade' || $grade_age_type === 'age') && $this->db->table_exists('erp_textbooks')) {
 			$this->db->join(
 				'erp_textbooks tb_gat',
 				"tb_gat.id = p.legacy_id AND p.legacy_table = 'erp_textbooks' AND p.type = 'textbook'",
-				'inner'
+				$has_show ? 'left' : 'inner'
 			);
-			$this->db->where('tb_gat.grade_age_type', $grade_age_type);
+			if ($has_show) {
+				$this->db->group_start();
+				$this->db->where('tb_gat.grade_age_type', $grade_age_type);
+				$this->db->or_where('p.show_on_website', 0);
+				$this->db->group_end();
+			} else {
+				$this->db->where('tb_gat.grade_age_type', $grade_age_type);
+			}
 		}
 		if ($notebook_brand_id > 0) {
 			$this->db->where('p.brand_id', $notebook_brand_id);
@@ -1916,32 +2370,64 @@ class Purchase_in_model extends CI_Model
 			$this->db->join(
 				'erp_product_grade_mapping pgm',
 				'pgm.product_id = p.id AND pgm.grade_id = ' . (int) $grade_id,
-				'inner'
+				$has_show ? 'left' : 'inner'
 			);
+			if ($has_show) {
+				$this->db->group_start();
+				$this->db->where('pgm.product_id IS NOT NULL', null, FALSE);
+				$this->db->or_where('p.show_on_website', 0);
+				$this->db->group_end();
+			}
 		} elseif ($grade_id > 0 && $this->db->table_exists('erp_textbook_grade_mapping') && $this->db->table_exists('erp_textbooks')) {
 			$this->db->join(
 				'erp_textbooks tb',
 				"tb.id = p.legacy_id AND p.legacy_table = 'erp_textbooks' AND p.type = 'textbook'",
-				'inner'
+				$has_show ? 'left' : 'inner'
 			);
-			$this->db->join('erp_textbook_grade_mapping tgm', 'tgm.textbook_id = tb.id AND tgm.grade_id = ' . (int) $grade_id, 'inner');
+			$this->db->join(
+				'erp_textbook_grade_mapping tgm',
+				'tgm.textbook_id = tb.id AND tgm.grade_id = ' . (int) $grade_id,
+				$has_show ? 'left' : 'inner'
+			);
+			if ($has_show) {
+				$this->db->group_start();
+				$this->db->where('tgm.textbook_id IS NOT NULL', null, FALSE);
+				$this->db->or_where('p.show_on_website', 0);
+				$this->db->group_end();
+			}
 		}
 
 		if ($age_id > 0 && $has_pa_map) {
 			$this->db->join(
 				'erp_product_age_mapping pam',
 				'pam.product_id = p.id AND pam.age_id = ' . (int) $age_id,
-				'inner'
+				$has_show ? 'left' : 'inner'
 			);
+			if ($has_show) {
+				$this->db->group_start();
+				$this->db->where('pam.product_id IS NOT NULL', null, FALSE);
+				$this->db->or_where('p.show_on_website', 0);
+				$this->db->group_end();
+			}
 		} elseif ($age_id > 0 && $this->db->table_exists('erp_textbook_age_mapping') && $this->db->table_exists('erp_textbooks')) {
 			if ($grade_id <= 0 || $has_pg_map) {
 				$this->db->join(
 					'erp_textbooks tb',
 					"tb.id = p.legacy_id AND p.legacy_table = 'erp_textbooks' AND p.type = 'textbook'",
-					'inner'
+					$has_show ? 'left' : 'inner'
 				);
 			}
-			$this->db->join('erp_textbook_age_mapping tam', 'tam.textbook_id = tb.id AND tam.age_id = ' . (int) $age_id, 'inner');
+			$this->db->join(
+				'erp_textbook_age_mapping tam',
+				'tam.textbook_id = tb.id AND tam.age_id = ' . (int) $age_id,
+				$has_show ? 'left' : 'inner'
+			);
+			if ($has_show) {
+				$this->db->group_start();
+				$this->db->where('tam.textbook_id IS NOT NULL', null, FALSE);
+				$this->db->or_where('p.show_on_website', 0);
+				$this->db->group_end();
+			}
 		}
 
 		foreach ($tokens as $token) {
@@ -2023,6 +2509,7 @@ class Purchase_in_model extends CI_Model
 			} else {
 				$stock = isset($stock_map_book[$pid]) ? $stock_map_book[$pid] : 0;
 			}
+			$show_web = ($has_show && isset($r['show_on_website'])) ? (int)$r['show_on_website'] : 1;
 			$results[] = array(
 				'id' => $pid,
 				'product_name' => (string)$r['product_name'],
@@ -2037,7 +2524,9 @@ class Purchase_in_model extends CI_Model
 				'stock' => $stock,
 				'category' => ucfirst((string)$r['type']),
 				'legacy_id' => $legacy_id,
-				'item_type' => (($ptype === 'uniform' || $ptype === 'shoe') ? 'uniform' : 'book')
+				'item_type' => (($ptype === 'uniform' || $ptype === 'shoe') ? 'uniform' : 'book'),
+				'show_on_website' => $show_web,
+				'is_system' => ($show_web === 0) ? 1 : 0
 			);
 		}
 
@@ -2305,12 +2794,12 @@ class Purchase_in_model extends CI_Model
 		if (!$row) {
 			return NULL;
 		}
-		$this->db->select('ri.*, poi.hsn, poi.gst_percent, poi.discount, poi.taxable_amount AS po_taxable_amount, poi.gst_amount AS po_gst_amount, poi.basic_amount AS po_basic_amount');
+		$this->db->select('ri.*, poi.hsn, poi.gst_percent, poi.discount, poi.taxable_amount AS po_taxable_amount, poi.gst_amount AS po_gst_amount, poi.basic_amount AS po_basic_amount, poi.school_id, poi.school_name');
 		$this->db->from('erp_purchase_receipt_items ri');
 		$this->db->join('erp_purchase_order_items poi', 'poi.id = ri.po_item_id', 'left');
 		$this->db->where('ri.receipt_id', (int)$row['id']);
 		$this->db->order_by('ri.id', 'ASC');
-		$row['items'] = $this->db->get()->result_array();
+		$row['items'] = $this->attach_item_school_names($this->db->get()->result_array());
 		$row = $this->normalize_receipt_totals($row, TRUE);
 		return $row;
 	}

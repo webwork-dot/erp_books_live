@@ -1590,6 +1590,8 @@ CREATE TABLE `erp_purchase_order_items` (
   `product_type` varchar(50) DEFAULT NULL,
   `product_name` varchar(500) NOT NULL,
   `hsn` varchar(50) DEFAULT NULL,
+  `school_id` int(10) unsigned DEFAULT NULL,
+  `school_name` varchar(255) DEFAULT NULL,
   `gst_percent` decimal(8,2) NOT NULL DEFAULT 0.00,
   `qty` decimal(14,3) NOT NULL DEFAULT 1.000,
   `rate` decimal(14,2) NOT NULL DEFAULT 0.00,
@@ -1606,7 +1608,8 @@ CREATE TABLE `erp_purchase_order_items` (
   `gst_pct` decimal(8,2) DEFAULT 0.00,
   PRIMARY KEY (`id`),
   KEY `idx_po_id` (`po_id`),
-  KEY `idx_product_id` (`product_id`)
+  KEY `idx_product_id` (`product_id`),
+  KEY `idx_school_id` (`school_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -1646,6 +1649,9 @@ CREATE TABLE `erp_purchase_orders` (
   `igst_amount` decimal(14,2) NOT NULL DEFAULT 0.00,
   `grand_total` decimal(14,2) NOT NULL DEFAULT 0.00,
   `status` varchar(30) NOT NULL DEFAULT 'draft',
+  `deleted_at` datetime DEFAULT NULL,
+  `merged_into_po_id` int(10) unsigned DEFAULT NULL,
+  `merge_note` text DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `invoice_pdf_path` varchar(500) DEFAULT NULL,
@@ -1658,7 +1664,8 @@ CREATE TABLE `erp_purchase_orders` (
   KEY `idx_company_id` (`company_id`),
   KEY `idx_warehouse_id` (`warehouse_id`),
   KEY `idx_purchase_vendor_id` (`purchase_vendor_id`),
-  KEY `idx_fy_label` (`fy_label`)
+  KEY `idx_fy_label` (`fy_label`),
+  KEY `idx_deleted_at` (`deleted_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

@@ -326,6 +326,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 	</form>
 	<form method="post" action="<?php echo base_url('purchase-in/requirements/po'); ?>" id="reqPoForm" class="mt-3">
 		<input type="hidden" name="return_query" value="<?php echo htmlspecialchars($return_query); ?>">
+		<input type="hidden" name="school_id" value="<?php echo (int) $filters['school_id']; ?>">
 		<?php foreach (array('publisher_id', 'warehouse_id', 'grade_id', 'bookset_id', 'type') as $purchase_key): ?>
 			<input type="hidden" name="<?php echo $purchase_key; ?>" value="<?php echo htmlspecialchars((string) (isset($purchase_filters[$purchase_key]) ? $purchase_filters[$purchase_key] : '')); ?>">
 		<?php endforeach; ?>

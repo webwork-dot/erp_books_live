@@ -1243,14 +1243,16 @@ class Book_product_import_model extends CI_Model
 
 		$publisher_id = 0;
 		$publisher_name = $is_system ? $this->optionalField($row, 'publisher') : $this->requireField($row, 'publisher', 'publisher');
-		if ($publisher_name !== '')
+		$publisher_provided = ($publisher_name !== '');
+		if ($publisher_provided)
 		{
 			$publisher_id = $this->resolveOrCreateLookup('erp_textbook_publishers', $vendor_id, $publisher_name, $lookups['publishers'], $dry_run, 'name');
 		}
 
 		$board_id = 0;
 		$board_name = $is_system ? $this->optionalField($row, 'board') : $this->requireField($row, 'board', 'board');
-		if ($board_name !== '')
+		$board_provided = ($board_name !== '');
+		if ($board_provided)
 		{
 			$board_id = $this->resolveOrCreateLookup('erp_school_boards', $vendor_id, $board_name, $lookups['boards'], $dry_run, 'board_name');
 		}
@@ -1309,6 +1311,8 @@ class Book_product_import_model extends CI_Model
 			'is_system' => $is_system ? 1 : 0,
 			'gst_percentage_provided' => $gst_raw !== '',
 			'hsn_provided' => $this->optionalField($row, 'hsn') !== '',
+			'publisher_provided' => $publisher_provided,
+			'board_provided' => $board_provided,
 			'product_name' => $product_name,
 			'isbn' => $isbn,
 			'sku' => $this->nullable($this->optionalField($row, 'sku')),
@@ -1349,7 +1353,8 @@ class Book_product_import_model extends CI_Model
 
 		$brand_id = 0;
 		$brand_name = $is_system ? $this->optionalField($row, 'brand') : $this->requireField($row, 'brand', 'brand');
-		if ($brand_name !== '')
+		$brand_provided = ($brand_name !== '');
+		if ($brand_provided)
 		{
 			$brand_id = $this->resolveOrCreateLookup('erp_textbook_publishers', $vendor_id, $brand_name, $lookups['brands'], $dry_run, 'name');
 		}
@@ -1391,6 +1396,7 @@ class Book_product_import_model extends CI_Model
 			'is_system' => $is_system ? 1 : 0,
 			'gst_percentage_provided' => $gst_raw !== '',
 			'hsn_provided' => $this->optionalField($row, 'hsn') !== '',
+			'brand_provided' => $brand_provided,
 			'product_name' => $product_name,
 			'brand_id' => $brand_id,
 			'min_quantity' => $min_quantity,
@@ -1428,7 +1434,8 @@ class Book_product_import_model extends CI_Model
 
 		$category_id = 0;
 		$category_name = $is_system ? $this->optionalField($row, 'category') : $this->requireField($row, 'category', 'category');
-		if ($category_name !== '')
+		$category_provided = ($category_name !== '');
+		if ($category_provided)
 		{
 			$category_id = $this->resolveOrCreateStationeryLookup(
 				'erp_stationery_categories',
@@ -1443,7 +1450,8 @@ class Book_product_import_model extends CI_Model
 
 		$brand_id = NULL;
 		$brand_name = $is_system ? $this->optionalField($row, 'brand') : $this->requireField($row, 'brand', 'brand');
-		if ($brand_name !== '')
+		$brand_provided = ($brand_name !== '');
+		if ($brand_provided)
 		{
 			$brand_id = $this->resolveOrCreateStationeryLookup(
 				'erp_stationery_brands',
@@ -1456,7 +1464,8 @@ class Book_product_import_model extends CI_Model
 
 		$colour_id = NULL;
 		$colour_name = $is_system ? $this->optionalField($row, 'colour') : $this->requireField($row, 'colour', 'colour');
-		if ($colour_name !== '')
+		$colour_provided = ($colour_name !== '');
+		if ($colour_provided)
 		{
 			$colour_id = $this->resolveOrCreateStationeryLookup(
 				'erp_stationery_colours',
@@ -1497,6 +1506,9 @@ class Book_product_import_model extends CI_Model
 			'is_system' => $is_system ? 1 : 0,
 			'gst_percentage_provided' => $gst_raw !== '',
 			'hsn_provided' => $this->optionalField($row, 'hsn') !== '',
+			'category_provided' => $category_provided,
+			'brand_provided' => $brand_provided,
+			'colour_provided' => $colour_provided,
 			'category_id' => $category_id,
 			'brand_id' => $brand_id,
 			'colour_id' => $colour_id,
@@ -1528,8 +1540,8 @@ class Book_product_import_model extends CI_Model
 	}
 
 	/**
-	 * For system imports, GST and HSN are optional. When they are blank for an
-	 * existing product, keep the stored values instead of overwriting them.
+	 * For system imports, optional masters/GST/HSN keep existing values when blank.
+	 * Never overwrite NOT NULL FKs with 0 (MySQL rejects that).
 	 */
 	protected function withKeptSystemFields(array $parsed, $existing)
 	{
@@ -1543,6 +1555,96 @@ class Book_product_import_model extends CI_Model
 			{
 				$parsed[$field] = $existing[$field];
 			}
+		}
+		$fk_keep = array(
+			'publisher_provided' => 'publisher_id',
+			'board_provided' => 'board_id',
+			'brand_provided' => 'brand_id',
+			'category_provided' => 'category_id',
+			'colour_provided' => 'colour_id',
+		);
+		foreach ($fk_keep as $provided_flag => $id_field)
+		{
+			if (empty($parsed[$provided_flag]) && !empty($existing[$id_field]))
+			{
+				$parsed[$id_field] = (int) $existing[$id_field];
+			}
+		}
+		return $parsed;
+	}
+
+	/**
+	 * erp_textbooks.board_id / publisher_id are NOT NULL + FK. System creates with
+	 * no board/publisher would otherwise insert 0 and fail the constraint.
+	 */
+	protected function ensureTextbookFkIds($vendor_id, array $parsed, array &$lookups)
+	{
+		if ((int) $parsed['publisher_id'] <= 0)
+		{
+			$parsed['publisher_id'] = $this->resolveOrCreateLookup(
+				'erp_textbook_publishers',
+				$vendor_id,
+				'Unspecified',
+				$lookups['publishers'],
+				FALSE,
+				'name'
+			);
+		}
+		if ((int) $parsed['board_id'] <= 0)
+		{
+			$parsed['board_id'] = $this->resolveOrCreateLookup(
+				'erp_school_boards',
+				$vendor_id,
+				'Unspecified',
+				$lookups['boards'],
+				FALSE,
+				'board_name'
+			);
+		}
+		return $parsed;
+	}
+
+	/**
+	 * erp_notebooks.brand_id is NOT NULL + FK to erp_textbook_publishers.
+	 */
+	protected function ensureNotebookFkIds($vendor_id, array $parsed, array &$lookups)
+	{
+		if ((int) $parsed['brand_id'] <= 0)
+		{
+			$parsed['brand_id'] = $this->resolveOrCreateLookup(
+				'erp_textbook_publishers',
+				$vendor_id,
+				'Unspecified',
+				$lookups['brands'],
+				FALSE,
+				'name'
+			);
+		}
+		return $parsed;
+	}
+
+	/**
+	 * erp_stationery.category_id is NOT NULL + FK. brand_id / colour_id are nullable.
+	 */
+	protected function ensureStationeryFkIds($vendor_id, array $parsed, array &$lookups)
+	{
+		if ((int) $parsed['category_id'] <= 0)
+		{
+			$parsed['category_id'] = $this->resolveOrCreateStationeryLookup(
+				'erp_stationery_categories',
+				$vendor_id,
+				'Unspecified',
+				$lookups['categories'],
+				FALSE
+			);
+		}
+		if (isset($parsed['brand_id']) && (int) $parsed['brand_id'] === 0)
+		{
+			$parsed['brand_id'] = NULL;
+		}
+		if (isset($parsed['colour_id']) && (int) $parsed['colour_id'] === 0)
+		{
+			$parsed['colour_id'] = NULL;
 		}
 		return $parsed;
 	}
@@ -1634,6 +1736,15 @@ class Book_product_import_model extends CI_Model
 		$existing = $this->findExistingLegacyRow('erp_textbooks', $vendor_id, $parsed['isbn'], $parsed['sku'], $parsed['product_name']);
 		$is_update = !empty($existing);
 		$parsed = $this->withKeptSystemFields($parsed, $existing);
+		if (!empty($parsed['is_system']) && ((int) $parsed['board_id'] <= 0 || (int) $parsed['publisher_id'] <= 0))
+		{
+			$lookups = $this->loadTextbookLookups($vendor_id);
+			$parsed = $this->ensureTextbookFkIds($vendor_id, $parsed, $lookups);
+		}
+		if ((int) $parsed['board_id'] <= 0 || (int) $parsed['publisher_id'] <= 0)
+		{
+			throw new RuntimeException('publisher and board are required (database foreign keys).');
+		}
 		$now = date('Y-m-d H:i:s');
 
 		$legacy_data = array(
@@ -1798,6 +1909,15 @@ class Book_product_import_model extends CI_Model
 		$existing = $this->findExistingLegacyRow('erp_notebooks', $vendor_id, $parsed['isbn'], $parsed['sku'], $parsed['product_name']);
 		$is_update = !empty($existing);
 		$parsed = $this->withKeptSystemFields($parsed, $existing);
+		if (!empty($parsed['is_system']) && (int) $parsed['brand_id'] <= 0)
+		{
+			$lookups = $this->loadNotebookLookups($vendor_id);
+			$parsed = $this->ensureNotebookFkIds($vendor_id, $parsed, $lookups);
+		}
+		if ((int) $parsed['brand_id'] <= 0)
+		{
+			throw new RuntimeException('brand is required (database foreign key).');
+		}
 		$now = date('Y-m-d H:i:s');
 
 		$legacy_data = array(
@@ -1936,6 +2056,26 @@ class Book_product_import_model extends CI_Model
 		$existing = $this->findExistingLegacyRow('erp_stationery', $vendor_id, $parsed['isbn'], $parsed['sku'], $parsed['product_name']);
 		$is_update = !empty($existing);
 		$parsed = $this->withKeptSystemFields($parsed, $existing);
+		if (!empty($parsed['is_system']) && (int) $parsed['category_id'] <= 0)
+		{
+			$lookups = $this->loadStationeryLookups($vendor_id);
+			$parsed = $this->ensureStationeryFkIds($vendor_id, $parsed, $lookups);
+		}
+		elseif (!empty($parsed['is_system']))
+		{
+			if (isset($parsed['brand_id']) && (int) $parsed['brand_id'] === 0)
+			{
+				$parsed['brand_id'] = NULL;
+			}
+			if (isset($parsed['colour_id']) && (int) $parsed['colour_id'] === 0)
+			{
+				$parsed['colour_id'] = NULL;
+			}
+		}
+		if ((int) $parsed['category_id'] <= 0)
+		{
+			throw new RuntimeException('category is required (database foreign key).');
+		}
 		$now = date('Y-m-d H:i:s');
 
 		$legacy_data = array(

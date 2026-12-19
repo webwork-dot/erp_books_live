@@ -245,15 +245,6 @@
 							<?php echo form_error('brand_id', '<div class="text-danger fs-12 mt-1">', '</div>'); ?>
 						</div>
 					</div>
-					<?php $this->load->view('vendor/products/_purchase_vendor_field', array(
-						'field_name' => 'purchase_vendor_id',
-						'field_id' => 'purchase_vendor_id',
-						'field_label' => 'Preferred supplier',
-						'field_hint' => 'The wholesaler you buy this stationery from.',
-						'field_selected' => (int) set_value('purchase_vendor_id', isset($purchase_vendor_id) ? $purchase_vendor_id : 0),
-						'field_wrap' => 'stn-field',
-						'purchase_vendors' => isset($purchase_vendors) ? $purchase_vendors : array(),
-					)); ?>
 					<div class="col-md-6">
 						<div class="stn-field mb-0">
 							<label class="form-label">Colour <span class="text-danger">*</span></label>
@@ -879,7 +870,6 @@
 	$(function () {
 		initStnSelect($('#category_id'), { placeholder: 'Select Category', allowClear: true });
 		initStnSelect($('#brand_id'), { placeholder: 'Select Brand', allowClear: true });
-		initStnSelect($('#purchase_vendor_id'), { placeholder: 'Select supplier', allowClear: true });
 		initStnSelect($('#colour_id'), { placeholder: 'Select Colour', allowClear: true });
 		initStnSelect($('#gst_percentage'), { placeholder: 'Select GST %', allowClear: true, minimumResultsForSearch: Infinity });
 

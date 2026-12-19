@@ -4,10 +4,14 @@
 		if ($s === 'received') return 'erp-badge erp-badge-green';
 		if ($s === 'partial') return 'erp-badge erp-badge-amber';
 		if ($s === 'pending') return 'erp-badge erp-badge-blue';
+		if ($s === 'merged') return 'erp-badge erp-badge-gray';
 		return 'erp-badge erp-badge-gray';
 	};
 ob_start();
 ?>
+<button type="button" class="btn btn-outline-primary btn-sm" id="btnMergeSelected" disabled title="Select at least two pending POs">
+	<i class="isax isax-layer me-1"></i>Merge selected
+</button>
 <a href="<?php echo base_url('purchase-in/orders/add'); ?>" class="btn btn-primary btn-sm">
 	<i class="isax isax-add me-1"></i>New Purchase Order
 </a>
@@ -118,6 +122,9 @@ $reset_url = base_url('purchase-in/orders');
 			<table class="table table-bordered table-hover align-middle erp-table">
 				<thead>
 					<tr>
+						<th style="width:36px;" class="text-center">
+							<input type="checkbox" class="form-check-input" id="poCheckAll" title="Select all mergeable on this page">
+						</th>
 						<th>#</th>
 						<th>PO No</th>
 						<th>Date</th>
@@ -132,8 +139,18 @@ $reset_url = base_url('purchase-in/orders');
 				<tbody>
 					<?php if (!empty($items)): ?>
 						<?php $sr = (($current_page - 1) * $per_page) + 1; foreach ($items as $row): ?>
-							<?php $st = strtolower((string)$row['status']); ?>
+							<?php
+								$st = strtolower((string)$row['status']);
+								$can_merge = in_array($st, array('pending', 'draft'), TRUE);
+							?>
 							<tr>
+								<td class="text-center">
+									<?php if ($can_merge): ?>
+										<input type="checkbox" class="form-check-input po-merge-check" value="<?php echo (int)$row['id']; ?>" data-po-no="<?php echo htmlspecialchars((string)$row['po_no'], ENT_QUOTES, 'UTF-8'); ?>">
+									<?php else: ?>
+										<span class="text-muted">—</span>
+									<?php endif; ?>
+								</td>
 								<td class="text-nowrap"><?php echo $sr++; ?></td>
 								<td class="text-nowrap"><span class="fw-semibold"><?php echo htmlspecialchars((string)$row['po_no']); ?></span></td>
 								<td class="text-nowrap"><?php echo !empty($row['po_date']) ? date('d M Y', strtotime($row['po_date'])) : '-'; ?></td>
@@ -189,7 +206,7 @@ $reset_url = base_url('purchase-in/orders');
 						<?php
 						$empty_action = ob_get_clean();
 						$this->load->view('vendor/layouts/partials/empty_state', array(
-							'colspan' => 9,
+							'colspan' => 10,
 							'icon' => 'receipt-item',
 							'message' => 'No purchase orders found.',
 							'action_html' => $empty_action,
@@ -264,11 +281,23 @@ $reset_url = base_url('purchase-in/orders');
 	white-space: nowrap;
 }
 #receiveDeliveryModal .recv-lines thead th.recv-qty-col {
-	min-width: 120px;
+	min-width: 110px;
+}
+#receiveDeliveryModal .modal-dialog {
+	max-width: min(1180px, 96vw);
+}
+#receiveDeliveryModal .recv-lines input.form-control-sm {
+	min-width: 72px;
+}
+#receiveDeliveryModal .recv-lines .recv-taxable,
+#receiveDeliveryModal .recv-lines .recv-gst-amt,
+#receiveDeliveryModal .recv-lines .recv-line-total {
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
 }
 </style>
 <div class="modal fade" id="receiveDeliveryModal" tabindex="-1" aria-hidden="true">
-	<div class="modal-dialog modal-lg modal-dialog-scrollable">
+	<div class="modal-dialog modal-xl modal-dialog-scrollable">
 		<div class="modal-content">
 			<div class="modal-header recv-modal-header">
 				<h6 class="modal-title mb-0 text-white">Receive Delivery</h6>
@@ -311,7 +340,13 @@ $reset_url = base_url('purchase-in/orders');
 								<th class="text-end">Ordered</th>
 								<th class="text-end">Received</th>
 								<th class="text-end">Pending</th>
+								<th>Base Rate</th>
+								<th title="Discount % before GST">Disc %</th>
+								<th class="text-end">Taxable</th>
+								<th class="text-end">GST %</th>
+								<th class="text-end">GST Amt</th>
 								<th class="recv-qty-col">Receive Qty</th>
+								<th class="text-end">Line Total</th>
 							</tr>
 						</thead>
 						<tbody id="recvLinesBody"></tbody>
@@ -377,7 +412,6 @@ $reset_url = base_url('purchase-in/orders');
 		if (!modalEl || typeof bootstrap === 'undefined') return;
 		var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
 
-		var lineRates = {};
 		function showErr(msg){
 			var el = document.getElementById('recvError');
 			el.textContent = msg || '';
@@ -386,16 +420,38 @@ $reset_url = base_url('purchase-in/orders');
 		function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
 		function fmtQty(n){ var x=Number(n)||0; return (Math.round(x*1000)/1000).toString(); }
 		function money(n){ return '₹' + (Number(n)||0).toFixed(2); }
+		function num(v){ var n = Number(v); return isFinite(n) ? n : 0; }
+		function clampPct(p){ if (p < 0) return 0; if (p > 100) return 100; return p; }
+		function lineCalc(tr){
+			var qty = num(tr.querySelector('.recv-qty') && tr.querySelector('.recv-qty').value);
+			var rate = num(tr.querySelector('.recv-rate') && tr.querySelector('.recv-rate').value);
+			var discPct = clampPct(num(tr.querySelector('.recv-disc-pct') && tr.querySelector('.recv-disc-pct').value));
+			var gstPct = num(tr.getAttribute('data-gst-percent'));
+			var basic = Math.round(qty * rate * 100) / 100;
+			var discAmt = Math.round(basic * discPct / 100 * 100) / 100;
+			var taxable = Math.max(0, Math.round((basic - discAmt) * 100) / 100);
+			var gstAmt = Math.round(taxable * gstPct / 100 * 100) / 100;
+			var total = Math.round((taxable + gstAmt) * 100) / 100;
+			return { qty: qty, rate: rate, discPct: discPct, discAmt: discAmt, taxable: taxable, gstPct: gstPct, gstAmt: gstAmt, total: total };
+		}
+		function updateRecvLineDisplay(tr){
+			var c = lineCalc(tr);
+			var taxEl = tr.querySelector('.recv-taxable');
+			var gstEl = tr.querySelector('.recv-gst-amt');
+			var totEl = tr.querySelector('.recv-line-total');
+			if (taxEl) taxEl.textContent = money(c.taxable);
+			if (gstEl) gstEl.textContent = money(c.gstAmt);
+			if (totEl) totEl.textContent = money(c.total);
+			return c;
+		}
 		function recalcRecvTotal(){
 			var itemsTotal = 0;
 			document.querySelectorAll('#recvLinesBody tr[data-po-item-id]').forEach(function(tr){
-				var id = tr.getAttribute('data-po-item-id');
-				var qty = Number(tr.querySelector('.recv-qty').value) || 0;
-				var rate = Number(lineRates[id] || 0);
-				itemsTotal += qty * rate;
+				var c = updateRecvLineDisplay(tr);
+				itemsTotal += c.total;
 			});
-			var tPct = Number(document.getElementById('recvTransportPercent').value) || 0;
-			var tAmt = Number(document.getElementById('recvTransportAmount').value) || 0;
+			var tPct = num(document.getElementById('recvTransportPercent').value);
+			var tAmt = num(document.getElementById('recvTransportAmount').value);
 			var tEffect = tAmt + (tAmt * tPct / 100);
 			document.getElementById('recvTransportEffect').value = tEffect.toFixed(2);
 			document.getElementById('recvItemsTotal').textContent = money(itemsTotal);
@@ -404,7 +460,6 @@ $reset_url = base_url('purchase-in/orders');
 
 		function openReceive(poId){
 			showErr('');
-			lineRates = {};
 			document.getElementById('recvPoId').value = poId;
 			document.getElementById('recvCompany').value = '';
 			document.getElementById('recvWarehouse').value = '';
@@ -416,7 +471,7 @@ $reset_url = base_url('purchase-in/orders');
 			document.getElementById('recvTransportPercent').value = '0';
 			document.getElementById('recvTransportAmount').value = '0';
 			document.getElementById('recvTransportEffect').value = '0.00';
-			document.getElementById('recvLinesBody').innerHTML = '<tr><td colspan="6" class="text-center text-muted">Loading...</td></tr>';
+			document.getElementById('recvLinesBody').innerHTML = '<tr><td colspan="12" class="text-center text-muted">Loading...</td></tr>';
 			recalcRecvTotal();
 			modal.show();
 
@@ -434,22 +489,36 @@ $reset_url = base_url('purchase-in/orders');
 					document.getElementById('recvPrNo').value = (res.suggested_pr && res.suggested_pr.pr_no) ? res.suggested_pr.pr_no : '';
 					var lines = res.lines || [];
 					document.getElementById('recvLinesBody').innerHTML = lines.map(function(l, i){
-						lineRates[l.po_item_id] = Number(l.rate) || 0;
 						var pending = Number(l.qty_pending) || 0;
 						var done = pending <= 0;
+						var rate = Number(l.rate) || 0;
+						var discPct = Number(l.discount_percent) || 0;
+						var gstPct = Number(l.gst_percent) || 0;
+						var dis = done ? ' disabled' : '';
 						var qtyInput = done
 							? '<input type="number" class="form-control form-control-sm recv-qty" value="0" disabled title="Already fully received">'
 							: '<input type="number" min="0" step="0.001" max="'+pending+'" class="form-control form-control-sm recv-qty" value="'+pending+'">';
-						return '<tr data-po-item-id="'+l.po_item_id+'"'+(done ? ' class="table-light text-muted"' : '')+'>'+
+						var rateInput = '<input type="number" min="0" step="0.01" class="form-control form-control-sm recv-rate" value="'+rate+'"'+dis+'>';
+						var discInput = '<input type="number" min="0" max="100" step="0.01" class="form-control form-control-sm recv-disc-pct" value="'+(discPct || '')+'" placeholder="0"'+dis+'>';
+						return '<tr data-po-item-id="'+l.po_item_id+'" data-gst-percent="'+gstPct+'"'+(done ? ' class="table-light text-muted"' : '')+'>'+
 							'<td>'+(i+1)+'</td>'+
-							'<td>'+esc(l.product_name)+(done ? ' <span class="badge bg-success-subtle text-success">Received</span>' : '')+'</td>'+
+							'<td>'+esc(l.product_name)+(done ? ' <span class="badge bg-success-subtle text-success">Received</span>' : '')+
+								(l.school_name ? '<div class="small text-muted">School: '+esc(l.school_name)+'</div>' : '')+
+								(l.hsn ? '<div class="small text-muted">HSN '+esc(l.hsn)+'</div>' : '')+
+							'</td>'+
 							'<td class="text-end">'+fmtQty(l.ordered_qty)+'</td>'+
 							'<td class="text-end text-success fw-semibold">'+fmtQty(l.qty_received)+'</td>'+
 							'<td class="text-end '+(pending > 0 ? 'text-warning fw-semibold' : '')+'">'+fmtQty(l.qty_pending)+'</td>'+
+							'<td>'+rateInput+'</td>'+
+							'<td>'+discInput+'</td>'+
+							'<td class="text-end recv-taxable">'+money(0)+'</td>'+
+							'<td class="text-end">'+gstPct+'</td>'+
+							'<td class="text-end recv-gst-amt">'+money(0)+'</td>'+
 							'<td>'+qtyInput+'</td>'+
+							'<td class="text-end fw-semibold recv-line-total">'+money(0)+'</td>'+
 						'</tr>';
 					}).join('');
-					document.querySelectorAll('#recvLinesBody .recv-qty:not([disabled])').forEach(function(inp){
+					document.querySelectorAll('#recvLinesBody .recv-qty:not([disabled]), #recvLinesBody .recv-rate:not([disabled]), #recvLinesBody .recv-disc-pct:not([disabled])').forEach(function(inp){
 						inp.addEventListener('input', recalcRecvTotal);
 					});
 					recalcRecvTotal();
@@ -474,8 +543,15 @@ $reset_url = base_url('purchase-in/orders');
 			document.querySelectorAll('#recvLinesBody tr').forEach(function(tr){
 				var id = tr.getAttribute('data-po-item-id');
 				if (!id) return;
-				var qty = Number(tr.querySelector('.recv-qty').value) || 0;
-				if (qty > 0) items.push({ po_item_id: id, receive_qty: qty });
+				var c = lineCalc(tr);
+				if (c.qty > 0) {
+					items.push({
+						po_item_id: id,
+						receive_qty: c.qty,
+						rate: c.rate,
+						discount_percent: c.discPct
+					});
+				}
 			});
 			var invoice = document.getElementById('recvInvoiceNo').value.trim();
 			if (!invoice) { showErr('Invoice No is required.'); return; }
@@ -511,6 +587,43 @@ $reset_url = base_url('purchase-in/orders');
 		var params = new URLSearchParams(window.location.search);
 		var autoId = params.get('receive');
 		if (autoId) openReceive(autoId);
+
+		function selectedMergeIds(){
+			return Array.prototype.map.call(document.querySelectorAll('.po-merge-check:checked'), function(cb){
+				return cb.value;
+			});
+		}
+		function syncMergeBtn(){
+			var btn = document.getElementById('btnMergeSelected');
+			if (!btn) return;
+			var n = selectedMergeIds().length;
+			btn.disabled = n < 2;
+			btn.title = n < 2 ? 'Select at least two pending POs' : ('Merge ' + n + ' purchase orders');
+		}
+		document.querySelectorAll('.po-merge-check').forEach(function(cb){
+			cb.addEventListener('change', syncMergeBtn);
+		});
+		var checkAll = document.getElementById('poCheckAll');
+		if (checkAll) {
+			checkAll.addEventListener('change', function(){
+				document.querySelectorAll('.po-merge-check').forEach(function(cb){
+					cb.checked = checkAll.checked;
+				});
+				syncMergeBtn();
+			});
+		}
+		var mergeBtn = document.getElementById('btnMergeSelected');
+		if (mergeBtn) {
+			mergeBtn.addEventListener('click', function(){
+				var ids = selectedMergeIds();
+				if (ids.length < 2) {
+					alert('Select at least two pending purchase orders to merge.');
+					return;
+				}
+				window.location.href = <?php echo json_encode(base_url('purchase-in/orders/add')); ?> + '?merge=' + encodeURIComponent(ids.join(','));
+			});
+		}
+		syncMergeBtn();
 	});
 })();
 </script>

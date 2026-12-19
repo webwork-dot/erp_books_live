@@ -1,0 +1,25 @@
+{
+  "name": "Web Work POS",
+  "short_name": "POS",
+  "description": "Staff POS — scan, collect payment, sell",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3f4f6",
+  "theme_color": "#14548f",
+  "icons": [
+    {
+      "src": "../assets/template/img/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../assets/template/img/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

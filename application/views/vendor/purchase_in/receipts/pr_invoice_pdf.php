@@ -209,7 +209,10 @@ table { border-collapse: collapse; width: 100%; }
 		<tr>
 			<td class="center"><?php echo $sr++; ?></td>
 			<td class="center"><?php echo htmlspecialchars((string)(!empty($line['hsn']) ? $line['hsn'] : '-')); ?></td>
-			<td><?php echo htmlspecialchars((string)$line['product_name']); ?></td>
+			<td><?php echo htmlspecialchars((string)$line['product_name']); ?><?php
+				$school_name = isset($line['school_name']) ? trim((string)$line['school_name']) : '';
+				if ($school_name !== ''):
+			?><br><span style="font-size:8px;color:#444;">School: <?php echo htmlspecialchars($school_name); ?></span><?php endif; ?></td>
 			<td class="center"><?php echo $fmt($line['_gst_percent']); ?></td>
 			<td class="right"><?php echo $fmtQty($line['receive_qty']); ?></td>
 			<td class="center">Nos</td>

@@ -111,6 +111,19 @@
 .po-product-dd .item .name { font-weight: 600; font-size: 0.8rem; line-height: 1.25; }
 .po-product-dd .item .meta { font-size: 0.68rem; color: #64748b; }
 .po-product-dd .item .stock { font-size: 0.72rem; font-weight: 650; white-space: nowrap; }
+.po-sys-badge {
+	display: inline-block;
+	font-size: 0.62rem;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	color: #0369a1;
+	background: #e0f2fe;
+	border-radius: 3px;
+	padding: 0.05rem 0.35rem;
+	margin-left: 0.35rem;
+	vertical-align: middle;
+	white-space: nowrap;
+}
 .po-product-dd .item .stock.in { color: #15803d; }
 .po-product-dd .item .stock.out { color: #b91c1c; }
 .po-prod-wrap .btn-browse-prod {
@@ -231,19 +244,33 @@
 .po-prod-wrap.has-value .btn-clear-prod { display: inline-flex; }
 </style>
 
+<?php
+	$merge_po_ids = isset($merge_po_ids) && is_array($merge_po_ids) ? array_values($merge_po_ids) : array();
+	$merge_source_labels = isset($merge_source_labels) && is_array($merge_source_labels) ? array_values($merge_source_labels) : array();
+	$is_merge_mode = count($merge_po_ids) >= 2;
+?>
 <div class="d-flex align-items-center gap-2 mb-2">
 	<a href="<?php echo base_url('purchase-in/orders'); ?>" class="page-back-btn" title="Back" aria-label="Back">
 		<i class="isax isax-arrow-left-2"></i>
 	</a>
 	<div>
-		<h6 class="mb-0">New Purchase Order</h6>
+		<h6 class="mb-0"><?php echo $is_merge_mode ? 'Merge Purchase Orders' : 'New Purchase Order'; ?></h6>
 		<div class="po-shortcuts mt-1">
 			<kbd>Enter</kbd> next · <kbd>↑</kbd><kbd>↓</kbd> products · <kbd>F2</kbd> browse · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>Ctrl</kbd>+<kbd>I</kbd> add · <kbd>Ctrl</kbd>+<kbd>D</kbd> delete · <kbd>Ctrl</kbd>+<kbd>H</kbd> history
 		</div>
 	</div>
 </div>
 
+<?php if ($is_merge_mode): ?>
+	<div class="alert alert-warning py-2 px-3 mb-2">
+		<strong>Merging:</strong> <?php echo htmlspecialchars(implode(', ', $merge_source_labels)); ?>.
+		Choose company, warehouse and vendor below, review lines, then save.
+		Source POs will be soft-deleted with a merge note.
+	</div>
+<?php endif; ?>
+
 <div class="po-form" id="poForm">
+	<input type="hidden" id="merge_po_ids" value="<?php echo htmlspecialchars(implode(',', $merge_po_ids)); ?>">
 	<div class="card mb-2">
 		<div class="card-body">
 			<div class="row g-2 align-items-end">
@@ -313,7 +340,7 @@
 	</div>
 
 	<div class="row g-2">
-		<div class="col-lg-9">
+		<div class="col-lg-10">
 			<div class="card po-lines-card mb-2">
 				<div class="card-body">
 					<div class="po-lines-wrap">
@@ -322,11 +349,13 @@
 								<tr>
 									<th style="width:48px">#</th>
 									<th>Product</th>
+									<th style="width:140px" title="School this line is ordered for">School</th>
 									<th style="width:70px">Qty</th>
 									<th style="width:95px">Base Rate</th>
+									<th style="width:80px" title="Item discount % applied before GST">Disc %</th>
 									<th style="width:100px">Taxable</th>
-									<th style="width:75px">GST %</th>
-									<th style="width:95px">GST Amt</th>
+									<th style="width:70px">GST %</th>
+									<th style="width:90px">GST Amt</th>
 									<th style="width:90px">Actions</th>
 								</tr>
 							</thead>
@@ -335,8 +364,10 @@
 								<tr>
 									<td></td>
 									<td class="text-end fw-semibold">Totals</td>
+									<td></td>
 									<td class="fw-semibold" id="footQty"></td>
 									<td class="fw-semibold" id="footRate"></td>
+									<td></td>
 									<td class="fw-semibold" id="footTaxable"></td>
 									<td></td>
 									<td class="fw-semibold" id="footGstAmt"></td>
@@ -406,17 +437,19 @@
 			</div>
 		</div>
 
-		<div class="col-lg-3">
+		<div class="col-lg-2">
 			<div class="po-summary sticky-top" style="top:70px">
 				<div class="fw-semibold mb-1 small text-uppercase text-muted">Line Preview</div>
 				<div class="row-line"><span>HSN</span><span id="pvHsn">-</span></div>
+				<div class="row-line"><span>School</span><span id="pvSchool">-</span></div>
 				<div class="row-line"><span>GST %</span><span id="pvGst"></span></div>
 				<div class="row-line"><span>Base Rate</span><span id="pvRate"></span></div>
 				<div class="row-line"><span>Qty</span><span id="pvQty"></span></div>
-				<div class="row-line"><span>Basic Amount</span><span id="pvBasic"></span></div>
+				<div class="row-line"><span>Basic</span><span id="pvBasic"></span></div>
+				<div class="row-line"><span>Disc %</span><span id="pvDiscPct"></span></div>
 				<div class="row-line"><span>Discount</span><span id="pvDisc"></span></div>
 				<div class="row-line"><span>Taxable</span><span id="pvTaxable"></span></div>
-				<div class="row-line"><span>GST Amount</span><span id="pvGstAmt"></span></div>
+				<div class="row-line"><span>GST Amt</span><span id="pvGstAmt"></span></div>
 				<div class="row-line total"><span>Total</span><span id="pvTotal"></span></div>
 			</div>
 		</div>
@@ -820,6 +853,71 @@
 		el.innerHTML = html;
 	}
 	function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
+	var poSchools = <?php
+		$__po_schools = array();
+		if (!empty($schools) && is_array($schools)) {
+			foreach ($schools as $__sch) {
+				$__po_schools[] = array(
+					'id' => (int)$__sch['id'],
+					'name' => isset($__sch['school_name']) ? (string)$__sch['school_name'] : ''
+				);
+			}
+		}
+		echo json_encode($__po_schools, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+	?>;
+	function schoolSelectHtml(selectedId){
+		var sel = String(selectedId || '');
+		var html = '<select class="form-select form-select-sm line-school" title="School for this line">';
+		html += '<option value="">—</option>';
+		poSchools.forEach(function(s){
+			html += '<option value="'+esc(String(s.id))+'"'+(sel === String(s.id) ? ' selected' : '')+'>'+esc(s.name)+'</option>';
+		});
+		html += '</select>';
+		return html;
+	}
+	function lineSchoolMeta(tr){
+		var sel = tr ? tr.querySelector('.line-school') : null;
+		if (!sel) return { school_id: '', school_name: '' };
+		var id = sel.value || '';
+		var name = '';
+		if (id && sel.selectedIndex >= 0 && sel.options[sel.selectedIndex]) {
+			name = sel.options[sel.selectedIndex].textContent || '';
+		}
+		return { school_id: id, school_name: name };
+	}
+	function setLineSchool(tr, schoolId, schoolName){
+		if (!tr) return;
+		var sel = tr.querySelector('.line-school');
+		if (!sel) return;
+		var id = schoolId ? String(schoolId) : '';
+		if (id && !Array.prototype.some.call(sel.options, function(o){ return o.value === id; }) && schoolName) {
+			var opt = document.createElement('option');
+			opt.value = id;
+			opt.textContent = schoolName;
+			sel.appendChild(opt);
+		}
+		sel.value = id;
+	}
+	/** Same product may appear on multiple lines only when school differs. */
+	function findSameProductSchoolLine(productId, schoolId, excludeTr){
+		if (!productId) return null;
+		var sid = String(schoolId || '');
+		var found = null;
+		Array.prototype.forEach.call(document.querySelectorAll('#poLines tbody tr'), function(tr){
+			if (found || tr === excludeTr) return;
+			var pid = tr.querySelector('.prod-id').value;
+			if (!pid || String(pid) !== String(productId)) return;
+			var other = lineSchoolMeta(tr).school_id || '';
+			if (String(other) === sid) found = tr;
+		});
+		return found;
+	}
+	function isSystemProduct(p){
+		if (!p) return false;
+		if (p.is_system === 1 || p.is_system === true || p.is_system === '1') return true;
+		if (p.show_on_website === 0 || p.show_on_website === '0') return true;
+		return false;
+	}
 
 	function loadParty(type, id, boxId, stateCb){
 		if (!id) { renderParty(boxId, null); if (stateCb) stateCb(0); return; }
@@ -986,7 +1084,7 @@
 		tr.className = 'po-line';
 		tr.innerHTML =
 			'<td><div class="po-line-meta"><span class="line-no">1</span><button type="button" class="btn-hist" title="Purchase history"><i class="isax isax-eye"></i></button></div></td>'+
-			'<td class="po-prod-cell" style="min-width:260px">'+
+			'<td class="po-prod-cell" style="min-width:220px">'+
 				'<div class="po-prod-wrap">'+
 					'<input type="text" class="form-control form-control-sm prod-search" placeholder="Type few words… F2 browse" autocomplete="off">'+
 					'<button type="button" class="btn-browse-prod" title="Browse products (F2)" tabindex="-1"><i class="isax isax-search-normal-1"></i></button>'+
@@ -994,8 +1092,10 @@
 				'</div>'+
 				'<input type="hidden" class="prod-id"><input type="hidden" class="prod-type"><input type="hidden" class="prod-hsn"><input type="hidden" class="prod-gst" value=""><input type="hidden" class="prod-name"><input type="hidden" class="prod-stock" value=""><input type="hidden" class="prod-disc" value=""><input type="hidden" class="line-gst-amount" value="">'+
 			'</td>'+
+			'<td class="po-school-cell">'+schoolSelectHtml(prefill && (prefill.school_id || prefill.schoolId) ? (prefill.school_id || prefill.schoolId) : '')+'</td>'+
 			'<td><input type="number" min="0" step="0.001" class="form-control form-control-sm qty" value="1"></td>'+
 			'<td><input type="number" min="0" step="0.01" class="form-control form-control-sm rate" value="" placeholder=""></td>'+
+			'<td><input type="number" min="0" max="100" step="0.01" class="form-control form-control-sm disc-pct" value="" placeholder="0" title="Discount % before GST"></td>'+
 			'<td><span class="taxable-lbl"></span></td>'+
 			'<td><input type="text" class="form-control form-control-sm gst-pct-lbl po-disabled-field" value="" placeholder="" disabled readonly tabindex="-1"></td>'+
 			'<td><input type="text" class="form-control form-control-sm gst-amt-lbl po-disabled-field" value="" placeholder="" disabled readonly tabindex="-1"></td>'+
@@ -1010,6 +1110,17 @@
 		tr._productDd = dd;
 		bindRow(tr);
 		if (prefill) applyProduct(tr, prefill);
+		if (prefill) {
+			setLineSchool(tr, prefill.school_id || prefill.schoolId || '', prefill.school_name || prefill.schoolName || '');
+			var discPctEl = tr.querySelector('.disc-pct');
+			if (discPctEl && prefill.discount_percent !== undefined && prefill.discount_percent !== null && prefill.discount_percent !== '') {
+				discPctEl.value = prefill.discount_percent;
+			} else if (discPctEl && Number(prefill.discount) > 0 && Number(prefill.qty) > 0 && Number(prefill.rate) > 0) {
+				var basicPref = Number(prefill.qty) * Number(prefill.rate);
+				if (basicPref > 0) discPctEl.value = ((Number(prefill.discount) / basicPref) * 100).toFixed(2);
+			}
+			syncLineDiscount(tr);
+		}
 		renumber();
 		setActive(tr);
 		recalc();
@@ -1081,10 +1192,38 @@
 			}
 		});
 		tr.querySelector('.btn-hist').addEventListener('click', function(){ openHistory(tr); });
-		['qty','rate'].forEach(function(cls){
-			tr.querySelector('.'+cls).addEventListener('input', function(){ setActive(tr); recalc(); });
-			tr.querySelector('.'+cls).addEventListener('focus', function(){ setActive(tr); hideProductDd(); });
+		['qty','rate','disc-pct'].forEach(function(cls){
+			var el = tr.querySelector('.'+cls);
+			if (!el) return;
+			el.addEventListener('input', function(){
+				if (cls === 'qty' || cls === 'rate' || cls === 'disc-pct') syncLineDiscount(tr);
+				setActive(tr);
+				recalc();
+			});
+			el.addEventListener('focus', function(){ setActive(tr); hideProductDd(); });
 		});
+		var schoolSel = tr.querySelector('.line-school');
+		if (schoolSel) {
+			schoolSel.addEventListener('change', function(){
+				var prev = schoolSel.getAttribute('data-prev') || '';
+				var pid = tr.querySelector('.prod-id').value;
+				if (pid && findSameProductSchoolLine(pid, schoolSel.value || '', tr)) {
+					alert('This product is already on another line for the same school. Pick a different school, or keep it on one line.');
+					schoolSel.value = prev;
+					setActive(tr);
+					updatePreview(tr);
+					return;
+				}
+				schoolSel.setAttribute('data-prev', schoolSel.value || '');
+				setActive(tr);
+				updatePreview(tr);
+			});
+			schoolSel.addEventListener('focus', function(){
+				schoolSel.setAttribute('data-prev', schoolSel.value || '');
+				setActive(tr);
+				hideProductDd();
+			});
+		}
 		tr.addEventListener('click', function(){ setActive(tr); });
 
 		var input = tr.querySelector('.prod-search');
@@ -1279,6 +1418,7 @@
 					}
 					var metaParts = [];
 					if (cat) metaParts.push(esc(cat));
+					if (isSystemProduct(p)) metaParts.push('System');
 					if (isbnVal) metaParts.push('ISBN ' + esc(isbnVal));
 					else if (p.sku) metaParts.push(esc(p.sku));
 					if (p.product_code && p.product_code !== isbnVal && p.product_code !== p.sku) {
@@ -1287,12 +1427,12 @@
 					if (p.hsn) metaParts.push('HSN ' + esc(p.hsn));
 					if (p.cost_price) metaParts.push('CP ₹' + num(p.cost_price));
 					el.innerHTML =
-						'<div><div class="name">'+esc(p.product_name)+'</div>'+
+						'<div><div class="name">'+esc(p.product_name)+(isSystemProduct(p)?' <span class="po-sys-badge">System</span>':'')+'</div>'+
 						'<div class="meta">'+metaParts.join(' · ')+'</div></div>'+
 						'<div class="stock '+(stock>0?'in':'out')+'">'+(stock>0?('Instock '+stock):'Out of stock')+'</div>';
 					el.addEventListener('mousedown', function(ev){ ev.preventDefault(); });
 					el.addEventListener('click', function(){
-						applyProduct(tr, p, false);
+						if (!applyProduct(tr, p, false)) return;
 						hideProductDd();
 						recalc();
 						focusField(tr.querySelector('.qty'));
@@ -1382,16 +1522,32 @@
 		if (!products || !products.length || !pickForRow) return;
 		var target = pickForRow;
 		var firstTr = null;
+		var skipped = 0;
+		var applied = 0;
 		products.forEach(function(p, i){
 			var tr;
-			if (i === 0 && rowIsEmpty(target)) {
+			if (applied === 0 && rowIsEmpty(target)) {
 				tr = target;
 			} else {
 				tr = addRow();
 			}
-			applyProduct(tr, p, false);
+			if (!applyProduct(tr, p, false)) {
+				skipped++;
+				if (tr !== target && rowIsEmpty(tr)) {
+					tr.querySelector('.btn-del').click();
+				}
+				return;
+			}
+			applied++;
 			if (!firstTr) firstTr = tr;
 		});
+		if (skipped && !applied) {
+			alert('That product is already on a line for the same school. Choose a different school to add it again.');
+			return;
+		}
+		if (skipped) {
+			alert(skipped + ' item(s) skipped — same product already listed for that school.');
+		}
 		recalc();
 		bootstrap.Modal.getInstance(document.getElementById('poProductModal')).hide();
 		setTimeout(function(){
@@ -1446,11 +1602,13 @@
 			}
 			body.innerHTML = items.map(function(p, i){
 				var stock = Number(p.stock)||0;
+				var sysBadge = isSystemProduct(p) ? ' <span class="po-sys-badge">System</span>' : '';
+				var typeCell = esc(p.category||p.product_type||'-') + (isSystemProduct(p) ? ' · System' : '');
 				return '<tr class="po-pick-row" data-idx="'+i+'">'+
 					'<td class="text-center"><input type="checkbox" class="form-check-input m-0 po-pick-check" data-idx="'+i+'"></td>'+
 					'<td>'+(i+1)+'</td>'+
-					'<td><div class="fw-semibold">'+esc(p.product_name)+'</div>'+(p.hsn ? '<small class="text-muted">HSN '+esc(p.hsn)+'</small>' : '')+'</td>'+
-					'<td>'+esc(p.category||p.product_type||'-')+'</td>'+
+					'<td><div class="fw-semibold">'+esc(p.product_name)+sysBadge+'</div>'+(p.hsn ? '<small class="text-muted">HSN '+esc(p.hsn)+'</small>' : '')+'</td>'+
+					'<td>'+typeCell+'</td>'+
 					'<td><small>'+esc(p.sku||'-')+(p.product_code ? '<br>'+esc(p.product_code) : '')+'</small></td>'+
 					'<td class="text-end '+(stock>0?'text-success fw-semibold':'text-danger')+'">'+stock+'</td>'+
 					'<td class="text-end">'+(p.cost_price ? num(p.cost_price) : '-')+'</td>'+
@@ -1564,8 +1722,14 @@
 	}
 
 	function applyProduct(tr, p, openModal){
+		var pid = p.id || p.product_id || '';
+		var schoolId = lineSchoolMeta(tr).school_id || '';
+		if (pid && findSameProductSchoolLine(pid, schoolId, tr)) {
+			alert('This product is already on another line for the same school. Choose a different school to add it again.');
+			return false;
+		}
 		tr.querySelector('.prod-search').value = p.product_name || '';
-		tr.querySelector('.prod-id').value = p.id || '';
+		tr.querySelector('.prod-id').value = pid;
 		tr.querySelector('.prod-type').value = p.product_type || '';
 		tr.querySelector('.prod-hsn').value = p.hsn || '';
 		var gstPct = Number(p.gst_percent)||0;
@@ -1580,6 +1744,7 @@
 		if (openModal) {
 			setTimeout(function(){ openHistory(tr); }, 50);
 		}
+		return true;
 	}
 
 	function renumber(){
@@ -1595,11 +1760,26 @@
 		updatePreview(tr);
 	}
 
-	function updatePreview(tr){
+	function syncLineDiscount(tr){
 		if (!tr) return;
 		var qty = fieldNum(tr.querySelector('.qty'));
 		var rate = fieldNum(tr.querySelector('.rate'));
+		var pct = fieldNum(tr.querySelector('.disc-pct'));
+		if (pct < 0) pct = 0;
+		if (pct > 100) pct = 100;
+		var basic = qty * rate;
+		var discAmt = Math.round((basic * pct / 100) * 100) / 100;
+		tr.querySelector('.prod-disc').value = discAmt ? String(discAmt) : '';
+		return discAmt;
+	}
+
+	function updatePreview(tr){
+		if (!tr) return;
+		syncLineDiscount(tr);
+		var qty = fieldNum(tr.querySelector('.qty'));
+		var rate = fieldNum(tr.querySelector('.rate'));
 		var gst = fieldNum(tr.querySelector('.prod-gst'));
+		var discPct = fieldNum(tr.querySelector('.disc-pct'));
 		var disc = fieldNum(tr.querySelector('.prod-disc'));
 		var basic = qty * rate;
 		var taxable = Math.max(0, basic - disc);
@@ -1607,10 +1787,15 @@
 		tr.querySelector('.taxable-lbl').textContent = blankMoneyIfZero(taxable);
 		syncLineGstDisplay(tr, gst, gstAmt);
 		document.getElementById('pvHsn').textContent = tr.querySelector('.prod-hsn').value || '-';
+		var schMeta = lineSchoolMeta(tr);
+		var pvSchool = document.getElementById('pvSchool');
+		if (pvSchool) pvSchool.textContent = schMeta.school_name || '-';
 		document.getElementById('pvGst').textContent = blankIfZero(gst);
 		document.getElementById('pvRate').textContent = blankIfZero(rate);
 		document.getElementById('pvQty').textContent = qty ? String(qty) : '';
 		document.getElementById('pvBasic').textContent = blankIfZero(basic);
+		var pvPct = document.getElementById('pvDiscPct');
+		if (pvPct) pvPct.textContent = blankIfZero(discPct);
 		document.getElementById('pvDisc').textContent = blankIfZero(disc);
 		document.getElementById('pvTaxable').textContent = blankIfZero(taxable);
 		document.getElementById('pvGstAmt').textContent = blankIfZero(gstAmt);
@@ -1622,24 +1807,30 @@
 		Array.prototype.forEach.call(document.querySelectorAll('#poLines tbody tr'), function(tr){
 			var name = tr.querySelector('.prod-name').value || tr.querySelector('.prod-search').value;
 			if (!name) return;
+			syncLineDiscount(tr);
 			var qty = fieldNum(tr.querySelector('.qty'));
 			var rate = fieldNum(tr.querySelector('.rate'));
 			var gst = fieldNum(tr.querySelector('.prod-gst'));
+			var discPct = fieldNum(tr.querySelector('.disc-pct'));
 			var disc = fieldNum(tr.querySelector('.prod-disc'));
 			var basic = qty * rate;
 			var taxable = Math.max(0, basic - disc);
 			var gstAmt = Math.round((taxable * gst / 100) * 100) / 100;
 			tr.querySelector('.taxable-lbl').textContent = blankMoneyIfZero(taxable);
 			syncLineGstDisplay(tr, gst, gstAmt);
+			var sch = lineSchoolMeta(tr);
 			lines.push({
 				tr: tr,
 				product_id: tr.querySelector('.prod-id').value || null,
 				product_type: tr.querySelector('.prod-type').value || '',
 				product_name: name,
 				hsn: tr.querySelector('.prod-hsn').value || '',
+				school_id: sch.school_id || null,
+				school_name: sch.school_name || '',
 				gst_percent: gst,
 				qty: qty,
 				rate: rate,
+				discount_percent: discPct,
 				discount: disc,
 				basic: basic,
 				taxable: taxable,
@@ -1743,9 +1934,12 @@
 				product_type: l.product_type,
 				product_name: l.product_name,
 				hsn: l.hsn,
+				school_id: l.school_id,
+				school_name: l.school_name,
 				gst_percent: l.gst_percent,
 				qty: l.qty,
 				rate: l.rate,
+				discount_percent: l.discount_percent,
 				discount: l.discount
 			};
 		});
@@ -1758,6 +1952,17 @@
 		if (incomplete.length) {
 			alert('Each line needs quantity greater than 0.');
 			return;
+		}
+		var seenPair = {};
+		for (var di = 0; di < lines.length; di++) {
+			var lid = String(lines[di].product_id || '');
+			if (!lid) continue;
+			var lkey = lid + '|' + String(lines[di].school_id || '');
+			if (seenPair[lkey]) {
+				alert('Same product appears twice for the same school. Keep one line, or set a different school on the duplicate.');
+				return;
+			}
+			seenPair[lkey] = true;
 		}
 		var fd = new FormData();
 		fd.append('company_id', document.getElementById('company_id').value);
@@ -1775,6 +1980,10 @@
 		fd.append('apply_round_off', document.getElementById('apply_round_off').checked ? 1 : 0);
 		fd.append('notes', (document.getElementById('po_notes') && document.getElementById('po_notes').value) ? document.getElementById('po_notes').value : '');
 		fd.append('items', JSON.stringify(lines));
+		var mergeIdsEl = document.getElementById('merge_po_ids');
+		if (mergeIdsEl && mergeIdsEl.value) {
+			fd.append('merge_po_ids', mergeIdsEl.value);
+		}
 		btn.disabled = true;
 		fetch(urls.save, { method:'POST', body: fd, credentials:'same-origin' })
 			.then(function(r){ return r.json(); })
@@ -1839,6 +2048,17 @@
 			if (qty && p.qty !== '' && p.qty !== null && !isNaN(Number(p.qty))) qty.value = p.qty;
 			var rate = tr.querySelector('.rate');
 			if (rate && Number(p.rate) > 0) rate.value = p.rate;
+			var discPct = tr.querySelector('.disc-pct');
+			if (discPct) {
+				if (p.discount_percent !== undefined && p.discount_percent !== null && p.discount_percent !== '' && !isNaN(Number(p.discount_percent))) {
+					discPct.value = p.discount_percent;
+				} else if (Number(p.discount) > 0 && Number(qty && qty.value) > 0 && Number(rate && rate.value) > 0) {
+					var b = Number(qty.value) * Number(rate.value);
+					if (b > 0) discPct.value = ((Number(p.discount) / b) * 100).toFixed(2);
+				}
+				syncLineDiscount(tr);
+			}
+			setLineSchool(tr, p.school_id || '', p.school_name || '');
 			if (!firstSeed) firstSeed = tr;
 		});
 		recalc();

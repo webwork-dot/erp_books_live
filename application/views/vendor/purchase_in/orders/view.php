@@ -111,6 +111,7 @@
 					<tr>
 						<th>#</th>
 						<th>Product</th>
+						<th>School</th>
 						<th>HSN</th>
 						<th class="text-end">Ordered</th>
 						<th class="text-end">Received</th>
@@ -143,6 +144,7 @@
 						<tr>
 							<td><?php echo $sr++; ?></td>
 							<td><?php echo htmlspecialchars((string)$line['product_name']); ?></td>
+							<td><?php echo htmlspecialchars((string)(!empty($line['school_name']) ? $line['school_name'] : '-')); ?></td>
 							<td><?php echo htmlspecialchars((string)($line['hsn'] ?: '-')); ?></td>
 							<td class="text-end"><?php echo $fmtQty($ordered); ?></td>
 							<td class="text-end text-success fw-semibold"><?php echo $fmtQty($received); ?></td>
@@ -154,7 +156,7 @@
 							<td class="text-end"><?php echo $fmt($line['line_total']); ?></td>
 						</tr>
 					<?php endforeach; else: ?>
-						<tr><td colspan="11" class="text-center text-muted">No lines</td></tr>
+						<tr><td colspan="12" class="text-center text-muted">No lines</td></tr>
 					<?php endif; ?>
 				</tbody>
 			</table>

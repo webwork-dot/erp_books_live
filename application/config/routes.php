@@ -478,7 +478,7 @@ $route['pos-app/orders'] = 'Vendor/pos_app/orders';
 $route['pos-app/order/(:any)'] = 'Vendor/pos_app/order/$1';
 $route['pos-app/reverse-delivery'] = 'Vendor/pos_app/reverse_delivery';
 $route['pos-app/reverse-payment'] = 'Vendor/pos_app/reverse_payment';
-$route['pos-app/manifest.webmanifest'] = 'Vendor/pos_app/manifest';
+/* Static pos-app/manifest.webmanifest is served as a file (avoids auth HTML → PWA parse error). */
 $route['pos-app/sw.js'] = 'Vendor/pos_app/service_worker';
 // Public install page (share / subdomain) — before login
 $route['pos-app/get'] = 'pos_get/index';

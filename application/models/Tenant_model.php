@@ -2124,6 +2124,9 @@ class Tenant_model extends CI_Model
 				`igst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00,
 				`grand_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00,
 				`status` VARCHAR(30) NOT NULL DEFAULT 'draft',
+				`deleted_at` DATETIME NULL DEFAULT NULL,
+				`merged_into_po_id` INT UNSIGNED NULL DEFAULT NULL,
+				`merge_note` TEXT NULL DEFAULT NULL,
 				`created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 				`updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 				PRIMARY KEY (`id`),
@@ -2132,7 +2135,8 @@ class Tenant_model extends CI_Model
 				KEY `idx_company_id` (`company_id`),
 				KEY `idx_warehouse_id` (`warehouse_id`),
 				KEY `idx_purchase_vendor_id` (`purchase_vendor_id`),
-				KEY `idx_fy_label` (`fy_label`)
+				KEY `idx_fy_label` (`fy_label`),
+				KEY `idx_deleted_at` (`deleted_at`)
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
 
 			"CREATE TABLE IF NOT EXISTS `erp_purchase_order_items` (
@@ -2143,6 +2147,8 @@ class Tenant_model extends CI_Model
 				`product_type` VARCHAR(50) DEFAULT NULL,
 				`product_name` VARCHAR(500) NOT NULL,
 				`hsn` VARCHAR(50) DEFAULT NULL,
+				`school_id` INT UNSIGNED DEFAULT NULL,
+				`school_name` VARCHAR(255) DEFAULT NULL,
 				`gst_percent` DECIMAL(8,2) NOT NULL DEFAULT 0.00,
 				`qty` DECIMAL(14,3) NOT NULL DEFAULT 1.000,
 				`rate` DECIMAL(14,2) NOT NULL DEFAULT 0.00,
@@ -2154,7 +2160,8 @@ class Tenant_model extends CI_Model
 				`created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 				PRIMARY KEY (`id`),
 				KEY `idx_po_id` (`po_id`),
-				KEY `idx_product_id` (`product_id`)
+				KEY `idx_product_id` (`product_id`),
+				KEY `idx_school_id` (`school_id`)
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
 
 			"CREATE TABLE IF NOT EXISTS `erp_purchase_activity_log` (
@@ -2366,7 +2373,10 @@ class Tenant_model extends CI_Model
 				'igst_amount' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `igst_amount` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
 				'grand_total' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `grand_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
 				'status' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'draft'",
-				'invoice_pdf_path' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL"
+				'invoice_pdf_path' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL",
+				'deleted_at' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `deleted_at` DATETIME NULL DEFAULT NULL",
+				'merged_into_po_id' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `merged_into_po_id` INT UNSIGNED NULL DEFAULT NULL",
+				'merge_note' => "ALTER TABLE `erp_purchase_orders` ADD COLUMN `merge_note` TEXT NULL DEFAULT NULL"
 			);
 		}
 
@@ -2377,6 +2387,8 @@ class Tenant_model extends CI_Model
 				'product_type' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `product_type` VARCHAR(50) DEFAULT NULL",
 				'product_name' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `product_name` VARCHAR(500) NOT NULL DEFAULT ''",
 				'hsn' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `hsn` VARCHAR(50) DEFAULT NULL",
+				'school_id' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `school_id` INT UNSIGNED DEFAULT NULL",
+				'school_name' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `school_name` VARCHAR(255) DEFAULT NULL",
 				'gst_percent' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `gst_percent` DECIMAL(8,2) NOT NULL DEFAULT 0.00",
 				'qty' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `qty` DECIMAL(14,3) NOT NULL DEFAULT 1.000",
 				'rate' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `rate` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
