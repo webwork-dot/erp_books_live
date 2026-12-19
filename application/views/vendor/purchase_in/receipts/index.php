@@ -139,6 +139,18 @@ $reset_url = base_url('purchase-in/receipts');
 													<i class="isax isax-eye me-2"></i>View
 												</a>
 											</li>
+											<li>
+												<a class="dropdown-item" href="<?php echo base_url('purchase-in/receipts/edit/' . (int)$row['id']); ?>">
+													<i class="isax isax-edit-2 me-2"></i>Edit
+												</a>
+											</li>
+											<li>
+												<form method="post" action="<?php echo base_url('purchase-in/receipts/delete/' . (int)$row['id']); ?>" onsubmit="return confirm('Delete this purchase receipt and reverse its stock? The action is logged with who deleted it and when.');">
+													<button type="submit" class="dropdown-item text-danger">
+														<i class="isax isax-trash me-2"></i>Delete
+													</button>
+												</form>
+											</li>
 											<?php if ($has_invoice): ?>
 												<li>
 													<a class="dropdown-item" href="<?php echo base_url('purchase-in/receipts/pdf/' . (int)$row['id']); ?>" target="_blank" rel="noopener">

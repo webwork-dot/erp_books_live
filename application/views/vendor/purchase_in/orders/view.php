@@ -1,10 +1,23 @@
 <?php
 	$item = isset($item) && is_array($item) ? $item : array();
+	$gst_split = isset($gst_split) && is_array($gst_split) ? $gst_split : array();
+	$view_cgst = isset($gst_split['cgst']) ? $gst_split['cgst'] : (isset($item['cgst_amount']) ? $item['cgst_amount'] : 0);
+	$view_sgst = isset($gst_split['sgst']) ? $gst_split['sgst'] : (isset($item['sgst_amount']) ? $item['sgst_amount'] : 0);
+	$view_igst = isset($gst_split['igst']) ? $gst_split['igst'] : (isset($item['igst_amount']) ? $item['igst_amount'] : 0);
 	$company = isset($company) && is_array($company) ? $company : array();
 	$warehouse = isset($warehouse) && is_array($warehouse) ? $warehouse : array();
 	$supplier = isset($supplier) && is_array($supplier) ? $supplier : array();
 	$items = !empty($item['items']) ? $item['items'] : array();
+	$school_pack = purchase_school_line_groups($items);
+	$school_grouped = !empty($school_pack['grouped']);
 	$fmt = function($n) { return '₹' . number_format((float)$n, 2); };
+	$fmtQty = function($n) {
+		return rtrim(rtrim(number_format((float)$n, 3, '.', ''), '0'), '.');
+	};
+	$fmtGstPct = function($n) {
+		$v = (float)$n;
+		return $v > 0 ? number_format($v, 2) : '-';
+	};
 	$addr = function($row) {
 		$parts = array();
 		foreach (array('address_1','address_2','address_3') as $k) {
@@ -13,179 +26,218 @@
 		if (!empty($row['pincode'])) $parts[] = $row['pincode'];
 		return $parts ? implode(', ', $parts) : '-';
 	};
+	$po_status = strtolower((string)($item['status'] ?? 'pending'));
+	$gst_total = (float)$view_cgst + (float)$view_sgst + (float)$view_igst;
+	$this->load->view('vendor/purchase_in/_doc_view_styles');
 ?>
-<style>
-.po-view-lines thead th {
-	background: var(--vendor-sidebar-bg, var(--vendor-primary, #7539ff)) !important;
-	color: #fff !important;
-	border-color: transparent !important;
-	font-size: 0.75rem;
-	text-transform: uppercase;
-	letter-spacing: .03em;
-	white-space: nowrap;
-}
-.po-view-lines thead th a,
-.po-view-lines thead th span { color: #fff !important; }
-.po-view-tax {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0.75rem 1.25rem;
-	background: #eef1f5;
-	border-radius: 8px;
-	padding: 0.65rem 0.85rem;
-	font-size: 0.82rem;
-}
-.po-view-tax .tax { color: var(--vendor-primary, #7539ff); font-weight: 600; }
-.po-view-footer {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: 0.75rem;
-	margin-top: 0.85rem;
-}
-.po-view-charges { font-size: 0.8rem; color: #6c757d; }
-.po-view-grand {
-	background: var(--vendor-sidebar-bg, var(--vendor-primary, #7539ff));
-	color: #fff !important;
-	border-radius: 6px;
-	padding: 0.4rem 0.85rem;
-	font-weight: 700;
-	font-size: 1rem;
-	white-space: nowrap;
-}
-</style>
-<?php $po_status = strtolower((string)($item['status'] ?? 'pending')); ?>
-<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-	<div class="d-flex align-items-center gap-2">
+<div class="po-doc">
+<div class="po-page-head">
+	<div class="po-page-head-main">
 		<a href="<?php echo base_url('purchase-in/orders'); ?>" class="page-back-btn" title="Back" aria-label="Back">
 			<i class="isax isax-arrow-left-2"></i>
 		</a>
 		<div>
-			<h6 class="mb-0">Purchase Order <?php echo htmlspecialchars((string)$item['po_no']); ?></h6>
-			<small class="text-muted">Date <?php echo !empty($item['po_date']) ? date('d-m-Y', strtotime($item['po_date'])) : '-'; ?> · Status <span class="text-capitalize"><?php echo htmlspecialchars((string)$item['status']); ?></span></small>
+			<h6>Purchase Order</h6>
+			<div class="small text-muted">Review parties, school lines and totals</div>
 		</div>
 	</div>
-	<div class="d-flex gap-2 flex-wrap">
-		<a href="<?php echo base_url('purchase-in/orders/pdf/' . (int)$item['id']); ?>" class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener">
-			<i class="isax isax-document-download me-1"></i>PO Invoice PDF
-		</a>
-		<?php if ($po_status !== 'received'): ?>
-			<a href="<?php echo base_url('purchase-in/orders?receive=' . (int)$item['id']); ?>" class="btn btn-success btn-sm"><i class="isax isax-box-tick me-1"></i>Receive Delivery</a>
-		<?php endif; ?>
-	</div>
-</div>
-
-<div class="row g-3 mb-3">
-	<div class="col-md-4">
-		<div class="card h-100"><div class="card-body">
-			<div class="fw-semibold mb-1">Company / Billing</div>
-			<div class="small"><?php echo htmlspecialchars((string)($company['company_name'] ?? '-')); ?></div>
-			<div class="small text-muted">GST: <?php echo htmlspecialchars((string)($company['gst_no'] ?? '-')); ?></div>
-			<div class="small text-muted"><?php echo htmlspecialchars($addr($company)); ?></div>
-		</div></div>
-	</div>
-	<div class="col-md-4">
-		<div class="card h-100"><div class="card-body">
-			<div class="fw-semibold mb-1">Warehouse / Shipping</div>
-			<div class="small"><?php echo htmlspecialchars((string)($warehouse['warehouse_name'] ?? '-')); ?></div>
-			<div class="small text-muted"><?php echo htmlspecialchars($addr($warehouse)); ?></div>
-		</div></div>
-	</div>
-	<div class="col-md-4">
-		<div class="card h-100"><div class="card-body">
-			<div class="fw-semibold mb-1">Vendor</div>
-			<div class="small"><?php echo htmlspecialchars((string)($supplier['vendor_name'] ?? '-')); ?></div>
-			<div class="small text-muted">GST: <?php echo htmlspecialchars((string)($supplier['gst_no'] ?? '-')); ?></div>
-			<div class="small text-muted"><?php echo htmlspecialchars($addr($supplier)); ?></div>
-		</div></div>
-	</div>
-</div>
-
-<div class="card mb-3">
-	<div class="card-body">
-		<div class="table-responsive">
-			<table class="table table-sm align-middle mb-0 po-view-lines">
-				<thead>
-					<tr>
-						<th>#</th>
-						<th>Product</th>
-						<th>School</th>
-						<th>HSN</th>
-						<th class="text-end">Ordered</th>
-						<th class="text-end">Received</th>
-						<th class="text-end">Pending</th>
-						<th class="text-end">Rate</th>
-						<th class="text-end">Taxable</th>
-						<th class="text-end">GST %</th>
-						<th class="text-end">GST Amt</th>
-						<th class="text-end">Total</th>
-					</tr>
-				</thead>
-				<tbody>
-					<?php
-						$fmtQty = function($n) {
-							return rtrim(rtrim(number_format((float)$n, 3, '.', ''), '0'), '.');
-						};
-						$fmtGstPct = function($n) {
-							$v = (float)$n;
-							return $v > 0 ? number_format($v, 2) : '-';
-						};
-					?>
-					<?php if (!empty($items)): $sr=1; foreach ($items as $line): ?>
-						<?php
-							$ordered = (float)$line['qty'];
-							$received = isset($line['qty_received']) ? (float)$line['qty_received'] : 0;
-							$pending = isset($line['qty_pending']) ? (float)$line['qty_pending'] : max(0, $ordered - $received);
-							$gstPct = isset($line['gst_percent']) ? (float)$line['gst_percent'] : 0;
-							$gstAmt = isset($line['gst_amount']) ? (float)$line['gst_amount'] : 0;
-						?>
-						<tr>
-							<td><?php echo $sr++; ?></td>
-							<td><?php echo htmlspecialchars((string)$line['product_name']); ?></td>
-							<td><?php echo htmlspecialchars((string)(!empty($line['school_name']) ? $line['school_name'] : '-')); ?></td>
-							<td><?php echo htmlspecialchars((string)($line['hsn'] ?: '-')); ?></td>
-							<td class="text-end"><?php echo $fmtQty($ordered); ?></td>
-							<td class="text-end text-success fw-semibold"><?php echo $fmtQty($received); ?></td>
-							<td class="text-end <?php echo $pending > 0 ? 'text-warning fw-semibold' : 'text-muted'; ?>"><?php echo $fmtQty($pending); ?></td>
-							<td class="text-end"><?php echo $fmt($line['rate']); ?></td>
-							<td class="text-end"><?php echo $fmt($line['taxable_amount']); ?></td>
-							<td class="text-end"><?php echo $fmtGstPct($gstPct); ?></td>
-							<td class="text-end"><?php echo $gstAmt > 0 ? $fmt($gstAmt) : '-'; ?></td>
-							<td class="text-end"><?php echo $fmt($line['line_total']); ?></td>
-						</tr>
-					<?php endforeach; else: ?>
-						<tr><td colspan="12" class="text-center text-muted">No lines</td></tr>
-					<?php endif; ?>
-				</tbody>
-			</table>
-		</div>
-	</div>
-</div>
-
-<div class="card">
-	<div class="card-body">
-		<div class="po-view-tax">
-			<span>Items - Basic: <strong><?php echo $fmt($item['basic_amount']); ?></strong></span>
-			<span>Taxable: <strong><?php echo $fmt($item['taxable_amount']); ?></strong></span>
-			<span class="tax">CGST: <strong><?php echo $fmt($item['cgst_amount']); ?></strong></span>
-			<span class="tax">SGST: <strong><?php echo $fmt($item['sgst_amount']); ?></strong></span>
-			<span class="tax">IGST: <strong><?php echo $fmt($item['igst_amount']); ?></strong></span>
-		</div>
-		<div class="po-view-footer">
-			<div class="po-view-charges">
-				Discount <?php echo $fmt($item['discount_amount']); ?>
-				· Transport <?php echo $fmt($item['transport_amount']); ?>
-				· Other <?php echo $fmt($item['other_charges_amount']); ?>
-				<?php if (!empty($item['apply_round_off']) || (float)$item['round_off'] != 0): ?>
-					· Round Off <?php echo $fmt($item['round_off']); ?>
-				<?php endif; ?>
+	<div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
+		<div class="po-page-meta">
+			<div class="po-page-meta-item">
+				<span>PO Date</span>
+				<strong><?php echo !empty($item['po_date']) ? date('d-m-Y', strtotime($item['po_date'])) : '-'; ?></strong>
 			</div>
-			<div class="po-view-grand">Grand Total <?php echo $fmt($item['grand_total']); ?></div>
+			<div class="po-page-meta-item">
+				<span>PO No · FY <?php echo htmlspecialchars((string)($item['fy_label'] ?? '')); ?></span>
+				<strong><?php echo htmlspecialchars((string)$item['po_no']); ?></strong>
+			</div>
+			<div class="po-page-meta-item">
+				<span>Status</span>
+				<strong><span class="po-status-chip"><?php echo htmlspecialchars((string)$item['status']); ?></span></strong>
+			</div>
 		</div>
-		<?php if (!empty($item['notes'])): ?>
-			<div class="mt-2 small"><strong>Narration:</strong> <?php echo nl2br(htmlspecialchars((string)$item['notes'])); ?></div>
-		<?php endif; ?>
+		<div class="po-page-head-actions">
+			<a href="<?php echo base_url('purchase-in/orders/edit/' . (int)$item['id']); ?>" class="btn btn-outline-primary btn-sm"><i class="isax isax-edit-2 me-1"></i>Edit</a>
+			<form method="post" action="<?php echo base_url('purchase-in/orders/delete/' . (int)$item['id']); ?>" class="d-inline" onsubmit="return confirm('Delete this purchase order? The action is logged with who deleted it and when.');">
+				<button type="submit" class="btn btn-outline-danger btn-sm"><i class="isax isax-trash me-1"></i>Delete</button>
+			</form>
+			<a href="<?php echo base_url('purchase-in/orders/pdf/' . (int)$item['id']); ?>" class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener">
+				<i class="isax isax-document-download me-1"></i>PO Invoice PDF
+			</a>
+			<?php if ($po_status !== 'received'): ?>
+				<a href="<?php echo base_url('purchase-in/orders?receive=' . (int)$item['id']); ?>" class="btn btn-success btn-sm"><i class="isax isax-box-tick me-1"></i>Receive Delivery</a>
+			<?php endif; ?>
+		</div>
 	</div>
+</div>
+
+<div class="card po-head-card mb-2">
+	<div class="card-body">
+		<div class="po-party-grid">
+			<div class="po-party-col">
+				<div class="form-label">Company</div>
+				<div class="po-party-name"><?php echo htmlspecialchars((string)($company['company_name'] ?? '-')); ?></div>
+				<div class="po-party-detail">
+					<div class="po-party-meta">
+						<span>GST <?php echo htmlspecialchars((string)($company['gst_no'] ?: '-')); ?></span>
+						<?php if (!empty($company['fssai_no'])): ?><span>FSSAI <?php echo htmlspecialchars((string)$company['fssai_no']); ?></span><?php endif; ?>
+					</div>
+					<div class="po-party-address"><?php echo htmlspecialchars($addr($company)); ?></div>
+				</div>
+			</div>
+			<div class="po-party-col">
+				<div class="form-label">Warehouse</div>
+				<div class="po-party-name"><?php echo htmlspecialchars((string)($warehouse['warehouse_name'] ?? '-')); ?></div>
+				<div class="po-party-detail">
+					<div class="po-party-address"><?php echo htmlspecialchars($addr($warehouse)); ?></div>
+				</div>
+			</div>
+			<div class="po-party-col">
+				<div class="form-label">Vendor</div>
+				<div class="po-party-name"><?php echo htmlspecialchars((string)($supplier['vendor_name'] ?? '-')); ?></div>
+				<div class="po-party-detail">
+					<div class="po-party-meta">
+						<span>GST <?php echo htmlspecialchars((string)($supplier['gst_no'] ?: '-')); ?></span>
+						<?php if (!empty($supplier['contact_person_name'])): ?><span><?php echo htmlspecialchars((string)$supplier['contact_person_name']); ?></span><?php endif; ?>
+						<?php if (!empty($supplier['contact_person_number'])): ?><span><?php echo htmlspecialchars((string)$supplier['contact_person_number']); ?></span><?php endif; ?>
+					</div>
+					<div class="po-party-address"><?php echo htmlspecialchars($addr($supplier)); ?></div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<div class="card po-lines-card mb-2">
+	<div class="card-body">
+		<?php
+			$render_groups = $school_grouped ? $school_pack['groups'] : array(array('school_name' => '', 'lines' => $items));
+			$sr = 1;
+			if (empty($items)):
+		?>
+			<div class="text-center text-muted py-3">No lines</div>
+		<?php else: foreach ($render_groups as $group): ?>
+			<div class="po-line-group <?php echo $school_grouped ? 'has-school' : ''; ?>">
+				<?php if ($school_grouped): ?>
+					<div class="po-group-head">
+						<span class="po-group-kicker">School</span>
+						<span class="po-group-name"><?php echo htmlspecialchars((string)$group['school_name']); ?></span>
+					</div>
+				<?php endif; ?>
+				<div class="table-responsive">
+					<table class="table table-sm align-middle mb-0 po-lines">
+						<thead>
+							<tr>
+								<th>#</th>
+								<th>Product</th>
+								<?php if (!$school_grouped): ?><th>School</th><?php endif; ?>
+								<th>HSN</th>
+								<th class="text-end">Ordered</th>
+								<th class="text-end">Received</th>
+								<th class="text-end">Pending</th>
+								<th class="text-end">Rate</th>
+								<th class="text-end">Disc</th>
+								<th class="text-end">Taxable</th>
+								<th class="text-end">GST %</th>
+								<th class="text-end">GST Amt</th>
+								<th class="text-end">Total</th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ($group['lines'] as $line):
+								$ordered = (float)$line['qty'];
+								$received = isset($line['qty_received']) ? (float)$line['qty_received'] : 0;
+								$pending = isset($line['qty_pending']) ? (float)$line['qty_pending'] : max(0, $ordered - $received);
+								$gstPct = isset($line['gst_percent']) ? (float)$line['gst_percent'] : 0;
+								$gstAmt = isset($line['gst_amount']) ? (float)$line['gst_amount'] : 0;
+							?>
+							<tr>
+								<td><?php echo $sr++; ?></td>
+								<td><?php echo htmlspecialchars((string)$line['product_name']); ?></td>
+								<?php if (!$school_grouped): ?>
+									<td><?php echo htmlspecialchars((string)(!empty($line['school_name']) ? $line['school_name'] : '-')); ?></td>
+								<?php endif; ?>
+								<td><?php echo htmlspecialchars((string)($line['hsn'] ?: '-')); ?></td>
+								<td class="text-end"><?php echo $fmtQty($ordered); ?></td>
+								<td class="text-end text-success fw-semibold"><?php echo $fmtQty($received); ?></td>
+								<td class="text-end <?php echo $pending > 0 ? 'text-warning fw-semibold' : 'text-muted'; ?>"><?php echo $fmtQty($pending); ?></td>
+								<td class="text-end"><?php echo $fmt($line['rate']); ?></td>
+								<td class="text-end"><?php echo $fmt(isset($line['discount']) ? $line['discount'] : 0); ?></td>
+								<td class="text-end"><?php echo $fmt($line['taxable_amount']); ?></td>
+								<td class="text-end"><?php echo $fmtGstPct($gstPct); ?></td>
+								<td class="text-end"><?php echo $gstAmt > 0 ? $fmt($gstAmt) : '₹0.00'; ?></td>
+								<td class="text-end fw-semibold"><?php echo $fmt($line['line_total']); ?></td>
+							</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+			</div>
+		<?php endforeach; endif; ?>
+
+		<div class="po-close-split">
+			<div class="po-notes">
+				<div class="form-label">Narration (PO)</div>
+				<div class="po-notes-box"><?php echo !empty($item['notes']) ? htmlspecialchars((string)$item['notes']) : '—'; ?></div>
+			</div>
+			<div class="po-totals-panel">
+				<table class="po-charges">
+					<thead>
+						<tr>
+							<th>Particulars</th>
+							<th>Details</th>
+							<th class="po-amt">Amount</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr>
+							<td class="po-item">Basic</td>
+							<td class="po-detail"></td>
+							<td class="po-amt"><?php echo $fmt($item['basic_amount']); ?></td>
+						</tr>
+						<tr>
+							<td class="po-item">Discount</td>
+							<td class="po-detail"><?php echo number_format((float)$item['discount_percent'], 2); ?>%</td>
+							<td class="po-amt"><?php echo $fmt($item['discount_amount']); ?></td>
+						</tr>
+						<tr>
+							<td class="po-item">Taxable</td>
+							<td class="po-detail"></td>
+							<td class="po-amt"><?php echo $fmt($item['taxable_amount']); ?></td>
+						</tr>
+						<tr>
+							<td class="po-item">GST</td>
+							<td class="po-detail">
+								<?php if ((float)$view_igst > 0): ?>
+									IGST <?php echo $fmt($view_igst); ?>
+								<?php else: ?>
+									CGST <?php echo $fmt($view_cgst); ?> · SGST <?php echo $fmt($view_sgst); ?>
+								<?php endif; ?>
+							</td>
+							<td class="po-amt"><?php echo $fmt($gst_total); ?></td>
+						</tr>
+						<tr>
+							<td class="po-item">Other charges</td>
+							<td class="po-detail"><?php echo htmlspecialchars((string)($item['other_charges_desc'] ?: '—')); ?></td>
+							<td class="po-amt"><?php echo $fmt($item['other_charges_amount']); ?></td>
+						</tr>
+						<tr>
+							<td class="po-item">Round off</td>
+							<td class="po-detail"><?php echo !empty($item['apply_round_off']) ? 'Applied' : '—'; ?></td>
+							<td class="po-amt"><?php echo $fmt($item['round_off']); ?></td>
+						</tr>
+					</tbody>
+					<tfoot>
+						<tr>
+							<td colspan="2">Grand Total</td>
+							<td class="po-amt"><span class="po-grand"><?php echo $fmt($item['grand_total']); ?></span></td>
+						</tr>
+					</tfoot>
+				</table>
+			</div>
+		</div>
+	</div>
+</div>
+
+<?php $this->load->view('vendor/purchase_in/_activity_panel', array('activity_logs' => isset($activity_logs) ? $activity_logs : array(), 'activity_title' => 'Purchase order log')); ?>
 </div>

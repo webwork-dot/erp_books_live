@@ -4,6 +4,8 @@
 	$warehouse = isset($warehouse) && is_array($warehouse) ? $warehouse : array();
 	$supplier = isset($supplier) && is_array($supplier) ? $supplier : array();
 	$items = isset($items) && is_array($items) ? $items : array();
+	$school_pack = purchase_school_line_groups($items);
+	$school_grouped = !empty($school_pack['grouped']);
 	$site = isset($site) && is_array($site) ? $site : array();
 	$fmt = function($n) { return number_format((float)$n, 2); };
 	$fmtQty = function($n) {
@@ -26,10 +28,11 @@
 	$po_date = !empty($po['po_date']) ? date('d-m-Y', strtotime($po['po_date'])) : '-';
 	$basic = (float)(isset($po['basic_amount']) ? $po['basic_amount'] : 0);
 	$taxable = (float)(isset($po['taxable_amount']) ? $po['taxable_amount'] : 0);
-	$cgst = (float)(isset($po['cgst_amount']) ? $po['cgst_amount'] : 0);
-	$sgst = (float)(isset($po['sgst_amount']) ? $po['sgst_amount'] : 0);
-	$igst = (float)(isset($po['igst_amount']) ? $po['igst_amount'] : 0);
-	$gst_total = $cgst + $sgst + $igst;
+	$gst_split = isset($gst_split) && is_array($gst_split) ? $gst_split : array();
+	$cgst = (float)(isset($gst_split['cgst']) ? $gst_split['cgst'] : (isset($po['cgst_amount']) ? $po['cgst_amount'] : 0));
+	$sgst = (float)(isset($gst_split['sgst']) ? $gst_split['sgst'] : (isset($po['sgst_amount']) ? $po['sgst_amount'] : 0));
+	$igst = (float)(isset($gst_split['igst']) ? $gst_split['igst'] : (isset($po['igst_amount']) ? $po['igst_amount'] : 0));
+	$gst_total = (float)(isset($gst_split['gst_total']) ? $gst_split['gst_total'] : ($cgst + $sgst + $igst));
 	$grand = (float)(isset($po['grand_total']) ? $po['grand_total'] : 0);
 	$narration = !empty($po['notes']) ? (string)$po['notes'] : '';
 	$terms = !empty($site['po_terms']) ? (string)$site['po_terms'] : '';
@@ -95,6 +98,7 @@ table { border-collapse: collapse; width: 100%; }
 .party .val { font-size: 9px; line-height: 1.35; }
 .items th { background: #d9d9d9; font-size: 9px; padding: 4px; text-align: center; }
 .items td { padding: 3px 4px; font-size: 9px; vertical-align: top; }
+.items tr.school-head td { background: #e8eef1; color: #25404C; font-weight: bold; font-size: 9px; padding: 4px 6px; }
 .right { text-align: right; }
 .center { text-align: center; }
 .totals td { padding: 3px 6px; }
@@ -184,21 +188,30 @@ table { border-collapse: collapse; width: 100%; }
 		</tr>
 	</thead>
 	<tbody>
-		<?php $sr = 1; foreach ($items as $line): ?>
+		<?php
+			$sr = 1;
+			$render_groups = $school_grouped ? $school_pack['groups'] : array(array('school_name' => '', 'lines' => $items));
+			foreach ($render_groups as $group):
+				if ($school_grouped):
+		?>
+		<tr class="school-head">
+			<td colspan="8">School: <?php echo htmlspecialchars((string) $group['school_name']); ?></td>
+		</tr>
+		<?php
+				endif;
+				foreach ($group['lines'] as $line):
+		?>
 		<tr>
 			<td class="center"><?php echo $sr++; ?></td>
 			<td class="center"><?php echo htmlspecialchars((string)($line['hsn'] ?: '-')); ?></td>
-			<td><?php echo htmlspecialchars((string)$line['product_name']); ?><?php
-				$school_name = isset($line['school_name']) ? trim((string)$line['school_name']) : '';
-				if ($school_name !== ''):
-			?><br><span style="font-size:8px;color:#444;">School: <?php echo htmlspecialchars($school_name); ?></span><?php endif; ?></td>
+			<td><?php echo htmlspecialchars((string)$line['product_name']); ?></td>
 			<td class="center"><?php echo $fmt($line['gst_percent']); ?></td>
 			<td class="right"><?php echo $fmtQty($line['qty']); ?></td>
 			<td class="center">Nos</td>
 			<td class="right"><?php echo $fmt($line['rate']); ?></td>
 			<td class="right"><?php echo $fmt($line['taxable_amount']); ?></td>
 		</tr>
-		<?php endforeach; ?>
+		<?php endforeach; endforeach; ?>
 		<?php for ($i = count($items); $i < 8; $i++): ?>
 		<tr>
 			<td style="height:14px;">&nbsp;</td>
@@ -240,12 +253,9 @@ table { border-collapse: collapse; width: 100%; }
 		<?php if (empty($tax_groups)): ?>
 			<tr><td colspan="6" class="center">-</td></tr>
 		<?php else: foreach ($tax_groups as $g):
-			$share_cgst = $gst_total > 0 ? ($g['gst'] * ($cgst / $gst_total)) : 0;
-			$share_sgst = $gst_total > 0 ? ($g['gst'] * ($sgst / $gst_total)) : 0;
-			$share_igst = $gst_total > 0 ? ($g['gst'] * ($igst / $gst_total)) : 0;
 			if ($igst > 0 && $cgst == 0 && $sgst == 0) {
 				$share_cgst = 0; $share_sgst = 0; $share_igst = $g['gst'];
-			} elseif ($igst == 0) {
+			} else {
 				$share_cgst = $g['gst'] / 2;
 				$share_sgst = $g['gst'] - $share_cgst;
 				$share_igst = 0;

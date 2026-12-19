@@ -2201,13 +2201,15 @@ class Tenant_model extends CI_Model
 				`grand_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00,
 				`notes` TEXT DEFAULT NULL,
 				`status` VARCHAR(30) NOT NULL DEFAULT 'posted',
+				`deleted_at` DATETIME NULL DEFAULT NULL,
 				`created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 				`updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 				PRIMARY KEY (`id`),
 				UNIQUE KEY `uniq_pr_no_vendor` (`vendor_id`,`pr_no`),
 				KEY `idx_vendor_id` (`vendor_id`),
 				KEY `idx_po_id` (`po_id`),
-				KEY `idx_fy_label` (`fy_label`)
+				KEY `idx_fy_label` (`fy_label`),
+				KEY `idx_deleted_at` (`deleted_at`)
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
 
 			"CREATE TABLE IF NOT EXISTS `erp_purchase_receipt_items` (
@@ -2420,7 +2422,8 @@ class Tenant_model extends CI_Model
 				'grand_total' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `grand_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
 				'notes' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `notes` TEXT DEFAULT NULL",
 				'status' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'posted'",
-				'invoice_pdf_path' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL"
+				'invoice_pdf_path' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL",
+				'deleted_at' => "ALTER TABLE `erp_purchase_receipts` ADD COLUMN `deleted_at` DATETIME NULL DEFAULT NULL"
 			);
 		}
 

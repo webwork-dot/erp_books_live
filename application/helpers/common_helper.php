@@ -2162,6 +2162,146 @@ if (!function_exists('is_online_payment_method')) {
 		return in_array($method, array('ccavenue', 'cash_free', 'razorpay', 'hdfc', 'free'), TRUE);
 	}
 }
+
+if (!function_exists('purchase_school_line_groups')) {
+	/**
+	 * Group purchase lines by school, keeping the order each school first appears.
+	 * grouped is true when at least one line belongs to a school.
+	 */
+	function purchase_school_line_groups($items) {
+		$items = is_array($items) ? $items : array();
+		$groups = array();
+		$order = array();
+		$has_school = FALSE;
+		foreach ($items as $line) {
+			if (!is_array($line)) {
+				continue;
+			}
+			$sid = isset($line['school_id']) ? (int) $line['school_id'] : 0;
+			$name = isset($line['school_name']) ? trim((string) $line['school_name']) : '';
+			if ($sid > 0 || $name !== '') {
+				$has_school = TRUE;
+			}
+			if ($sid > 0) {
+				$key = 'id:' . $sid;
+			} elseif ($name !== '') {
+				$key = 'name:' . strtolower($name);
+			} else {
+				$key = 'none';
+			}
+			if (!isset($groups[$key])) {
+				$groups[$key] = array(
+					'school_id' => $sid,
+					'school_name' => $name !== '' ? $name : 'No school',
+					'lines' => array(),
+				);
+				$order[] = $key;
+			} elseif ($groups[$key]['school_name'] === 'No school' && $name !== '') {
+				$groups[$key]['school_name'] = $name;
+			}
+			$groups[$key]['lines'][] = $line;
+		}
+		$out = array();
+		foreach ($order as $key) {
+			$out[] = $groups[$key];
+		}
+		return array(
+			'grouped' => $has_school,
+			'groups' => $out,
+			'items' => $items,
+		);
+	}
+}
+
+if (!function_exists('purchase_activity_detail_lines')) {
+	/**
+	 * Turn a purchase activity meta payload into readable change lines.
+	 */
+	function purchase_activity_detail_lines($meta) {
+		if (is_string($meta) && $meta !== '') {
+			$decoded = json_decode($meta, TRUE);
+			$meta = is_array($decoded) ? $decoded : array('details' => $meta);
+		}
+		if (!is_array($meta) || empty($meta)) {
+			return array();
+		}
+		$lines = array();
+		if (!empty($meta['changes']) && is_array($meta['changes'])) {
+			foreach ($meta['changes'] as $change) {
+				if (!is_array($change)) {
+					continue;
+				}
+				$field = isset($change['field']) ? (string)$change['field'] : 'Field';
+				$from = array_key_exists('from', $change) ? (string)$change['from'] : '';
+				$to = array_key_exists('to', $change) ? (string)$change['to'] : '';
+				$lines[] = $field . ': ' . ($from !== '' ? $from : '—') . ' → ' . ($to !== '' ? $to : '—');
+			}
+		}
+		if (!empty($meta['lines']) && is_array($meta['lines'])) {
+			foreach ($meta['lines'] as $line) {
+				if (!is_array($line)) {
+					continue;
+				}
+				$label = isset($line['product']) ? (string)$line['product'] : 'Line';
+				if (!empty($line['school'])) {
+					$label .= ' (' . $line['school'] . ')';
+				}
+				$kind = isset($line['kind']) ? (string)$line['kind'] : 'changed';
+				if ($kind === 'added') {
+					$lines[] = 'Added ' . $label . (!empty($line['summary']) ? ': ' . $line['summary'] : '');
+					continue;
+				}
+				if ($kind === 'removed') {
+					$lines[] = 'Removed ' . $label . (!empty($line['summary']) ? ': ' . $line['summary'] : '');
+					continue;
+				}
+				if (!empty($line['changes']) && is_array($line['changes'])) {
+					foreach ($line['changes'] as $change) {
+						if (!is_array($change)) {
+							continue;
+						}
+						$field = isset($change['field']) ? (string)$change['field'] : 'Field';
+						$from = array_key_exists('from', $change) ? (string)$change['from'] : '';
+						$to = array_key_exists('to', $change) ? (string)$change['to'] : '';
+						$lines[] = $label . ' · ' . $field . ': ' . ($from !== '' ? $from : '—') . ' → ' . ($to !== '' ? $to : '—');
+					}
+				}
+			}
+		}
+		if (!empty($meta['amounts']) && is_array($meta['amounts'])) {
+			foreach ($meta['amounts'] as $name => $amt) {
+				if (!is_array($amt)) {
+					continue;
+				}
+				$from = isset($amt['from']) ? number_format((float)$amt['from'], 2) : '0.00';
+				$to = isset($amt['to']) ? number_format((float)$amt['to'], 2) : '0.00';
+				$diff = isset($amt['diff']) ? (float)$amt['diff'] : ((float)$to - (float)$from);
+				$sign = $diff > 0 ? '+' : '';
+				$lines[] = ucwords(str_replace('_', ' ', (string)$name)) . ': ₹' . $from . ' → ₹' . $to . ' (' . $sign . number_format($diff, 2) . ')';
+			}
+		}
+		if (!empty($meta['stock']) && is_array($meta['stock'])) {
+			foreach ($meta['stock'] as $row) {
+				if (!is_array($row)) {
+					continue;
+				}
+				$product = isset($row['product']) ? (string)$row['product'] : 'Product';
+				$qty = isset($row['qty']) ? (string)$row['qty'] : '';
+				$before = isset($row['stock_before']) ? (string)$row['stock_before'] : '';
+				$after = isset($row['stock_after']) ? (string)$row['stock_after'] : '';
+				$lines[] = 'Stock ' . $product . ': qty ' . $qty . ', ' . $before . ' → ' . $after;
+			}
+		}
+		$skip = array('changes' => 1, 'lines' => 1, 'amounts' => 1, 'stock' => 1, 'actor_role' => 1, 'invoice_pdf' => 1);
+		foreach ($meta as $key => $value) {
+			if (isset($skip[$key]) || $value === NULL || $value === '' || is_array($value)) {
+				continue;
+			}
+			$lines[] = ucwords(str_replace('_', ' ', (string)$key)) . ': ' . (string)$value;
+		}
+		return $lines;
+	}
+}
 	
 // ------------------------------------------------------------------------
 /* End of file common_helper.php */

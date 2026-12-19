@@ -27,16 +27,326 @@
 	}
 ?>
 <style>
-.po-form .form-label { font-size: 0.72rem; font-weight: 600; margin-bottom: 0.1rem; }
+.po-form .form-label { font-size: 0.72rem; font-weight: 600; margin-bottom: 0.2rem; color: #475569; }
 .po-form .card { border: 1px solid #d8e0ea; border-radius: 8px; }
 .po-form .card-body { padding: 0.55rem 0.7rem; }
 .po-form .form-control-sm, .po-form .form-select-sm { min-height: 30px; padding-top: 0.2rem; padding-bottom: 0.2rem; font-size: 0.78rem; }
-.po-party-box { background: #f8fafc; border: 1px solid #d8e0ea; border-radius: 6px; padding: 0.45rem 0.55rem; min-height: 88px; }
-.po-party-box h6 { font-size: 0.72rem; font-weight: 700; margin-bottom: 0.25rem; }
-.po-party-box .muted { color: #6c757d; font-size: 0.7rem; line-height: 1.25; }
+.po-page-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.85rem 1rem;
+	margin-bottom: 0.7rem;
+}
+.po-page-head-main { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+.po-page-head h6 { font-size: 1.05rem; font-weight: 700; color: #0f172a; margin: 0; }
+.po-page-meta { display: flex; align-items: stretch; gap: 0.45rem; flex: 0 0 auto; }
+.po-page-meta-item {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	min-width: 148px;
+	padding: 0.28rem 0.6rem 0.32rem;
+	border: 1px solid #e2e8f0;
+	border-radius: 8px;
+	background: #fff;
+}
+.po-page-meta-item span {
+	font-size: 0.64rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: #64748b;
+	line-height: 1.2;
+}
+.po-page-meta-item input {
+	border: 0;
+	padding: 0;
+	height: auto;
+	min-height: 0;
+	background: transparent !important;
+	box-shadow: none;
+	font-size: 0.82rem;
+	font-weight: 700;
+	color: #0f172a;
+}
+.po-page-meta-item input:focus { outline: none; box-shadow: none; }
+.po-head-card { border-radius: 10px; overflow: visible; }
+.po-head-card .card-body { padding: 0.75rem; }
+.po-party-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0.65rem;
+}
+.po-party-col {
+	min-width: 0;
+	border: 1px solid #e2e8f0;
+	border-radius: 10px;
+	background: #fff;
+	padding: 0.65rem 0.7rem 0.7rem;
+}
+.po-party-col .form-label { margin-bottom: 0.3rem; }
+.po-party-col .select2-container--default .select2-selection--single {
+	height: 38px !important;
+	border-color: #cbd5e1;
+	border-radius: 8px;
+}
+.po-party-col .select2-container--default .select2-selection--single .select2-selection__rendered {
+	line-height: 36px;
+	padding-left: 0.65rem;
+	font-weight: 600;
+}
+.po-party-col .select2-container--default .select2-selection--single .select2-selection__arrow { height: 36px; }
+.po-party-detail {
+	margin-top: 0.5rem;
+	min-height: 72px;
+	padding: 0.45rem 0.55rem;
+	border-radius: 8px;
+	background: #f8fafc;
+	color: #334155;
+	font-size: 0.74rem;
+	line-height: 1.4;
+}
+.po-party-detail.is-empty { color: #94a3b8; display: flex; align-items: center; }
+.po-party-meta { display: flex; flex-wrap: wrap; gap: 0.2rem 0.7rem; color: #475569; }
+.po-party-address { margin-top: 0.2rem; color: #334155; }
+.po-close-split {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(280px, 0.92fr);
+	gap: 0.85rem;
+	margin-top: 0.7rem;
+	align-items: start;
+}
+.po-notes { min-width: 0; }
+.po-notes textarea {
+	height: 72px;
+	min-height: 72px;
+	resize: vertical;
+	border-radius: 8px;
+}
+.po-totals-panel { min-width: 0; }
+.po-totals-panel .po-charges { width: 100%; margin: 0; }
+.po-totals-panel .po-charges th.po-amt,
+.po-totals-panel .po-charges td.po-amt {
+	width: 30%;
+	text-align: right;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	color: #0f172a;
+}
+.po-totals-panel .po-charges td.po-item {
+	width: 34%;
+	font-weight: 600;
+	color: #334155;
+	white-space: nowrap;
+}
+.po-totals-panel .po-charges td.po-detail { width: 36%; }
+.po-totals-panel .po-charges .form-control {
+	height: 28px;
+	min-height: 28px;
+	background: #fff;
+}
+.po-totals-panel .po-charges .form-check {
+	padding-left: 1.3rem;
+	margin: 0;
+	min-height: 0;
+}
+.po-totals-panel .po-charges .form-check-input {
+	margin-left: -1.3rem;
+	margin-top: 0.15rem;
+}
+.po-totals-panel .po-charges .form-check-label {
+	margin: 0;
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: #334155;
+}
+.po-totals-panel .po-charges tfoot td { font-size: 0.82rem; font-weight: 700; }
+.po-totals-panel .po-grand {
+	background: transparent;
+	color: #0f172a;
+	padding: 0;
+	min-width: 0;
+	font-size: 0.95rem;
+	font-weight: 800;
+	border-radius: 0;
+}
+#discount_percent { width: 88px; }
+#discount_amount,
+#other_charges_amount { text-align: right; }
+@media (max-width: 991.98px) {
+	.po-close-split { grid-template-columns: 1fr; }
+}
+@media (max-width: 575.98px) {
+	.po-charges { width: 100%; }
+	.po-charges th, .po-charges td { padding: 0.22rem 0.28rem !important; }
+	.po-charges .form-control { min-width: 0; width: 100%; }
+	.po-totals-panel .po-grand { min-width: 0; font-size: 0.88rem; padding: 0; }
+}
+@media (max-width: 991.98px) {
+	.po-page-head { flex-wrap: wrap; }
+	.po-party-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 575.98px) {
+	.po-page-meta { width: 100%; }
+	.po-page-meta-item { flex: 1 1 0; min-width: 0; }
+}
+.po-lines .taxable-lbl { font-weight: 600; white-space: nowrap; color: #0f172a; }
+.po-lines .gst-pct-lbl, .po-lines .gst-amt-lbl { white-space: nowrap; color: #334155; }
 .po-lines-card { overflow: visible; }
 .po-lines-card .card-body { overflow: visible; }
-.po-lines-wrap { overflow: visible !important; }
+.po-lines-wrap { overflow-x: auto; overflow-y: visible; }
+.po-lines .line-total-lbl { font-weight: 700; white-space: nowrap; }
+.po-lines .hsn-lbl { font-size: 0.75rem; white-space: nowrap; color: #334155; }
+.po-line-group {
+	border: 1px solid #d5deea;
+	border-radius: 10px;
+	margin-bottom: 0.75rem;
+	background: #fff;
+	overflow: visible;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.po-line-group.is-active { border-color: #fdba74; box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.12); }
+.po-line-group.has-school { border-color: #c5d2d8; }
+.po-line-group.has-school.is-active { border-color: #fdba74; }
+.po-line-group.has-school .po-group-head {
+	background: #e8eef1;
+	border-bottom-color: #d5dee3;
+}
+.po-line-group.has-school .po-group-id {
+	background: #fff;
+	border-color: #d5dee3;
+}
+.po-line-group.has-school .po-group-kicker,
+.po-line-group.has-school .po-group-school-label { color: #47606c; }
+.po-line-group.has-school .po-group-num {
+	background: #25404C;
+	color: #fff;
+}
+.po-group-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.4rem 0.55rem;
+	padding: 0.45rem 0.65rem;
+	min-height: 48px;
+	background: #f8fafc;
+	border-bottom: 1px solid #e2e8f0;
+	border-radius: 10px 10px 0 0;
+}
+.po-group-id {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	flex: 0 0 auto;
+	height: 38px;
+	padding: 0 0.55rem 0 0.22rem;
+	border-radius: 999px;
+	background: #fff;
+	border: 1px solid #dbe3ee;
+}
+.po-group-kicker {
+	font-size: 0.62rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: #64748b;
+	padding-left: 0.35rem;
+}
+.po-group-num {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.35rem;
+	height: 1.35rem;
+	border-radius: 999px;
+	background: var(--vendor-sidebar-bg, var(--vendor-primary, #7539ff));
+	color: #fff;
+	font-size: 0.72rem;
+	font-weight: 700;
+}
+.po-group-school-label {
+	margin: 0;
+	flex: 0 0 auto;
+	color: #475569;
+	font-size: 0.72rem;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	line-height: 38px;
+	white-space: nowrap;
+}
+.po-group-head .po-group-school-wrap {
+	flex: 1 1 220px;
+	min-width: 180px;
+}
+.po-group-school {
+	height: 38px;
+	min-height: 38px;
+	border-color: #cbd5e1;
+	background-color: #fff;
+	font-size: 0.78rem;
+	font-weight: 600;
+	color: #0f172a;
+}
+.po-group-school-wrap .select2-container { width: 100% !important; }
+.po-form .po-group-school-wrap .select2-container--default .select2-selection--single {
+	height: 38px !important;
+	min-height: 38px;
+	border-color: #cbd5e1;
+	background-color: #fff;
+}
+.po-form .po-group-school-wrap .select2-container--default .select2-selection--single .select2-selection__rendered {
+	line-height: 36px;
+	font-weight: 600;
+	color: #0f172a;
+}
+.po-form .po-group-school-wrap .select2-container--default .select2-selection--single .select2-selection__arrow {
+	height: 36px;
+	top: 1px;
+}
+.po-form .po-group-school-wrap .select2-container--default .select2-selection--single .select2-selection__clear {
+	height: 36px;
+	line-height: 36px;
+}
+.po-group-school-wrap .select2-container--default .select2-selection--single .select2-selection__placeholder {
+	font-weight: 600;
+	color: #64748b;
+}
+.po-line-group.has-school .po-group-school,
+.po-line-group.has-school .po-group-school-wrap .select2-container--default .select2-selection--single {
+	border-color: #a5b4fc;
+	background-color: #f8faff;
+}
+.po-group-actions {
+	margin-left: auto;
+	display: flex;
+	align-items: center;
+	gap: 0.35rem;
+	flex: 0 0 auto;
+}
+.po-group-actions .btn {
+	height: 38px;
+	display: inline-flex;
+	align-items: center;
+	font-size: 0.72rem;
+	font-weight: 600;
+	padding: 0 0.75rem;
+	white-space: nowrap;
+}
+@media (max-width: 767.98px) {
+	.po-group-head .po-group-school-wrap { flex: 1 1 100%; min-width: 0; }
+	.po-group-actions { margin-left: 0; width: 100%; }
+	.po-group-actions .btn { flex: 1 1 auto; justify-content: center; }
+}
+.po-add-table-bar { display: flex; justify-content: flex-start; margin: 0.1rem 0 0.55rem; }
+.po-add-table-bar .btn { font-weight: 600; }
+.po-line-group .po-lines { border: 0; border-radius: 0 0 10px 10px; overflow: hidden; }
+.po-line-group .po-lines thead th:first-child { border-left: 0 !important; }
+.po-line-group .po-lines thead th:last-child { border-right: 0 !important; }
+.po-line-group .po-lines tfoot td:first-child { border-left: 0 !important; border-bottom: 0 !important; }
+.po-line-group .po-lines tfoot td:last-child { border-right: 0 !important; border-bottom: 0 !important; }
+.po-line-group .po-lines tfoot td { border-bottom: 0 !important; }
 .po-lines,
 .po-charges {
 	border: 1px solid #c5d0de;
@@ -63,9 +373,6 @@
 .po-charges tfoot td { background: #f1f5f9; }
 .po-lines .form-control, .po-lines .form-select,
 .po-charges .form-control { font-size: 0.78rem; min-height: 28px; padding: 0.15rem 0.35rem; }
-.po-summary { border: 1px solid #c5d0de; border-radius: 6px; padding: 0.5rem 0.6rem; background: #fff; }
-.po-summary .row-line { display: flex; justify-content: space-between; font-size: 0.72rem; padding: 0.12rem 0; }
-.po-summary .row-line.total { font-weight: 700; border-top: 1px solid #d8e0ea; margin-top: 0.25rem; padding-top: 0.3rem; }
 .po-product-dd {
 	position: fixed;
 	z-index: 1080;
@@ -148,6 +455,107 @@
 .po-prod-wrap.has-value .prod-search { padding-right: 2.6rem; }
 .po-prod-wrap.has-value .btn-browse-prod { right: 24px; }
 #poProductModal .modal-dialog { max-width: 980px; }
+#poHistoryModal .modal-dialog { max-width: 760px; }
+#poHistoryModal .modal-content {
+	border: 0;
+	border-radius: 12px;
+	overflow: hidden;
+	box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
+}
+#poHistoryModal .modal-header {
+	align-items: flex-start;
+	gap: 0.75rem;
+	padding: 0.85rem 1rem;
+	background: var(--vendor-sidebar-bg, var(--vendor-primary, #25404C));
+	color: #fff;
+	border-bottom: 0;
+}
+#poHistoryModal .po-hist-kicker {
+	font-size: 0.66rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: rgba(255,255,255,0.72);
+	margin-bottom: 0.15rem;
+}
+#poHistoryModal .modal-title {
+	font-size: 0.95rem;
+	font-weight: 700;
+	line-height: 1.3;
+	color: #fff;
+}
+#poHistoryModal .modal-body { padding: 0.9rem 1rem 0.75rem; background: #f8fafc; }
+#poHistoryModal .po-hist-stats {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 0.65rem;
+	margin-bottom: 0.8rem;
+}
+#poHistoryModal .po-hist-stat {
+	padding: 0.6rem 0.75rem;
+	border: 1px solid #d8e0ea;
+	border-radius: 8px;
+	background: #fff;
+}
+#poHistoryModal .po-hist-stat span {
+	display: block;
+	font-size: 0.68rem;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	color: #64748b;
+	margin-bottom: 0.15rem;
+}
+#poHistoryModal .po-hist-stat strong {
+	display: block;
+	font-size: 1.05rem;
+	font-weight: 700;
+	color: #0f172a;
+}
+#poHistoryModal .po-hist-stat.is-rate strong { color: var(--vendor-primary, #25404C); }
+#poHistoryModal .po-hist-table-wrap {
+	border: 1px solid #c5d0de;
+	border-radius: 8px;
+	overflow: hidden;
+	background: #fff;
+}
+#poHistoryModal .po-hist-table { margin: 0; }
+#poHistoryModal .po-hist-table th,
+#poHistoryModal .po-hist-table td {
+	border-color: #e2e8f0;
+	padding: 0.42rem 0.55rem;
+	font-size: 0.76rem;
+	vertical-align: middle;
+}
+#poHistoryModal .po-hist-table thead th {
+	background: var(--vendor-sidebar-bg, var(--vendor-primary, #25404C));
+	color: #fff;
+	font-size: 0.66rem;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	white-space: nowrap;
+	border-color: transparent;
+}
+#poHistoryModal .po-hist-table tbody tr:hover td { background: #f8fafc; }
+#poHistoryModal .po-hist-empty {
+	padding: 1.35rem 0.75rem !important;
+	color: #64748b;
+	font-size: 0.8rem;
+}
+#poHistoryModal .use-rate {
+	font-size: 0.68rem;
+	font-weight: 700;
+	padding: 0.15rem 0.5rem;
+	background: var(--vendor-primary, #25404C);
+	border-color: var(--vendor-primary, #25404C);
+}
+#poHistoryModal .modal-footer {
+	padding: 0.55rem 1rem;
+	background: #fff;
+	border-top: 1px solid #e2e8f0;
+}
+#poHistoryModal .modal-footer .btn { font-size: 0.75rem; font-weight: 600; }
 #poProductModal .po-pick-chips .btn { font-size: 0.72rem; padding: 0.2rem 0.55rem; }
 #poProductModal .table thead th { font-size: 0.7rem; white-space: nowrap; }
 #poProductModal .table td { font-size: 0.78rem; vertical-align: middle; }
@@ -170,17 +578,34 @@
 .po-line-meta .line-no { min-width: 1rem; font-weight: 600; font-size: 0.75rem; }
 .po-line-meta .btn-hist { color: var(--vendor-primary, #7539ff); line-height: 1; padding: 0; border: 0; background: transparent; display: inline-flex; align-items: center; }
 .po-line-meta .btn-hist i { font-size: 0.95rem; }
-.po-shortcuts { font-size: 0.68rem; color: #64748b; }
+.po-shortcuts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.28rem;
+	margin-top: 0.28rem;
+}
+.po-shortcuts span {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.22rem;
+	padding: 0.1rem 0.42rem;
+	border: 1px solid #d5deea;
+	border-radius: 999px;
+	background: #f8fafc;
+	color: #475569;
+	font-size: 0.66rem;
+	line-height: 1.3;
+	white-space: nowrap;
+}
 .po-shortcuts kbd {
 	display: inline-block;
-	padding: 0.05rem 0.28rem;
-	font-size: 0.65rem;
-	border: 1px solid #cbd5e1;
-	border-radius: 3px;
-	background: #f8fafc;
+	padding: 0;
+	font-size: 0.64rem;
+	font-weight: 700;
+	border: 0;
+	background: transparent;
 	color: #334155;
 }
-.po-disabled-field { background: #f1f5f9 !important; }
 .po-form .select2-container { width: 100% !important; }
 .po-form .select2-container--default .select2-selection--single {
 	min-height: 30px;
@@ -245,219 +670,163 @@
 </style>
 
 <?php
-	$merge_po_ids = isset($merge_po_ids) && is_array($merge_po_ids) ? array_values($merge_po_ids) : array();
-	$merge_source_labels = isset($merge_source_labels) && is_array($merge_source_labels) ? array_values($merge_source_labels) : array();
-	$is_merge_mode = count($merge_po_ids) >= 2;
+	$edit_po = isset($edit_po) && is_array($edit_po) ? $edit_po : NULL;
+	$is_edit_mode = !empty($edit_po['id']);
+	$po_has_receipts = !empty($po_has_receipts);
+	$edit_po_date = $is_edit_mode && !empty($edit_po['po_date']) ? $edit_po['po_date'] : date('Y-m-d');
 ?>
-<div class="d-flex align-items-center gap-2 mb-2">
-	<a href="<?php echo base_url('purchase-in/orders'); ?>" class="page-back-btn" title="Back" aria-label="Back">
-		<i class="isax isax-arrow-left-2"></i>
-	</a>
-	<div>
-		<h6 class="mb-0"><?php echo $is_merge_mode ? 'Merge Purchase Orders' : 'New Purchase Order'; ?></h6>
-		<div class="po-shortcuts mt-1">
-			<kbd>Enter</kbd> next · <kbd>↑</kbd><kbd>↓</kbd> products · <kbd>F2</kbd> browse · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>Ctrl</kbd>+<kbd>I</kbd> add · <kbd>Ctrl</kbd>+<kbd>D</kbd> delete · <kbd>Ctrl</kbd>+<kbd>H</kbd> history
+<div class="po-page-head">
+	<div class="po-page-head-main">
+		<a href="<?php echo base_url('purchase-in/orders'); ?>" class="page-back-btn" title="Back" aria-label="Back">
+			<i class="isax isax-arrow-left-2"></i>
+		</a>
+		<div>
+			<h6><?php echo $is_edit_mode ? 'Edit Purchase Order' : 'New Purchase Order'; ?></h6>
+			<div class="po-shortcuts">
+				<span><kbd>Enter</kbd> next</span>
+				<span><kbd>↑</kbd><kbd>↓</kbd> products</span>
+				<span><kbd>F2</kbd> browse</span>
+				<span><kbd>Ctrl</kbd>+<kbd>S</kbd> save</span>
+				<span><kbd>Ctrl</kbd>+<kbd>I</kbd> add</span>
+				<span><kbd>Ctrl</kbd>+<kbd>D</kbd> delete</span>
+				<span><kbd>Ctrl</kbd>+<kbd>H</kbd> history</span>
+			</div>
 		</div>
+	</div>
+	<div class="po-page-meta">
+		<label class="po-page-meta-item" for="po_date">
+			<span>PO Date</span>
+			<input type="date" id="po_date" class="form-control form-control-sm" value="<?php echo htmlspecialchars($edit_po_date); ?>" disabled>
+		</label>
+		<label class="po-page-meta-item" for="po_no">
+			<span>PO No · FY <?php echo htmlspecialchars((string)$suggested['fy_label']); ?></span>
+			<input type="text" id="po_no" class="form-control form-control-sm" value="<?php echo htmlspecialchars((string)$suggested['po_no']); ?>" readonly>
+		</label>
 	</div>
 </div>
 
-<?php if ($is_merge_mode): ?>
-	<div class="alert alert-warning py-2 px-3 mb-2">
-		<strong>Merging:</strong> <?php echo htmlspecialchars(implode(', ', $merge_source_labels)); ?>.
-		Choose company, warehouse and vendor below, review lines, then save.
-		Source POs will be soft-deleted with a merge note.
-	</div>
-<?php endif; ?>
-
 <div class="po-form" id="poForm">
-	<input type="hidden" id="merge_po_ids" value="<?php echo htmlspecialchars(implode(',', $merge_po_ids)); ?>">
-	<div class="card mb-2">
+	<input type="hidden" id="po_id" value="<?php echo $is_edit_mode ? (int)$edit_po['id'] : ''; ?>">
+	<?php if ($is_edit_mode && $po_has_receipts): ?>
+		<div class="alert alert-warning py-2 px-3 mb-2">Company, warehouse and vendor stay locked because this order already has a receipt. Quantity cannot go below what was received.</div>
+	<?php endif; ?>
+	<div class="card po-head-card mb-2">
 		<div class="card-body">
-			<div class="row g-2 align-items-end">
-				<div class="col-md-2">
-					<label class="form-label">PO Date</label>
-					<input type="date" id="po_date" class="form-control form-control-sm po-disabled-field" value="<?php echo date('Y-m-d'); ?>" disabled>
-				</div>
-				<div class="col-md-2">
-					<label class="form-label">Suggested PO No</label>
-					<input type="text" id="po_no" class="form-control form-control-sm po-disabled-field" value="<?php echo htmlspecialchars((string)$suggested['po_no']); ?>" readonly>
-				</div>
-				<div class="col-md-2">
-					<label class="form-label">Company <span class="text-danger">*</span></label>
+			<div class="po-party-grid">
+				<div class="po-party-col" id="boxCompany">
+					<label class="form-label" for="company_id">Company <span class="text-danger">*</span></label>
 					<select id="company_id" class="form-select form-select-sm po-select2">
-						<option value="">Choose...</option>
+						<option value="">Select company</option>
 						<?php foreach ($companies as $c): ?>
-							<option value="<?php echo (int)$c['id']; ?>"><?php echo htmlspecialchars((string)$c['company_name']); ?></option>
+							<option value="<?php echo (int)$c['id']; ?>" <?php echo ($is_edit_mode && (int)$edit_po['company_id'] === (int)$c['id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars((string)$c['company_name']); ?></option>
 						<?php endforeach; ?>
 					</select>
+					<div class="po-party-detail is-empty" data-field="body">Billing details appear here</div>
 				</div>
-				<div class="col-md-3">
-					<label class="form-label">Warehouse <span class="text-danger">*</span></label>
+				<div class="po-party-col" id="boxWarehouse">
+					<label class="form-label" for="warehouse_id">Warehouse <span class="text-danger">*</span></label>
 					<select id="warehouse_id" class="form-select form-select-sm po-select2">
-						<option value="">Choose...</option>
+						<option value="">Select warehouse</option>
 						<?php foreach ($warehouses as $w): if ((int)$w['status'] !== 1) continue; ?>
-							<option value="<?php echo (int)$w['id']; ?>"><?php echo htmlspecialchars((string)$w['warehouse_name']); ?></option>
+							<option value="<?php echo (int)$w['id']; ?>" <?php echo ($is_edit_mode && (int)$edit_po['warehouse_id'] === (int)$w['id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars((string)$w['warehouse_name']); ?></option>
 						<?php endforeach; ?>
 					</select>
+					<div class="po-party-detail is-empty" data-field="body">Shipping details appear here</div>
 				</div>
-				<div class="col-md-3">
-					<label class="form-label">Vendor <span class="text-danger">*</span></label>
+				<div class="po-party-col" id="boxVendor">
+					<label class="form-label" for="purchase_vendor_id">Vendor <span class="text-danger">*</span></label>
 					<select id="purchase_vendor_id" class="form-select form-select-sm po-select2">
-						<option value="">Choose...</option>
+						<option value="">Select vendor</option>
 						<?php foreach ($active_suppliers as $s): ?>
-							<option value="<?php echo (int)$s['id']; ?>"><?php echo htmlspecialchars((string)$s['vendor_name']); ?></option>
+							<option value="<?php echo (int)$s['id']; ?>" <?php echo ($is_edit_mode && (int)$edit_po['purchase_vendor_id'] === (int)$s['id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars((string)$s['vendor_name']); ?></option>
 						<?php endforeach; ?>
 					</select>
+					<div class="po-party-detail is-empty" data-field="body">Select a vendor to see GST, contact and address</div>
 				</div>
-			</div>
-			<small class="text-muted d-block mt-1">PO No auto-generated for FY <?php echo htmlspecialchars((string)$suggested['fy_label']); ?> (Apr–Mar)</small>
-
-			<div class="row g-2 mt-1">
-				<div class="col-md-4">
-					<div class="po-party-box" id="boxCompany">
-						<h6>Company / Billing</h6>
-						<div class="muted" data-field="body">-</div>
-					</div>
-				</div>
-				<div class="col-md-4">
-					<div class="po-party-box" id="boxWarehouse">
-						<h6>Warehouse / Shipping</h6>
-						<div class="muted" data-field="body">-</div>
-					</div>
-				</div>
-				<div class="col-md-4">
-					<div class="po-party-box" id="boxVendor">
-						<h6>Vendor Details</h6>
-						<div class="muted" data-field="body">-</div>
-					</div>
-				</div>
-			</div>
-			<div class="mt-2">
-				<label class="form-label small fw-semibold mb-1">Narration (PO)</label>
-				<textarea id="po_notes" class="form-control form-control-sm" rows="2" placeholder="Narration for PO invoice"></textarea>
 			</div>
 		</div>
 	</div>
 
 	<div class="row g-2">
-		<div class="col-lg-10">
+		<div class="col-12">
 			<div class="card po-lines-card mb-2">
 				<div class="card-body">
-					<div class="po-lines-wrap">
-						<table class="table table-sm po-lines mb-0" id="poLines">
-							<thead>
-								<tr>
-									<th style="width:48px">#</th>
-									<th>Product</th>
-									<th style="width:140px" title="School this line is ordered for">School</th>
-									<th style="width:70px">Qty</th>
-									<th style="width:95px">Base Rate</th>
-									<th style="width:80px" title="Item discount % applied before GST">Disc %</th>
-									<th style="width:100px">Taxable</th>
-									<th style="width:70px">GST %</th>
-									<th style="width:90px">GST Amt</th>
-									<th style="width:90px">Actions</th>
-								</tr>
-							</thead>
-							<tbody></tbody>
-							<tfoot>
-								<tr>
-									<td></td>
-									<td class="text-end fw-semibold">Totals</td>
-									<td></td>
-									<td class="fw-semibold" id="footQty"></td>
-									<td class="fw-semibold" id="footRate"></td>
-									<td></td>
-									<td class="fw-semibold" id="footTaxable"></td>
-									<td></td>
-									<td class="fw-semibold" id="footGstAmt"></td>
-									<td></td>
-								</tr>
-							</tfoot>
-						</table>
+					<div id="poLineGroups"></div>
+					<div class="po-add-table-bar">
+						<button type="button" class="btn btn-outline-primary btn-sm" id="btnAddPoTable"><i class="isax isax-add me-1"></i>Add table</button>
 					</div>
-					<div class="po-tax-bar mt-2" id="taxBar">
-						<span>Items - Basic: <strong id="sumBasic">₹0.00</strong></span>
-						<span>Taxable: <strong id="sumTaxable">₹0.00</strong></span>
-						<span class="tax">CGST: <strong id="sumCgst">₹0.00</strong></span>
-						<span class="tax">SGST: <strong id="sumSgst">₹0.00</strong></span>
-						<span class="tax">IGST: <strong id="sumIgst">₹0.00</strong></span>
+					<div class="po-close-split">
+						<div class="po-notes">
+							<label class="form-label" for="po_notes">Narration (PO)</label>
+							<textarea id="po_notes" class="form-control form-control-sm" rows="2" placeholder="Narration for PO invoice"></textarea>
+						</div>
+						<div class="po-totals-panel">
+							<table class="po-charges" id="taxBar">
+								<thead>
+									<tr>
+										<th>Particulars</th>
+										<th>Details</th>
+										<th class="po-amt">Amount</th>
+									</tr>
+								</thead>
+								<tbody>
+									<tr>
+										<td class="po-item">Basic</td>
+										<td class="po-detail"></td>
+										<td class="po-amt" id="sumBasic">₹0.00</td>
+									</tr>
+									<tr>
+										<td class="po-item">Discount</td>
+										<td class="po-detail"><input type="number" step="0.01" min="0" class="form-control form-control-sm" id="discount_percent" value="" placeholder="%" title="Discount % on Basic"></td>
+										<td class="po-amt"><input type="number" step="0.01" min="0" class="form-control form-control-sm" id="discount_amount" value="" placeholder="Amount" title="Discount amount"></td>
+									</tr>
+									<tr>
+										<td class="po-item">Taxable</td>
+										<td class="po-detail"></td>
+										<td class="po-amt" id="sumTaxable">₹0.00</td>
+									</tr>
+									<tr>
+										<td class="po-item">GST</td>
+										<td class="po-detail"></td>
+										<td class="po-amt" id="sumGst">₹0.00</td>
+									</tr>
+									<tr>
+										<td class="po-item">Other charges</td>
+										<td class="po-detail"><input type="text" class="form-control form-control-sm" id="other_charges_desc" placeholder="Description"></td>
+										<td class="po-amt"><input type="number" step="0.01" min="0" class="form-control form-control-sm" id="other_charges_amount" value="" placeholder="Amount"></td>
+									</tr>
+									<tr>
+										<td class="po-item">
+											<div class="form-check mb-0">
+												<input class="form-check-input" type="checkbox" id="apply_round_off">
+												<label class="form-check-label" for="apply_round_off">Round off</label>
+											</div>
+										</td>
+										<td class="po-detail"></td>
+										<td class="po-amt" id="roundOffAmt"></td>
+									</tr>
+								</tbody>
+								<tfoot>
+									<tr>
+										<td colspan="2">Grand Total</td>
+										<td class="po-amt"><span class="po-grand" id="grandTotal">₹0.00</span></td>
+									</tr>
+								</tfoot>
+							</table>
+							<span class="d-none" id="effDiscount"></span>
+							<span class="d-none" id="effOther"></span>
+							<span class="d-none" id="effRound"></span>
+						</div>
 					</div>
-				</div>
-			</div>
-
-			<div class="card mb-2">
-				<div class="card-body">
-					<table class="table table-sm align-middle mb-0 po-charges">
-						<thead>
-							<tr>
-								<th>Type</th>
-								<th>Description</th>
-								<th style="width:80px">%</th>
-								<th style="width:110px">Amount</th>
-								<th style="width:100px">Effect</th>
-							</tr>
-						</thead>
-						<tbody>
-							<tr>
-								<td>Order Discount</td>
-								<td></td>
-								<td><input type="number" step="0.01" min="0" class="form-control form-control-sm" id="discount_percent" value="" placeholder=""></td>
-								<td><input type="number" step="0.01" min="0" class="form-control form-control-sm" id="discount_amount" value="" placeholder=""></td>
-								<td id="effDiscount"></td>
-							</tr>
-							<tr>
-								<td>Other Charges</td>
-								<td><input type="text" class="form-control form-control-sm" id="other_charges_desc" placeholder="Description"></td>
-								<td></td>
-								<td><input type="number" step="0.01" min="0" class="form-control form-control-sm" id="other_charges_amount" value="" placeholder=""></td>
-								<td id="effOther"></td>
-							</tr>
-							<tr>
-								<td>
-									<div class="form-check mb-0">
-										<input class="form-check-input" type="checkbox" id="apply_round_off">
-										<label class="form-check-label" for="apply_round_off">Round Off</label>
-									</div>
-								</td>
-								<td></td>
-								<td></td>
-								<td id="roundOffAmt"></td>
-								<td id="effRound"></td>
-							</tr>
-						</tbody>
-						<tfoot>
-							<tr>
-								<td colspan="4" class="text-end fw-semibold fs-5">Grand Total</td>
-								<td><span class="po-grand" id="grandTotal">₹0.00</span></td>
-							</tr>
-						</tfoot>
-					</table>
 				</div>
 			</div>
 		</div>
 
-		<div class="col-lg-2">
-			<div class="po-summary sticky-top" style="top:70px">
-				<div class="fw-semibold mb-1 small text-uppercase text-muted">Line Preview</div>
-				<div class="row-line"><span>HSN</span><span id="pvHsn">-</span></div>
-				<div class="row-line"><span>School</span><span id="pvSchool">-</span></div>
-				<div class="row-line"><span>GST %</span><span id="pvGst"></span></div>
-				<div class="row-line"><span>Base Rate</span><span id="pvRate"></span></div>
-				<div class="row-line"><span>Qty</span><span id="pvQty"></span></div>
-				<div class="row-line"><span>Basic</span><span id="pvBasic"></span></div>
-				<div class="row-line"><span>Disc %</span><span id="pvDiscPct"></span></div>
-				<div class="row-line"><span>Discount</span><span id="pvDisc"></span></div>
-				<div class="row-line"><span>Taxable</span><span id="pvTaxable"></span></div>
-				<div class="row-line"><span>GST Amt</span><span id="pvGstAmt"></span></div>
-				<div class="row-line total"><span>Total</span><span id="pvTotal"></span></div>
-			</div>
-		</div>
 	</div>
 
 	<div class="d-flex justify-content-end gap-2 mt-2 mb-3">
 		<a href="<?php echo base_url('purchase-in/orders'); ?>" class="btn btn-outline-secondary btn-sm">Cancel</a>
-		<button type="button" class="btn btn-primary btn-sm" id="btnSavePo"><i class="isax isax-tick-circle me-1"></i>Save Purchase Order</button>
+		<button type="button" class="btn btn-primary btn-sm" id="btnSavePo"><i class="isax isax-tick-circle me-1"></i><?php echo $is_edit_mode ? 'Update Purchase Order' : 'Save Purchase Order'; ?></button>
 	</div>
 </div>
 
@@ -688,25 +1057,47 @@
 
 <!-- Product history modal -->
 <div class="modal fade" id="poHistoryModal" tabindex="-1">
-	<div class="modal-dialog modal-lg modal-dialog-scrollable">
+	<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
 		<div class="modal-content">
-			<div class="modal-header" style="background:#f97316;color:#fff;">
-				<h6 class="modal-title mb-0" id="poHistoryTitle">Product</h6>
-				<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+			<div class="modal-header">
+				<div>
+					<div class="po-hist-kicker">Purchase history</div>
+					<h6 class="modal-title mb-0" id="poHistoryTitle">Product</h6>
+				</div>
+				<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
 			</div>
 			<div class="modal-body">
-				<div class="row g-2 mb-3">
-					<div class="col-md-4"><div class="border rounded p-2 bg-white"><div class="small text-muted">Last Purchase</div><div class="fw-bold text-primary" id="histLastPurchase">₹0.00</div></div></div>
-					<div class="col-md-4"><div class="border rounded p-2 bg-white"><div class="small text-muted">Current Stock</div><div class="fw-bold text-success" id="histStock">0</div></div></div>
+				<div class="po-hist-stats">
+					<div class="po-hist-stat is-rate">
+						<span>Last Purchase</span>
+						<strong id="histLastPurchase">₹0.00</strong>
+					</div>
+					<div class="po-hist-stat">
+						<span>Current Stock</span>
+						<strong id="histStock">0</strong>
+					</div>
 				</div>
-				<div class="table-responsive">
-					<table class="table table-sm">
-						<thead><tr><th>#</th><th>Date</th><th>Vendor</th><th>PO No</th><th>Qty</th><th>Rate</th><th></th></tr></thead>
+				<div class="table-responsive po-hist-table-wrap">
+					<table class="table table-sm po-hist-table mb-0">
+						<thead>
+							<tr>
+								<th style="width:42px">#</th>
+								<th>Date</th>
+								<th>Vendor</th>
+								<th>PO No</th>
+								<th class="text-end">Qty</th>
+								<th class="text-end">Rate</th>
+								<th style="width:64px"></th>
+							</tr>
+						</thead>
 						<tbody id="histBody"></tbody>
 					</table>
 				</div>
 			</div>
-			<div class="modal-footer"><small class="text-muted me-auto">Press Esc to close</small></div>
+			<div class="modal-footer">
+				<small class="text-muted me-auto">Press Esc to close</small>
+				<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+			</div>
 		</div>
 	</div>
 </div>
@@ -720,7 +1111,8 @@
 		history: <?php echo json_encode(base_url('purchase-in/product-history')); ?>,
 		save: <?php echo json_encode(base_url('purchase-in/orders/save')); ?>
 	};
-	var companyStateId = 0, vendorStateId = 0, activeRow = null, openDd = null, openInput = null, ddIndex = -1;
+	var companyStateId = 0, warehouseStateId = 0, vendorStateId = 0, activeRow = null, openDd = null, openInput = null, ddIndex = -1;
+	var discountSource = 'percent';
 	var pickType = 'all', pickIndex = -1, pickRows = [], pickTimer = null, pickForRow = null, ddType = 'all', searchSeq = 0;
 
 	function currentProdFilters(){
@@ -843,13 +1235,25 @@
 	function renderParty(boxId, data){
 		var el = document.querySelector('#'+boxId+' [data-field="body"]');
 		if (!el) return;
-		if (!data) { el.innerHTML = '-'; return; }
-		var html = '<div class="fw-semibold text-dark mb-1">'+esc(data.name||'-')+'</div>';
-		html += '<div>GST: '+esc(data.gst||'-')+'</div>';
-		if (data.fssai) html += '<div>FSSAI: '+esc(data.fssai)+'</div>';
-		if (data.contact) html += '<div>Contact: '+esc(data.contact)+'</div>';
-		if (data.phone) html += '<div>Phone: '+esc(data.phone)+'</div>';
-		html += '<div class="mt-1">'+esc(data.address||'-')+'</div>';
+		if (!data) {
+			el.classList.add('is-empty');
+			el.textContent = boxId === 'boxWarehouse' ? 'Shipping details appear here' : (boxId === 'boxVendor' ? 'Select a vendor to see GST, contact and address' : 'Billing details appear here');
+			return;
+		}
+		el.classList.remove('is-empty');
+		var meta = [];
+		if (data.gst) meta.push('GST '+esc(data.gst));
+		if (data.fssai) meta.push('FSSAI '+esc(data.fssai));
+		if (data.contact) meta.push('Contact '+esc(data.contact));
+		if (data.phone) meta.push(esc(data.phone));
+		var address = (data.address && data.address !== '-') ? data.address : '';
+		if (!meta.length && !address) {
+			el.classList.add('is-empty');
+			el.textContent = 'No details on file';
+			return;
+		}
+		var html = meta.length ? '<div class="po-party-meta">'+meta.map(function(item){ return '<span>'+item+'</span>'; }).join('')+'</div>' : '';
+		if (address) html += '<div class="po-party-address">'+esc(address)+'</div>';
 		el.innerHTML = html;
 	}
 	function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
@@ -867,16 +1271,22 @@
 	?>;
 	function schoolSelectHtml(selectedId){
 		var sel = String(selectedId || '');
-		var html = '<select class="form-select form-select-sm line-school" title="School for this line">';
-		html += '<option value="">—</option>';
+		var html = '<select class="form-select form-select-sm po-group-school" title="School for every product in this table. Leave as No school if none.">';
+		html += '<option value="">No school</option>';
 		poSchools.forEach(function(s){
 			html += '<option value="'+esc(String(s.id))+'"'+(sel === String(s.id) ? ' selected' : '')+'>'+esc(s.name)+'</option>';
 		});
 		html += '</select>';
 		return html;
 	}
-	function lineSchoolMeta(tr){
-		var sel = tr ? tr.querySelector('.line-school') : null;
+	function lineRows(){
+		return document.querySelectorAll('#poLineGroups .po-lines tbody tr');
+	}
+	function groupOf(tr){
+		return tr && tr.closest ? tr.closest('.po-line-group') : null;
+	}
+	function groupSchoolMeta(group){
+		var sel = group ? group.querySelector('.po-group-school') : null;
 		if (!sel) return { school_id: '', school_name: '' };
 		var id = sel.value || '';
 		var name = '';
@@ -885,9 +1295,12 @@
 		}
 		return { school_id: id, school_name: name };
 	}
-	function setLineSchool(tr, schoolId, schoolName){
-		if (!tr) return;
-		var sel = tr.querySelector('.line-school');
+	function lineSchoolMeta(tr){
+		return groupSchoolMeta(groupOf(tr));
+	}
+	function setGroupSchool(group, schoolId, schoolName){
+		if (!group) return;
+		var sel = group.querySelector('.po-group-school');
 		if (!sel) return;
 		var id = schoolId ? String(schoolId) : '';
 		if (id && !Array.prototype.some.call(sel.options, function(o){ return o.value === id; }) && schoolName) {
@@ -897,13 +1310,171 @@
 			sel.appendChild(opt);
 		}
 		sel.value = id;
+		sel.setAttribute('data-prev', id);
+		syncGroupLook(group);
 	}
-	/** Same product may appear on multiple lines only when school differs. */
+	function syncGroupLook(group){
+		if (!group) return;
+		var sel = group.querySelector('.po-group-school');
+		group.classList.toggle('has-school', !!(sel && sel.value));
+	}
+	function refreshGroupRemoveButtons(){
+		var groups = document.querySelectorAll('#poLineGroups .po-line-group');
+		Array.prototype.forEach.call(groups, function(group){
+			var btn = group.querySelector('.btn-remove-table');
+			if (btn) btn.style.display = groups.length > 1 ? '' : 'none';
+		});
+	}
+	function groupHasProductConflict(group, schoolId){
+		var sid = String(schoolId || '');
+		var conflict = false;
+		Array.prototype.forEach.call(group.querySelectorAll('.po-lines tbody tr'), function(tr){
+			if (conflict) return;
+			var pid = tr.querySelector('.prod-id') ? tr.querySelector('.prod-id').value : '';
+			if (pid && findSameProductSchoolLine(pid, sid, tr)) conflict = true;
+		});
+		return conflict;
+	}
+	function refreshSchoolSelect(sel){
+		if (!sel || !select2Ready()) return;
+		var $el = window.jQuery(sel);
+		if ($el.hasClass('select2-hidden-accessible')) {
+			$el.trigger('change.select2');
+		}
+	}
+	function initGroupSchoolSelect(group){
+		if (!group || !select2Ready()) return;
+		var sel = group.querySelector('.po-group-school');
+		if (!sel) return;
+		var $ = window.jQuery;
+		var $el = $(sel);
+		if ($el.hasClass('select2-hidden-accessible')) {
+			$el.select2('destroy');
+		}
+		$el.select2({
+			width: '100%'
+		});
+	}
+	function initAllGroupSchoolSelects(){
+		Array.prototype.forEach.call(document.querySelectorAll('#poLineGroups .po-line-group'), initGroupSchoolSelect);
+	}
+	function bindGroup(group){
+		var sel = group.querySelector('.po-group-school');
+		if (sel) {
+			var onSchoolChange = function(){
+				var prev = sel.getAttribute('data-prev') || '';
+				if (groupHasProductConflict(group, sel.value || '')) {
+					alert('A product in this table is already listed for that school. Choose a different school, or keep the products in one table.');
+					sel.value = prev;
+					refreshSchoolSelect(sel);
+					syncGroupLook(group);
+					return;
+				}
+				sel.setAttribute('data-prev', sel.value || '');
+				syncGroupLook(group);
+			};
+			sel.addEventListener('focus', function(){
+				sel.setAttribute('data-prev', sel.value || '');
+			});
+			if (window.jQuery) {
+				window.jQuery(sel).off('change.poGroupSchool select2:opening.poGroupSchool').on('select2:opening.poGroupSchool', function(){
+					sel.setAttribute('data-prev', sel.value || '');
+				}).on('change.poGroupSchool', onSchoolChange);
+			} else {
+				sel.addEventListener('change', onSchoolChange);
+			}
+		}
+		var addBtn = group.querySelector('.btn-add-table-row');
+		if (addBtn) {
+			addBtn.addEventListener('click', function(){ addRow(null, group); });
+		}
+		var removeBtn = group.querySelector('.btn-remove-table');
+		if (removeBtn) {
+			removeBtn.addEventListener('click', function(){
+				var groups = document.querySelectorAll('#poLineGroups .po-line-group');
+				if (groups.length <= 1) return;
+				Array.prototype.forEach.call(group.querySelectorAll('.po-lines tbody tr'), function(tr){
+					if (tr._productDd && tr._productDd.parentNode) tr._productDd.parentNode.removeChild(tr._productDd);
+					if (activeRow === tr) activeRow = null;
+				});
+				if (select2Ready()) {
+					var $school = window.jQuery(group.querySelector('.po-group-school'));
+					if ($school.length && $school.hasClass('select2-hidden-accessible')) {
+						$school.select2('destroy');
+					}
+				}
+				group.remove();
+				renumber();
+				recalc();
+				refreshGroupRemoveButtons();
+				var next = document.querySelector('#poLineGroups .po-lines tbody tr');
+				if (next) setActive(next);
+			});
+		}
+	}
+	function addLineGroup(schoolId, schoolName, withEmptyRow){
+		var wrap = document.getElementById('poLineGroups');
+		var group = document.createElement('div');
+		group.className = 'po-line-group';
+		group.innerHTML =
+			'<div class="po-group-head">'+
+				'<div class="po-group-id"><span class="po-group-kicker">Table</span><span class="po-group-num">1</span></div>'+
+				'<span class="po-group-school-label">School</span>'+
+				'<div class="po-group-school-wrap">'+
+					schoolSelectHtml(schoolId || '')+
+				'</div>'+
+				'<div class="po-group-actions">'+
+					'<button type="button" class="btn btn-outline-primary btn-sm btn-add-table-row">Add row</button>'+
+					'<button type="button" class="btn btn-outline-danger btn-sm btn-remove-table">Remove table</button>'+
+				'</div>'+
+			'</div>'+
+			'<div class="po-lines-wrap">'+
+				'<table class="table table-sm po-lines mb-0">'+
+					'<thead><tr>'+
+						'<th style="width:48px">#</th>'+
+						'<th>Product</th>'+
+						'<th style="width:78px">HSN</th>'+
+						'<th style="width:70px">Qty</th>'+
+						'<th style="width:95px">Base Rate</th>'+
+						'<th style="width:80px" title="Item discount % applied before GST">Disc %</th>'+
+						'<th style="width:100px">Taxable</th>'+
+						'<th style="width:70px">GST %</th>'+
+						'<th style="width:90px">GST Amt</th>'+
+						'<th style="width:100px">Total</th>'+
+						'<th style="width:90px">Actions</th>'+
+					'</tr></thead>'+
+					'<tbody></tbody>'+
+					'<tfoot><tr>'+
+						'<td></td>'+
+						'<td class="text-end fw-semibold">Table totals</td>'+
+						'<td></td>'+
+						'<td class="fw-semibold po-foot-qty"></td>'+
+						'<td class="fw-semibold po-foot-rate"></td>'+
+						'<td></td>'+
+						'<td class="fw-semibold po-foot-taxable"></td>'+
+						'<td></td>'+
+						'<td class="fw-semibold po-foot-gst"></td>'+
+						'<td class="fw-semibold po-foot-total"></td>'+
+						'<td></td>'+
+					'</tr></tfoot>'+
+				'</table>'+
+			'</div>';
+		wrap.appendChild(group);
+		setGroupSchool(group, schoolId || '', schoolName || '');
+		bindGroup(group);
+		if (withEmptyRow !== false) addRow(null, group);
+		syncGroupLook(group);
+		initGroupSchoolSelect(group);
+		renumber();
+		refreshGroupRemoveButtons();
+		return group;
+	}
+	/** Same product may appear on multiple lines only when the table school differs. */
 	function findSameProductSchoolLine(productId, schoolId, excludeTr){
 		if (!productId) return null;
 		var sid = String(schoolId || '');
 		var found = null;
-		Array.prototype.forEach.call(document.querySelectorAll('#poLines tbody tr'), function(tr){
+		Array.prototype.forEach.call(lineRows(), function(tr){
 			if (found || tr === excludeTr) return;
 			var pid = tr.querySelector('.prod-id').value;
 			if (!pid || String(pid) !== String(productId)) return;
@@ -978,7 +1549,7 @@
 			filterWarehouses(this.value);
 		});
 		$('#warehouse_id').off('change.poSel').on('change.poSel', function(){
-			loadParty('warehouse', this.value, 'boxWarehouse');
+			loadParty('warehouse', this.value, 'boxWarehouse', function(sid){ warehouseStateId = sid; });
 		});
 		$('#purchase_vendor_id').off('change.poSel').on('change.poSel', function(){
 			loadParty('vendor', this.value, 'boxVendor', function(sid){ vendorStateId = sid; });
@@ -1002,7 +1573,7 @@
 			if (!companyChanged && autoSelectIfOne(warehouse)) {
 				$('#warehouse_id').trigger('change');
 			} else if (warehouse.value) {
-				loadParty('warehouse', warehouse.value, 'boxWarehouse');
+				loadParty('warehouse', warehouse.value, 'boxWarehouse', function(sid){ warehouseStateId = sid; });
 			}
 			refreshSelect2($('#company_id'));
 			refreshSelect2($('#purchase_vendor_id'));
@@ -1016,7 +1587,7 @@
 				loadParty('vendor', vendor.value, 'boxVendor', function(sid){ vendorStateId = sid; });
 			}
 			if (autoSelectIfOne(warehouse) || warehouse.value) {
-				loadParty('warehouse', warehouse.value, 'boxWarehouse');
+				loadParty('warehouse', warehouse.value, 'boxWarehouse', function(sid){ warehouseStateId = sid; });
 			}
 		}
 	}
@@ -1051,11 +1622,11 @@
 						allowClear: true
 					});
 					$wh.off('change.poSel').on('change.poSel', function(){
-						loadParty('warehouse', this.value, 'boxWarehouse');
+						loadParty('warehouse', this.value, 'boxWarehouse', function(sid){ warehouseStateId = sid; });
 					});
 					$wh.trigger('change');
 				} else {
-					loadParty('warehouse', sel.value, 'boxWarehouse');
+					loadParty('warehouse', sel.value, 'boxWarehouse', function(sid){ warehouseStateId = sid; });
 				}
 			});
 	}
@@ -1067,19 +1638,31 @@
 	});
 	document.getElementById('warehouse_id').addEventListener('change', function(){
 		if (select2Ready()) return;
-		loadParty('warehouse', this.value, 'boxWarehouse');
+		loadParty('warehouse', this.value, 'boxWarehouse', function(sid){ warehouseStateId = sid; });
 	});
 	document.getElementById('purchase_vendor_id').addEventListener('change', function(){
 		if (select2Ready()) return;
 		loadParty('vendor', this.value, 'boxVendor', function(sid){ vendorStateId = sid; });
 	});
 	['discount_percent','discount_amount','other_charges_amount','apply_round_off'].forEach(function(id){
-		document.getElementById(id).addEventListener('input', recalc);
-		document.getElementById(id).addEventListener('change', recalc);
+		document.getElementById(id).addEventListener('input', function(){
+			if (id === 'discount_percent') discountSource = 'percent';
+			if (id === 'discount_amount') discountSource = 'amount';
+			recalc();
+		});
+		document.getElementById(id).addEventListener('change', function(){
+			if (id === 'discount_percent') discountSource = 'percent';
+			if (id === 'discount_amount') discountSource = 'amount';
+			recalc();
+		});
 	});
 
-	function addRow(prefill){
-		var tbody = document.querySelector('#poLines tbody');
+	function addRow(prefill, group){
+		if (!group) {
+			group = (activeRow && groupOf(activeRow)) || document.querySelector('#poLineGroups .po-line-group');
+		}
+		if (!group) group = addLineGroup('', '', false);
+		var tbody = group.querySelector('.po-lines tbody');
 		var tr = document.createElement('tr');
 		tr.className = 'po-line';
 		tr.innerHTML =
@@ -1090,15 +1673,16 @@
 					'<button type="button" class="btn-browse-prod" title="Browse products (F2)" tabindex="-1"><i class="isax isax-search-normal-1"></i></button>'+
 					'<button type="button" class="btn-clear-prod" title="Clear product" tabindex="-1"><i class="isax isax-close-circle"></i></button>'+
 				'</div>'+
-				'<input type="hidden" class="prod-id"><input type="hidden" class="prod-type"><input type="hidden" class="prod-hsn"><input type="hidden" class="prod-gst" value=""><input type="hidden" class="prod-name"><input type="hidden" class="prod-stock" value=""><input type="hidden" class="prod-disc" value=""><input type="hidden" class="line-gst-amount" value="">'+
+				'<input type="hidden" class="prod-id"><input type="hidden" class="prod-type"><input type="hidden" class="prod-hsn"><input type="hidden" class="prod-gst" value=""><input type="hidden" class="prod-name"><input type="hidden" class="prod-stock" value=""><input type="hidden" class="prod-disc" value=""><input type="hidden" class="line-gst-amount" value=""><input type="hidden" class="po-item-id" value="">'+
 			'</td>'+
-			'<td class="po-school-cell">'+schoolSelectHtml(prefill && (prefill.school_id || prefill.schoolId) ? (prefill.school_id || prefill.schoolId) : '')+'</td>'+
-			'<td><input type="number" min="0" step="0.001" class="form-control form-control-sm qty" value="1"></td>'+
+			'<td><span class="hsn-lbl"></span></td>'+
+			'<td><input type="number" min="1" step="1" inputmode="numeric" class="form-control form-control-sm qty" value="1"></td>'+
 			'<td><input type="number" min="0" step="0.01" class="form-control form-control-sm rate" value="" placeholder=""></td>'+
 			'<td><input type="number" min="0" max="100" step="0.01" class="form-control form-control-sm disc-pct" value="" placeholder="0" title="Discount % before GST"></td>'+
-			'<td><span class="taxable-lbl"></span></td>'+
-			'<td><input type="text" class="form-control form-control-sm gst-pct-lbl po-disabled-field" value="" placeholder="" disabled readonly tabindex="-1"></td>'+
-			'<td><input type="text" class="form-control form-control-sm gst-amt-lbl po-disabled-field" value="" placeholder="" disabled readonly tabindex="-1"></td>'+
+			'<td><span class="taxable-lbl">₹0.00</span></td>'+
+			'<td><span class="gst-pct-lbl"></span></td>'+
+			'<td><span class="gst-amt-lbl"></span></td>'+
+			'<td><span class="line-total-lbl"></span></td>'+
 			'<td><div class="po-actions">'+
 				'<button type="button" class="btn btn-success btn-sm btn-add" title="Add row"><i class="isax isax-add"></i></button>'+
 				'<button type="button" class="btn btn-danger btn-sm btn-del" title="Remove row"><i class="isax isax-trash"></i></button>'+
@@ -1110,8 +1694,11 @@
 		tr._productDd = dd;
 		bindRow(tr);
 		if (prefill) applyProduct(tr, prefill);
+		if (prefill && prefill.id) {
+			var itemIdEl = tr.querySelector('.po-item-id');
+			if (itemIdEl) itemIdEl.value = prefill.id;
+		}
 		if (prefill) {
-			setLineSchool(tr, prefill.school_id || prefill.schoolId || '', prefill.school_name || prefill.schoolName || '');
 			var discPctEl = tr.querySelector('.disc-pct');
 			if (discPctEl && prefill.discount_percent !== undefined && prefill.discount_percent !== null && prefill.discount_percent !== '') {
 				discPctEl.value = prefill.discount_percent;
@@ -1168,9 +1755,10 @@
 	}
 
 	function bindRow(tr){
-		tr.querySelector('.btn-add').addEventListener('click', function(){ addRow(); });
+		tr.querySelector('.btn-add').addEventListener('click', function(){ addRow(null, groupOf(tr)); });
 		tr.querySelector('.btn-del').addEventListener('click', function(){
-			var rows = document.querySelectorAll('#poLines tbody tr');
+			var group = groupOf(tr);
+			var rows = group ? group.querySelectorAll('.po-lines tbody tr') : lineRows();
 			if (rows.length <= 1) {
 				clearProduct(tr);
 				focusField(tr.querySelector('.prod-search'));
@@ -1185,7 +1773,7 @@
 			tr.remove();
 			renumber();
 			recalc();
-			var focusTr = next || prev || document.querySelector('#poLines tbody tr');
+			var focusTr = next || prev || (group && group.querySelector('.po-lines tbody tr')) || document.querySelector('#poLineGroups .po-lines tbody tr');
 			if (focusTr) {
 				setActive(focusTr);
 				focusField(focusTr.querySelector('.prod-search'));
@@ -1196,34 +1784,23 @@
 			var el = tr.querySelector('.'+cls);
 			if (!el) return;
 			el.addEventListener('input', function(){
+				if (cls === 'qty') {
+					var raw = String(el.value || '');
+					if (raw.indexOf('.') !== -1 || raw.indexOf(',') !== -1 || raw.indexOf('e') !== -1 || raw.indexOf('E') !== -1) {
+						el.value = raw.split(/[.,eE]/)[0].replace(/[^\d]/g, '');
+					}
+				}
 				if (cls === 'qty' || cls === 'rate' || cls === 'disc-pct') syncLineDiscount(tr);
 				setActive(tr);
 				recalc();
 			});
+			if (cls === 'qty') {
+				el.addEventListener('keydown', function(e){
+					if (e.key === '.' || e.key === ',' || e.key === 'e' || e.key === 'E' || e.key === '+' || e.key === '-') e.preventDefault();
+				});
+			}
 			el.addEventListener('focus', function(){ setActive(tr); hideProductDd(); });
 		});
-		var schoolSel = tr.querySelector('.line-school');
-		if (schoolSel) {
-			schoolSel.addEventListener('change', function(){
-				var prev = schoolSel.getAttribute('data-prev') || '';
-				var pid = tr.querySelector('.prod-id').value;
-				if (pid && findSameProductSchoolLine(pid, schoolSel.value || '', tr)) {
-					alert('This product is already on another line for the same school. Pick a different school, or keep it on one line.');
-					schoolSel.value = prev;
-					setActive(tr);
-					updatePreview(tr);
-					return;
-				}
-				schoolSel.setAttribute('data-prev', schoolSel.value || '');
-				setActive(tr);
-				updatePreview(tr);
-			});
-			schoolSel.addEventListener('focus', function(){
-				schoolSel.setAttribute('data-prev', schoolSel.value || '');
-				setActive(tr);
-				hideProductDd();
-			});
-		}
 		tr.addEventListener('click', function(){ setActive(tr); });
 
 		var input = tr.querySelector('.prod-search');
@@ -1314,7 +1891,7 @@
 					setActive(next);
 					focusField(next.querySelector('.prod-search'));
 				} else {
-					addRow();
+					addRow(null, groupOf(tr));
 				}
 			}
 		});
@@ -1529,7 +2106,7 @@
 			if (applied === 0 && rowIsEmpty(target)) {
 				tr = target;
 			} else {
-				tr = addRow();
+				tr = addRow(null, groupOf(target));
 			}
 			if (!applyProduct(tr, p, false)) {
 				skipped++;
@@ -1542,7 +2119,7 @@
 			if (!firstTr) firstTr = tr;
 		});
 		if (skipped && !applied) {
-			alert('That product is already on a line for the same school. Choose a different school to add it again.');
+			alert('That product is already in this school table. Add it in a table with a different school.');
 			return;
 		}
 		if (skipped) {
@@ -1697,8 +2274,8 @@
 		var gstPctEl = tr.querySelector('.gst-pct-lbl');
 		var gstAmtEl = tr.querySelector('.gst-amt-lbl');
 		var gstHidden = tr.querySelector('.line-gst-amount');
-		if (gstPctEl) gstPctEl.value = blankIfZero(gstPct);
-		if (gstAmtEl) gstAmtEl.value = blankIfZero(gstAmt);
+		if (gstPctEl) gstPctEl.textContent = blankIfZero(gstPct);
+		if (gstAmtEl) gstAmtEl.textContent = blankIfZero(gstAmt);
 		if (gstHidden) gstHidden.value = gstAmt ? num(gstAmt) : '';
 	}
 
@@ -1707,13 +2284,17 @@
 		tr.querySelector('.prod-id').value = '';
 		tr.querySelector('.prod-type').value = '';
 		tr.querySelector('.prod-hsn').value = '';
+		var hsnLbl = tr.querySelector('.hsn-lbl');
+		if (hsnLbl) hsnLbl.textContent = '';
 		tr.querySelector('.prod-gst').value = '';
 		tr.querySelector('.prod-name').value = '';
 		tr.querySelector('.prod-stock').value = '';
 		tr.querySelector('.prod-disc').value = '';
 		tr.querySelector('.rate').value = '';
 		tr.querySelector('.qty').value = 1;
-		tr.querySelector('.taxable-lbl').textContent = '';
+		tr.querySelector('.taxable-lbl').textContent = money(0);
+		var totalLbl = tr.querySelector('.line-total-lbl');
+		if (totalLbl) totalLbl.textContent = '';
 		syncLineGstDisplay(tr, 0, 0);
 		hideProductDd();
 		if (tr._syncClearBtn) tr._syncClearBtn();
@@ -1725,13 +2306,15 @@
 		var pid = p.id || p.product_id || '';
 		var schoolId = lineSchoolMeta(tr).school_id || '';
 		if (pid && findSameProductSchoolLine(pid, schoolId, tr)) {
-			alert('This product is already on another line for the same school. Choose a different school to add it again.');
+			alert('This product is already in this school table. Add it in a table with a different school.');
 			return false;
 		}
 		tr.querySelector('.prod-search').value = p.product_name || '';
 		tr.querySelector('.prod-id').value = pid;
 		tr.querySelector('.prod-type').value = p.product_type || '';
 		tr.querySelector('.prod-hsn').value = p.hsn || '';
+		var hsnShow = tr.querySelector('.hsn-lbl');
+		if (hsnShow) hsnShow.textContent = p.hsn ? String(p.hsn) : '';
 		var gstPct = Number(p.gst_percent)||0;
 		tr.querySelector('.prod-gst').value = gstPct ? String(gstPct) : '';
 		tr.querySelector('.prod-name').value = p.product_name || '';
@@ -1748,16 +2331,25 @@
 	}
 
 	function renumber(){
-		Array.prototype.forEach.call(document.querySelectorAll('#poLines tbody tr'), function(tr, i){
-			tr.querySelector('.line-no').textContent = String(i+1);
+		Array.prototype.forEach.call(document.querySelectorAll('#poLineGroups .po-line-group'), function(group, gi){
+			var num = group.querySelector('.po-group-num');
+			if (num) num.textContent = String(gi+1);
+			Array.prototype.forEach.call(group.querySelectorAll('.po-lines tbody tr'), function(tr, i){
+				tr.querySelector('.line-no').textContent = String(i+1);
+			});
 		});
 	}
 
 	function setActive(tr){
-		Array.prototype.forEach.call(document.querySelectorAll('#poLines tbody tr'), function(r){ r.classList.remove('po-active-row'); });
+		Array.prototype.forEach.call(lineRows(), function(r){ r.classList.remove('po-active-row'); });
+		Array.prototype.forEach.call(document.querySelectorAll('#poLineGroups .po-line-group'), function(g){
+			g.classList.remove('is-active');
+		});
 		tr.classList.add('po-active-row');
+		var activeGroup = groupOf(tr);
+		if (activeGroup) activeGroup.classList.add('is-active');
 		activeRow = tr;
-		updatePreview(tr);
+		refreshLineAmounts(tr);
 	}
 
 	function syncLineDiscount(tr){
@@ -1773,38 +2365,19 @@
 		return discAmt;
 	}
 
-	function updatePreview(tr){
+	function roundMoney(n){
+		return Math.round((Number(n) || 0) * 100) / 100;
+	}
+
+	function refreshLineAmounts(tr){
 		if (!tr) return;
 		syncLineDiscount(tr);
-		var qty = fieldNum(tr.querySelector('.qty'));
-		var rate = fieldNum(tr.querySelector('.rate'));
-		var gst = fieldNum(tr.querySelector('.prod-gst'));
-		var discPct = fieldNum(tr.querySelector('.disc-pct'));
-		var disc = fieldNum(tr.querySelector('.prod-disc'));
-		var basic = qty * rate;
-		var taxable = Math.max(0, basic - disc);
-		var gstAmt = taxable * gst / 100;
-		tr.querySelector('.taxable-lbl').textContent = blankMoneyIfZero(taxable);
-		syncLineGstDisplay(tr, gst, gstAmt);
-		document.getElementById('pvHsn').textContent = tr.querySelector('.prod-hsn').value || '-';
-		var schMeta = lineSchoolMeta(tr);
-		var pvSchool = document.getElementById('pvSchool');
-		if (pvSchool) pvSchool.textContent = schMeta.school_name || '-';
-		document.getElementById('pvGst').textContent = blankIfZero(gst);
-		document.getElementById('pvRate').textContent = blankIfZero(rate);
-		document.getElementById('pvQty').textContent = qty ? String(qty) : '';
-		document.getElementById('pvBasic').textContent = blankIfZero(basic);
-		var pvPct = document.getElementById('pvDiscPct');
-		if (pvPct) pvPct.textContent = blankIfZero(discPct);
-		document.getElementById('pvDisc').textContent = blankIfZero(disc);
-		document.getElementById('pvTaxable').textContent = blankIfZero(taxable);
-		document.getElementById('pvGstAmt').textContent = blankIfZero(gstAmt);
-		document.getElementById('pvTotal').textContent = blankIfZero(taxable + gstAmt);
+		recalc();
 	}
 
 	function collectLines(){
 		var lines = [];
-		Array.prototype.forEach.call(document.querySelectorAll('#poLines tbody tr'), function(tr){
+		Array.prototype.forEach.call(lineRows(), function(tr){
 			var name = tr.querySelector('.prod-name').value || tr.querySelector('.prod-search').value;
 			if (!name) return;
 			syncLineDiscount(tr);
@@ -1813,14 +2386,13 @@
 			var gst = fieldNum(tr.querySelector('.prod-gst'));
 			var discPct = fieldNum(tr.querySelector('.disc-pct'));
 			var disc = fieldNum(tr.querySelector('.prod-disc'));
-			var basic = qty * rate;
-			var taxable = Math.max(0, basic - disc);
-			var gstAmt = Math.round((taxable * gst / 100) * 100) / 100;
-			tr.querySelector('.taxable-lbl').textContent = blankMoneyIfZero(taxable);
-			syncLineGstDisplay(tr, gst, gstAmt);
+			var gross = roundMoney(qty * rate);
+			if (disc > gross) disc = gross;
+			var basic = Math.max(0, roundMoney(gross - disc));
 			var sch = lineSchoolMeta(tr);
 			lines.push({
 				tr: tr,
+				po_item_id: (tr.querySelector('.po-item-id') && tr.querySelector('.po-item-id').value) ? tr.querySelector('.po-item-id').value : '',
 				product_id: tr.querySelector('.prod-id').value || null,
 				product_type: tr.querySelector('.prod-type').value || '',
 				product_name: name,
@@ -1833,56 +2405,116 @@
 				discount_percent: discPct,
 				discount: disc,
 				basic: basic,
-				taxable: taxable,
-				gst_amount: gstAmt
+				taxable: basic,
+				gst_amount: 0
 			});
 		});
 		return lines;
 	}
 
+	function applyOrderDiscount(lines, discountAmount){
+		var basic = 0;
+		lines.forEach(function(l){ basic += l.basic; });
+		basic = roundMoney(basic);
+		var dAmt = roundMoney(discountAmount);
+		if (dAmt < 0) dAmt = 0;
+		if (dAmt > basic) dAmt = basic;
+		var allocated = 0;
+		var taxable = 0;
+		var gstTotal = 0;
+		lines.forEach(function(l, i){
+			var share = 0;
+			if (i === lines.length - 1) share = roundMoney(dAmt - allocated);
+			else {
+				share = basic > 0 ? roundMoney(dAmt * l.basic / basic) : 0;
+				allocated = roundMoney(allocated + share);
+			}
+			if (share > l.basic) share = l.basic;
+			l.taxable = Math.max(0, roundMoney(l.basic - share));
+			l.gst_amount = roundMoney(l.taxable * l.gst_percent / 100);
+			taxable = roundMoney(taxable + l.taxable);
+			gstTotal = roundMoney(gstTotal + l.gst_amount);
+			if (l.tr) {
+				l.tr.querySelector('.taxable-lbl').textContent = money(l.taxable);
+				syncLineGstDisplay(l.tr, l.gst_percent, l.gst_amount);
+				var totalLbl = l.tr.querySelector('.line-total-lbl');
+				if (totalLbl) totalLbl.textContent = blankMoneyIfZero(l.taxable + l.gst_amount);
+				var gstHidden = l.tr.querySelector('.line-gst-amount');
+				if (gstHidden) gstHidden.value = l.gst_amount ? String(l.gst_amount) : '';
+			}
+		});
+		return { basic: basic, discount: dAmt, taxable: taxable, gstTotal: gstTotal };
+	}
+
 	function recalc(){
 		var lines = collectLines();
-		var qty=0, rateSum=0, basic=0, taxable=0, gstTotal=0;
-		lines.forEach(function(l){
-			qty += l.qty; rateSum += l.rate; basic += l.basic; taxable += l.taxable; gstTotal += l.gst_amount;
-		});
-		document.getElementById('footQty').textContent = qty ? String(qty) : '';
-		document.getElementById('footRate').textContent = blankIfZero(rateSum);
-		document.getElementById('footTaxable').textContent = blankMoneyIfZero(taxable);
-		var footGst = document.getElementById('footGstAmt');
-		if (footGst) footGst.textContent = blankMoneyIfZero(gstTotal);
-		document.getElementById('sumBasic').textContent = blankMoneyIfZero(basic) || money(0);
-		document.getElementById('sumTaxable').textContent = blankMoneyIfZero(taxable) || money(0);
-
-		var sameState = !companyStateId || !vendorStateId || companyStateId === vendorStateId;
-		var cgst=0, sgst=0, igst=0;
-		if (sameState) { cgst = gstTotal/2; sgst = gstTotal - cgst; }
-		else { igst = gstTotal; }
-		document.getElementById('sumCgst').textContent = blankMoneyIfZero(cgst) || money(0);
-		document.getElementById('sumSgst').textContent = blankMoneyIfZero(sgst) || money(0);
-		document.getElementById('sumIgst').textContent = blankMoneyIfZero(igst) || money(0);
-
-		var dPct = fieldNum(document.getElementById('discount_percent'));
-		var dAmt = fieldNum(document.getElementById('discount_amount'));
-		if (dPct > 0 && document.activeElement !== document.getElementById('discount_amount')) {
-			dAmt = taxable * dPct / 100;
-			document.getElementById('discount_amount').value = blankIfZero(dAmt);
+		var pctEl = document.getElementById('discount_percent');
+		var amtEl = document.getElementById('discount_amount');
+		var dPct = fieldNum(pctEl);
+		var dAmt = fieldNum(amtEl);
+		var orderBasic = 0;
+		lines.forEach(function(l){ orderBasic += l.basic; });
+		orderBasic = roundMoney(orderBasic);
+		if (discountSource === 'amount') {
+			if (dAmt > orderBasic) dAmt = orderBasic;
+			dPct = orderBasic > 0 ? roundMoney(dAmt * 100 / orderBasic) : 0;
+			if (document.activeElement !== pctEl) pctEl.value = blankIfZero(dPct);
+		} else {
+			if (dPct > 100) dPct = 100;
+			dAmt = roundMoney(orderBasic * dPct / 100);
+			if (document.activeElement !== amtEl) amtEl.value = blankIfZero(dAmt);
 		}
-		var after = Math.max(0, taxable - dAmt);
+		var priced = applyOrderDiscount(lines, dAmt);
+		var pricedByRow = [];
+		lines.forEach(function(l){ if (l.tr) pricedByRow.push(l); });
+		Array.prototype.forEach.call(document.querySelectorAll('#poLineGroups .po-line-group'), function(group){
+			var gQty = 0, gRate = 0, gTaxable = 0, gGst = 0, gTotal = 0;
+			Array.prototype.forEach.call(group.querySelectorAll('.po-lines tbody tr'), function(tr){
+				var name = (tr.querySelector('.prod-name') && tr.querySelector('.prod-name').value) || (tr.querySelector('.prod-search') && tr.querySelector('.prod-search').value) || '';
+				if (!name) {
+					var emptyTax = tr.querySelector('.taxable-lbl');
+					if (emptyTax) emptyTax.textContent = money(0);
+					return;
+				}
+				var line = null;
+				for (var i = 0; i < pricedByRow.length; i++) {
+					if (pricedByRow[i].tr === tr) { line = pricedByRow[i]; break; }
+				}
+				if (!line) return;
+				gQty += line.qty;
+				gRate += line.rate;
+				gTaxable += line.taxable;
+				gGst += line.gst_amount;
+				gTotal += line.taxable + line.gst_amount;
+			});
+			var fq = group.querySelector('.po-foot-qty');
+			var fr = group.querySelector('.po-foot-rate');
+			var ft = group.querySelector('.po-foot-taxable');
+			var fg = group.querySelector('.po-foot-gst');
+			var ftot = group.querySelector('.po-foot-total');
+			if (fq) fq.textContent = gQty ? String(gQty) : '';
+			if (fr) fr.textContent = blankIfZero(gRate);
+			if (ft) ft.textContent = money(gTaxable);
+			if (fg) fg.textContent = blankMoneyIfZero(gGst);
+			if (ftot) ftot.textContent = blankMoneyIfZero(gTotal);
+		});
+		document.getElementById('sumBasic').textContent = blankMoneyIfZero(priced.basic) || money(0);
+		document.getElementById('sumTaxable').textContent = blankMoneyIfZero(priced.taxable) || money(0);
+		document.getElementById('sumGst').textContent = blankMoneyIfZero(priced.gstTotal) || money(0);
+
 		var other = fieldNum(document.getElementById('other_charges_amount'));
-		var sub = after + gstTotal + other;
+		var sub = priced.taxable + priced.gstTotal + other;
 		var roundOff = 0;
 		if (document.getElementById('apply_round_off').checked) {
 			var rounded = Math.round(sub);
 			roundOff = rounded - sub;
 			sub = rounded;
 		}
-		document.getElementById('effDiscount').textContent = blankIfZero(dAmt);
+		document.getElementById('effDiscount').textContent = blankIfZero(priced.discount);
 		document.getElementById('effOther').textContent = blankIfZero(other);
 		document.getElementById('roundOffAmt').textContent = blankIfZero(roundOff);
 		document.getElementById('effRound').textContent = blankIfZero(roundOff);
 		document.getElementById('grandTotal').textContent = money(sub);
-		if (activeRow) updatePreview(activeRow);
 	}
 
 	function openHistory(tr){
@@ -1890,12 +2522,12 @@
 		var name = tr.querySelector('.prod-name').value || tr.querySelector('.prod-search').value || 'Product';
 		document.getElementById('poHistoryTitle').textContent = name;
 		document.getElementById('histStock').textContent = tr.querySelector('.prod-stock').value || '0';
-		document.getElementById('histBody').innerHTML = '<tr><td colspan="7" class="text-muted text-center">Loading...</td></tr>';
+		document.getElementById('histBody').innerHTML = '<tr><td colspan="7" class="po-hist-empty text-center">Loading...</td></tr>';
 		var modal = new bootstrap.Modal(document.getElementById('poHistoryModal'));
 		modal.show();
 		if (!pid) {
 			document.getElementById('histLastPurchase').textContent = '₹0.00';
-			document.getElementById('histBody').innerHTML = '<tr><td colspan="7" class="text-muted text-center">Select a product first</td></tr>';
+			document.getElementById('histBody').innerHTML = '<tr><td colspan="7" class="po-hist-empty text-center">Select a product first</td></tr>';
 			return;
 		}
 		fetch(urls.history+'?product_id='+pid)
@@ -1904,7 +2536,7 @@
 				document.getElementById('histLastPurchase').textContent = money(res.last_purchase||0);
 				var rows = res.history || [];
 				if (!rows.length) {
-					document.getElementById('histBody').innerHTML = '<tr><td colspan="7" class="text-muted text-center">No purchase history</td></tr>';
+					document.getElementById('histBody').innerHTML = '<tr><td colspan="7" class="po-hist-empty text-center">No purchase history</td></tr>';
 					return;
 				}
 				document.getElementById('histBody').innerHTML = rows.map(function(h,i){
@@ -1912,8 +2544,8 @@
 					var ds = d ? d.toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'}) : '-';
 					return '<tr>'+
 						'<td>'+(i+1)+'</td><td>'+esc(ds)+'</td><td>'+esc(h.vendor_name||'-')+'</td>'+
-						'<td>'+esc(h.po_no||'-')+'</td><td>'+esc(h.qty)+'</td><td>₹'+num(h.rate)+'</td>'+
-						'<td><button type="button" class="btn btn-sm btn-primary use-rate" data-rate="'+esc(h.rate)+'">USE</button></td></tr>';
+						'<td>'+esc(h.po_no||'-')+'</td><td class="text-end">'+esc(h.qty)+'</td><td class="text-end">₹'+num(h.rate)+'</td>'+
+						'<td class="text-end"><button type="button" class="btn btn-sm btn-primary use-rate" data-rate="'+esc(h.rate)+'">Use</button></td></tr>';
 				}).join('');
 				Array.prototype.forEach.call(document.querySelectorAll('#histBody .use-rate'), function(btn){
 					btn.addEventListener('click', function(){
@@ -1930,6 +2562,7 @@
 		var btn = this;
 		var lines = collectLines().map(function(l){
 			return {
+				po_item_id: l.po_item_id || '',
 				product_id: l.product_id,
 				product_type: l.product_type,
 				product_name: l.product_name,
@@ -1953,13 +2586,18 @@
 			alert('Each line needs quantity greater than 0.');
 			return;
 		}
+		var fractional = lines.filter(function(l){ return Math.abs(Number(l.qty) - Math.round(Number(l.qty))) > 0.0001; });
+		if (fractional.length) {
+			alert('Quantity must be a whole number.');
+			return;
+		}
 		var seenPair = {};
 		for (var di = 0; di < lines.length; di++) {
 			var lid = String(lines[di].product_id || '');
 			if (!lid) continue;
 			var lkey = lid + '|' + String(lines[di].school_id || '');
 			if (seenPair[lkey]) {
-				alert('Same product appears twice for the same school. Keep one line, or set a different school on the duplicate.');
+				alert('Same product appears twice for the same school. Keep one line, or put the duplicate in a table with a different school.');
 				return;
 			}
 			seenPair[lkey] = true;
@@ -1980,9 +2618,9 @@
 		fd.append('apply_round_off', document.getElementById('apply_round_off').checked ? 1 : 0);
 		fd.append('notes', (document.getElementById('po_notes') && document.getElementById('po_notes').value) ? document.getElementById('po_notes').value : '');
 		fd.append('items', JSON.stringify(lines));
-		var mergeIdsEl = document.getElementById('merge_po_ids');
-		if (mergeIdsEl && mergeIdsEl.value) {
-			fd.append('merge_po_ids', mergeIdsEl.value);
+		var poIdEl = document.getElementById('po_id');
+		if (poIdEl && poIdEl.value) {
+			fd.append('po_id', poIdEl.value);
 		}
 		btn.disabled = true;
 		fetch(urls.save, { method:'POST', body: fd, credentials:'same-origin' })
@@ -1990,6 +2628,7 @@
 			.then(function(res){
 				btn.disabled = false;
 				if (res.status === 'success') {
+					allowPoLeave = true;
 					try {
 						localStorage.setItem('erp_req_po_saved', String(Date.now()));
 						if (window.opener && !window.opener.closed && typeof window.opener.reqPurchaseRefreshCoverage === 'function') {
@@ -2024,7 +2663,7 @@
 		if (inModal) return;
 		if (key === 'i') {
 			e.preventDefault();
-			addRow();
+			addRow(null, activeRow ? groupOf(activeRow) : null);
 			return;
 		}
 		if (key === 'd') {
@@ -2039,27 +2678,53 @@
 		}
 	});
 
+	var btnAddPoTable = document.getElementById('btnAddPoTable');
+	if (btnAddPoTable) {
+		btnAddPoTable.addEventListener('click', function(){
+			var group = addLineGroup('', '', true);
+			var first = group.querySelector('.po-lines tbody tr');
+			if (first) {
+				setActive(first);
+				focusField(first.querySelector('.prod-search'));
+			}
+		});
+	}
 	var seedLines = <?php echo json_encode(isset($prefill_lines) && is_array($prefill_lines) ? array_values($prefill_lines) : array(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 	if (seedLines.length) {
 		var firstSeed = null;
+		var seedGroups = {};
+		var seedOrder = [];
 		seedLines.forEach(function (p) {
-			var tr = addRow(p);
-			var qty = tr.querySelector('.qty');
-			if (qty && p.qty !== '' && p.qty !== null && !isNaN(Number(p.qty))) qty.value = p.qty;
-			var rate = tr.querySelector('.rate');
-			if (rate && Number(p.rate) > 0) rate.value = p.rate;
-			var discPct = tr.querySelector('.disc-pct');
-			if (discPct) {
-				if (p.discount_percent !== undefined && p.discount_percent !== null && p.discount_percent !== '' && !isNaN(Number(p.discount_percent))) {
-					discPct.value = p.discount_percent;
-				} else if (Number(p.discount) > 0 && Number(qty && qty.value) > 0 && Number(rate && rate.value) > 0) {
-					var b = Number(qty.value) * Number(rate.value);
-					if (b > 0) discPct.value = ((Number(p.discount) / b) * 100).toFixed(2);
-				}
-				syncLineDiscount(tr);
+			var key = String(p.school_id || p.schoolId || '');
+			if (!key && (p.school_name || p.schoolName)) key = 'name:' + String(p.school_name || p.schoolName);
+			if (!seedGroups[key]) {
+				seedGroups[key] = [];
+				seedOrder.push(key);
 			}
-			setLineSchool(tr, p.school_id || '', p.school_name || '');
-			if (!firstSeed) firstSeed = tr;
+			seedGroups[key].push(p);
+		});
+		seedOrder.forEach(function(key){
+			var rows = seedGroups[key];
+			var sample = rows[0] || {};
+			var group = addLineGroup(sample.school_id || sample.schoolId || '', sample.school_name || sample.schoolName || '', false);
+			rows.forEach(function (p) {
+				var tr = addRow(p, group);
+				var qty = tr.querySelector('.qty');
+				if (qty && p.qty !== '' && p.qty !== null && !isNaN(Number(p.qty))) qty.value = String(Math.max(0, Math.round(Number(p.qty))));
+				var rate = tr.querySelector('.rate');
+				if (rate && Number(p.rate) > 0) rate.value = p.rate;
+				var discPct = tr.querySelector('.disc-pct');
+				if (discPct) {
+					if (p.discount_percent !== undefined && p.discount_percent !== null && p.discount_percent !== '' && !isNaN(Number(p.discount_percent))) {
+						discPct.value = p.discount_percent;
+					} else if (Number(p.discount) > 0 && Number(qty && qty.value) > 0 && Number(rate && rate.value) > 0) {
+						var b = Number(qty.value) * Number(rate.value);
+						if (b > 0) discPct.value = ((Number(p.discount) / b) * 100).toFixed(2);
+					}
+					syncLineDiscount(tr);
+				}
+				if (!firstSeed) firstSeed = tr;
+			});
 		});
 		recalc();
 		if (firstSeed) {
@@ -2067,21 +2732,109 @@
 			focusField(firstSeed.querySelector('.qty'));
 		}
 	} else {
-		addRow();
+		addLineGroup('', '', true);
 	}
 	function bootSelects(){
 		initPoSelect2();
+		initAllGroupSchoolSelects();
 		applyDefaultSelections();
 	}
-	if (select2Ready()) {
+	var allowPoLeave = false;
+	var poLeaveBaseline = '';
+	function poFormSnapshot(){
+		var parts = [];
+		['company_id','warehouse_id','purchase_vendor_id','discount_percent','discount_amount','other_charges_desc','other_charges_amount','po_notes'].forEach(function(id){
+			var el = document.getElementById(id);
+			parts.push(id + '=' + (el ? String(el.value || '') : ''));
+		});
+		var roundEl = document.getElementById('apply_round_off');
+		parts.push('round=' + (roundEl && roundEl.checked ? '1' : '0'));
+		document.querySelectorAll('#poLineGroups .po-line-group').forEach(function(group, gi){
+			var school = group.querySelector('.po-group-school');
+			parts.push('g' + gi + '=' + (school ? String(school.value || '') : ''));
+			group.querySelectorAll('.po-lines tbody tr').forEach(function(tr, ri){
+				var name = tr.querySelector('.prod-name');
+				var search = tr.querySelector('.prod-search');
+				var qty = tr.querySelector('.qty');
+				var rate = tr.querySelector('.rate');
+				var disc = tr.querySelector('.disc-pct');
+				parts.push([gi, ri, name ? name.value : '', search ? search.value : '', qty ? qty.value : '', rate ? rate.value : '', disc ? disc.value : ''].join(':'));
+			});
+		});
+		return parts.join('|');
+	}
+	var editPoMode = <?php echo $is_edit_mode ? 'true' : 'false'; ?>;
+	function poFormHasData(){
+		if (allowPoLeave) return false;
+		if (!editPoMode && seedLines.length) return true;
+		return poLeaveBaseline !== '' && poFormSnapshot() !== poLeaveBaseline;
+	}
+	function confirmPoLeave(){
+		if (!poFormHasData()) return true;
+		return window.confirm('This purchase order has unsaved data. Leave this page?');
+	}
+	window.addEventListener('beforeunload', function(e){
+		if (!poFormHasData()) return;
+		e.preventDefault();
+		e.returnValue = '';
+	});
+	document.addEventListener('click', function(e){
+		var link = e.target.closest && e.target.closest('a[href]');
+		if (!link || !poFormHasData()) return;
+		if (link.target === '_blank' || link.hasAttribute('download')) return;
+		var href = link.getAttribute('href') || '';
+		if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0) return;
+		if (!confirmPoLeave()) {
+			e.preventDefault();
+			e.stopPropagation();
+			return;
+		}
+		allowPoLeave = true;
+	}, true);
+
+	function finishPoBoot(){
 		bootSelects();
+		<?php if ($is_edit_mode): ?>
+		var editCharges = <?php echo json_encode(array(
+			'discount_percent' => isset($edit_po['discount_percent']) ? $edit_po['discount_percent'] : '',
+			'discount_amount' => isset($edit_po['discount_amount']) ? $edit_po['discount_amount'] : '',
+			'other_charges_desc' => isset($edit_po['other_charges_desc']) ? $edit_po['other_charges_desc'] : '',
+			'other_charges_amount' => isset($edit_po['other_charges_amount']) ? $edit_po['other_charges_amount'] : '',
+			'apply_round_off' => !empty($edit_po['apply_round_off']),
+			'notes' => isset($edit_po['notes']) ? $edit_po['notes'] : '',
+			'lock_parties' => $po_has_receipts
+		), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+		if (editCharges.discount_percent !== '' && Number(editCharges.discount_percent) > 0) {
+			document.getElementById('discount_percent').value = editCharges.discount_percent;
+		}
+		if (editCharges.discount_amount !== '' && Number(editCharges.discount_amount) > 0) {
+			document.getElementById('discount_amount').value = editCharges.discount_amount;
+		}
+		document.getElementById('other_charges_desc').value = editCharges.other_charges_desc || '';
+		if (editCharges.other_charges_amount !== '' && Number(editCharges.other_charges_amount) > 0) {
+			document.getElementById('other_charges_amount').value = editCharges.other_charges_amount;
+		}
+		document.getElementById('apply_round_off').checked = !!editCharges.apply_round_off;
+		if (document.getElementById('po_notes')) document.getElementById('po_notes').value = editCharges.notes || '';
+		if (editCharges.lock_parties) {
+			['company_id', 'warehouse_id', 'purchase_vendor_id'].forEach(function(id){
+				var el = document.getElementById(id);
+				if (el) el.disabled = true;
+			});
+		}
+		if (typeof recalc === 'function') recalc();
+		<?php endif; ?>
+		setTimeout(function(){ poLeaveBaseline = poFormSnapshot(); }, 500);
+	}
+	if (select2Ready()) {
+		finishPoBoot();
 	} else {
 		var tries = 0;
 		var t = setInterval(function(){
 			tries++;
 			if (select2Ready() || tries > 40) {
 				clearInterval(t);
-				bootSelects();
+				finishPoBoot();
 			}
 		}, 50);
 	}

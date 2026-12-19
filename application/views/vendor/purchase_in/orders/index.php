@@ -9,9 +9,6 @@
 	};
 ob_start();
 ?>
-<button type="button" class="btn btn-outline-primary btn-sm" id="btnMergeSelected" disabled title="Select at least two pending POs">
-	<i class="isax isax-layer me-1"></i>Merge selected
-</button>
 <a href="<?php echo base_url('purchase-in/orders/add'); ?>" class="btn btn-primary btn-sm">
 	<i class="isax isax-add me-1"></i>New Purchase Order
 </a>
@@ -122,9 +119,6 @@ $reset_url = base_url('purchase-in/orders');
 			<table class="table table-bordered table-hover align-middle erp-table">
 				<thead>
 					<tr>
-						<th style="width:36px;" class="text-center">
-							<input type="checkbox" class="form-check-input" id="poCheckAll" title="Select all mergeable on this page">
-						</th>
 						<th>#</th>
 						<th>PO No</th>
 						<th>Date</th>
@@ -139,18 +133,8 @@ $reset_url = base_url('purchase-in/orders');
 				<tbody>
 					<?php if (!empty($items)): ?>
 						<?php $sr = (($current_page - 1) * $per_page) + 1; foreach ($items as $row): ?>
-							<?php
-								$st = strtolower((string)$row['status']);
-								$can_merge = in_array($st, array('pending', 'draft'), TRUE);
-							?>
+							<?php $st = strtolower((string)$row['status']); ?>
 							<tr>
-								<td class="text-center">
-									<?php if ($can_merge): ?>
-										<input type="checkbox" class="form-check-input po-merge-check" value="<?php echo (int)$row['id']; ?>" data-po-no="<?php echo htmlspecialchars((string)$row['po_no'], ENT_QUOTES, 'UTF-8'); ?>">
-									<?php else: ?>
-										<span class="text-muted">—</span>
-									<?php endif; ?>
-								</td>
 								<td class="text-nowrap"><?php echo $sr++; ?></td>
 								<td class="text-nowrap"><span class="fw-semibold"><?php echo htmlspecialchars((string)$row['po_no']); ?></span></td>
 								<td class="text-nowrap"><?php echo !empty($row['po_date']) ? date('d M Y', strtotime($row['po_date'])) : '-'; ?></td>
@@ -173,6 +157,18 @@ $reset_url = base_url('purchase-in/orders');
 												<a class="dropdown-item" href="<?php echo base_url('purchase-in/orders/view/' . (int)$row['id']); ?>">
 													<i class="isax isax-eye me-2"></i>View
 												</a>
+											</li>
+											<li>
+												<a class="dropdown-item" href="<?php echo base_url('purchase-in/orders/edit/' . (int)$row['id']); ?>">
+													<i class="isax isax-edit-2 me-2"></i>Edit
+												</a>
+											</li>
+											<li>
+												<form method="post" action="<?php echo base_url('purchase-in/orders/delete/' . (int)$row['id']); ?>" onsubmit="return confirm('Delete this purchase order? The action is logged with who deleted it and when.');">
+													<button type="submit" class="dropdown-item text-danger">
+														<i class="isax isax-trash me-2"></i>Delete
+													</button>
+												</form>
 											</li>
 											<?php if ($has_invoice): ?>
 												<li>
@@ -206,7 +202,7 @@ $reset_url = base_url('purchase-in/orders');
 						<?php
 						$empty_action = ob_get_clean();
 						$this->load->view('vendor/layouts/partials/empty_state', array(
-							'colspan' => 10,
+							'colspan' => 9,
 							'icon' => 'receipt-item',
 							'message' => 'No purchase orders found.',
 							'action_html' => $empty_action,
@@ -285,6 +281,16 @@ $reset_url = base_url('purchase-in/orders');
 }
 #receiveDeliveryModal .modal-dialog {
 	max-width: min(1180px, 96vw);
+	max-height: calc(100vh - 1.5rem);
+	margin: 0.75rem auto;
+}
+#receiveDeliveryModal .modal-content {
+	max-height: calc(100vh - 1.5rem);
+	overflow: hidden;
+}
+#receiveDeliveryModal .modal-body {
+	overflow-y: auto;
+	min-height: 0;
 }
 #receiveDeliveryModal .recv-lines input.form-control-sm {
 	min-width: 72px;
@@ -294,6 +300,20 @@ $reset_url = base_url('purchase-in/orders');
 #receiveDeliveryModal .recv-lines .recv-line-total {
 	white-space: nowrap;
 	font-variant-numeric: tabular-nums;
+}
+#receiveDeliveryModal .recv-lines tr.recv-school-group td {
+	background: #e8eef1 !important;
+	color: #25404C !important;
+	border-color: #d5dee3 !important;
+	font-weight: 700;
+	padding: 0.45rem 0.65rem;
+}
+#receiveDeliveryModal .recv-lines tr.recv-school-group .recv-school-kicker {
+	font-size: 0.68rem;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: #5c7380;
+	margin-right: 0.45rem;
 }
 </style>
 <div class="modal fade" id="receiveDeliveryModal" tabindex="-1" aria-hidden="true">
@@ -422,17 +442,81 @@ $reset_url = base_url('purchase-in/orders');
 		function money(n){ return '₹' + (Number(n)||0).toFixed(2); }
 		function num(v){ var n = Number(v); return isFinite(n) ? n : 0; }
 		function clampPct(p){ if (p < 0) return 0; if (p > 100) return 100; return p; }
+		var recvPricing = { discount_percent: 0, discount_amount: 0, without_gst: 0, lines: {} };
+		function roundMoney(n){ return Math.round((Number(n) || 0) * 100) / 100; }
+		function priceReceiveLines(){
+			var priced = [];
+			document.querySelectorAll('#recvLinesBody tr[data-po-item-id]').forEach(function(tr){
+				var id = tr.getAttribute('data-po-item-id');
+				var src = recvPricing.lines[id] || {};
+				var ordered = num(src.ordered_qty);
+				var rateInput = tr.querySelector('.recv-rate');
+				var discInput = tr.querySelector('.recv-disc-pct');
+				var qtyInput = tr.querySelector('.recv-qty');
+				var rate = rateInput && !rateInput.disabled ? num(rateInput.value) : num(src.rate);
+				var discPct = discInput && !discInput.disabled ? clampPct(num(discInput.value)) : clampPct(num(src.discount_percent));
+				var recvQty = qtyInput && !qtyInput.disabled ? num(qtyInput.value) : 0;
+				var gross = roundMoney(ordered * rate);
+				var origGross = roundMoney(num(src.ordered_qty) * num(src.rate));
+				var origPct = origGross > 0 ? roundMoney((num(src.discount) / origGross) * 100) : 0;
+				var unchanged = Math.abs(rate - num(src.rate)) < 0.0001 && Math.abs(discPct - origPct) < 0.001;
+				var discAmt = unchanged ? num(src.discount) : roundMoney(gross * discPct / 100);
+				if (discAmt < 0) discAmt = 0;
+				if (discAmt > gross) discAmt = gross;
+				var basic = Math.max(0, roundMoney(gross - discAmt));
+				var gstPct = recvPricing.without_gst ? 0 : num(src.gst_percent);
+				priced.push({
+					tr: tr,
+					id: id,
+					ordered: ordered,
+					recvQty: recvQty,
+					rate: rate,
+					discPct: discPct,
+					discAmt: discAmt,
+					basic: basic,
+					gstPct: gstPct,
+					taxable: basic,
+					gstAmt: 0,
+					lineTotal: basic
+				});
+			});
+			var orderBasic = 0;
+			priced.forEach(function(l){ orderBasic += l.basic; });
+			orderBasic = roundMoney(orderBasic);
+			var dAmt = roundMoney(recvPricing.discount_amount);
+			if (num(recvPricing.discount_percent) > 0) {
+				dAmt = roundMoney(orderBasic * num(recvPricing.discount_percent) / 100);
+			}
+			if (dAmt < 0) dAmt = 0;
+			if (dAmt > orderBasic) dAmt = orderBasic;
+			var allocated = 0;
+			priced.forEach(function(l, i){
+				var share = 0;
+				if (i === priced.length - 1) share = roundMoney(dAmt - allocated);
+				else {
+					share = orderBasic > 0 ? roundMoney(dAmt * l.basic / orderBasic) : 0;
+					allocated = roundMoney(allocated + share);
+				}
+				if (share > l.basic) share = l.basic;
+				l.taxable = Math.max(0, roundMoney(l.basic - share));
+				l.gstAmt = roundMoney(l.taxable * l.gstPct / 100);
+				l.lineTotal = roundMoney(l.taxable + l.gstAmt);
+			});
+			return priced;
+		}
 		function lineCalc(tr){
-			var qty = num(tr.querySelector('.recv-qty') && tr.querySelector('.recv-qty').value);
-			var rate = num(tr.querySelector('.recv-rate') && tr.querySelector('.recv-rate').value);
-			var discPct = clampPct(num(tr.querySelector('.recv-disc-pct') && tr.querySelector('.recv-disc-pct').value));
-			var gstPct = num(tr.getAttribute('data-gst-percent'));
-			var basic = Math.round(qty * rate * 100) / 100;
-			var discAmt = Math.round(basic * discPct / 100 * 100) / 100;
-			var taxable = Math.max(0, Math.round((basic - discAmt) * 100) / 100);
-			var gstAmt = Math.round(taxable * gstPct / 100 * 100) / 100;
-			var total = Math.round((taxable + gstAmt) * 100) / 100;
-			return { qty: qty, rate: rate, discPct: discPct, discAmt: discAmt, taxable: taxable, gstPct: gstPct, gstAmt: gstAmt, total: total };
+			var priced = priceReceiveLines();
+			var match = null;
+			priced.forEach(function(l){ if (l.tr === tr) match = l; });
+			if (!match) {
+				return { qty: 0, rate: 0, discPct: 0, discAmt: 0, taxable: 0, gstPct: 0, gstAmt: 0, total: 0 };
+			}
+			var full = match.ordered > 0 && match.recvQty + 0.0001 >= match.ordered;
+			var ratio = match.ordered > 0 ? (match.recvQty / match.ordered) : 0;
+			var taxable = full ? match.taxable : roundMoney(match.taxable * ratio);
+			var gstAmt = full ? match.gstAmt : roundMoney(match.gstAmt * ratio);
+			var total = roundMoney(taxable + gstAmt);
+			return { qty: match.recvQty, rate: match.rate, discPct: match.discPct, discAmt: match.discAmt, taxable: taxable, gstPct: match.gstPct, gstAmt: gstAmt, total: total };
 		}
 		function updateRecvLineDisplay(tr){
 			var c = lineCalc(tr);
@@ -487,39 +571,82 @@ $reset_url = base_url('purchase-in/orders');
 					document.getElementById('recvWarehouse').value = res.po.warehouse || '';
 					document.getElementById('recvVendor').value = res.po.vendor || '';
 					document.getElementById('recvPrNo').value = (res.suggested_pr && res.suggested_pr.pr_no) ? res.suggested_pr.pr_no : '';
+					recvPricing = {
+						discount_percent: num(res.po.discount_percent),
+						discount_amount: num(res.po.discount_amount),
+						without_gst: num(res.po.without_gst),
+						lines: {}
+					};
 					var lines = res.lines || [];
-					document.getElementById('recvLinesBody').innerHTML = lines.map(function(l, i){
-						var pending = Number(l.qty_pending) || 0;
-						var done = pending <= 0;
-						var rate = Number(l.rate) || 0;
-						var discPct = Number(l.discount_percent) || 0;
-						var gstPct = Number(l.gst_percent) || 0;
-						var dis = done ? ' disabled' : '';
-						var qtyInput = done
-							? '<input type="number" class="form-control form-control-sm recv-qty" value="0" disabled title="Already fully received">'
-							: '<input type="number" min="0" step="0.001" max="'+pending+'" class="form-control form-control-sm recv-qty" value="'+pending+'">';
-						var rateInput = '<input type="number" min="0" step="0.01" class="form-control form-control-sm recv-rate" value="'+rate+'"'+dis+'>';
-						var discInput = '<input type="number" min="0" max="100" step="0.01" class="form-control form-control-sm recv-disc-pct" value="'+(discPct || '')+'" placeholder="0"'+dis+'>';
-						return '<tr data-po-item-id="'+l.po_item_id+'" data-gst-percent="'+gstPct+'"'+(done ? ' class="table-light text-muted"' : '')+'>'+
-							'<td>'+(i+1)+'</td>'+
-							'<td>'+esc(l.product_name)+(done ? ' <span class="badge bg-success-subtle text-success">Received</span>' : '')+
-								(l.school_name ? '<div class="small text-muted">School: '+esc(l.school_name)+'</div>' : '')+
-								(l.hsn ? '<div class="small text-muted">HSN '+esc(l.hsn)+'</div>' : '')+
-							'</td>'+
-							'<td class="text-end">'+fmtQty(l.ordered_qty)+'</td>'+
-							'<td class="text-end text-success fw-semibold">'+fmtQty(l.qty_received)+'</td>'+
-							'<td class="text-end '+(pending > 0 ? 'text-warning fw-semibold' : '')+'">'+fmtQty(l.qty_pending)+'</td>'+
-							'<td>'+rateInput+'</td>'+
-							'<td>'+discInput+'</td>'+
-							'<td class="text-end recv-taxable">'+money(0)+'</td>'+
-							'<td class="text-end">'+gstPct+'</td>'+
-							'<td class="text-end recv-gst-amt">'+money(0)+'</td>'+
-							'<td>'+qtyInput+'</td>'+
-							'<td class="text-end fw-semibold recv-line-total">'+money(0)+'</td>'+
-						'</tr>';
+					lines.forEach(function(l){ recvPricing.lines[String(l.po_item_id)] = l; });
+					var hasSchool = lines.some(function(l){ return Number(l.school_id) > 0 || String(l.school_name || '').trim() !== ''; });
+					var groups = [];
+					var groupIndex = {};
+					lines.forEach(function(l){
+						var key = 'none';
+						if (Number(l.school_id) > 0) key = 'id:' + l.school_id;
+						else if (String(l.school_name || '').trim() !== '') key = 'name:' + String(l.school_name).trim().toLowerCase();
+						if (groupIndex[key] === undefined) {
+							groupIndex[key] = groups.length;
+							groups.push({ name: String(l.school_name || '').trim() || 'No school', lines: [] });
+						}
+						groups[groupIndex[key]].lines.push(l);
+					});
+					var renderGroups = hasSchool ? groups : [{ name: '', lines: lines }];
+					var rowNo = 0;
+					document.getElementById('recvLinesBody').innerHTML = renderGroups.map(function(group){
+						var html = '';
+						if (hasSchool) {
+							html += '<tr class="recv-school-group"><td colspan="12"><span class="recv-school-kicker">School</span>'+esc(group.name)+'</td></tr>';
+						}
+						html += group.lines.map(function(l){
+							rowNo++;
+							var pending = Number(l.qty_pending) || 0;
+							var done = pending <= 0;
+							var rate = Number(l.rate) || 0;
+							var discPct = Number(l.discount_percent) || 0;
+							var gstPct = Number(l.gst_percent) || 0;
+							var dis = done ? ' disabled' : '';
+							var qtyInput = done
+								? '<input type="number" class="form-control form-control-sm recv-qty" value="0" disabled title="Already fully received">'
+								: '<input type="number" min="0" step="1" max="'+Math.floor(pending)+'" inputmode="numeric" class="form-control form-control-sm recv-qty" value="'+Math.floor(pending)+'">';
+							var rateInput = '<input type="number" min="0" step="0.01" class="form-control form-control-sm recv-rate" value="'+rate+'"'+dis+'>';
+							var discInput = '<input type="number" min="0" max="100" step="0.01" class="form-control form-control-sm recv-disc-pct" value="'+(discPct || '')+'" placeholder="0"'+dis+'>';
+							return '<tr data-po-item-id="'+l.po_item_id+'" data-gst-percent="'+gstPct+'"'+(done ? ' class="table-light text-muted"' : '')+'>'+
+								'<td>'+rowNo+'</td>'+
+								'<td>'+esc(l.product_name)+(done ? ' <span class="badge bg-success-subtle text-success">Received</span>' : '')+
+									(!hasSchool && l.school_name ? '<div class="small text-muted">School: '+esc(l.school_name)+'</div>' : '')+
+									(l.hsn ? '<div class="small text-muted">HSN '+esc(l.hsn)+'</div>' : '')+
+								'</td>'+
+								'<td class="text-end">'+fmtQty(l.ordered_qty)+'</td>'+
+								'<td class="text-end text-success fw-semibold">'+fmtQty(l.qty_received)+'</td>'+
+								'<td class="text-end '+(pending > 0 ? 'text-warning fw-semibold' : '')+'">'+fmtQty(l.qty_pending)+'</td>'+
+								'<td>'+rateInput+'</td>'+
+								'<td>'+discInput+'</td>'+
+								'<td class="text-end recv-taxable">'+money(0)+'</td>'+
+								'<td class="text-end">'+gstPct+'</td>'+
+								'<td class="text-end recv-gst-amt">'+money(0)+'</td>'+
+								'<td>'+qtyInput+'</td>'+
+								'<td class="text-end fw-semibold recv-line-total">'+money(0)+'</td>'+
+							'</tr>';
+						}).join('');
+						return html;
 					}).join('');
 					document.querySelectorAll('#recvLinesBody .recv-qty:not([disabled]), #recvLinesBody .recv-rate:not([disabled]), #recvLinesBody .recv-disc-pct:not([disabled])').forEach(function(inp){
-						inp.addEventListener('input', recalcRecvTotal);
+						inp.addEventListener('input', function(){
+							if (inp.classList.contains('recv-qty')) {
+								var raw = String(inp.value || '');
+								if (raw.indexOf('.') !== -1 || raw.indexOf(',') !== -1 || raw.indexOf('e') !== -1 || raw.indexOf('E') !== -1) {
+									inp.value = raw.split(/[.,eE]/)[0].replace(/[^\d]/g, '');
+								}
+							}
+							recalcRecvTotal();
+						});
+						if (inp.classList.contains('recv-qty')) {
+							inp.addEventListener('keydown', function(e){
+								if (e.key === '.' || e.key === ',' || e.key === 'e' || e.key === 'E' || e.key === '+' || e.key === '-') e.preventDefault();
+							});
+						}
 					});
 					recalcRecvTotal();
 				})
@@ -556,6 +683,8 @@ $reset_url = base_url('purchase-in/orders');
 			var invoice = document.getElementById('recvInvoiceNo').value.trim();
 			if (!invoice) { showErr('Invoice No is required.'); return; }
 			if (!items.length) { showErr('Enter receive qty for at least one line.'); return; }
+			var fractionalRecv = items.some(function(item){ return Math.abs(Number(item.receive_qty) - Math.round(Number(item.receive_qty))) > 0.0001; });
+			if (fractionalRecv) { showErr('Receive quantity must be a whole number.'); return; }
 			showErr('');
 			var fd = new FormData();
 			var recvDate = document.getElementById('recvDate').value;
@@ -587,43 +716,6 @@ $reset_url = base_url('purchase-in/orders');
 		var params = new URLSearchParams(window.location.search);
 		var autoId = params.get('receive');
 		if (autoId) openReceive(autoId);
-
-		function selectedMergeIds(){
-			return Array.prototype.map.call(document.querySelectorAll('.po-merge-check:checked'), function(cb){
-				return cb.value;
-			});
-		}
-		function syncMergeBtn(){
-			var btn = document.getElementById('btnMergeSelected');
-			if (!btn) return;
-			var n = selectedMergeIds().length;
-			btn.disabled = n < 2;
-			btn.title = n < 2 ? 'Select at least two pending POs' : ('Merge ' + n + ' purchase orders');
-		}
-		document.querySelectorAll('.po-merge-check').forEach(function(cb){
-			cb.addEventListener('change', syncMergeBtn);
-		});
-		var checkAll = document.getElementById('poCheckAll');
-		if (checkAll) {
-			checkAll.addEventListener('change', function(){
-				document.querySelectorAll('.po-merge-check').forEach(function(cb){
-					cb.checked = checkAll.checked;
-				});
-				syncMergeBtn();
-			});
-		}
-		var mergeBtn = document.getElementById('btnMergeSelected');
-		if (mergeBtn) {
-			mergeBtn.addEventListener('click', function(){
-				var ids = selectedMergeIds();
-				if (ids.length < 2) {
-					alert('Select at least two pending purchase orders to merge.');
-					return;
-				}
-				window.location.href = <?php echo json_encode(base_url('purchase-in/orders/add')); ?> + '?merge=' + encodeURIComponent(ids.join(','));
-			});
-		}
-		syncMergeBtn();
 	});
 })();
 </script>

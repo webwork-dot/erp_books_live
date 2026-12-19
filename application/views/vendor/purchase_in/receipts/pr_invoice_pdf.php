@@ -62,11 +62,27 @@
 	$enriched = array();
 	foreach ($items as $line) {
 		$qty = (float)$line['receive_qty'];
-		$rate = (float)$line['rate'];
+		$ordered = isset($line['ordered_qty']) ? (float)$line['ordered_qty'] : 0.0;
 		$gst_pct = isset($line['gst_percent']) ? (float)$line['gst_percent'] : 0.0;
-		$line_basic = round($qty * $rate, 2);
-		$line_gst = round($line_basic * $gst_pct / 100, 2);
-		$line_taxable = $line_basic;
+		$po_basic = isset($line['po_basic_amount']) ? (float)$line['po_basic_amount'] : 0.0;
+		$po_taxable = isset($line['po_taxable_amount']) ? (float)$line['po_taxable_amount'] : 0.0;
+		$po_gst = isset($line['po_gst_amount']) ? (float)$line['po_gst_amount'] : 0.0;
+		$full = ($ordered > 0 && $qty + 0.0001 >= $ordered);
+		$ratio = ($ordered > 0) ? ($qty / $ordered) : 0.0;
+		$line_basic = $full ? $po_basic : round($po_basic * $ratio, 2);
+		$line_taxable = $full ? $po_taxable : round($po_taxable * $ratio, 2);
+		$line_gst = $full ? $po_gst : round($po_gst * $ratio, 2);
+		if ($po_taxable <= 0 && $po_basic <= 0) {
+			$rate = (float)$line['rate'];
+			$gross = round($qty * $rate, 2);
+			$disc = isset($line['discount']) ? (float)$line['discount'] : 0.0;
+			if ($ordered > 0 && $qty + 0.0001 < $ordered) {
+				$disc = round($disc * ($qty / $ordered), 2);
+			}
+			$line_basic = max(0, round($gross - $disc, 2));
+			$line_taxable = $line_basic;
+			$line_gst = round($line_taxable * $gst_pct / 100, 2);
+		}
 		$basic += $line_basic;
 		$taxable += $line_taxable;
 		$gst_total += $line_gst;
@@ -76,7 +92,7 @@
 		}
 		$tax_groups[$key]['taxable'] += $line_taxable;
 		$tax_groups[$key]['gst'] += $line_gst;
-		$line['_basic'] = $line_basic;
+		$line['_basic'] = $line_taxable;
 		$line['_gst'] = $line_gst;
 		$line['_gst_percent'] = $gst_pct;
 		$enriched[] = $line;
@@ -85,12 +101,14 @@
 	$t_pct = (float)(isset($pr['transport_percent']) ? $pr['transport_percent'] : 0);
 	$t_amt = (float)(isset($pr['transport_amount']) ? $pr['transport_amount'] : 0);
 	$t_effect = round($t_amt + ($t_amt * $t_pct / 100), 2);
-	$cgst = round($gst_total / 2, 2);
-	$sgst = round($gst_total - $cgst, 2);
-	$igst = 0.0;
+	$gst_split = isset($gst_split) && is_array($gst_split) ? $gst_split : array();
+	$cgst = isset($gst_split['cgst']) ? (float)$gst_split['cgst'] : round($gst_total / 2, 2);
+	$sgst = isset($gst_split['sgst']) ? (float)$gst_split['sgst'] : round($gst_total - $cgst, 2);
+	$igst = isset($gst_split['igst']) ? (float)$gst_split['igst'] : 0.0;
+	$same_state = !isset($gst_split['same_state']) || !empty($gst_split['same_state']);
 	$grand = (float)(isset($pr['grand_total']) ? $pr['grand_total'] : 0);
 	if ($grand <= 0) {
-		$grand = round($basic + $gst_total + $t_effect, 2);
+		$grand = round($taxable + $gst_total + $t_effect, 2);
 	}
 	$words = function_exists('rupees_word') ? rupees_word($grand) : ('Rs. ' . $fmt($grand) . ' Only');
 ?>
@@ -114,6 +132,7 @@ table { border-collapse: collapse; width: 100%; }
 .party .val { font-size: 9px; line-height: 1.35; }
 .items th { background: #d9d9d9; font-size: 9px; padding: 4px; text-align: center; }
 .items td { padding: 3px 4px; font-size: 9px; vertical-align: top; }
+.items tr.school-head td { background: #e8eef1; color: #25404C; font-weight: bold; font-size: 9px; padding: 4px 6px; }
 .right { text-align: right; }
 .center { text-align: center; }
 .totals td { padding: 3px 6px; }
@@ -205,21 +224,32 @@ table { border-collapse: collapse; width: 100%; }
 		</tr>
 	</thead>
 	<tbody>
-		<?php $sr = 1; foreach ($enriched as $line): ?>
+		<?php
+			$school_pack = purchase_school_line_groups($enriched);
+			$school_grouped = !empty($school_pack['grouped']);
+			$sr = 1;
+			$render_groups = $school_grouped ? $school_pack['groups'] : array(array('school_name' => '', 'lines' => $enriched));
+			foreach ($render_groups as $group):
+				if ($school_grouped):
+		?>
+		<tr class="school-head">
+			<td colspan="8">School: <?php echo htmlspecialchars((string) $group['school_name']); ?></td>
+		</tr>
+		<?php
+				endif;
+				foreach ($group['lines'] as $line):
+		?>
 		<tr>
 			<td class="center"><?php echo $sr++; ?></td>
 			<td class="center"><?php echo htmlspecialchars((string)(!empty($line['hsn']) ? $line['hsn'] : '-')); ?></td>
-			<td><?php echo htmlspecialchars((string)$line['product_name']); ?><?php
-				$school_name = isset($line['school_name']) ? trim((string)$line['school_name']) : '';
-				if ($school_name !== ''):
-			?><br><span style="font-size:8px;color:#444;">School: <?php echo htmlspecialchars($school_name); ?></span><?php endif; ?></td>
+			<td><?php echo htmlspecialchars((string)$line['product_name']); ?></td>
 			<td class="center"><?php echo $fmt($line['_gst_percent']); ?></td>
 			<td class="right"><?php echo $fmtQty($line['receive_qty']); ?></td>
 			<td class="center">Nos</td>
 			<td class="right"><?php echo $fmt($line['rate']); ?></td>
 			<td class="right"><?php echo $fmt($line['_basic']); ?></td>
 		</tr>
-		<?php endforeach; ?>
+		<?php endforeach; endforeach; ?>
 		<?php for ($i = count($enriched); $i < 8; $i++): ?>
 		<tr>
 			<td style="height:14px;">&nbsp;</td>
@@ -264,9 +294,9 @@ table { border-collapse: collapse; width: 100%; }
 		<?php if (empty($tax_groups)): ?>
 			<tr><td colspan="6" class="center">-</td></tr>
 		<?php else: foreach ($tax_groups as $g):
-			$share_cgst = $g['gst'] / 2;
-			$share_sgst = $g['gst'] - $share_cgst;
-			$share_igst = 0;
+			$share_cgst = $same_state ? ($g['gst'] / 2) : 0;
+			$share_sgst = $same_state ? ($g['gst'] - $share_cgst) : 0;
+			$share_igst = $same_state ? 0 : $g['gst'];
 		?>
 		<tr>
 			<td class="center"><?php echo $fmt($g['rate']); ?>%</td>

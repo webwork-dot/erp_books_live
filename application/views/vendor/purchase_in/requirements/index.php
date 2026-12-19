@@ -3,12 +3,20 @@ $filters = isset($filters) && is_array($filters) ? $filters : array();
 $filter_options = isset($filter_options) && is_array($filter_options) ? $filter_options : array();
 $boards = isset($filter_options['boards']) ? $filter_options['boards'] : array();
 $grades = isset($filter_options['grades']) ? $filter_options['grades'] : array();
-$school_selected = !empty($filters['school_id']);
+$school_ids = array();
+if (!empty($filters['school_ids']) && is_array($filters['school_ids'])) {
+	$school_ids = $filters['school_ids'];
+} elseif (!empty($filters['school_id'])) {
+	$school_ids = is_array($filters['school_id']) ? $filters['school_id'] : array($filters['school_id']);
+}
+$school_ids = array_values(array_unique(array_filter(array_map('intval', $school_ids))));
+$school_selected = !empty($school_ids);
+$show_school_column = count($school_ids) > 1;
 $tab = isset($tab) && $tab === 'excluded' ? 'excluded' : 'booksets';
 $active_count = isset($active_count) ? (int) $active_count : 0;
 $excluded_count = isset($excluded_count) ? (int) $excluded_count : 0;
 $tab_query = $filters;
-unset($tab_query['list']);
+unset($tab_query['list'], $tab_query['school_ids']);
 $purchase_filters = isset($purchase_filters) && is_array($purchase_filters) ? $purchase_filters : array();
 foreach (array(
 	'publisher_id' => 'po_publisher_id',
@@ -34,6 +42,74 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 ));
 ?>
 
+<style>
+.erp-filter-field.is-school { flex: 1.8 1 240px; min-width: 240px; }
+#reqListFilters .select2-container .select2-selection--multiple { min-height: 38px !important; }
+#reqPurchaseBody .req-school-gap td {
+	height: 12px;
+	padding: 0;
+	border: 0 !important;
+	background: transparent !important;
+}
+#reqPurchaseBody .req-school-group td {
+	background: #e8eef1 !important;
+	border-color: #d5dee3 !important;
+	color: #25404C;
+	padding: 0.55rem 0.75rem;
+	vertical-align: middle;
+}
+#reqPurchaseBody .req-school-group:hover td { background: #e8eef1 !important; }
+#reqPurchaseBody .req-school-head {
+	display: flex;
+	align-items: center;
+	gap: 0.55rem;
+	min-height: 28px;
+}
+#reqPurchaseBody .req-school-index {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.45rem;
+	height: 1.45rem;
+	border-radius: 999px;
+	background: #25404C;
+	color: #fff;
+	font-size: 0.72rem;
+	font-weight: 700;
+	flex: 0 0 auto;
+}
+#reqPurchaseBody .req-school-kicker {
+	font-size: 0.66rem;
+	font-weight: 700;
+	letter-spacing: 0.07em;
+	text-transform: uppercase;
+	color: #5c7380;
+	flex: 0 0 auto;
+}
+#reqPurchaseBody .req-school-name {
+	color: #25404C;
+	font-size: 0.92rem;
+	font-weight: 700;
+	line-height: 1.2;
+}
+#reqPurchaseBody .req-school-count {
+	margin-left: auto;
+	padding: 0.16rem 0.55rem;
+	border-radius: 999px;
+	background: #fff;
+	color: #25404C;
+	font-size: 0.74rem;
+	font-weight: 600;
+	white-space: nowrap;
+}
+#reqPurchaseBody .req-school-group .form-check-input {
+	border-color: #94a8b2;
+	background-color: #fff;
+}
+#reqPurchaseBody tr.req-school-product td:first-child {
+	box-shadow: inset 3px 0 0 #25404C;
+}
+</style>
 <form method="get" action="<?php echo base_url('purchase-in/requirements'); ?>" class="erp-filter-bar" id="reqListFilters">
 	<input type="hidden" name="tab" value="<?php echo $tab === 'excluded' ? 'excluded' : 'booksets'; ?>">
 	<?php foreach (array(
@@ -48,12 +124,11 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		<?php endif; ?>
 	<?php endforeach; ?>
 	<div class="erp-filter-row">
-		<div class="erp-filter-field">
+		<div class="erp-filter-field is-school">
 			<label class="erp-filter-label">School</label>
-			<select name="school_id" class="form-select">
-				<option value="">Select school</option>
+			<select name="school_id[]" class="form-select" multiple data-placeholder="Select schools">
 				<?php if (!empty($schools)): foreach ($schools as $school): ?>
-					<option value="<?php echo (int) $school['id']; ?>" <?php echo (isset($filters['school_id']) && (int) $filters['school_id'] === (int) $school['id']) ? 'selected' : ''; ?>>
+					<option value="<?php echo (int) $school['id']; ?>" <?php echo in_array((int) $school['id'], $school_ids, TRUE) ? 'selected' : ''; ?>>
 						<?php echo htmlspecialchars($school['school_name']); ?>
 					</option>
 				<?php endforeach; endif; ?>
@@ -104,24 +179,41 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		if (!window.jQuery || !jQuery.fn || !jQuery.fn.select2) return;
 		jQuery(form).find('select').each(function () {
 			var $el = jQuery(this);
+			var multiple = !!$el.prop('multiple');
 			if ($el.data('select2')) $el.select2('destroy');
 			$el.select2({
 				theme: 'bootstrap-5',
 				width: '100%',
-				placeholder: $el.find('option:first').text() || 'Select',
+				placeholder: $el.data('placeholder') || $el.find('option:first').text() || 'Select',
 				allowClear: true,
+				closeOnSelect: !multiple,
 				minimumResultsForSearch: 0
 			});
 		});
 		ready = true;
-		jQuery(form).find('select').off('.reqList').on('select2:select.reqList select2:clear.reqList', function () {
+		var schoolSelect = form.querySelector('select[name="school_id[]"]');
+		function schoolKey() {
+			if (!schoolSelect) return '';
+			return Array.prototype.map.call(schoolSelect.selectedOptions, function (opt) { return opt.value; }).sort().join(',');
+		}
+		var schoolSnapshot = schoolKey();
+		jQuery(form).find('select').not(schoolSelect).off('.reqList').on('select2:select.reqList select2:clear.reqList', function () {
 			submitFilters();
 		});
+		if (schoolSelect) {
+			jQuery(schoolSelect).off('.reqList').on('select2:close.reqList select2:clear.reqList', function () {
+				if (schoolKey() !== schoolSnapshot) submitFilters();
+			});
+		}
 	}
 	function submitFilters() {
 		if (!ready) return;
 		Array.prototype.forEach.call(form.querySelectorAll('input, select'), function (el) {
-			if (el.name !== 'tab' && (el.value === '' || el.value === '0')) {
+			if (el.name === 'tab' || el.name === 'school_id[]') {
+				if (el.name === 'school_id[]' && !el.value) el.disabled = true;
+				return;
+			}
+			if (el.value === '' || el.value === '0') {
 				el.disabled = true;
 			}
 		});
@@ -169,14 +261,14 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			<?php if (!$school_selected): ?>
 				<?php $this->load->view('vendor/layouts/partials/empty_state', array(
 					'icon' => 'box',
-					'message' => 'Select a school to load its booksets.',
+					'message' => 'Select one or more schools to load their booksets.',
 				)); ?>
 			<?php elseif (empty($items)): ?>
 				<?php $this->load->view('vendor/layouts/partials/empty_state', array(
 					'icon' => 'box',
 					'message' => $tab === 'excluded'
 						? 'No excluded booksets.'
-						: 'No booksets with products for this school. Change the board or grade, or add products to a bookset.',
+						: 'No booksets with products for the selected schools. Change the board or grade, or add products to a bookset.',
 				)); ?>
 			<?php else: ?>
 				<div class="table-responsive">
@@ -184,6 +276,9 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 						<thead>
 							<tr>
 								<th>Bookset</th>
+								<?php if ($show_school_column): ?>
+									<th>School</th>
+								<?php endif; ?>
 								<th>Standard</th>
 								<th>Board</th>
 								<th style="width:140px;">Sets required</th>
@@ -193,11 +288,14 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 						<tbody>
 							<?php foreach ($items as $item): ?>
 								<?php $bid = (int) $item['id']; ?>
-								<tr class="<?php echo $tab === 'excluded' ? '' : 'req-bookset-row'; ?>" data-bookset-id="<?php echo $bid; ?>" data-grade-id="<?php echo (int) $item['grade_id']; ?>">
+								<tr class="<?php echo $tab === 'excluded' ? '' : 'req-bookset-row'; ?>" data-bookset-id="<?php echo $bid; ?>" data-grade-id="<?php echo (int) $item['grade_id']; ?>" data-school-id="<?php echo (int) $item['school_id']; ?>">
 									<td><?php
 										$bookset_label = trim((string) $item['bookset_name']);
 										echo htmlspecialchars($bookset_label !== '' ? $bookset_label : '—');
 									?></td>
+									<?php if ($show_school_column): ?>
+										<td><?php echo htmlspecialchars($item['school_name'] ?: '-'); ?></td>
+									<?php endif; ?>
 									<td><?php echo htmlspecialchars($item['grade_name'] ?: '-'); ?></td>
 									<td><?php echo htmlspecialchars($item['board_name'] ?: '-'); ?></td>
 									<td>
@@ -253,12 +351,14 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		return (string) $current === (string) $value ? 'selected' : '';
 	};
 	$purchase_reset = $filters;
-	unset($purchase_reset['list']);
+	unset($purchase_reset['list'], $purchase_reset['school_ids']);
 	$purchase_reset['tab'] = $tab;
 	$purchase_reset_url = base_url('purchase-in/requirements?' . http_build_query($purchase_reset));
 	?>
 	<form method="get" action="<?php echo base_url('purchase-in/requirements'); ?>" class="erp-filter-bar mt-3" id="reqPurchaseFilters">
-		<input type="hidden" name="school_id" value="<?php echo (int) $filters['school_id']; ?>">
+		<?php foreach ($school_ids as $school_id): ?>
+			<input type="hidden" name="school_id[]" value="<?php echo (int) $school_id; ?>">
+		<?php endforeach; ?>
 		<?php if (!empty($filters['board_id'])): ?>
 			<input type="hidden" name="board_id" value="<?php echo (int) $filters['board_id']; ?>">
 		<?php endif; ?>
@@ -326,7 +426,9 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 	</form>
 	<form method="post" action="<?php echo base_url('purchase-in/requirements/po'); ?>" id="reqPoForm" class="mt-3">
 		<input type="hidden" name="return_query" value="<?php echo htmlspecialchars($return_query); ?>">
-		<input type="hidden" name="school_id" value="<?php echo (int) $filters['school_id']; ?>">
+		<?php foreach ($school_ids as $school_id): ?>
+			<input type="hidden" name="school_id[]" value="<?php echo (int) $school_id; ?>">
+		<?php endforeach; ?>
 		<?php foreach (array('publisher_id', 'warehouse_id', 'grade_id', 'bookset_id', 'type') as $purchase_key): ?>
 			<input type="hidden" name="<?php echo $purchase_key; ?>" value="<?php echo htmlspecialchars((string) (isset($purchase_filters[$purchase_key]) ? $purchase_filters[$purchase_key] : '')); ?>">
 		<?php endforeach; ?>
@@ -342,8 +444,8 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 				</div>
 			</div>
 			<div class="card-body pt-0">
-				<p class="text-muted small mb-2">Quantities follow the set counts of the booksets loaded above. An excluded bookset is left out.</p>
-				<p class="mb-0" id="reqPurchaseEmpty" hidden>No products to order for the booksets loaded above.</p>
+				<p class="text-muted small mb-2">Products are listed by school. Quantities follow the set counts of the included booksets. An excluded bookset is left out.</p>
+				<p class="mb-0" id="reqPurchaseEmpty" hidden>No products to order for the selected schools.</p>
 				<div class="table-responsive" id="reqPurchaseTableWrap">
 					<table class="table table-bordered table-hover align-middle erp-table mb-0">
 						<thead>
@@ -393,7 +495,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		}
 		function submitFilters() {
 			Array.prototype.forEach.call(form.querySelectorAll('input, select'), function (el) {
-				if (el.name !== 'school_id' && el.name !== 'tab' && (el.value === '' || el.value === '0')) {
+				if (el.name !== 'school_id[]' && el.name !== 'tab' && (el.value === '' || el.value === '0')) {
 					el.disabled = true;
 				}
 			});
@@ -401,7 +503,7 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		}
 		form.addEventListener('submit', function () {
 			Array.prototype.forEach.call(form.querySelectorAll('input, select'), function (el) {
-				if (el.name !== 'school_id' && el.name !== 'tab' && (el.value === '' || el.value === '0')) {
+				if (el.name !== 'school_id[]' && el.name !== 'tab' && (el.value === '' || el.value === '0')) {
 					el.disabled = true;
 				}
 			});
@@ -419,6 +521,13 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		var sheet = <?php echo json_encode($purchase_inputs, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 		if (!sheet.products || Array.isArray(sheet.products)) sheet.products = {};
 		if (!sheet.booksets || Array.isArray(sheet.booksets)) sheet.booksets = {};
+		var pageBooksetIds = {};
+		<?php
+		$page_ids = isset($purchase_page_bookset_ids) && is_array($purchase_page_bookset_ids) ? $purchase_page_bookset_ids : array();
+		foreach ($page_ids as $page_id):
+		?>
+		pageBooksetIds[<?php echo json_encode((string) (int) $page_id); ?>] = true;
+		<?php endforeach; ?>
 		var all = document.getElementById('reqPickAll');
 		var btn = document.getElementById('reqAddPo');
 		var meta = document.getElementById('reqPurchaseMeta');
@@ -426,6 +535,9 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 		var wrap = document.getElementById('reqPurchaseTableWrap');
 		var scope = document.getElementById('reqPoScope');
 		function boxes() { return form.querySelectorAll('.req-pick'); }
+		function schoolBoxes(schoolId) {
+			return form.querySelectorAll('.req-pick[data-school-id="' + schoolId + '"]');
+		}
 		function sync() {
 			var list = boxes();
 			var n = 0;
@@ -435,6 +547,13 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 				all.checked = list.length > 0 && n === list.length;
 				all.indeterminate = n > 0 && n < list.length;
 			}
+			Array.prototype.forEach.call(form.querySelectorAll('.req-school-pick'), function (schoolCb) {
+				var group = schoolBoxes(schoolCb.getAttribute('data-school-id') || '');
+				var picked = 0;
+				Array.prototype.forEach.call(group, function (cb) { if (cb.checked) picked++; });
+				schoolCb.checked = group.length > 0 && picked === group.length;
+				schoolCb.indeterminate = picked > 0 && picked < group.length;
+			});
 		}
 		function filterValue(name) {
 			var el = document.querySelector('#reqPurchaseFilters [name="' + name + '"]');
@@ -458,6 +577,37 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			if (type === 'stationery') return 'erp-badge-amber';
 			return 'erp-badge-gray';
 		}
+		function includedBooksets() {
+			var rows = [];
+			var seen = {};
+			Array.prototype.forEach.call(document.querySelectorAll('#schoolReqForm tr.req-bookset-row'), function (row) {
+				var id = String(row.getAttribute('data-bookset-id') || '');
+				if (!id) return;
+				var input = row.querySelector('.js-req-sets');
+				var sets = input ? parseInt(input.value, 10) : 0;
+				if (isNaN(sets) || sets < 0) sets = 0;
+				seen[id] = true;
+				rows.push({
+					id: id,
+					sets: sets,
+					gradeId: String(row.getAttribute('data-grade-id') || ''),
+					schoolId: String(row.getAttribute('data-school-id') || '')
+				});
+			});
+			Object.keys(sheet.booksets || {}).forEach(function (id) {
+				if (seen[id] || pageBooksetIds[id]) return;
+				var spec = sheet.booksets[id] || {};
+				var sets = parseInt(spec.sets_required, 10);
+				if (isNaN(sets) || sets < 0) sets = 0;
+				rows.push({
+					id: String(id),
+					sets: sets,
+					gradeId: String(spec.grade_id || ''),
+					schoolId: String(spec.school_id || '')
+				});
+			});
+			return rows;
+		}
 		function paint() {
 			var publisher = filterValue('po_publisher_id');
 			var grade = filterValue('po_grade_id');
@@ -467,58 +617,107 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			Array.prototype.forEach.call(boxes(), function (cb) {
 				if (cb.checked) checked[cb.value] = true;
 			});
-			var totals = {};
+			var schools = {};
 			var scopeRows = [];
-			Array.prototype.forEach.call(document.querySelectorAll('#schoolReqForm tr.req-bookset-row'), function (row) {
-				var id = String(row.getAttribute('data-bookset-id') || '');
-				var input = row.querySelector('.js-req-sets');
-				var sets = input ? parseInt(input.value, 10) : 0;
-				if (isNaN(sets) || sets < 0) sets = 0;
-				if (bookset && id !== bookset) return;
-				if (grade && String(row.getAttribute('data-grade-id') || '') !== grade) return;
-				scopeRows.push({ id: id, sets: sets });
-				var spec = sheet.booksets[id];
-				if (!spec || !sets) return;
+			includedBooksets().forEach(function (row) {
+				if (bookset && row.id !== bookset) return;
+				if (grade && row.gradeId !== grade) return;
+				scopeRows.push({ id: row.id, sets: row.sets });
+				var spec = sheet.booksets[row.id];
+				if (!spec || !row.sets) return;
+				var schoolId = String(spec.school_id || row.schoolId || '');
+				if (!schoolId) return;
+				if (!schools[schoolId]) {
+					schools[schoolId] = {
+						schoolId: schoolId,
+						schoolName: spec.school_name || ('School #' + schoolId),
+						products: {}
+					};
+				}
 				(spec.lines || []).forEach(function (line) {
 					var product = sheet.products[line.key];
 					if (!product) return;
 					if (type && product.product_type !== type) return;
 					if (publisher && String(product.publisher_id || 0) !== publisher) return;
-					if (!totals[line.key]) totals[line.key] = { mandatory: 0, optional: 0, product: product };
-					totals[line.key].mandatory += sets * (parseFloat(line.mandatory) || 0);
-					totals[line.key].optional += sets * (parseFloat(line.optional) || 0);
+					if (!schools[schoolId].products[line.key]) {
+						schools[schoolId].products[line.key] = { mandatory: 0, optional: 0, product: product };
+					}
+					schools[schoolId].products[line.key].mandatory += row.sets * (parseFloat(line.mandatory) || 0);
+					schools[schoolId].products[line.key].optional += row.sets * (parseFloat(line.optional) || 0);
 				});
 			});
-			var keys = Object.keys(totals).filter(function (key) {
-				return (totals[key].mandatory + totals[key].optional) > 0;
+			var schoolIds = Object.keys(schools).filter(function (schoolId) {
+				return Object.keys(schools[schoolId].products).some(function (key) {
+					var row = schools[schoolId].products[key];
+					return (row.mandatory + row.optional) > 0;
+				});
 			});
-			keys.sort(function (a, b) {
-				return String(totals[a].product.product_name).localeCompare(String(totals[b].product.product_name));
+			schoolIds.sort(function (a, b) {
+				return String(schools[a].schoolName).localeCompare(String(schools[b].schoolName));
 			});
-			body.innerHTML = keys.map(function (key) {
-				var row = totals[key];
-				var product = row.product;
-				var demand = row.mandatory + row.optional;
-				var stock = parseFloat(product.stock) || 0;
-				var openQty = parseFloat(product.open_qty) || 0;
-				var covered = Math.min(stock, demand);
-				var still = Math.max(0, demand - stock - openQty);
-				var publisherName = product.publisher_name ? product.publisher_name : '—';
-				return '<tr>'
-					+ '<td class="text-center"><input type="checkbox" class="form-check-input m-0 req-pick" name="line_key[]" value="' + escapeHtml(product.line_key) + '"' + (checked[product.line_key] ? ' checked' : '') + ' aria-label="' + escapeHtml(product.product_name) + '"></td>'
-					+ '<td>' + escapeHtml(product.product_name) + '</td>'
-					+ '<td><span class="erp-badge ' + badgeClass(product.product_type) + '">' + escapeHtml(product.type_label) + '</span></td>'
-					+ '<td>' + escapeHtml(publisherName) + '</td>'
-					+ '<td class="text-end">' + fmtQty(row.mandatory) + '</td>'
-					+ '<td class="text-end">' + fmtQty(row.optional) + '</td>'
-					+ '<td class="text-end">' + fmtQty(stock) + '</td>'
-					+ '<td class="text-end">' + fmtQty(covered) + '</td>'
-					+ '<td class="text-end">' + fmtQty(still) + '</td>'
-					+ '</tr>';
-			}).join('');
-			if (meta) meta.textContent = keys.length + (keys.length === 1 ? ' product' : ' products');
-			if (empty) empty.hidden = keys.length > 0;
-			if (wrap) wrap.hidden = keys.length === 0;
+			var productCount = 0;
+			var html = [];
+			var left = {};
+			schoolIds.forEach(function (schoolId, schoolIndex) {
+				var group = schools[schoolId];
+				var keys = Object.keys(group.products).filter(function (key) {
+					return (group.products[key].mandatory + group.products[key].optional) > 0;
+				});
+				keys.sort(function (a, b) {
+					return String(group.products[a].product.product_name).localeCompare(String(group.products[b].product.product_name));
+				});
+				productCount += keys.length;
+				if (html.length) {
+					html.push('<tr class="req-school-gap" aria-hidden="true"><td colspan="9"></td></tr>');
+				}
+				html.push('<tr class="req-school-group">'
+					+ '<td class="text-center"><input type="checkbox" class="form-check-input m-0 req-school-pick" data-school-id="' + escapeHtml(schoolId) + '" aria-label="Select all products for ' + escapeHtml(group.schoolName) + '"></td>'
+					+ '<td colspan="8"><div class="req-school-head">'
+					+ '<span class="req-school-index">' + (schoolIndex + 1) + '</span>'
+					+ '<span class="req-school-kicker">School</span>'
+					+ '<strong class="req-school-name">' + escapeHtml(group.schoolName) + '</strong>'
+					+ '<span class="req-school-count">' + keys.length + (keys.length === 1 ? ' product' : ' products') + '</span>'
+					+ '</div></td>'
+					+ '</tr>');
+				keys.forEach(function (key) {
+					var row = group.products[key];
+					var product = row.product;
+					var demand = row.mandatory + row.optional;
+					if (!left[key]) {
+						left[key] = {
+							stock: parseFloat(product.stock) || 0,
+							open: parseFloat(product.open_qty) || 0
+						};
+					}
+					var stock = parseFloat(product.stock) || 0;
+					var covered = Math.min(left[key].stock, demand);
+					left[key].stock = Math.max(0, left[key].stock - covered);
+					var afterStock = Math.max(0, demand - covered);
+					var openUsed = Math.min(left[key].open, afterStock);
+					left[key].open = Math.max(0, left[key].open - openUsed);
+					var still = Math.max(0, afterStock - openUsed);
+					var pickKey = schoolId + '|' + product.line_key;
+					var publisherName = product.publisher_name ? product.publisher_name : '—';
+					html.push('<tr class="req-school-product" data-school-id="' + escapeHtml(schoolId) + '">'
+						+ '<td class="text-center"><input type="checkbox" class="form-check-input m-0 req-pick" name="line_key[]" data-school-id="' + escapeHtml(schoolId) + '" value="' + escapeHtml(pickKey) + '"' + (checked[pickKey] ? ' checked' : '') + ' aria-label="' + escapeHtml(product.product_name) + '"></td>'
+						+ '<td>' + escapeHtml(product.product_name) + '</td>'
+						+ '<td><span class="erp-badge ' + badgeClass(product.product_type) + '">' + escapeHtml(product.type_label) + '</span></td>'
+						+ '<td>' + escapeHtml(publisherName) + '</td>'
+						+ '<td class="text-end">' + fmtQty(row.mandatory) + '</td>'
+						+ '<td class="text-end">' + fmtQty(row.optional) + '</td>'
+						+ '<td class="text-end">' + fmtQty(stock) + '</td>'
+						+ '<td class="text-end">' + fmtQty(covered) + '</td>'
+						+ '<td class="text-end">' + fmtQty(still) + '</td>'
+						+ '</tr>');
+				});
+			});
+			body.innerHTML = html.join('');
+			if (meta) {
+				meta.textContent = productCount + (productCount === 1 ? ' product' : ' products')
+					+ (schoolIds.length ? (' · ' + schoolIds.length + (schoolIds.length === 1 ? ' school' : ' schools')) : '');
+			}
+			if (empty) empty.hidden = productCount > 0;
+			if (wrap) wrap.hidden = productCount === 0;
 			if (scope) {
 				scope.innerHTML = scopeRows.map(function (row) {
 					return '<input type="hidden" name="bookset_ids[]" value="' + escapeHtml(row.id) + '">'
@@ -574,7 +773,16 @@ $this->load->view('vendor/layouts/partials/page_topbar', array(
 			});
 		}
 		body.addEventListener('change', function (e) {
-			if (e.target && e.target.classList.contains('req-pick')) sync();
+			if (!e.target) return;
+			if (e.target.classList.contains('req-school-pick')) {
+				var on = e.target.checked;
+				Array.prototype.forEach.call(schoolBoxes(e.target.getAttribute('data-school-id') || ''), function (cb) {
+					cb.checked = on;
+				});
+				sync();
+				return;
+			}
+			if (e.target.classList.contains('req-pick')) sync();
 		});
 		var listForm = document.getElementById('schoolReqForm');
 		if (listForm) {

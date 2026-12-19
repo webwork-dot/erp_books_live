@@ -35,12 +35,13 @@ class School_requirements extends Vendor_base
 			return;
 		}
 
-		$school_id = (int) $this->input->get('school_id');
+		$school_ids = $this->School_requirement_model->normalize_school_ids($this->input->get('school_id'));
 		$board_id = (int) $this->input->get('board_id');
 		$grade_id = (int) $this->input->get('grade_id');
 		$filters = array(
 			'search' => trim((string) $this->input->get('search', TRUE)),
-			'school_id' => $school_id > 0 ? $school_id : '',
+			'school_id' => $school_ids,
+			'school_ids' => $school_ids,
 			'board_id' => $board_id > 0 ? $board_id : '',
 			'grade_id' => $grade_id > 0 ? $grade_id : '',
 		);
@@ -51,13 +52,13 @@ class School_requirements extends Vendor_base
 		$vendor_id = $this->ownerId();
 		$tab = strtolower(trim((string) $this->input->get('tab'))) === 'excluded' ? 'excluded' : 'booksets';
 		$filters = $this->reconcile_requirement_filters($vendor_id, $period['period_key'], $filters);
-		$school_id = (int) $filters['school_id'];
+		$school_ids = $this->School_requirement_model->normalize_school_ids(isset($filters['school_ids']) ? $filters['school_ids'] : $filters['school_id']);
 		$filter_options = $this->School_requirement_model->linked_filter_options($vendor_id, $period['period_key'], $filters);
 		$total = 0;
 		$items = array();
 		$active_count = 0;
 		$excluded_count = 0;
-		if ($school_id > 0) {
+		if (!empty($school_ids)) {
 			$active_filters = $filters;
 			$active_filters['list'] = 'included';
 			$excluded_filters = $filters;
@@ -74,6 +75,7 @@ class School_requirements extends Vendor_base
 			$items = $this->School_requirement_model->list_booksets($vendor_id, $period['period_key'], $list_filters, $per_page, $offset);
 		}
 		$purchase_bookset_ids = array();
+		$purchase_page_bookset_ids = array();
 		$purchase_inputs = array('products' => array(), 'booksets' => array());
 		$purchase_filters = $this->purchase_list_filters();
 		$purchase_filter_options = array(
@@ -83,17 +85,23 @@ class School_requirements extends Vendor_base
 			'types' => array(),
 		);
 		$purchase_warehouses = array();
-		if ($school_id > 0) {
+		if (!empty($school_ids)) {
 			$purchase_warehouses = $this->Purchase_in_model->get_warehouses($vendor_id);
-			if ($tab !== 'excluded' && !empty($items)) {
-				$sheet = $this->School_requirement_model->purchase_inputs($vendor_id, $items, (int) $purchase_filters['warehouse_id']);
-				$purchase_inputs = array(
-					'products' => $sheet['products'],
-					'booksets' => $sheet['booksets'],
-				);
-				$purchase_filter_options = $sheet['filter_options'];
+			if ($tab !== 'excluded') {
 				foreach ($items as $item) {
-					$purchase_bookset_ids[] = (int) $item['id'];
+					$purchase_page_bookset_ids[] = (int) $item['id'];
+				}
+				$purchase_items = $this->School_requirement_model->list_booksets($vendor_id, $period['period_key'], $active_filters, 0, 0);
+				if (!empty($purchase_items)) {
+					$sheet = $this->School_requirement_model->purchase_inputs($vendor_id, $purchase_items, (int) $purchase_filters['warehouse_id']);
+					$purchase_inputs = array(
+						'products' => $sheet['products'],
+						'booksets' => $sheet['booksets'],
+					);
+					$purchase_filter_options = $sheet['filter_options'];
+					foreach ($purchase_items as $item) {
+						$purchase_bookset_ids[] = (int) $item['id'];
+					}
 				}
 			}
 		}
@@ -113,6 +121,7 @@ class School_requirements extends Vendor_base
 		$data['total_pages'] = max(1, $total_pages);
 		$data['purchase_inputs'] = $purchase_inputs;
 		$data['purchase_bookset_ids'] = $purchase_bookset_ids;
+		$data['purchase_page_bookset_ids'] = $purchase_page_bookset_ids;
 		$data['purchase_filters'] = $purchase_filters;
 		$data['purchase_filter_options'] = $purchase_filter_options;
 		$data['purchase_warehouses'] = $purchase_warehouses;
@@ -176,24 +185,36 @@ class School_requirements extends Vendor_base
 			return;
 		}
 
-		$preview = $this->School_requirement_model->build_preview($this->ownerId(), $this->active_period['period_key'], $filters);
-		$school_id = (int) $this->input->post('school_id');
-		$school_name = '';
-		if ($school_id > 0) {
+		$order_lines = $this->School_requirement_model->school_order_lines($this->ownerId(), $this->active_period['period_key'], $filters);
+		$posted_schools = $this->School_requirement_model->normalize_school_ids($this->input->post('school_id'));
+		$fallback_school_id = count($posted_schools) === 1 ? (int) $posted_schools[0] : 0;
+		$fallback_school_name = '';
+		if ($fallback_school_id > 0) {
 			$this->load->model('School_model');
-			$sch = $this->School_model->getSchoolById($school_id, $this->ownerId());
+			$sch = $this->School_model->getSchoolById($fallback_school_id, $this->ownerId());
 			if ($sch && !empty($sch['school_name'])) {
-				$school_name = (string) $sch['school_name'];
+				$fallback_school_name = (string) $sch['school_name'];
 			}
 		}
 		$lines = array();
-		foreach ($preview['lines'] as $line) {
+		foreach ($order_lines as $line) {
 			$key = isset($line['line_key']) ? (string) $line['line_key'] : '';
-			if ($key === '' || !isset($wanted[$key])) {
+			$product_key = isset($line['product_key']) ? (string) $line['product_key'] : '';
+			$matched = ($key !== '' && isset($wanted[$key]));
+			if (!$matched && $fallback_school_id > 0 && $product_key !== '' && isset($wanted[$product_key]) && (int) $line['school_id'] === $fallback_school_id) {
+				$matched = TRUE;
+			}
+			if (!$matched) {
 				continue;
 			}
 			$qty = isset($line['qty']) ? (float) $line['qty'] : 0;
 			$rate = isset($line['rate']) ? (float) $line['rate'] : 0;
+			$school_id = isset($line['school_id']) ? (int) $line['school_id'] : 0;
+			$school_name = isset($line['school_name']) ? (string) $line['school_name'] : '';
+			if ($school_id <= 0 && $fallback_school_id > 0) {
+				$school_id = $fallback_school_id;
+				$school_name = $fallback_school_name;
+			}
 			$lines[] = array(
 				'id' => (int) $line['product_id'],
 				'product_name' => (string) $line['product_name'],
@@ -335,10 +356,18 @@ class School_requirements extends Vendor_base
 				$filters['board_id'] = '';
 				$changed = TRUE;
 			}
-			if (!empty($filters['school_id']) && !$this->filter_option_exists($options['schools'], $filters['school_id'])) {
-				$filters['school_id'] = '';
+			$school_ids = $this->School_requirement_model->normalize_school_ids(isset($filters['school_ids']) ? $filters['school_ids'] : (isset($filters['school_id']) ? $filters['school_id'] : array()));
+			$kept_schools = array();
+			foreach ($school_ids as $school_id) {
+				if ($this->filter_option_exists($options['schools'], $school_id)) {
+					$kept_schools[] = $school_id;
+				}
+			}
+			if ($kept_schools !== $school_ids) {
 				$changed = TRUE;
 			}
+			$filters['school_ids'] = $kept_schools;
+			$filters['school_id'] = $kept_schools;
 			if (!$changed) {
 				break;
 			}
@@ -503,8 +532,17 @@ class School_requirements extends Vendor_base
 			$gst_total += (float) $line['gst_amount'];
 		}
 		$same_state = TRUE;
-		if (!empty($company['state_id']) && !empty($supplier['state_id'])) {
-			$same_state = ((int) $company['state_id'] === (int) $supplier['state_id']);
+		$warehouse_state = !empty($warehouse['state_id']) ? (int) $warehouse['state_id'] : 0;
+		if ($warehouse_state <= 0 && !empty($warehouse['school_id'])) {
+			$this->load->model('School_model');
+			$school = $this->School_model->getSchoolById((int) $warehouse['school_id'], $this->ownerId());
+			if ($school && !empty($school['state_id'])) {
+				$warehouse_state = (int) $school['state_id'];
+			}
+		}
+		$vendor_state = !empty($supplier['state_id']) ? (int) $supplier['state_id'] : 0;
+		if ($warehouse_state > 0 && $vendor_state > 0) {
+			$same_state = ($warehouse_state === $vendor_state);
 		}
 		$cgst = 0.0;
 		$sgst = 0.0;

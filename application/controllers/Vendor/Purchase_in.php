@@ -686,30 +686,10 @@ class Purchase_in extends Vendor_base
 		$prefill = $this->session->userdata('requirement_po_lines');
 		$this->session->unset_userdata('requirement_po_lines');
 		$data['prefill_lines'] = is_array($prefill) ? array_values($prefill) : array();
-		$data['merge_po_ids'] = array();
-		$data['merge_source_labels'] = array();
-
-		$merge_raw = trim((string)$this->input->get('merge'));
-		if ($merge_raw === '') {
-			$merge_raw = trim((string)$this->input->get('merge_po_ids'));
-		}
-		if ($merge_raw !== '') {
-			$merge_ids = preg_split('/[,\s]+/', $merge_raw);
-			$built = $this->Purchase_in_model->build_merge_prefill($this->ownerId(), is_array($merge_ids) ? $merge_ids : array());
-			if (isset($built['status']) && $built['status'] === 'success') {
-				$data['prefill_lines'] = $built['lines'];
-				$data['merge_po_ids'] = $built['merge_po_ids'];
-				$data['merge_source_labels'] = $built['source_labels'];
-				$data['title'] = 'Merge Purchase Orders - ' . $this->current_vendor['name'];
-			} else {
-				$this->session->set_flashdata('error', isset($built['message']) ? $built['message'] : 'Unable to prepare merge.');
-			}
-		}
-
 		$data['breadcrumb'] = array(
 			array('label' => 'Purchase In', 'url' => '#'),
 			array('label' => 'Purchase Order', 'url' => base_url('purchase-in/orders')),
-			array('label' => !empty($data['merge_po_ids']) ? 'Merge' : 'Add', 'active' => TRUE)
+			array('label' => 'Add', 'active' => TRUE)
 		);
 		$this->render('vendor/purchase_in/orders/form', $data);
 	}
@@ -727,12 +707,94 @@ class Purchase_in extends Vendor_base
 		$data['company'] = $this->Purchase_in_model->get_company((int)$item['company_id'], $this->ownerId());
 		$data['warehouse'] = $this->Purchase_in_model->get_warehouse((int)$item['warehouse_id'], $this->ownerId());
 		$data['supplier'] = $this->Purchase_in_model->get_vendor((int)$item['purchase_vendor_id'], $this->ownerId());
+		$data['gst_split'] = $this->purchaseGstSplit($item, $data['warehouse'], $data['supplier'], !empty($item['items']) ? $item['items'] : array());
+		$data['activity_logs'] = $this->Purchase_in_model->get_entity_activity_logs($this->ownerId(), 'purchase_order', (int)$item['id']);
 		$data['breadcrumb'] = array(
 			array('label' => 'Purchase In', 'url' => '#'),
 			array('label' => 'Purchase Order', 'url' => base_url('purchase-in/orders')),
 			array('label' => $item['po_no'], 'active' => TRUE)
 		);
 		$this->render('vendor/purchase_in/orders/view', $data);
+	}
+
+	public function purchase_orders_edit($id)
+	{
+		$po = $this->Purchase_in_model->get_purchase_order((int)$id, $this->ownerId());
+		if (!$po) {
+			$this->session->set_flashdata('error', 'Purchase order not found.');
+			redirect('purchase-in/orders');
+			return;
+		}
+		$data['title'] = 'Edit ' . $po['po_no'] . ' - ' . $this->current_vendor['name'];
+		$data['companies'] = $this->Purchase_in_model->get_companies($this->ownerId(), TRUE);
+		$data['warehouses'] = $this->Purchase_in_model->get_warehouses($this->ownerId());
+		$data['suppliers'] = $this->Purchase_in_model->get_vendors($this->ownerId());
+		$this->load->model('School_model');
+		$data['schools'] = $this->School_model->getSchoolsByVendor($this->ownerId(), array('status' => 'active'));
+		$data['suggested_po'] = array(
+			'po_no' => $po['po_no'],
+			'fy_label' => $po['fy_label'],
+			'po_seq' => $po['po_seq']
+		);
+		$data['product_filters'] = $this->Purchase_in_model->get_product_filter_options($this->ownerId());
+		$data['has_textbook_feature'] = (bool)$this->checkFeatureAccess('textbook');
+		$data['has_notebook_feature'] = (bool)$this->checkFeatureAccess('notebooks');
+		$data['has_stationery_feature'] = (bool)$this->checkFeatureAccess('stationery');
+		$data['has_uniform_feature'] = (bool)(
+			$this->checkFeatureAccess('uniforms') || $this->checkFeatureAccess('uniform')
+		);
+		$data['has_shoe_feature'] = (bool)$this->checkFeatureAccess('shoes');
+		$prefill = array();
+		foreach ($po['items'] as $line) {
+			$qty = (float)$line['qty'];
+			$rate = (float)$line['rate'];
+			$discount = isset($line['discount']) ? (float)$line['discount'] : 0.0;
+			$gross = round($qty * $rate, 2);
+			$prefill[] = array(
+				'id' => (int)$line['id'],
+				'product_id' => !empty($line['product_id']) ? (int)$line['product_id'] : '',
+				'product_type' => isset($line['product_type']) ? $line['product_type'] : '',
+				'product_name' => $line['product_name'],
+				'name' => $line['product_name'],
+				'hsn' => isset($line['hsn']) ? $line['hsn'] : '',
+				'school_id' => !empty($line['school_id']) ? (int)$line['school_id'] : '',
+				'school_name' => !empty($line['school_name']) ? $line['school_name'] : '',
+				'gst_percent' => isset($line['gst_percent']) ? $line['gst_percent'] : 0,
+				'qty' => $qty,
+				'rate' => $rate,
+				'discount' => $discount,
+				'discount_percent' => ($gross > 0 && $discount > 0) ? round(($discount / $gross) * 100, 2) : '',
+				'qty_received' => isset($line['qty_received']) ? (float)$line['qty_received'] : 0
+			);
+		}
+		$data['prefill_lines'] = $prefill;
+		$data['edit_po'] = $po;
+		$data['po_has_receipts'] = $this->Purchase_in_model->count_po_receipts((int)$po['id'], $this->ownerId()) > 0;
+		$data['breadcrumb'] = array(
+			array('label' => 'Purchase In', 'url' => '#'),
+			array('label' => 'Purchase Order', 'url' => base_url('purchase-in/orders')),
+			array('label' => 'Edit ' . $po['po_no'], 'active' => TRUE)
+		);
+		$this->render('vendor/purchase_in/orders/form', $data);
+	}
+
+	public function purchase_orders_delete($id)
+	{
+		$result = $this->Purchase_in_model->soft_delete_purchase_order((int)$id, $this->ownerId());
+		if (empty($result['ok'])) {
+			$this->session->set_flashdata('error', isset($result['message']) ? $result['message'] : 'Unable to delete purchase order.');
+			redirect(!empty($id) ? 'purchase-in/orders/view/' . (int)$id : 'purchase-in/orders');
+			return;
+		}
+		$po = $result['po'];
+		$this->piLog('purchase_order', (int)$po['id'], $po['po_no'], 'delete', 'Purchase order deleted', array(
+			'deleted_at' => date('Y-m-d H:i:s'),
+			'grand_total' => isset($po['grand_total']) ? $po['grand_total'] : NULL,
+			'status_before' => isset($po['status']) ? $po['status'] : NULL,
+			'lines' => !empty($po['items']) ? count($po['items']) : 0
+		));
+		$this->session->set_flashdata('success', 'Purchase order ' . $po['po_no'] . ' deleted.');
+		redirect('purchase-in/orders');
 	}
 
 	public function purchase_orders_save()
@@ -756,6 +818,15 @@ class Purchase_in extends Vendor_base
 		$purchase_vendor_id = (int)$this->input->post('purchase_vendor_id');
 		$po_date = trim((string)$this->input->post('po_date'));
 		$items_raw = $this->input->post('items');
+		$edit_po_id = (int)$this->input->post('po_id');
+		$edit_po = NULL;
+		if ($edit_po_id > 0) {
+			$edit_po = $this->Purchase_in_model->get_purchase_order($edit_po_id, $this->ownerId());
+			if (!$edit_po) {
+				echo json_encode(array('status' => 'error', 'message' => 'Purchase order not found.'));
+				return;
+			}
+		}
 
 		if ($company_id <= 0 || $warehouse_id <= 0 || $purchase_vendor_id <= 0) {
 			echo json_encode(array('status' => 'error', 'message' => 'Company, Warehouse and Vendor are required.'));
@@ -785,8 +856,10 @@ class Purchase_in extends Vendor_base
 		$without_gst = 0;
 		$direct_purchase = 0;
 		$same_state = TRUE;
-		if (!empty($company['state_id']) && !empty($supplier['state_id'])) {
-			$same_state = ((int)$company['state_id'] === (int)$supplier['state_id']);
+		$warehouse_state = $this->purchasePartyStateId($warehouse);
+		$vendor_state = $this->purchasePartyStateId($supplier);
+		if ($warehouse_state > 0 && $vendor_state > 0) {
+			$same_state = ($warehouse_state === $vendor_state);
 		}
 
 		$line_items = array();
@@ -800,6 +873,11 @@ class Purchase_in extends Vendor_base
 				continue;
 			}
 			$qty = isset($row['qty']) ? (float)$row['qty'] : 0;
+			if ($qty > 0 && abs($qty - round($qty)) > 0.0001) {
+				echo json_encode(array('status' => 'error', 'message' => 'Quantity must be a whole number.'));
+				return;
+			}
+			$qty = round($qty);
 			$rate = isset($row['rate']) ? (float)$row['rate'] : 0;
 			$discount = isset($row['discount']) ? (float)$row['discount'] : 0;
 			$line_disc_pct = isset($row['discount_percent']) ? (float)$row['discount_percent'] : 0;
@@ -807,19 +885,20 @@ class Purchase_in extends Vendor_base
 			if ($qty <= 0) {
 				continue;
 			}
-			$basic = round($qty * $rate, 2);
+			$gross = round($qty * $rate, 2);
 			if ($discount <= 0 && $line_disc_pct > 0) {
 				if ($line_disc_pct > 100) {
 					$line_disc_pct = 100;
 				}
-				$discount = round($basic * $line_disc_pct / 100, 2);
+				$discount = round($gross * $line_disc_pct / 100, 2);
 			}
-			$taxable = max(0, round($basic - $discount, 2));
-			$gst_amt = round($taxable * $gst_percent / 100, 2);
-			$line_total = round($taxable + $gst_amt, 2);
-			$basic_total += $basic;
-			$taxable_total += $taxable;
-			$gst_total += $gst_amt;
+			if ($discount > $gross) {
+				$discount = $gross;
+			}
+			$basic = max(0, round($gross - $discount, 2));
+			$taxable = $basic;
+			$gst_amt = 0.0;
+			$line_total = $basic;
 			$school_id = isset($row['school_id']) ? (int)$row['school_id'] : 0;
 			$school_name = isset($row['school_name']) ? trim((string)$row['school_name']) : '';
 			if ($school_id > 0 && $school_name === '') {
@@ -836,6 +915,7 @@ class Purchase_in extends Vendor_base
 				$school_name = $school_name !== '' ? substr($school_name, 0, 255) : NULL;
 			}
 			$line_items[] = array(
+				'id' => isset($row['po_item_id']) ? (int)$row['po_item_id'] : (isset($row['id']) ? (int)$row['id'] : 0),
 				'product_id' => isset($row['product_id']) ? (int)$row['product_id'] : NULL,
 				'product_type' => isset($row['product_type']) ? substr((string)$row['product_type'], 0, 50) : NULL,
 				'product_name' => substr($name, 0, 500),
@@ -885,10 +965,24 @@ class Purchase_in extends Vendor_base
 		$other_charges_desc = trim((string)$this->input->post('other_charges_desc', TRUE)) ?: NULL;
 		$apply_round_off = (int)$this->input->post('apply_round_off') ? 1 : 0;
 
+		$priced = $this->Purchase_in_model->price_po_lines($line_items, 0);
+		$basic_total = $priced['basic_total'];
 		if ($discount_percent > 0 && $discount_amount <= 0) {
-			$discount_amount = round($taxable_total * $discount_percent / 100, 2);
+			$discount_amount = round($basic_total * $discount_percent / 100, 2);
 		}
-		$after_discount = max(0, $taxable_total - $discount_amount);
+		$priced = $this->Purchase_in_model->price_po_lines($line_items, $discount_amount);
+		$line_items = $priced['lines'];
+		$basic_total = $priced['basic_total'];
+		$taxable_total = $priced['taxable_total'];
+		$gst_total = $without_gst ? 0.0 : $priced['gst_total'];
+		$discount_amount = $priced['discount_amount'];
+		if ($without_gst) {
+			foreach ($line_items as &$priced_line) {
+				$priced_line['gst_amount'] = 0.0;
+				$priced_line['line_total'] = $priced_line['taxable_amount'];
+			}
+			unset($priced_line);
+		}
 
 		$cgst = 0.0;
 		$sgst = 0.0;
@@ -902,7 +996,7 @@ class Purchase_in extends Vendor_base
 			}
 		}
 
-		$sub_grand = $after_discount + $gst_total + $transport_amount + $other_charges_amount;
+		$sub_grand = $taxable_total + $gst_total + $transport_amount + $other_charges_amount;
 		$round_off = 0.0;
 		if ($apply_round_off) {
 			$rounded = round($sub_grand);
@@ -911,49 +1005,11 @@ class Purchase_in extends Vendor_base
 		}
 		$grand_total = round($sub_grand, 2);
 
-		$merge_po_ids = array();
-		$merge_raw = $this->input->post('merge_po_ids');
-		if (is_string($merge_raw) && trim($merge_raw) !== '') {
-			$decoded_merge = json_decode($merge_raw, TRUE);
-			if (is_array($decoded_merge)) {
-				$merge_raw = $decoded_merge;
-			} else {
-				$merge_raw = preg_split('/[,\s]+/', $merge_raw);
-			}
-		}
-		if (is_array($merge_raw)) {
-			foreach ($merge_raw as $mid) {
-				$mid = (int)$mid;
-				if ($mid > 0) {
-					$merge_po_ids[$mid] = $mid;
-				}
-			}
-			$merge_po_ids = array_values($merge_po_ids);
-		}
-		$merge_labels = array();
-		if (count($merge_po_ids) >= 2) {
-			$built = $this->Purchase_in_model->build_merge_prefill($this->ownerId(), $merge_po_ids);
-			if (!isset($built['status']) || $built['status'] !== 'success') {
-				echo json_encode(array(
-					'status' => 'error',
-					'message' => isset($built['message']) ? $built['message'] : 'Selected purchase orders cannot be merged.'
-				));
-				return;
-			}
-			$merge_po_ids = $built['merge_po_ids'];
-			$merge_labels = $built['source_labels'];
-		} else {
-			$merge_po_ids = array();
-		}
-
-		$suggested = $this->Purchase_in_model->suggest_po_no($this->ownerId(), $po_date);
+		$suggested = $edit_po
+			? array('po_no' => $edit_po['po_no'], 'fy_label' => $edit_po['fy_label'], 'po_seq' => $edit_po['po_seq'])
+			: $this->Purchase_in_model->suggest_po_no($this->ownerId(), $po_date);
 		$expected_date = trim((string)$this->input->post('expected_date'));
 		$notes = trim((string)$this->input->post('notes', TRUE));
-		// Keep merge history off narration / notes — store only on merge_note.
-		$merge_note_line = '';
-		if (!empty($merge_labels)) {
-			$merge_note_line = 'Created by merging: ' . implode(', ', $merge_labels);
-		}
 		$header = array(
 			'vendor_id' => $this->ownerId(),
 			'po_no' => $suggested['po_no'],
@@ -967,7 +1023,6 @@ class Purchase_in extends Vendor_base
 			'without_gst' => $without_gst,
 			'direct_purchase' => $direct_purchase,
 			'notes' => $notes !== '' ? $notes : NULL,
-			'merge_note' => $merge_note_line !== '' ? $merge_note_line : NULL,
 			'discount_percent' => $discount_percent,
 			'discount_amount' => $discount_amount,
 			'transport_percent' => $transport_percent,
@@ -985,6 +1040,54 @@ class Purchase_in extends Vendor_base
 			'status' => 'pending'
 		);
 
+		if ($edit_po) {
+			$receipt_count = $this->Purchase_in_model->count_po_receipts($edit_po_id, $this->ownerId());
+			if ($receipt_count > 0 && (
+				(int)$edit_po['company_id'] !== $company_id
+				|| (int)$edit_po['warehouse_id'] !== $warehouse_id
+				|| (int)$edit_po['purchase_vendor_id'] !== $purchase_vendor_id
+			)) {
+				echo json_encode(array('status' => 'error', 'message' => 'Company, warehouse and vendor stay locked after a delivery is received.'));
+				return;
+			}
+			$received_map = array();
+			$existing_by_id = array();
+			foreach ($edit_po['items'] as $old_line) {
+				$existing_by_id[(int)$old_line['id']] = $old_line;
+				$received_map[(int)$old_line['id']] = isset($old_line['qty_received']) ? (float)$old_line['qty_received'] : 0.0;
+			}
+			$posted_ids = array();
+			foreach ($line_items as $li) {
+				$lid = !empty($li['id']) ? (int)$li['id'] : 0;
+				if ($lid > 0) {
+					$posted_ids[$lid] = TRUE;
+					$recv = isset($received_map[$lid]) ? (float)$received_map[$lid] : 0.0;
+					if ((float)$li['qty'] + 0.0001 < $recv) {
+						echo json_encode(array('status' => 'error', 'message' => 'Quantity cannot be below received qty for ' . $li['product_name'] . '.'));
+						return;
+					}
+				}
+			}
+			foreach ($received_map as $lid => $recv) {
+				if ($recv > 0 && empty($posted_ids[$lid])) {
+					$name = isset($existing_by_id[$lid]['product_name']) ? $existing_by_id[$lid]['product_name'] : 'a received line';
+					echo json_encode(array('status' => 'error', 'message' => 'Cannot remove ' . $name . ' because quantity has already been received.'));
+					return;
+				}
+			}
+			unset($header['status']);
+			$header['updated_at'] = date('Y-m-d H:i:s');
+			$header['notes'] = $notes !== '' ? $notes : '';
+			$header['remarks'] = $header['notes'];
+			$header['merge_note'] = !empty($edit_po['merge_note']) ? $edit_po['merge_note'] : '';
+			$saved = $this->Purchase_in_model->update_purchase_order($edit_po_id, $this->ownerId(), $header, $line_items);
+			if (!$saved) {
+				echo json_encode(array('status' => 'error', 'message' => 'Failed to update purchase order.'));
+				return;
+			}
+			$po_id = $edit_po_id;
+			$header['po_no'] = $edit_po['po_no'];
+		} else {
 		$po_id = $this->Purchase_in_model->create_purchase_order($header, $line_items);
 		if (!$po_id) {
 			$db_err = method_exists($this->db, 'error') ? $this->db->error() : array();
@@ -992,26 +1095,11 @@ class Purchase_in extends Vendor_base
 			echo json_encode(array('status' => 'error', 'message' => 'Failed to save purchase order.' . $hint));
 			return;
 		}
-
-		$merged_count = 0;
-		if (!empty($merge_po_ids)) {
-			$merged_count = (int)$this->Purchase_in_model->soft_delete_merged_pos(
-				$this->ownerId(),
-				$merge_po_ids,
-				(int)$po_id,
-				$header['po_no']
-			);
-			foreach ($merge_po_ids as $src_id) {
-				$this->piLog('purchase_order', (int)$src_id, isset($merge_labels[array_search($src_id, $merge_po_ids, TRUE)]) ? $merge_labels[array_search($src_id, $merge_po_ids, TRUE)] : ('#' . $src_id), 'merge', 'Purchase order merged into ' . $header['po_no'], array(
-					'merged_into_po_id' => (int)$po_id,
-					'merged_into_po_no' => $header['po_no']
-				));
-			}
 		}
 
 		$pdf_path = FALSE;
 		try {
-			$pdf_path = $this->generate_po_invoice_pdf((int)$po_id, FALSE);
+			$pdf_path = $this->generate_po_invoice_pdf((int)$po_id, $edit_po ? TRUE : FALSE);
 			if ($pdf_path) {
 				$this->db->where('id', (int)$po_id)->update('erp_purchase_orders', array('invoice_pdf_path' => $pdf_path));
 			}
@@ -1020,27 +1108,25 @@ class Purchase_in extends Vendor_base
 			$pdf_path = FALSE;
 		}
 
-		$this->piLog('purchase_order', (int)$po_id, $header['po_no'], !empty($merge_po_ids) ? 'merge_create' : 'create', !empty($merge_po_ids) ? 'Purchase order created by merge' : 'Purchase order created', array(
+		if ($edit_po) {
+			$po_after = $this->Purchase_in_model->get_purchase_order((int)$po_id, $this->ownerId());
+			$this->piLog('purchase_order', (int)$po_id, $header['po_no'], 'update', 'Purchase order edited', $this->purchaseOrderChangeLog($edit_po, $po_after ? $po_after : $header, $company, $warehouse, $supplier));
+		} else {
+		$this->piLog('purchase_order', (int)$po_id, $header['po_no'], 'create', 'Purchase order created', array(
 			'company' => $company['company_name'],
 			'warehouse' => $warehouse['warehouse_name'],
 			'vendor' => $supplier['vendor_name'],
 			'grand_total' => $grand_total,
 			'lines' => count($line_items),
-			'invoice_pdf' => $pdf_path ? $pdf_path : NULL,
-			'merged_from' => $merge_labels,
-			'merged_count' => $merged_count
+			'invoice_pdf' => $pdf_path ? $pdf_path : NULL
 		));
-
-		$msg = 'Purchase order saved.';
-		if ($merged_count > 0) {
-			$msg = 'Merged ' . $merged_count . ' purchase order' . ($merged_count === 1 ? '' : 's') . ' into ' . $header['po_no'] . '.';
 		}
+
 		echo json_encode(array(
 			'status' => 'success',
-			'message' => $msg,
+			'message' => $edit_po ? 'Purchase order updated.' : 'Purchase order saved.',
 			'po_id' => $po_id,
 			'po_no' => $header['po_no'],
-			'merged_count' => $merged_count,
 			'invoice_pdf' => $pdf_path ? base_url($pdf_path) : NULL,
 			'redirect' => base_url('purchase-in/orders/view/' . $po_id)
 		));
@@ -1109,6 +1195,7 @@ class Purchase_in extends Vendor_base
 		$company = $this->enrichPartyLocationNames($company);
 		$warehouse = $this->enrichPartyLocationNames($warehouse);
 		$supplier = $this->enrichPartyLocationNames($supplier);
+		$gst_split = $this->purchaseGstSplit($po, $warehouse, $supplier, $items ? $items : array());
 
 		$this->load->model('Vendor_site_settings_model');
 		$site = $this->Vendor_site_settings_model->get_settings($this->ownerId());
@@ -1138,7 +1225,8 @@ class Purchase_in extends Vendor_base
 			'supplier' => $supplier ? $supplier : array(),
 			'items' => $items ? $items : array(),
 			'site' => $site,
-			'signature_src' => $signature_src
+			'signature_src' => $signature_src,
+			'gst_split' => $gst_split
 		), TRUE);
 
 		try {
@@ -1185,8 +1273,9 @@ class Purchase_in extends Vendor_base
 
 		$state_name = '';
 		$city_name = '';
-		if (!empty($row['state_id'])) {
-			$st = $this->Location_model->getStateById((int)$row['state_id']);
+		$state_id = $this->purchasePartyStateId($row);
+		if ($state_id > 0) {
+			$st = $this->Location_model->getStateById($state_id);
 			$state_name = $st && isset($st['name']) ? $st['name'] : '';
 		}
 		if (!empty($row['city_id']) && method_exists($this->Location_model, 'getCityById')) {
@@ -1228,7 +1317,7 @@ class Purchase_in extends Vendor_base
 				'contact' => isset($row['contact_person_name']) ? $row['contact_person_name'] : '',
 				'phone' => isset($row['contact_person_number']) ? $row['contact_person_number'] : '',
 				'address' => implode(', ', $address_parts),
-				'state_id' => isset($row['state_id']) ? (int)$row['state_id'] : 0
+				'state_id' => $state_id
 			)
 		));
 	}
@@ -1377,12 +1466,313 @@ class Purchase_in extends Vendor_base
 		$data['company'] = $this->Purchase_in_model->get_company((int)$item['company_id'], $this->ownerId());
 		$data['warehouse'] = $this->Purchase_in_model->get_warehouse((int)$item['warehouse_id'], $this->ownerId());
 		$data['supplier'] = $this->Purchase_in_model->get_vendor((int)$item['purchase_vendor_id'], $this->ownerId());
+		$gst_items = array();
+		foreach (!empty($item['items']) ? $item['items'] : array() as $line) {
+			$ordered = isset($line['po_qty']) ? (float)$line['po_qty'] : (float)$line['ordered_qty'];
+			$recv = (float)$line['receive_qty'];
+			$ratio = ($ordered > 0) ? ($recv / $ordered) : 0.0;
+			$full = ($ordered > 0 && $recv + 0.0001 >= $ordered);
+			$po_gst = isset($line['po_gst_amount']) ? (float)$line['po_gst_amount'] : 0.0;
+			$gst_items[] = array('gst_amount' => $full ? $po_gst : round($po_gst * $ratio, 2));
+		}
+		$data['gst_split'] = $this->purchaseGstSplit($item, $data['warehouse'], $data['supplier'], $gst_items);
+		$data['activity_logs'] = $this->Purchase_in_model->get_entity_activity_logs($this->ownerId(), 'purchase_receipt', (int)$item['id']);
 		$data['breadcrumb'] = array(
 			array('label' => 'Purchase In', 'url' => '#'),
 			array('label' => 'Purchase Receipt', 'url' => base_url('purchase-in/receipts')),
 			array('label' => $item['pr_no'], 'active' => TRUE)
 		);
 		$this->render('vendor/purchase_in/receipts/view', $data);
+	}
+
+	public function purchase_receipts_edit($id)
+	{
+		$item = $this->Purchase_in_model->get_purchase_receipt((int)$id, $this->ownerId());
+		if (!$item) {
+			$this->session->set_flashdata('error', 'Purchase receipt not found.');
+			redirect('purchase-in/receipts');
+			return;
+		}
+		$po = $this->Purchase_in_model->get_purchase_order((int)$item['po_id'], $this->ownerId());
+		if (!$po) {
+			$this->session->set_flashdata('error', 'Linked purchase order not found.');
+			redirect('purchase-in/receipts');
+			return;
+		}
+		$po_items = array();
+		foreach ($po['items'] as $line) {
+			$po_items[(int)$line['id']] = $line;
+		}
+		$edit_lines = array();
+		foreach ($item['items'] as $line) {
+			$po_item_id = (int)$line['po_item_id'];
+			$po_line = isset($po_items[$po_item_id]) ? $po_items[$po_item_id] : array();
+			$ordered = !empty($po_line) ? (float)$po_line['qty'] : (float)$line['ordered_qty'];
+			$received_all = !empty($po_line) && isset($po_line['qty_received']) ? (float)$po_line['qty_received'] : (float)$line['receive_qty'];
+			$this_qty = (float)$line['receive_qty'];
+			$max_qty = max(0, $ordered - ($received_all - $this_qty));
+			$rate = (float)$line['rate'];
+			$discount = isset($po_line['discount']) ? (float)$po_line['discount'] : 0.0;
+			$gross = round($ordered * $rate, 2);
+			$edit_lines[] = array(
+				'po_item_id' => $po_item_id,
+				'product_name' => $line['product_name'],
+				'school_name' => !empty($line['school_name']) ? $line['school_name'] : '',
+				'ordered_qty' => $ordered,
+				'max_qty' => $max_qty,
+				'receive_qty' => $this_qty,
+				'rate' => $rate,
+				'discount_percent' => ($gross > 0 && $discount > 0) ? round(($discount / $gross) * 100, 2) : 0
+			);
+		}
+		$data['title'] = 'Edit ' . $item['pr_no'] . ' - ' . $this->current_vendor['name'];
+		$data['item'] = $item;
+		$data['po'] = $po;
+		$data['edit_lines'] = $edit_lines;
+		$data['company'] = $this->Purchase_in_model->get_company((int)$item['company_id'], $this->ownerId());
+		$data['warehouse'] = $this->Purchase_in_model->get_warehouse((int)$item['warehouse_id'], $this->ownerId());
+		$data['supplier'] = $this->Purchase_in_model->get_vendor((int)$item['purchase_vendor_id'], $this->ownerId());
+		$data['breadcrumb'] = array(
+			array('label' => 'Purchase In', 'url' => '#'),
+			array('label' => 'Purchase Receipt', 'url' => base_url('purchase-in/receipts')),
+			array('label' => 'Edit ' . $item['pr_no'], 'active' => TRUE)
+		);
+		$this->render('vendor/purchase_in/receipts/form', $data);
+	}
+
+	public function purchase_receipts_save()
+	{
+		header('Content-Type: application/json');
+		$receipt_id = (int)$this->input->post('receipt_id');
+		$before = $this->Purchase_in_model->get_purchase_receipt($receipt_id, $this->ownerId());
+		if (!$before) {
+			echo json_encode(array('status' => 'error', 'message' => 'Purchase receipt not found.'));
+			return;
+		}
+		$po = $this->Purchase_in_model->get_purchase_order((int)$before['po_id'], $this->ownerId());
+		if (!$po) {
+			echo json_encode(array('status' => 'error', 'message' => 'Linked purchase order not found.'));
+			return;
+		}
+		$invoice_no = trim((string)$this->input->post('invoice_no', TRUE));
+		$received_date = trim((string)$this->input->post('received_date'));
+		if ($invoice_no === '') {
+			echo json_encode(array('status' => 'error', 'message' => 'Invoice No is required.'));
+			return;
+		}
+		if ($received_date === '') {
+			$received_date = $before['received_date'];
+		}
+		if ($received_date !== (string)$before['received_date'] && $received_date < date('Y-m-d')) {
+			echo json_encode(array('status' => 'error', 'message' => 'Past received dates are not allowed.'));
+			return;
+		}
+		$items_raw = $this->input->post('items');
+		if (is_string($items_raw)) {
+			$decoded = json_decode($items_raw, TRUE);
+			$items_raw = is_array($decoded) ? $decoded : array();
+		}
+		if (!is_array($items_raw) || empty($items_raw)) {
+			echo json_encode(array('status' => 'error', 'message' => 'Enter receive qty for at least one line.'));
+			return;
+		}
+
+		$po_items = array();
+		foreach ($po['items'] as $line) {
+			$po_items[(int)$line['id']] = $line;
+		}
+		$old_by_item = array();
+		foreach ($before['items'] as $line) {
+			$old_by_item[(int)$line['po_item_id']] = $line;
+		}
+
+		$overrides = array();
+		foreach ($items_raw as $row) {
+			$po_item_id = isset($row['po_item_id']) ? (int)$row['po_item_id'] : 0;
+			$recv = isset($row['receive_qty']) ? (float)$row['receive_qty'] : 0;
+			if ($po_item_id <= 0 || !isset($po_items[$po_item_id]) || !isset($old_by_item[$po_item_id])) {
+				echo json_encode(array('status' => 'error', 'message' => 'Invalid receipt line.'));
+				return;
+			}
+			if (abs($recv - round($recv)) > 0.0001) {
+				echo json_encode(array('status' => 'error', 'message' => 'Receive quantity must be a whole number.'));
+				return;
+			}
+			$recv = round($recv);
+			$po_line = $po_items[$po_item_id];
+			$already = isset($po_line['qty_received']) ? (float)$po_line['qty_received'] : 0.0;
+			$old_qty = (float)$old_by_item[$po_item_id]['receive_qty'];
+			$max_qty = max(0, (float)$po_line['qty'] - ($already - $old_qty));
+			if ($recv > $max_qty + 0.0001) {
+				echo json_encode(array('status' => 'error', 'message' => 'Receive qty cannot exceed remaining qty for ' . $po_line['product_name']));
+				return;
+			}
+			if ($recv <= 0) {
+				continue;
+			}
+			$rate = array_key_exists('rate', $row) ? max(0, (float)$row['rate']) : (float)$po_line['rate'];
+			$overrides[$po_item_id] = array(
+				'rate' => $rate,
+				'receive_qty' => $recv,
+				'discount_percent' => array_key_exists('discount_percent', $row) ? (float)$row['discount_percent'] : 0
+			);
+		}
+		if (empty($overrides)) {
+			echo json_encode(array('status' => 'error', 'message' => 'Keep at least one received line, or delete the receipt.'));
+			return;
+		}
+
+		$priced = $this->Purchase_in_model->price_receive_delivery($po, $overrides);
+		$receipt_items = array();
+		$new_stock = array();
+		foreach ($overrides as $po_item_id => $override) {
+			$line = $po_items[$po_item_id];
+			$priced_line = isset($priced['lines'][$po_item_id]) ? $priced['lines'][$po_item_id] : NULL;
+			if (!$priced_line) {
+				echo json_encode(array('status' => 'error', 'message' => 'Invalid PO line.'));
+				return;
+			}
+			$receipt_items[] = array(
+				'po_item_id' => $po_item_id,
+				'product_id' => !empty($line['product_id']) ? (int)$line['product_id'] : NULL,
+				'product_type' => isset($line['product_type']) ? $line['product_type'] : NULL,
+				'product_name' => $line['product_name'],
+				'ordered_qty' => (float)$line['qty'],
+				'receive_qty' => (float)$override['receive_qty'],
+				'rate' => (float)$priced_line['rate']
+			);
+			$pid = !empty($line['product_id']) ? (int)$line['product_id'] : 0;
+			if ($pid > 0) {
+				if (!isset($new_stock[$pid])) {
+					$new_stock[$pid] = array('qty' => 0.0, 'name' => $line['product_name']);
+				}
+				$new_stock[$pid]['qty'] += (float)$override['receive_qty'];
+			}
+		}
+
+		$old_stock = array();
+		foreach ($before['items'] as $line) {
+			$pid = !empty($line['product_id']) ? (int)$line['product_id'] : 0;
+			if ($pid <= 0) {
+				continue;
+			}
+			if (!isset($old_stock[$pid])) {
+				$old_stock[$pid] = array('qty' => 0.0, 'name' => $line['product_name']);
+			}
+			$old_stock[$pid]['qty'] += (float)$line['receive_qty'];
+		}
+		$product_ids = array_unique(array_merge(array_keys($old_stock), array_keys($new_stock)));
+		$stock_plan = array();
+		foreach ($product_ids as $pid) {
+			$old_qty = isset($old_stock[$pid]) ? (float)$old_stock[$pid]['qty'] : 0.0;
+			$new_qty = isset($new_stock[$pid]) ? (float)$new_stock[$pid]['qty'] : 0.0;
+			$delta = round($new_qty - $old_qty, 3);
+			if (abs($delta) < 0.0001) {
+				continue;
+			}
+			$name = isset($new_stock[$pid]['name']) ? $new_stock[$pid]['name'] : $old_stock[$pid]['name'];
+			if ($delta < 0) {
+				$available = $this->Purchase_in_model->stock_qty_at_receipt_location($pid, $before, $this->ownerId());
+				if ($available + 0.0001 < abs($delta)) {
+					echo json_encode(array('status' => 'error', 'message' => 'Stock for ' . $name . ' is ' . $available . ', less than the quantity to reverse.'));
+					return;
+				}
+			}
+			$stock_plan[] = array('product_id' => $pid, 'name' => $name, 'delta' => $delta, 'from' => $old_qty, 'to' => $new_qty);
+		}
+
+		$transport_percent = (float)$this->input->post('transport_percent');
+		$transport_amount = (float)$this->input->post('transport_amount');
+		$items_total = (float)$priced['items_total'];
+		$transport_effect = round($transport_amount + ($transport_amount * $transport_percent / 100), 2);
+		$grand_total = round($items_total + $transport_effect, 2);
+		$notes = trim((string)$this->input->post('notes', TRUE));
+
+		$po_before_amounts = $po;
+		$location_id = $this->Purchase_in_model->resolve_receipt_stock_location_id($before, $this->ownerId());
+		$this->db->trans_begin();
+		if (!empty($priced['po_updates'])) {
+			$this->Purchase_in_model->update_purchase_order_item_amounts((int)$po['id'], $priced['po_updates'], $this->ownerId());
+		}
+		$stock_log = array();
+		foreach ($stock_plan as $plan) {
+			$moved = $this->Purchase_in_model->adjust_stock_qty(
+				$plan['product_id'],
+				$plan['delta'],
+				$this->ownerId(),
+				$plan['delta'] < 0 ? 'purchase_receipt_reverse' : 'purchase_receipt',
+				'PREDIT:' . $before['pr_no'] . ':' . $plan['product_id'] . ':' . str_replace('.', '', uniqid('', TRUE)),
+				'Purchase receipt edited ' . $before['pr_no'],
+				$location_id
+			);
+			if (empty($moved['ok'])) {
+				$this->db->trans_rollback();
+				echo json_encode(array('status' => 'error', 'message' => isset($moved['message']) ? $moved['message'] : 'Stock update failed.'));
+				return;
+			}
+			$stock_log[] = array(
+				'product' => $plan['name'],
+				'qty' => $plan['delta'],
+				'stock_before' => $moved['before'],
+				'stock_after' => $moved['after']
+			);
+		}
+		$header = array(
+			'invoice_no' => $invoice_no,
+			'received_date' => $received_date,
+			'transport_percent' => $transport_percent,
+			'transport_amount' => $transport_amount,
+			'items_total' => round($items_total, 2),
+			'grand_total' => $grand_total,
+			'notes' => $notes !== '' ? $notes : NULL,
+			'updated_at' => date('Y-m-d H:i:s')
+		);
+		$this->db->where('id', $receipt_id)->where('vendor_id', $this->ownerId())->update('erp_purchase_receipts', $header);
+		$this->Purchase_in_model->replace_purchase_receipt_items($receipt_id, $receipt_items);
+		$this->Purchase_in_model->refresh_po_receive_status((int)$po['id'], $this->ownerId());
+		if ($this->db->trans_status() === FALSE) {
+			$this->db->trans_rollback();
+			echo json_encode(array('status' => 'error', 'message' => 'Failed to update purchase receipt.'));
+			return;
+		}
+		$this->db->trans_commit();
+
+		$pdf_path = $this->generate_pr_invoice_pdf($receipt_id, TRUE);
+		if ($pdf_path) {
+			$this->db->where('id', $receipt_id)->update('erp_purchase_receipts', array('invoice_pdf_path' => $pdf_path));
+		}
+
+		$after = $this->Purchase_in_model->get_purchase_receipt($receipt_id, $this->ownerId());
+		$po_after = $this->Purchase_in_model->get_purchase_order((int)$po['id'], $this->ownerId());
+		$this->piLog('purchase_receipt', $receipt_id, $before['pr_no'], 'update', 'Purchase receipt edited', $this->purchaseReceiptChangeLog($before, $after ? $after : $header, $stock_log, $po_before_amounts, $po_after));
+		if ($po_after && abs((float)$po_before_amounts['grand_total'] - (float)$po_after['grand_total']) >= 0.005) {
+			$this->piLog('purchase_order', (int)$po['id'], $po['po_no'], 'update', 'Purchase order amounts updated from receipt ' . $before['pr_no'], $this->purchaseOrderChangeLog($po_before_amounts, $po_after, array(), array(), array()));
+		}
+
+		echo json_encode(array(
+			'status' => 'success',
+			'message' => 'Purchase receipt updated.',
+			'redirect' => base_url('purchase-in/receipts/view/' . $receipt_id)
+		));
+	}
+
+	public function purchase_receipts_delete($id)
+	{
+		$result = $this->Purchase_in_model->soft_delete_purchase_receipt((int)$id, $this->ownerId());
+		if (empty($result['ok'])) {
+			$this->session->set_flashdata('error', isset($result['message']) ? $result['message'] : 'Unable to delete purchase receipt.');
+			redirect('purchase-in/receipts/view/' . (int)$id);
+			return;
+		}
+		$receipt = $result['receipt'];
+		$this->piLog('purchase_receipt', (int)$receipt['id'], $receipt['pr_no'], 'delete', 'Purchase receipt deleted and stock reversed', array(
+			'deleted_at' => date('Y-m-d H:i:s'),
+			'po_no' => isset($receipt['po_no']) ? $receipt['po_no'] : NULL,
+			'grand_total' => isset($receipt['grand_total']) ? $receipt['grand_total'] : NULL,
+			'stock' => isset($result['stock']) ? $result['stock'] : array()
+		));
+		$this->session->set_flashdata('success', 'Purchase receipt ' . $receipt['pr_no'] . ' deleted and stock reversed.');
+		redirect('purchase-in/receipts');
 	}
 
 	public function receive_delivery_data($po_id)
@@ -1411,10 +1801,10 @@ class Purchase_in extends Vendor_base
 			$qty = (float)$line['qty'];
 			$rate = (float)$line['rate'];
 			$discount = isset($line['discount']) ? (float)$line['discount'] : 0.0;
-			$basic = round($qty * $rate, 2);
+			$gross = round($qty * $rate, 2);
 			$disc_pct = 0.0;
-			if ($basic > 0 && $discount > 0) {
-				$disc_pct = round(($discount / $basic) * 100, 2);
+			if ($gross > 0 && $discount > 0) {
+				$disc_pct = round(($discount / $gross) * 100, 2);
 			}
 			$lines[] = array(
 				'po_item_id' => (int)$line['id'],
@@ -1424,13 +1814,17 @@ class Purchase_in extends Vendor_base
 				'hsn' => isset($line['hsn']) ? $line['hsn'] : '',
 				'school_id' => isset($line['school_id']) ? (int)$line['school_id'] : 0,
 				'school_name' => isset($line['school_name']) ? (string)$line['school_name'] : '',
-				'gst_percent' => isset($line['gst_percent']) ? (float)$line['gst_percent'] : 0.0,
+				'gst_percent' => !empty($po['without_gst']) ? 0.0 : (isset($line['gst_percent']) ? (float)$line['gst_percent'] : 0.0),
 				'ordered_qty' => $qty,
 				'qty_received' => (float)$line['qty_received'],
 				'qty_pending' => $pending,
 				'rate' => $rate,
 				'discount' => $discount,
-				'discount_percent' => $disc_pct
+				'discount_percent' => $disc_pct,
+				'basic_amount' => isset($line['basic_amount']) ? (float)$line['basic_amount'] : 0.0,
+				'taxable_amount' => isset($line['taxable_amount']) ? (float)$line['taxable_amount'] : 0.0,
+				'gst_amount' => isset($line['gst_amount']) ? (float)$line['gst_amount'] : 0.0,
+				'line_total' => isset($line['line_total']) ? (float)$line['line_total'] : 0.0
 			);
 		}
 		if (!$has_pending) {
@@ -1447,7 +1841,10 @@ class Purchase_in extends Vendor_base
 				'vendor' => $supplier ? $supplier['vendor_name'] : '',
 				'company_id' => (int)$po['company_id'],
 				'warehouse_id' => (int)$po['warehouse_id'],
-				'purchase_vendor_id' => (int)$po['purchase_vendor_id']
+				'purchase_vendor_id' => (int)$po['purchase_vendor_id'],
+				'discount_percent' => isset($po['discount_percent']) ? (float)$po['discount_percent'] : 0.0,
+				'discount_amount' => isset($po['discount_amount']) ? (float)$po['discount_amount'] : 0.0,
+				'without_gst' => !empty($po['without_gst']) ? 1 : 0
 			),
 			'suggested_pr' => $suggested,
 			'lines' => $lines
@@ -1497,15 +1894,18 @@ class Purchase_in extends Vendor_base
 			$po_items[(int)$line['id']] = $line;
 		}
 
-		$receipt_items = array();
-		$po_line_updates = array();
-		$items_total = 0.0;
+		$overrides = array();
 		foreach ($items_raw as $row) {
 			$po_item_id = isset($row['po_item_id']) ? (int)$row['po_item_id'] : 0;
 			$recv = isset($row['receive_qty']) ? (float)$row['receive_qty'] : 0;
 			if ($po_item_id <= 0 || $recv <= 0) {
 				continue;
 			}
+			if (abs($recv - round($recv)) > 0.0001) {
+				echo json_encode(array('status' => 'error', 'message' => 'Receive quantity must be a whole number.'));
+				return;
+			}
+			$recv = round($recv);
 			if (!isset($po_items[$po_item_id])) {
 				echo json_encode(array('status' => 'error', 'message' => 'Invalid PO line.'));
 				return;
@@ -1520,60 +1920,44 @@ class Purchase_in extends Vendor_base
 			if ($rate < 0) {
 				$rate = 0;
 			}
-			$disc_pct = array_key_exists('discount_percent', $row)
-				? (float)$row['discount_percent']
-				: 0.0;
-			if ($disc_pct < 0) {
-				$disc_pct = 0;
+			$override = array(
+				'rate' => $rate,
+				'receive_qty' => $recv
+			);
+			if (array_key_exists('discount_percent', $row)) {
+				$override['discount_percent'] = (float)$row['discount_percent'];
 			}
-			if ($disc_pct > 100) {
-				$disc_pct = 100;
-			}
-			// If client omitted discount_percent, derive from existing PO line discount.
-			if (!array_key_exists('discount_percent', $row)) {
-				$ord_basic = round((float)$line['qty'] * (float)$line['rate'], 2);
-				$ord_disc = isset($line['discount']) ? (float)$line['discount'] : 0.0;
-				if ($ord_basic > 0 && $ord_disc > 0) {
-					$disc_pct = round(($ord_disc / $ord_basic) * 100, 2);
-				}
-			}
-			$gst_percent = isset($line['gst_percent']) ? (float)$line['gst_percent'] : 0.0;
-			$recv_basic = round($recv * $rate, 2);
-			$recv_disc = round($recv_basic * $disc_pct / 100, 2);
-			$recv_taxable = max(0, round($recv_basic - $recv_disc, 2));
-			$recv_gst = round($recv_taxable * $gst_percent / 100, 2);
-			$recv_total = round($recv_taxable + $recv_gst, 2);
-			$items_total += $recv_total;
+			$overrides[$po_item_id] = $override;
+		}
+		if (empty($overrides)) {
+			echo json_encode(array('status' => 'error', 'message' => 'Enter receive qty for at least one line.'));
+			return;
+		}
 
+		$priced = $this->Purchase_in_model->price_receive_delivery($po, $overrides);
+		$receipt_items = array();
+		$po_line_updates = array();
+		foreach ($overrides as $po_item_id => $override) {
+			$line = $po_items[$po_item_id];
+			$priced_line = isset($priced['lines'][$po_item_id]) ? $priced['lines'][$po_item_id] : NULL;
+			if (!$priced_line) {
+				echo json_encode(array('status' => 'error', 'message' => 'Invalid PO line.'));
+				return;
+			}
 			$receipt_items[] = array(
 				'po_item_id' => $po_item_id,
 				'product_id' => !empty($line['product_id']) ? (int)$line['product_id'] : NULL,
 				'product_type' => isset($line['product_type']) ? $line['product_type'] : NULL,
 				'product_name' => $line['product_name'],
 				'ordered_qty' => (float)$line['qty'],
-				'receive_qty' => $recv,
-				'rate' => $rate
+				'receive_qty' => (float)$override['receive_qty'],
+				'rate' => (float)$priced_line['rate']
 			);
-
-			// Persist rate/discount changes onto the PO line (full ordered qty).
-			$ord_qty = (float)$line['qty'];
-			$ord_basic = round($ord_qty * $rate, 2);
-			$ord_disc = round($ord_basic * $disc_pct / 100, 2);
-			$ord_taxable = max(0, round($ord_basic - $ord_disc, 2));
-			$ord_gst = round($ord_taxable * $gst_percent / 100, 2);
-			$po_line_updates[$po_item_id] = array(
-				'rate' => $rate,
-				'discount' => $ord_disc,
-				'basic_amount' => $ord_basic,
-				'taxable_amount' => $ord_taxable,
-				'gst_amount' => $ord_gst,
-				'line_total' => round($ord_taxable + $ord_gst, 2)
-			);
+			if (isset($priced['po_updates'][$po_item_id])) {
+				$po_line_updates[$po_item_id] = $priced['po_updates'][$po_item_id];
+			}
 		}
-		if (empty($receipt_items)) {
-			echo json_encode(array('status' => 'error', 'message' => 'Enter receive qty for at least one line.'));
-			return;
-		}
+		$items_total = (float)$priced['items_total'];
 
 		$transport_percent = (float)$this->input->post('transport_percent');
 		$transport_amount = (float)$this->input->post('transport_amount');
@@ -1719,6 +2103,17 @@ class Purchase_in extends Vendor_base
 			}
 		}
 
+		$gst_items = array();
+		foreach ($items as $line) {
+			$ordered = isset($line['ordered_qty']) ? (float)$line['ordered_qty'] : 0.0;
+			$recv = isset($line['receive_qty']) ? (float)$line['receive_qty'] : 0.0;
+			$po_gst = isset($line['po_gst_amount']) ? (float)$line['po_gst_amount'] : 0.0;
+			$gst_items[] = array(
+				'gst_amount' => ($ordered > 0 && $recv + 0.0001 < $ordered) ? round($po_gst * ($recv / $ordered), 2) : $po_gst
+			);
+		}
+		$gst_split = $this->purchaseGstSplit($pr, $warehouse, $supplier, $gst_items);
+
 		$this->load->helper('common');
 		$html = $this->load->view('vendor/purchase_in/receipts/pr_invoice_pdf', array(
 			'pr' => $pr,
@@ -1727,7 +2122,8 @@ class Purchase_in extends Vendor_base
 			'supplier' => $supplier ? $supplier : array(),
 			'items' => $items ? $items : array(),
 			'site' => $site,
-			'signature_src' => $signature_src
+			'signature_src' => $signature_src,
+			'gst_split' => $gst_split
 		), TRUE);
 
 		try {
@@ -1762,6 +2158,57 @@ class Purchase_in extends Vendor_base
 		redirect('site-settings#purchase-in');
 	}
 
+	private function purchaseGstSplit($po, $warehouse, $supplier, $items = NULL)
+	{
+		$gst_total = 0.0;
+		if (is_array($items)) {
+			foreach ($items as $line) {
+				$gst_total += isset($line['gst_amount']) ? (float)$line['gst_amount'] : 0.0;
+			}
+		} elseif (is_array($po)) {
+			$gst_total = (float)(isset($po['cgst_amount']) ? $po['cgst_amount'] : 0)
+				+ (float)(isset($po['sgst_amount']) ? $po['sgst_amount'] : 0)
+				+ (float)(isset($po['igst_amount']) ? $po['igst_amount'] : 0);
+		}
+		$gst_total = round($gst_total, 2);
+		$warehouse_state = $this->purchasePartyStateId($warehouse);
+		$vendor_state = $this->purchasePartyStateId($supplier);
+		$same_state = !($warehouse_state > 0 && $vendor_state > 0 && $warehouse_state !== $vendor_state);
+		$cgst = 0.0;
+		$sgst = 0.0;
+		$igst = 0.0;
+		if ($same_state) {
+			$cgst = round($gst_total / 2, 2);
+			$sgst = round($gst_total - $cgst, 2);
+		} else {
+			$igst = $gst_total;
+		}
+		return array(
+			'gst_total' => $gst_total,
+			'cgst' => $cgst,
+			'sgst' => $sgst,
+			'igst' => $igst,
+			'same_state' => $same_state
+		);
+	}
+
+	private function purchasePartyStateId($row)
+	{
+		if (!is_array($row)) {
+			return 0;
+		}
+		if (!empty($row['state_id'])) {
+			return (int)$row['state_id'];
+		}
+		$school_id = !empty($row['school_id']) ? (int)$row['school_id'] : 0;
+		if ($school_id <= 0) {
+			return 0;
+		}
+		$this->load->model('School_model');
+		$school = $this->School_model->getSchoolById($school_id, $this->ownerId());
+		return ($school && !empty($school['state_id'])) ? (int)$school['state_id'] : 0;
+	}
+
 	private function enrichPartyLocationNames($row)
 	{
 		if (!is_array($row)) {
@@ -1780,22 +2227,247 @@ class Purchase_in extends Vendor_base
 
 	private function piLog($entity_type, $entity_id, $entity_label, $action, $action_label, $meta = NULL)
 	{
-		$actor_name = '';
-		if (!empty($this->current_vendor['name'])) {
-			$actor_name = $this->current_vendor['name'];
-		} elseif (!empty($this->current_vendor['business_name'])) {
-			$actor_name = $this->current_vendor['business_name'];
+		$actor = $this->purchaseActor();
+		if (!is_array($meta)) {
+			$meta = array();
 		}
+		$meta['actor_role'] = $actor['role'];
 		$this->Purchase_in_model->log_activity($this->ownerId(), array(
 			'entity_type' => $entity_type,
 			'entity_id' => $entity_id,
 			'entity_label' => $entity_label,
 			'action' => $action,
 			'action_label' => $action_label,
-			'actor_id' => $this->ownerId(),
-			'actor_name' => $actor_name,
+			'actor_id' => $actor['id'],
+			'actor_name' => $actor['name'],
 			'meta' => $meta,
 			'ip_address' => $this->input->ip_address()
 		));
+	}
+
+	private function purchaseActor()
+	{
+		$staff_id = (int)$this->session->userdata('vendor_staff_id');
+		if ($staff_id > 0) {
+			$name = trim((string)$this->session->userdata('vendor_staff_name'));
+			if ($name === '') {
+				$name = 'Staff #' . $staff_id;
+			}
+			return array('id' => $staff_id, 'name' => $name . ' (staff)', 'role' => 'staff');
+		}
+		$name = '';
+		if (!empty($this->current_vendor['name'])) {
+			$name = $this->current_vendor['name'];
+		} elseif (!empty($this->current_vendor['business_name'])) {
+			$name = $this->current_vendor['business_name'];
+		}
+		return array('id' => $this->ownerId(), 'name' => $name, 'role' => 'owner');
+	}
+
+	private function purchaseMoney($n)
+	{
+		return number_format((float)$n, 2, '.', '');
+	}
+
+	private function purchasePushChange(&$changes, $field, $from, $to)
+	{
+		$from = is_scalar($from) || $from === NULL ? (string)$from : json_encode($from);
+		$to = is_scalar($to) || $to === NULL ? (string)$to : json_encode($to);
+		if ($from === $to) {
+			return;
+		}
+		$changes[] = array('field' => $field, 'from' => $from, 'to' => $to);
+	}
+
+	private function purchaseAmountChange($from, $to)
+	{
+		$from = round((float)$from, 2);
+		$to = round((float)$to, 2);
+		return array('from' => $from, 'to' => $to, 'diff' => round($to - $from, 2));
+	}
+
+	private function purchaseOrderChangeLog($before, $after, $company, $warehouse, $supplier)
+	{
+		$changes = array();
+		$this->purchasePushChange($changes, 'PO date', isset($before['po_date']) ? $before['po_date'] : '', isset($after['po_date']) ? $after['po_date'] : '');
+		$this->purchasePushChange($changes, 'Company', isset($before['company_id']) ? $before['company_id'] : '', isset($after['company_id']) ? $after['company_id'] : '');
+		$this->purchasePushChange($changes, 'Warehouse', isset($before['warehouse_id']) ? $before['warehouse_id'] : '', isset($after['warehouse_id']) ? $after['warehouse_id'] : '');
+		$this->purchasePushChange($changes, 'Vendor', isset($before['purchase_vendor_id']) ? $before['purchase_vendor_id'] : '', isset($after['purchase_vendor_id']) ? $after['purchase_vendor_id'] : '');
+		if (!empty($changes)) {
+			foreach ($changes as &$change) {
+				if ($change['field'] === 'Company') {
+					$change['from'] = $this->purchasePartyLabel('company', $change['from']);
+					$change['to'] = !empty($company['company_name']) ? $company['company_name'] : $change['to'];
+				} elseif ($change['field'] === 'Warehouse') {
+					$change['from'] = $this->purchasePartyLabel('warehouse', $change['from']);
+					$change['to'] = !empty($warehouse['warehouse_name']) ? $warehouse['warehouse_name'] : $change['to'];
+				} elseif ($change['field'] === 'Vendor') {
+					$change['from'] = $this->purchasePartyLabel('vendor', $change['from']);
+					$change['to'] = !empty($supplier['vendor_name']) ? $supplier['vendor_name'] : $change['to'];
+				}
+			}
+			unset($change);
+		}
+		$this->purchasePushChange($changes, 'Discount %', $this->purchaseMoney(isset($before['discount_percent']) ? $before['discount_percent'] : 0), $this->purchaseMoney(isset($after['discount_percent']) ? $after['discount_percent'] : 0));
+		$this->purchasePushChange($changes, 'Discount amount', $this->purchaseMoney(isset($before['discount_amount']) ? $before['discount_amount'] : 0), $this->purchaseMoney(isset($after['discount_amount']) ? $after['discount_amount'] : 0));
+		$this->purchasePushChange($changes, 'Other charges', isset($before['other_charges_desc']) ? $before['other_charges_desc'] : '', isset($after['other_charges_desc']) ? $after['other_charges_desc'] : '');
+		$this->purchasePushChange($changes, 'Other charges amount', $this->purchaseMoney(isset($before['other_charges_amount']) ? $before['other_charges_amount'] : 0), $this->purchaseMoney(isset($after['other_charges_amount']) ? $after['other_charges_amount'] : 0));
+		$this->purchasePushChange($changes, 'Narration', isset($before['notes']) ? $before['notes'] : '', isset($after['notes']) ? $after['notes'] : '');
+		$this->purchasePushChange($changes, 'Round off', !empty($before['apply_round_off']) ? 'Yes' : 'No', !empty($after['apply_round_off']) ? 'Yes' : 'No');
+
+		$before_lines = array();
+		foreach (!empty($before['items']) ? $before['items'] : array() as $line) {
+			$before_lines[(int)$line['id']] = $line;
+		}
+		$after_lines = array();
+		foreach (!empty($after['items']) ? $after['items'] : array() as $line) {
+			$after_lines[(int)$line['id']] = $line;
+		}
+		$line_logs = array();
+		foreach ($after_lines as $id => $line) {
+			$label = array(
+				'product' => $line['product_name'],
+				'school' => !empty($line['school_name']) ? $line['school_name'] : ''
+			);
+			if (!isset($before_lines[$id])) {
+				$label['kind'] = 'added';
+				$label['summary'] = 'qty ' . $line['qty'] . ', rate ' . $this->purchaseMoney($line['rate']) . ', total ' . $this->purchaseMoney($line['line_total']);
+				$line_logs[] = $label;
+				continue;
+			}
+			$old = $before_lines[$id];
+			$line_changes = array();
+			$this->purchasePushChange($line_changes, 'Product', $old['product_name'], $line['product_name']);
+			$this->purchasePushChange($line_changes, 'School', !empty($old['school_name']) ? $old['school_name'] : '', !empty($line['school_name']) ? $line['school_name'] : '');
+			$this->purchasePushChange($line_changes, 'Qty', $old['qty'], $line['qty']);
+			$this->purchasePushChange($line_changes, 'Rate', $this->purchaseMoney($old['rate']), $this->purchaseMoney($line['rate']));
+			$this->purchasePushChange($line_changes, 'Discount', $this->purchaseMoney(isset($old['discount']) ? $old['discount'] : 0), $this->purchaseMoney(isset($line['discount']) ? $line['discount'] : 0));
+			$this->purchasePushChange($line_changes, 'Taxable', $this->purchaseMoney($old['taxable_amount']), $this->purchaseMoney($line['taxable_amount']));
+			$this->purchasePushChange($line_changes, 'GST', $this->purchaseMoney($old['gst_amount']), $this->purchaseMoney($line['gst_amount']));
+			$this->purchasePushChange($line_changes, 'Line total', $this->purchaseMoney($old['line_total']), $this->purchaseMoney($line['line_total']));
+			if (!empty($line_changes)) {
+				$label['kind'] = 'changed';
+				$label['changes'] = $line_changes;
+				$line_logs[] = $label;
+			}
+		}
+		foreach ($before_lines as $id => $line) {
+			if (isset($after_lines[$id])) {
+				continue;
+			}
+			$line_logs[] = array(
+				'kind' => 'removed',
+				'product' => $line['product_name'],
+				'school' => !empty($line['school_name']) ? $line['school_name'] : '',
+				'summary' => 'qty ' . $line['qty'] . ', rate ' . $this->purchaseMoney($line['rate']) . ', total ' . $this->purchaseMoney($line['line_total'])
+			);
+		}
+
+		$amounts = array();
+		foreach (array('basic_amount', 'discount_amount', 'taxable_amount', 'cgst_amount', 'sgst_amount', 'igst_amount', 'grand_total') as $key) {
+			$from = isset($before[$key]) ? $before[$key] : 0;
+			$to = isset($after[$key]) ? $after[$key] : 0;
+			if (abs((float)$from - (float)$to) >= 0.005) {
+				$amounts[$key] = $this->purchaseAmountChange($from, $to);
+			}
+		}
+
+		return array(
+			'changes' => $changes,
+			'lines' => $line_logs,
+			'amounts' => $amounts
+		);
+	}
+
+	private function purchaseReceiptChangeLog($before, $after, $stock_log, $po_before, $po_after)
+	{
+		$changes = array();
+		$this->purchasePushChange($changes, 'Invoice no', isset($before['invoice_no']) ? $before['invoice_no'] : '', isset($after['invoice_no']) ? $after['invoice_no'] : '');
+		$this->purchasePushChange($changes, 'Received date', isset($before['received_date']) ? $before['received_date'] : '', isset($after['received_date']) ? $after['received_date'] : '');
+		$this->purchasePushChange($changes, 'Transport %', $this->purchaseMoney(isset($before['transport_percent']) ? $before['transport_percent'] : 0), $this->purchaseMoney(isset($after['transport_percent']) ? $after['transport_percent'] : 0));
+		$this->purchasePushChange($changes, 'Transport amount', $this->purchaseMoney(isset($before['transport_amount']) ? $before['transport_amount'] : 0), $this->purchaseMoney(isset($after['transport_amount']) ? $after['transport_amount'] : 0));
+		$this->purchasePushChange($changes, 'Narration', isset($before['notes']) ? $before['notes'] : '', isset($after['notes']) ? $after['notes'] : '');
+
+		$before_lines = array();
+		foreach (!empty($before['items']) ? $before['items'] : array() as $line) {
+			$before_lines[(int)$line['po_item_id']] = $line;
+		}
+		$after_lines = array();
+		foreach (!empty($after['items']) ? $after['items'] : array() as $line) {
+			$after_lines[(int)$line['po_item_id']] = $line;
+		}
+		$line_logs = array();
+		foreach ($after_lines as $id => $line) {
+			$label = array(
+				'product' => $line['product_name'],
+				'school' => !empty($line['school_name']) ? $line['school_name'] : ''
+			);
+			if (!isset($before_lines[$id])) {
+				$label['kind'] = 'added';
+				$label['summary'] = 'qty ' . $line['receive_qty'] . ', rate ' . $this->purchaseMoney($line['rate']);
+				$line_logs[] = $label;
+				continue;
+			}
+			$old = $before_lines[$id];
+			$line_changes = array();
+			$this->purchasePushChange($line_changes, 'Receive qty', $old['receive_qty'], $line['receive_qty']);
+			$this->purchasePushChange($line_changes, 'Rate', $this->purchaseMoney($old['rate']), $this->purchaseMoney($line['rate']));
+			$old_amt = round((float)$old['receive_qty'] * (float)$old['rate'], 2);
+			$new_amt = round((float)$line['receive_qty'] * (float)$line['rate'], 2);
+			$this->purchasePushChange($line_changes, 'Line amount', $this->purchaseMoney($old_amt), $this->purchaseMoney($new_amt));
+			if (!empty($line_changes)) {
+				$label['kind'] = 'changed';
+				$label['changes'] = $line_changes;
+				$line_logs[] = $label;
+			}
+		}
+		foreach ($before_lines as $id => $line) {
+			if (isset($after_lines[$id])) {
+				continue;
+			}
+			$line_logs[] = array(
+				'kind' => 'removed',
+				'product' => $line['product_name'],
+				'school' => !empty($line['school_name']) ? $line['school_name'] : '',
+				'summary' => 'qty ' . $line['receive_qty'] . ', rate ' . $this->purchaseMoney($line['rate'])
+			);
+		}
+
+		$amounts = array();
+		foreach (array('items_total', 'transport_amount', 'grand_total') as $key) {
+			$from = isset($before[$key]) ? $before[$key] : 0;
+			$to = isset($after[$key]) ? $after[$key] : 0;
+			if (abs((float)$from - (float)$to) >= 0.005) {
+				$amounts[$key] = $this->purchaseAmountChange($from, $to);
+			}
+		}
+		if (is_array($po_before) && is_array($po_after) && abs((float)$po_before['grand_total'] - (float)$po_after['grand_total']) >= 0.005) {
+			$amounts['po_grand_total'] = $this->purchaseAmountChange($po_before['grand_total'], $po_after['grand_total']);
+		}
+
+		return array(
+			'changes' => $changes,
+			'lines' => $line_logs,
+			'amounts' => $amounts,
+			'stock' => $stock_log
+		);
+	}
+
+	private function purchasePartyLabel($type, $id)
+	{
+		$id = (int)$id;
+		if ($id <= 0) {
+			return '';
+		}
+		if ($type === 'company') {
+			$row = $this->Purchase_in_model->get_company($id, $this->ownerId());
+			return $row && !empty($row['company_name']) ? $row['company_name'] : ('#' . $id);
+		}
+		if ($type === 'warehouse') {
+			$row = $this->Purchase_in_model->get_warehouse($id, $this->ownerId());
+			return $row && !empty($row['warehouse_name']) ? $row['warehouse_name'] : ('#' . $id);
+		}
+		$row = $this->Purchase_in_model->get_vendor($id, $this->ownerId());
+		return $row && !empty($row['vendor_name']) ? $row['vendor_name'] : ('#' . $id);
 	}
 }

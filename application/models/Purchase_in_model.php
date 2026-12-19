@@ -14,6 +14,18 @@ class Purchase_in_model extends CI_Model
 
 	public function ensureTables()
 	{
+		static $done_for_db = array();
+		$db_key = !empty($this->db->database) ? (string) $this->db->database : 'default';
+		if (!empty($done_for_db[$db_key])) {
+			return TRUE;
+		}
+
+		$schema_sess_key = 'purchase_in_schema_checked_' . $db_key;
+		if (isset($this->session) && $this->session->userdata($schema_sess_key)) {
+			$done_for_db[$db_key] = TRUE;
+			return TRUE;
+		}
+
 		$queries = array(
 			"CREATE TABLE IF NOT EXISTS `erp_purchase_vendors` (
 				`id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -202,13 +214,15 @@ class Purchase_in_model extends CI_Model
 				`grand_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00,
 				`notes` TEXT DEFAULT NULL,
 				`status` VARCHAR(30) NOT NULL DEFAULT 'posted',
+				`deleted_at` DATETIME NULL DEFAULT NULL,
 				`created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 				`updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 				PRIMARY KEY (`id`),
 				UNIQUE KEY `uniq_pr_no_vendor` (`vendor_id`,`pr_no`),
 				KEY `idx_vendor_id` (`vendor_id`),
 				KEY `idx_po_id` (`po_id`),
-				KEY `idx_fy_label` (`fy_label`)
+				KEY `idx_fy_label` (`fy_label`),
+				KEY `idx_deleted_at` (`deleted_at`)
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
 
 			"CREATE TABLE IF NOT EXISTS `erp_purchase_receipt_items` (
@@ -260,6 +274,10 @@ class Purchase_in_model extends CI_Model
 		// Older PRs posted stock to Main Admin; move those qty onto the PR warehouse.
 		// NOTE: reassignPurchaseReceiptStockToWarehouses() was removed from ensureTables()
 		// because running it on live page loads scans & locks inventory_stock_movements.
+		$done_for_db[$db_key] = TRUE;
+		if (isset($this->session)) {
+			$this->session->set_userdata($schema_sess_key, TRUE);
+		}
 		return TRUE;
 	}
 
@@ -509,12 +527,13 @@ class Purchase_in_model extends CI_Model
 		if ($table === '' || empty($cols) || !$this->db->table_exists($table)) {
 			return;
 		}
+		$existing = array();
+		foreach ($this->db->list_fields($table) as $field) {
+			$existing[strtolower((string) $field)] = TRUE;
+		}
 		foreach ($cols as $col => $sql) {
 			try {
-				if (isset($this->db->data_cache['field_names'][$table])) {
-					unset($this->db->data_cache['field_names'][$table]);
-				}
-				if ($this->db->field_exists($col, $table)) {
+				if (isset($existing[strtolower((string) $col)])) {
 					continue;
 				}
 				$db_debug = $this->db->db_debug;
@@ -526,7 +545,9 @@ class Purchase_in_model extends CI_Model
 					unset($this->db->data_cache['field_names'][$table]);
 				}
 				// 1060 = Duplicate column name — treat as already applied
-				if (!$ok && !empty($err['code']) && (int) $err['code'] !== 1060) {
+				if ($ok || (!empty($err['code']) && (int) $err['code'] === 1060)) {
+					$existing[strtolower((string) $col)] = TRUE;
+				} elseif (!$ok) {
 					log_message('error', 'ensureMissingColumns ' . $table . '.' . $col . ': ' . (isset($err['message']) ? $err['message'] : 'query failed'));
 				}
 			} catch (Exception $e) {
@@ -887,7 +908,8 @@ class Purchase_in_model extends CI_Model
 			'grand_total' => "ALTER TABLE `{$table}` ADD COLUMN `grand_total` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
 			'notes' => "ALTER TABLE `{$table}` ADD COLUMN `notes` TEXT DEFAULT NULL",
 			'status' => "ALTER TABLE `{$table}` ADD COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'posted'",
-			'invoice_pdf_path' => "ALTER TABLE `{$table}` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL"
+			'invoice_pdf_path' => "ALTER TABLE `{$table}` ADD COLUMN `invoice_pdf_path` VARCHAR(500) DEFAULT NULL",
+			'deleted_at' => "ALTER TABLE `{$table}` ADD COLUMN `deleted_at` DATETIME NULL DEFAULT NULL"
 		));
 
 		if (!$this->db->table_exists($table)) {
@@ -1129,6 +1151,28 @@ class Purchase_in_model extends CI_Model
 			$out[] = (string)$r['entity_type'];
 		}
 		return $out;
+	}
+
+	public function get_entity_activity_logs($owner_vendor_id, $entity_type, $entity_id, $limit = 40)
+	{
+		$this->db->from('erp_purchase_activity_log');
+		$this->db->where('vendor_id', (int)$owner_vendor_id);
+		$this->db->where('entity_type', (string)$entity_type);
+		$this->db->where('entity_id', (int)$entity_id);
+		$this->db->order_by('id', 'DESC');
+		$this->db->limit(max(1, (int)$limit));
+		return $this->db->get()->result_array();
+	}
+
+	public function count_po_receipts($po_id, $owner_vendor_id)
+	{
+		$this->db->from('erp_purchase_receipts');
+		$this->db->where('po_id', (int)$po_id);
+		$this->db->where('vendor_id', (int)$owner_vendor_id);
+		if ($this->db->field_exists('deleted_at', 'erp_purchase_receipts')) {
+			$this->db->where('deleted_at IS NULL', NULL, FALSE);
+		}
+		return (int)$this->db->count_all_results();
 	}
 
 	public function get_activity_logs($owner_vendor_id, $limit = 100, $filters = array(), $offset = 0)
@@ -1923,6 +1967,9 @@ class Purchase_in_model extends CI_Model
 		$this->db->from('erp_purchase_receipt_items pri');
 		$this->db->join('erp_purchase_receipts pr', 'pr.id = pri.receipt_id', 'inner');
 		$this->db->where('pr.po_id', (int)$po_id);
+		if ($this->db->field_exists('deleted_at', 'erp_purchase_receipts')) {
+			$this->db->where('pr.deleted_at IS NULL', NULL, FALSE);
+		}
 		$this->db->group_by('pri.po_item_id');
 		foreach ($this->db->get()->result_array() as $r) {
 			$map[(int)$r['po_item_id']] = (float)$r['qty_received'];
@@ -1972,6 +2019,207 @@ class Purchase_in_model extends CI_Model
 	}
 
 	/**
+	 * Item discount reduces line basic. Order discount is applied on order basic,
+	 * then each line taxable and GST are recalculated from the remaining taxable.
+	 */
+	public function price_po_lines(array $lines, $discount_amount)
+	{
+		$basic_total = 0.0;
+		foreach ($lines as &$line) {
+			$qty = isset($line['qty']) ? (float)$line['qty'] : 0.0;
+			$rate = isset($line['rate']) ? (float)$line['rate'] : 0.0;
+			$disc = isset($line['discount']) ? (float)$line['discount'] : 0.0;
+			$gross = round($qty * $rate, 2);
+			if ($disc < 0) {
+				$disc = 0.0;
+			}
+			if ($disc > $gross) {
+				$disc = $gross;
+			}
+			$net = max(0, round($gross - $disc, 2));
+			$line['discount'] = $disc;
+			$line['basic_amount'] = $net;
+			$basic_total += $net;
+		}
+		unset($line);
+
+		$basic_total = round($basic_total, 2);
+		$discount_amount = round((float)$discount_amount, 2);
+		if ($discount_amount < 0) {
+			$discount_amount = 0.0;
+		}
+		if ($discount_amount > $basic_total) {
+			$discount_amount = $basic_total;
+		}
+
+		$allocated = 0.0;
+		$taxable_total = 0.0;
+		$gst_total = 0.0;
+		$count = count($lines);
+		$i = 0;
+		foreach ($lines as &$line) {
+			$i++;
+			$net = (float)$line['basic_amount'];
+			if ($i === $count) {
+				$share = round($discount_amount - $allocated, 2);
+			} else {
+				$share = $basic_total > 0 ? round($discount_amount * $net / $basic_total, 2) : 0.0;
+				$allocated = round($allocated + $share, 2);
+			}
+			if ($share > $net) {
+				$share = $net;
+			}
+			$taxable = max(0, round($net - $share, 2));
+			$gst_percent = isset($line['gst_percent']) ? (float)$line['gst_percent'] : 0.0;
+			$gst = round($taxable * $gst_percent / 100, 2);
+			$line['taxable_amount'] = $taxable;
+			$line['gst_amount'] = $gst;
+			$line['line_total'] = round($taxable + $gst, 2);
+			$taxable_total += $taxable;
+			$gst_total += $gst;
+		}
+		unset($line);
+
+		return array(
+			'lines' => $lines,
+			'basic_total' => $basic_total,
+			'taxable_total' => round($taxable_total, 2),
+			'gst_total' => round($gst_total, 2),
+			'discount_amount' => $discount_amount
+		);
+	}
+
+	/**
+	 * Price a delivery with the same PO rules: item discount, then order discount, then GST.
+	 * Receipt amounts are the received share of each priced PO line.
+	 *
+	 * $overrides keyed by PO item id: rate, discount_percent, receive_qty.
+	 */
+	public function price_receive_delivery($po, array $overrides = array())
+	{
+		$items = (!empty($po['items']) && is_array($po['items'])) ? $po['items'] : array();
+		$without_gst = !empty($po['without_gst']);
+		$lines = array();
+		foreach ($items as $item) {
+			$id = (int)$item['id'];
+			$qty = (float)$item['qty'];
+			$rate = (float)$item['rate'];
+			$discount = isset($item['discount']) ? (float)$item['discount'] : 0.0;
+			$gst_percent = $without_gst ? 0.0 : (isset($item['gst_percent']) ? (float)$item['gst_percent'] : 0.0);
+			$receive_qty = 0.0;
+			if (isset($overrides[$id]) && is_array($overrides[$id])) {
+				$ov = $overrides[$id];
+				if (array_key_exists('rate', $ov)) {
+					$rate = max(0, (float)$ov['rate']);
+				}
+				$gross = round($qty * $rate, 2);
+				if (array_key_exists('discount_percent', $ov)) {
+					$pct = (float)$ov['discount_percent'];
+					if ($pct < 0) {
+						$pct = 0.0;
+					}
+					if ($pct > 100) {
+						$pct = 100.0;
+					}
+					$orig_gross = round((float)$item['qty'] * (float)$item['rate'], 2);
+					$orig_pct = $orig_gross > 0 ? round(($discount / $orig_gross) * 100, 2) : 0.0;
+					$unchanged = abs($rate - (float)$item['rate']) < 0.0001 && abs($pct - $orig_pct) < 0.001;
+					if (!$unchanged) {
+						$discount = round($gross * $pct / 100, 2);
+					}
+				}
+				if (array_key_exists('receive_qty', $ov)) {
+					$receive_qty = max(0, (float)$ov['receive_qty']);
+				}
+			}
+			if ($discount < 0) {
+				$discount = 0.0;
+			}
+			$gross = round($qty * $rate, 2);
+			if ($discount > $gross) {
+				$discount = $gross;
+			}
+			$lines[] = array(
+				'id' => $id,
+				'qty' => $qty,
+				'rate' => $rate,
+				'discount' => $discount,
+				'gst_percent' => $gst_percent,
+				'receive_qty' => $receive_qty,
+				'ordered_qty' => $qty
+			);
+		}
+
+		$discount_amount = isset($po['discount_amount']) ? (float)$po['discount_amount'] : 0.0;
+		$discount_percent = isset($po['discount_percent']) ? (float)$po['discount_percent'] : 0.0;
+		$priced = $this->price_po_lines($lines, 0);
+		if ($discount_percent > 0) {
+			$discount_amount = round($priced['basic_total'] * $discount_percent / 100, 2);
+		}
+		$priced = $this->price_po_lines($priced['lines'], $discount_amount);
+
+		$receipt_lines = array();
+		$po_updates = array();
+		$items_total = 0.0;
+		$basic_total = 0.0;
+		$taxable_total = 0.0;
+		$gst_total = 0.0;
+		foreach ($priced['lines'] as $line) {
+			$id = (int)$line['id'];
+			$ordered = (float)$line['ordered_qty'];
+			$recv = (float)$line['receive_qty'];
+			$full = ($ordered > 0 && $recv + 0.0001 >= $ordered);
+			$ratio = ($ordered > 0) ? ($recv / $ordered) : 0.0;
+			$recv_basic = $full ? (float)$line['basic_amount'] : round((float)$line['basic_amount'] * $ratio, 2);
+			$recv_taxable = $full ? (float)$line['taxable_amount'] : round((float)$line['taxable_amount'] * $ratio, 2);
+			$recv_gst = $full ? (float)$line['gst_amount'] : round((float)$line['gst_amount'] * $ratio, 2);
+			$recv_total = round($recv_taxable + $recv_gst, 2);
+			$receipt_lines[$id] = array(
+				'po_item_id' => $id,
+				'receive_qty' => $recv,
+				'rate' => (float)$line['rate'],
+				'discount' => (float)$line['discount'],
+				'gst_percent' => (float)$line['gst_percent'],
+				'basic_amount' => $recv_basic,
+				'taxable_amount' => $recv_taxable,
+				'gst_amount' => $recv_gst,
+				'line_total' => $recv_total,
+				'po_basic_amount' => (float)$line['basic_amount'],
+				'po_taxable_amount' => (float)$line['taxable_amount'],
+				'po_gst_amount' => (float)$line['gst_amount'],
+				'po_line_total' => (float)$line['line_total']
+			);
+			$po_updates[$id] = array(
+				'rate' => (float)$line['rate'],
+				'discount' => (float)$line['discount'],
+				'basic_amount' => (float)$line['basic_amount'],
+				'taxable_amount' => (float)$line['taxable_amount'],
+				'gst_amount' => (float)$line['gst_amount'],
+				'line_total' => (float)$line['line_total']
+			);
+			if ($recv > 0) {
+				$items_total += $recv_total;
+				$basic_total += $recv_basic;
+				$taxable_total += $recv_taxable;
+				$gst_total += $recv_gst;
+			}
+		}
+
+		return array(
+			'lines' => $receipt_lines,
+			'po_updates' => $po_updates,
+			'items_total' => round($items_total, 2),
+			'basic_total' => round($basic_total, 2),
+			'taxable_total' => round($taxable_total, 2),
+			'gst_total' => round($gst_total, 2),
+			'discount_amount' => (float)$priced['discount_amount'],
+			'po_basic_total' => (float)$priced['basic_total'],
+			'po_taxable_total' => (float)$priced['taxable_total'],
+			'po_gst_total' => (float)$priced['gst_total']
+		);
+	}
+
+	/**
 	 * Update PO line rate/discount/amounts (e.g. overrides from receive delivery)
 	 * and roll header basic/taxable/GST/grand totals from all lines.
 	 */
@@ -2008,21 +2256,31 @@ class Purchase_in_model extends CI_Model
 		}
 
 		$items = $this->get_purchase_order_items($po_id);
-		$basic_total = 0.0;
-		$taxable_total = 0.0;
-		$gst_total = 0.0;
-		foreach ($items as $item) {
-			$basic_total += isset($item['basic_amount']) ? (float)$item['basic_amount'] : 0.0;
-			$taxable_total += isset($item['taxable_amount']) ? (float)$item['taxable_amount'] : 0.0;
-			$gst_total += isset($item['gst_amount']) ? (float)$item['gst_amount'] : 0.0;
-		}
-
 		$discount_amount = isset($po['discount_amount']) ? (float)$po['discount_amount'] : 0.0;
 		$discount_percent = isset($po['discount_percent']) ? (float)$po['discount_percent'] : 0.0;
-		if ($discount_percent > 0 && $discount_amount <= 0) {
-			$discount_amount = round($taxable_total * $discount_percent / 100, 2);
+		$priced = $this->price_po_lines($items, 0);
+		if ($discount_percent > 0) {
+			$discount_amount = round($priced['basic_total'] * $discount_percent / 100, 2);
 		}
-		$after_discount = max(0, $taxable_total - $discount_amount);
+		$priced = $this->price_po_lines($items, $discount_amount);
+		foreach ($priced['lines'] as $line) {
+			if (empty($line['id'])) {
+				continue;
+			}
+			$this->db->where('id', (int)$line['id']);
+			$this->db->where('po_id', $po_id);
+			$this->db->update('erp_purchase_order_items', array(
+				'discount' => $line['discount'],
+				'basic_amount' => $line['basic_amount'],
+				'taxable_amount' => $line['taxable_amount'],
+				'gst_amount' => $line['gst_amount'],
+				'line_total' => $line['line_total']
+			));
+		}
+
+		$basic_total = $priced['basic_total'];
+		$taxable_total = $priced['taxable_total'];
+		$gst_total = $priced['gst_total'];
 
 		$was_igst = isset($po['igst_amount']) && (float)$po['igst_amount'] > 0;
 		$cgst = 0.0;
@@ -2037,7 +2295,7 @@ class Purchase_in_model extends CI_Model
 
 		$transport_amount = isset($po['transport_amount']) ? (float)$po['transport_amount'] : 0.0;
 		$other_charges = isset($po['other_charges_amount']) ? (float)$po['other_charges_amount'] : 0.0;
-		$sub_grand = $after_discount + $gst_total + $transport_amount + $other_charges;
+		$sub_grand = $taxable_total + $gst_total + $transport_amount + $other_charges;
 		$round_off = 0.0;
 		if (!empty($po['apply_round_off'])) {
 			$rounded = round($sub_grand);
@@ -2085,6 +2343,94 @@ class Purchase_in_model extends CI_Model
 		}
 		$this->db->trans_commit();
 		return $po_id;
+	}
+
+	/**
+	 * Update an existing PO header and keep receipt line ids stable.
+	 * $items may include id for an existing PO line.
+	 */
+	public function update_purchase_order($po_id, $owner_vendor_id, $header, $items)
+	{
+		$this->ensureTables();
+		$po_id = (int)$po_id;
+		$owner_vendor_id = (int)$owner_vendor_id;
+		$existing = $this->get_purchase_order($po_id, $owner_vendor_id);
+		if (!$existing) {
+			return FALSE;
+		}
+		$header = $this->normalize_purchase_order_header($header);
+		unset($header['id'], $header['vendor_id'], $header['po_no'], $header['fy_label'], $header['po_seq'], $header['created_at'], $header['deleted_at']);
+
+		$received = $this->get_received_qty_map($po_id);
+		$existing_ids = array();
+		foreach ($existing['items'] as $row) {
+			$existing_ids[(int)$row['id']] = $row;
+		}
+
+		$this->db->trans_begin();
+		$this->db->where('id', $po_id)->where('vendor_id', $owner_vendor_id)->update('erp_purchase_orders', $header);
+
+		$keep = array();
+		$line = 1;
+		$this->load->model('Product_model');
+		foreach ($items as $item) {
+			$item_id = isset($item['id']) ? (int)$item['id'] : 0;
+			unset($item['id']);
+			$item = $this->normalize_purchase_order_item($item, $po_id, $line++);
+			if ($item_id > 0 && isset($existing_ids[$item_id])) {
+				unset($item['po_id']);
+				$this->db->where('id', $item_id)->where('po_id', $po_id)->update('erp_purchase_order_items', $item);
+				$keep[$item_id] = TRUE;
+			} else {
+				$this->db->insert('erp_purchase_order_items', $item);
+				$new_id = (int)$this->db->insert_id();
+				if ($new_id > 0) {
+					$keep[$new_id] = TRUE;
+				}
+			}
+			if (!empty($item['product_id']) && isset($item['rate']) && (float)$item['rate'] > 0) {
+				$this->Product_model->fill_cost_price_if_empty((int)$item['product_id'], (float)$item['rate']);
+			}
+		}
+		foreach ($existing_ids as $old_id => $old_row) {
+			if (isset($keep[$old_id])) {
+				continue;
+			}
+			if (!empty($received[$old_id]) && (float)$received[$old_id] > 0) {
+				$this->db->trans_rollback();
+				return FALSE;
+			}
+			$this->db->where('id', (int)$old_id)->where('po_id', $po_id)->delete('erp_purchase_order_items');
+		}
+		$this->refresh_po_receive_status($po_id, $owner_vendor_id);
+		if ($this->db->trans_status() === FALSE) {
+			$this->db->trans_rollback();
+			return FALSE;
+		}
+		$this->db->trans_commit();
+		return TRUE;
+	}
+
+	public function soft_delete_purchase_order($po_id, $owner_vendor_id)
+	{
+		$this->ensureTables();
+		$po_id = (int)$po_id;
+		$owner_vendor_id = (int)$owner_vendor_id;
+		$po = $this->get_purchase_order($po_id, $owner_vendor_id);
+		if (!$po) {
+			return array('ok' => FALSE, 'message' => 'Purchase order not found.');
+		}
+		if ($this->count_po_receipts($po_id, $owner_vendor_id) > 0) {
+			return array('ok' => FALSE, 'message' => 'Delete the purchase receipts for this order first so stock can be reversed.');
+		}
+		$now = date('Y-m-d H:i:s');
+		$upd = array('status' => 'deleted', 'updated_at' => $now);
+		if ($this->db->field_exists('deleted_at', 'erp_purchase_orders')) {
+			$upd['deleted_at'] = $now;
+		}
+		$upd = $this->filter_row_to_table($upd, 'erp_purchase_orders');
+		$this->db->where('id', $po_id)->where('vendor_id', $owner_vendor_id)->update('erp_purchase_orders', $upd);
+		return array('ok' => TRUE, 'message' => 'Purchase order deleted.', 'po' => $po);
 	}
 
 	/**
@@ -2733,6 +3079,9 @@ class Purchase_in_model extends CI_Model
 		$this->db->join('erp_purchase_warehouses pw', 'pw.id = pr.warehouse_id', 'left');
 		$this->db->join('erp_purchase_vendors pv', 'pv.id = pr.purchase_vendor_id', 'left');
 		$this->db->where('pr.vendor_id', (int)$owner_vendor_id);
+		if ($this->db->field_exists('deleted_at', 'erp_purchase_receipts')) {
+			$this->db->where('pr.deleted_at IS NULL', NULL, FALSE);
+		}
 		if (!empty($filters['search'])) {
 			$q = trim((string)$filters['search']);
 			$this->db->group_start();
@@ -2794,7 +3143,10 @@ class Purchase_in_model extends CI_Model
 		if (!$row) {
 			return NULL;
 		}
-		$this->db->select('ri.*, poi.hsn, poi.gst_percent, poi.discount, poi.taxable_amount AS po_taxable_amount, poi.gst_amount AS po_gst_amount, poi.basic_amount AS po_basic_amount, poi.school_id, poi.school_name');
+		if (!empty($row['deleted_at'])) {
+			return NULL;
+		}
+		$this->db->select('ri.*, poi.hsn, poi.gst_percent, poi.discount, poi.qty AS po_qty, poi.taxable_amount AS po_taxable_amount, poi.gst_amount AS po_gst_amount, poi.basic_amount AS po_basic_amount, poi.school_id, poi.school_name');
 		$this->db->from('erp_purchase_receipt_items ri');
 		$this->db->join('erp_purchase_order_items poi', 'poi.id = ri.po_item_id', 'left');
 		$this->db->where('ri.receipt_id', (int)$row['id']);
@@ -3293,25 +3645,13 @@ class Purchase_in_model extends CI_Model
 		return $moved_total;
 	}
 
-	public function add_stock_qty($product_id, $qty, $owner_vendor_id, $movement_type, $external_ref, $remarks, $location_id = 0)
+	protected function stock_identity_for_product($product_id)
 	{
-		if (!$this->db->table_exists('inventory_stock_snapshot') || !$this->db->table_exists('inventory_stock_movements')) {
-			return FALSE;
-		}
-		$location_id = (int)$location_id;
-		if ($location_id <= 0) {
-			$location_id = $this->get_main_admin_stock_location_id();
-		}
-		if ($location_id <= 0 || $product_id <= 0 || $qty <= 0) {
-			return FALSE;
-		}
 		$item_type = 'book';
 		$item_ref_id = (int)$product_id;
 		$variation_key = 'default';
 		$school_id = 0;
 		$branch_id = 0;
-
-		// Uniforms/shoes stock against erp_uniforms id (item_type=uniform)
 		if ($this->db->table_exists('erp_products')) {
 			$prod = $this->db->select('id,type,legacy_id,legacy_table')
 				->from('erp_products')
@@ -3336,6 +3676,121 @@ class Purchase_in_model extends CI_Model
 				}
 			}
 		}
+		return array(
+			'item_type' => $item_type,
+			'item_ref_id' => $item_ref_id,
+			'variation_key' => $variation_key,
+			'school_id' => $school_id,
+			'branch_id' => $branch_id
+		);
+	}
+
+	public function stock_qty_at_receipt_location($product_id, $receipt, $owner_vendor_id)
+	{
+		$location_id = $this->resolve_receipt_stock_location_id($receipt, (int)$owner_vendor_id);
+		if ($location_id <= 0 || (int)$product_id <= 0 || !$this->db->table_exists('inventory_stock_snapshot')) {
+			return 0.0;
+		}
+		$id = $this->stock_identity_for_product((int)$product_id);
+		$row = $this->db
+			->select('qty_available')
+			->where('location_id', $location_id)
+			->where('item_type', $id['item_type'])
+			->where('item_ref_id', $id['item_ref_id'])
+			->where('variation_key', $id['variation_key'])
+			->where('school_id', $id['school_id'])
+			->where('branch_id', $id['branch_id'])
+			->limit(1)
+			->get('inventory_stock_snapshot')
+			->row_array();
+		return $row ? (float)$row['qty_available'] : 0.0;
+	}
+
+	/**
+	 * Add or remove stock. Negative qty fails when the location does not hold enough.
+	 */
+	public function adjust_stock_qty($product_id, $qty, $owner_vendor_id, $movement_type, $external_ref, $remarks, $location_id = 0)
+	{
+		if (!$this->db->table_exists('inventory_stock_snapshot') || !$this->db->table_exists('inventory_stock_movements')) {
+			return array('ok' => FALSE, 'message' => 'Stock tables are missing.');
+		}
+		$location_id = (int)$location_id;
+		if ($location_id <= 0) {
+			$location_id = $this->get_main_admin_stock_location_id();
+		}
+		$qty = (float)$qty;
+		if ($location_id <= 0 || (int)$product_id <= 0 || abs($qty) < 0.0001) {
+			return array('ok' => FALSE, 'message' => 'Invalid stock adjustment.');
+		}
+		$id = $this->stock_identity_for_product((int)$product_id);
+		$existing = $this->db
+			->where('location_id', $location_id)
+			->where('item_type', $id['item_type'])
+			->where('item_ref_id', $id['item_ref_id'])
+			->where('variation_key', $id['variation_key'])
+			->where('school_id', $id['school_id'])
+			->where('branch_id', $id['branch_id'])
+			->limit(1)
+			->get('inventory_stock_snapshot')
+			->row_array();
+		$before = $existing ? (float)$existing['qty_available'] : 0.0;
+		$after = $before + $qty;
+		if ($after < -0.0001) {
+			return array('ok' => FALSE, 'message' => 'Stock is lower than the quantity to reverse.', 'available' => $before);
+		}
+		if ($after < 0) {
+			$after = 0.0;
+		}
+		if (!empty($existing['id'])) {
+			$this->db->where('id', (int)$existing['id'])->update('inventory_stock_snapshot', array('qty_available' => $after));
+		} else {
+			$this->db->insert('inventory_stock_snapshot', array(
+				'location_id' => $location_id,
+				'item_type' => $id['item_type'],
+				'item_ref_id' => $id['item_ref_id'],
+				'variation_key' => $id['variation_key'],
+				'school_id' => $id['school_id'],
+				'branch_id' => $id['branch_id'],
+				'qty_available' => $after
+			));
+		}
+		$this->db->insert('inventory_stock_movements', array(
+			'movement_type' => $movement_type,
+			'external_ref' => substr((string)$external_ref, 0, 120),
+			'location_id' => $location_id,
+			'item_type' => $id['item_type'],
+			'item_ref_id' => $id['item_ref_id'],
+			'variation_key' => $id['variation_key'],
+			'school_id' => $id['school_id'],
+			'branch_id' => $id['branch_id'],
+			'qty_delta' => $qty,
+			'qty_before' => $before,
+			'qty_after' => $after,
+			'actor_type' => 'vendor_admin',
+			'actor_id' => (int)$owner_vendor_id,
+			'remarks' => $remarks
+		));
+		return array('ok' => TRUE, 'before' => $before, 'after' => $after, 'location_id' => $location_id);
+	}
+
+	public function add_stock_qty($product_id, $qty, $owner_vendor_id, $movement_type, $external_ref, $remarks, $location_id = 0)
+	{
+		if (!$this->db->table_exists('inventory_stock_snapshot') || !$this->db->table_exists('inventory_stock_movements')) {
+			return FALSE;
+		}
+		$location_id = (int)$location_id;
+		if ($location_id <= 0) {
+			$location_id = $this->get_main_admin_stock_location_id();
+		}
+		if ($location_id <= 0 || $product_id <= 0 || $qty <= 0) {
+			return FALSE;
+		}
+		$ident = $this->stock_identity_for_product((int)$product_id);
+		$item_type = $ident['item_type'];
+		$item_ref_id = $ident['item_ref_id'];
+		$variation_key = $ident['variation_key'];
+		$school_id = $ident['school_id'];
+		$branch_id = $ident['branch_id'];
 
 		$existing = $this->db
 			->where('location_id', $location_id)
@@ -3381,5 +3836,81 @@ class Purchase_in_model extends CI_Model
 			'remarks' => $remarks
 		));
 		return TRUE;
+	}
+
+	public function replace_purchase_receipt_items($receipt_id, $items)
+	{
+		$receipt_id = (int)$receipt_id;
+		if ($receipt_id <= 0) {
+			return FALSE;
+		}
+		$this->db->where('receipt_id', $receipt_id)->delete('erp_purchase_receipt_items');
+		foreach ($items as $item) {
+			$item['receipt_id'] = $receipt_id;
+			$item = $this->filter_row_to_table($item, 'erp_purchase_receipt_items');
+			$this->db->insert('erp_purchase_receipt_items', $item);
+		}
+		return TRUE;
+	}
+
+	public function soft_delete_purchase_receipt($receipt_id, $owner_vendor_id)
+	{
+		$this->ensureTables();
+		$receipt = $this->get_purchase_receipt((int)$receipt_id, (int)$owner_vendor_id);
+		if (!$receipt) {
+			return array('ok' => FALSE, 'message' => 'Purchase receipt not found.');
+		}
+		$location_id = $this->resolve_receipt_stock_location_id($receipt, (int)$owner_vendor_id);
+		$stock_log = array();
+		$this->db->trans_begin();
+		foreach ($receipt['items'] as $line) {
+			$product_id = !empty($line['product_id']) ? (int)$line['product_id'] : 0;
+			$qty = (float)$line['receive_qty'];
+			if ($product_id <= 0 || $qty <= 0) {
+				continue;
+			}
+			$ext = 'PRDEL:' . $receipt['pr_no'] . ':' . $product_id . ':' . str_replace('.', '', uniqid('', TRUE));
+			$moved = $this->adjust_stock_qty(
+				$product_id,
+				-$qty,
+				(int)$owner_vendor_id,
+				'purchase_receipt_reverse',
+				$ext,
+				'Purchase receipt deleted ' . $receipt['pr_no'],
+				$location_id
+			);
+			if (empty($moved['ok'])) {
+				$this->db->trans_rollback();
+				$avail = isset($moved['available']) ? $moved['available'] : 0;
+				return array(
+					'ok' => FALSE,
+					'message' => 'Cannot delete ' . $receipt['pr_no'] . '. Stock for ' . $line['product_name'] . ' is ' . $avail . ', less than received qty ' . $qty . '.'
+				);
+			}
+			$stock_label = $line['product_name'];
+			if (!empty($line['school_name'])) {
+				$stock_label .= ' (' . $line['school_name'] . ')';
+			}
+			$stock_log[] = array(
+				'product' => $stock_label,
+				'qty' => $qty,
+				'stock_before' => $moved['before'],
+				'stock_after' => $moved['after']
+			);
+		}
+		$now = date('Y-m-d H:i:s');
+		$upd = array('status' => 'deleted', 'updated_at' => $now);
+		if ($this->db->field_exists('deleted_at', 'erp_purchase_receipts')) {
+			$upd['deleted_at'] = $now;
+		}
+		$upd = $this->filter_row_to_table($upd, 'erp_purchase_receipts');
+		$this->db->where('id', (int)$receipt['id'])->where('vendor_id', (int)$owner_vendor_id)->update('erp_purchase_receipts', $upd);
+		$this->refresh_po_receive_status((int)$receipt['po_id'], (int)$owner_vendor_id);
+		if ($this->db->trans_status() === FALSE) {
+			$this->db->trans_rollback();
+			return array('ok' => FALSE, 'message' => 'Failed to delete purchase receipt.');
+		}
+		$this->db->trans_commit();
+		return array('ok' => TRUE, 'receipt' => $receipt, 'stock' => $stock_log);
 	}
 }

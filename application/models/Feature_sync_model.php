@@ -353,6 +353,12 @@ class Feature_sync_model extends CI_Model
 	 */
 	public function getVendorEnabledFeatures($database_name)
 	{
+		if (!empty($this->db->database) && $this->db->database === $database_name)
+		{
+			$query = $this->db->query("SELECT * FROM vendor_features WHERE is_enabled = 1");
+			return ($query) ? $query->result_array() : array();
+		}
+
 		$vendor_db = $this->connectToVendorDatabase($database_name);
 		if (!$vendor_db)
 		{

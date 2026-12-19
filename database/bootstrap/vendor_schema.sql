@@ -1725,6 +1725,7 @@ CREATE TABLE `erp_purchase_receipts` (
   `grand_total` decimal(14,2) NOT NULL DEFAULT 0.00,
   `notes` text DEFAULT NULL,
   `status` varchar(30) NOT NULL DEFAULT 'posted',
+  `deleted_at` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `invoice_pdf_path` varchar(500) DEFAULT NULL,
@@ -1737,7 +1738,8 @@ CREATE TABLE `erp_purchase_receipts` (
   UNIQUE KEY `uniq_pr_no_vendor` (`vendor_id`,`pr_no`),
   KEY `idx_vendor_id` (`vendor_id`),
   KEY `idx_po_id` (`po_id`),
-  KEY `idx_fy_label` (`fy_label`)
+  KEY `idx_fy_label` (`fy_label`),
+  KEY `idx_deleted_at` (`deleted_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

@@ -53,6 +53,9 @@ class Feature_access
 	 */
 	public function setVendorDatabase($database_name)
 	{
+		if ($this->vendor_database === $database_name) {
+			return;
+		}
 		$this->vendor_database = $database_name;
 		$this->enabled_features_cache = NULL; // Clear cache when database changes
 	}

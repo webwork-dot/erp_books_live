@@ -3,19 +3,22 @@
 <style>
 /* —— Section panels (flat, space + one divider between types) —— */
 .vendor-dashboard .vd-panel {
-	background: transparent;
-	border: none;
-	border-radius: 0;
+	background: #f7f9fc;
+	border: 1px solid #e6edf4;
+	border-radius: 12px;
 	box-shadow: none;
-	padding: 0 0 1.25rem;
-	margin-bottom: 1.25rem;
-	border-bottom: 1px solid #e2e8f0;
+	padding: 0.85rem 0.95rem 0.95rem;
+	margin-bottom: 0.85rem;
 }
 .vendor-dashboard .vd-panel:last-of-type {
-	border-bottom: none;
 	margin-bottom: 0;
-	padding-bottom: 0;
 }
+.vendor-dashboard .vd-panel--bookset { background: #f3f7fb; border-color: #e2ebf3; }
+.vendor-dashboard .vd-panel--uniform { background: #f5f8f4; border-color: #e3ebdf; }
+.vendor-dashboard .vd-panel--shoe { background: #f8f6f3; border-color: #ebe4dc; }
+.vendor-dashboard .vd-panel--individual { background: #f6f5fb; border-color: #e6e3f0; }
+.vendor-dashboard .vd-panel--products { background: #f4faf6; border-color: #deeee4; }
+.vendor-dashboard .vd-panel--schools { background: #f8f6f2; border-color: #ebe4d8; }
 .vendor-dashboard .vd-panel-head {
 	display: flex;
 	align-items: center;
@@ -444,7 +447,7 @@ if (empty($order_type_sections)) {
 	}
 	unset($_dt);
 ?>
-<section class="vd-panel">
+<section class="vd-panel vd-panel--<?php echo htmlspecialchars($scope !== '' ? $scope : 'orders'); ?>">
 	<div class="vd-panel-head">
 		<span class="vd-panel-icon"><i class="isax <?php echo htmlspecialchars($section_icon); ?>"></i></span>
 		<div class="vd-panel-copy">
@@ -586,7 +589,7 @@ $school_kpi_cards = array(
 );
 ?>
 <!-- Products Section (aggregated across all product types) -->
-<section class="vd-panel">
+<section class="vd-panel vd-panel--products">
 	<div class="vd-panel-head">
 		<span class="vd-panel-icon"><i class="isax isax-bag-2"></i></span>
 		<div class="vd-panel-copy">
@@ -616,7 +619,7 @@ $school_kpi_cards = array(
 </section>
 
 <!-- School / Bookset Section -->
-<section class="vd-panel">
+<section class="vd-panel vd-panel--schools">
 	<div class="vd-panel-head">
 		<span class="vd-panel-icon"><i class="isax isax-building"></i></span>
 		<div class="vd-panel-copy">

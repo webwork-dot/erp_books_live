@@ -2061,7 +2061,7 @@ if (!empty($order->razorpay_order_id)) {
     <div class="dn-cut">
       <p class="dn-cut-hint">✂ Cut here — Delivery Note</p>
       <?php
-        $dn_detail_rows = 3 + (!empty($dn_students) ? count($dn_students) : 1);
+        $dn_detail_rows = 3 + (!empty($dn_students) ? count($dn_students) : 1) + (!empty($is_thermal) ? 1 : 0);
       ?>
       <table class="dn-slip">
         <thead>
@@ -2086,10 +2086,27 @@ if (!empty($order->razorpay_order_id)) {
             <td class="dn-lbl">Customer</td>
             <td class="dn-val" colspan="3"><?= htmlspecialchars((string) $dn_customer) ?></td>
           </tr>
+          <?php
+            $dn_amt = isset($display_total) ? (float) $display_total : (isset($total_invoice_value) ? (float) $total_invoice_value : 0);
+            $dn_amt_text = (isset($currency) ? $currency : '₹') . ' ' . (function_exists('price_format_decimal') ? price_format_decimal($dn_amt) : number_format($dn_amt, 2));
+          ?>
+          <?php if (!empty($is_thermal)): ?>
           <tr>
             <td class="dn-lbl">School</td>
             <td class="dn-val" colspan="3"><?= htmlspecialchars($dn_school !== '' ? $dn_school : '-') ?></td>
           </tr>
+          <tr>
+            <td class="dn-lbl">INV Amt</td>
+            <td class="dn-val" colspan="3"><?= htmlspecialchars($dn_amt_text) ?></td>
+          </tr>
+          <?php else: ?>
+          <tr>
+            <td class="dn-lbl">School</td>
+            <td class="dn-val"><?= htmlspecialchars($dn_school !== '' ? $dn_school : '-') ?></td>
+            <td class="dn-lbl">INV Amt</td>
+            <td class="dn-val"><?= htmlspecialchars($dn_amt_text) ?></td>
+          </tr>
+          <?php endif; ?>
           <?php if (!empty($dn_students)): ?>
             <?php foreach ($dn_students as $i => $dn_stu): ?>
               <tr>

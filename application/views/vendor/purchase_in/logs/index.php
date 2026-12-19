@@ -102,11 +102,8 @@ $action_options = array(
 					<?php if (!empty($items)): ?>
 						<?php $sr = (($current_page - 1) * $per_page) + 1; foreach ($items as $row): ?>
 							<?php
-								$meta = '';
-								if (!empty($row['meta_json'])) {
-									$decoded = json_decode($row['meta_json'], TRUE);
-									$meta = is_array($decoded) ? json_encode($decoded) : (string)$row['meta_json'];
-								}
+								$detail_lines = purchase_activity_detail_lines(!empty($row['meta_json']) ? $row['meta_json'] : '');
+								$meta = !empty($detail_lines) ? implode(' · ', $detail_lines) : '';
 								$entity_label = ucwords(str_replace('_', ' ', (string)$row['entity_type']));
 							?>
 							<tr>
@@ -116,7 +113,17 @@ $action_options = array(
 								<td class="text-nowrap"><?php echo htmlspecialchars((string)($row['action_label'] ?: $row['action'])); ?></td>
 								<td class="text-nowrap"><span class="fw-semibold"><?php echo htmlspecialchars((string)($row['entity_label'] ?: '-')); ?></span></td>
 								<td class="text-nowrap"><?php echo htmlspecialchars((string)($row['actor_name'] ?: '-')); ?></td>
-								<td><span class="erp-cell-clamp text-muted" title="<?php echo htmlspecialchars($meta ?: '-'); ?>"><?php echo htmlspecialchars($meta ?: '-'); ?></span></td>
+								<td>
+									<?php if (!empty($detail_lines)): ?>
+										<div class="small">
+											<?php foreach ($detail_lines as $detail): ?>
+												<div><?php echo htmlspecialchars($detail); ?></div>
+											<?php endforeach; ?>
+										</div>
+									<?php else: ?>
+										<span class="text-muted">-</span>
+									<?php endif; ?>
+								</td>
 							</tr>
 						<?php endforeach; ?>
 					<?php else:

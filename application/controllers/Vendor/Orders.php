@@ -3220,6 +3220,8 @@ class Orders extends Vendor_base
 
 	/**
 	 * PNG QR for an order (unique ERPORD:{id} payload).
+	 * The response must start with the PNG signature. A leading UTF-8 BOM
+	 * makes the browser reject the image on the order page.
 	 */
 	public function order_qr($order_no = '')
 	{
@@ -3235,34 +3237,134 @@ class Orders extends Vendor_base
 			return;
 		}
 		$payload = erp_order_qr_payload($order_data[0]->order_unique_id);
-		$this->load->model('Pdf_model');
+		$png = $this->build_order_qr_png($payload);
+		if ($png === null) {
+			show_error('QR generation failed', 500);
+			return;
+		}
+		$this->send_order_qr_png($png);
+	}
+
+	/**
+	 * Build order QR PNG bytes, regenerating a cached file that is not a clean PNG.
+	 *
+	 * @param	string	$payload
+	 * @return	string|null
+	 */
+	private function build_order_qr_png($payload)
+	{
+		$payload = trim((string)$payload);
+		if ($payload === '' || !function_exists('imagepng')) {
+			return null;
+		}
+
 		$folder = FCPATH . 'uploads/vendor_picqer_barcode/';
 		if (!is_dir($folder)) {
 			@mkdir($folder, 0777, true);
 		}
+		if (!is_dir($folder) || !is_writable($folder)) {
+			$folder = FCPATH . 'uploads/qrtemp/';
+			if (!is_dir($folder)) {
+				@mkdir($folder, 0777, true);
+			}
+		}
+		if (!is_dir($folder) || !is_writable($folder)) {
+			$folder = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR;
+		}
+
 		if (!defined('QR_CACHEABLE')) {
 			define('QR_CACHEABLE', false);
+		}
+		if (!defined('QR_FIND_BEST_MASK')) {
+			define('QR_FIND_BEST_MASK', false);
+		}
+		if (!defined('QR_FIND_FROM_RANDOM')) {
+			define('QR_FIND_FROM_RANDOM', false);
+		}
+		if (!defined('QR_DEFAULT_MASK')) {
+			define('QR_DEFAULT_MASK', 2);
+		}
+		if (!defined('QR_LOG_DIR')) {
+			define('QR_LOG_DIR', false);
 		}
 		if (!defined('QR_TEMP_DIR')) {
 			$temp_dir = FCPATH . 'uploads/qrtemp/';
 			if (!is_dir($temp_dir)) {
 				@mkdir($temp_dir, 0777, true);
 			}
+			if (!is_dir($temp_dir) || !is_writable($temp_dir)) {
+				$temp_dir = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR;
+			}
 			define('QR_TEMP_DIR', $temp_dir);
 		}
-		include_once APPPATH . 'libraries/phpqrcode/qrlib.php';
-		$file = $folder . 'ord_' . md5($payload) . '.png';
-		if (!is_file($file)) {
-			QRcode::png($payload, $file, QR_ECLEVEL_M, 6, 1);
+
+		$qrlib = APPPATH . 'libraries/phpqrcode/qrlib.php';
+		if (!is_file($qrlib)) {
+			return null;
 		}
-		if (!is_file($file)) {
-			show_error('QR generation failed', 500);
-			return;
+
+		$file = $folder . 'ord_' . md5($payload) . '.png';
+		$png = $this->read_clean_png_file($file);
+		if ($png !== null) {
+			return $png;
+		}
+
+		try {
+			include_once $qrlib;
+			if (!class_exists('QRcode', false)) {
+				return null;
+			}
+			QRcode::png($payload, $file, QR_ECLEVEL_M, 6, 1);
+		} catch (Throwable $e) {
+			log_message('error', 'Order QR generation failed: ' . $e->getMessage());
+			return null;
+		}
+
+		return $this->read_clean_png_file($file);
+	}
+
+	/**
+	 * Read a PNG file and drop any bytes before the PNG signature.
+	 *
+	 * @param	string	$file
+	 * @return	string|null
+	 */
+	private function read_clean_png_file($file)
+	{
+		if (!is_file($file) || filesize($file) < 64) {
+			return null;
+		}
+		$data = @file_get_contents($file);
+		if (!is_string($data) || $data === '') {
+			return null;
+		}
+		$sig = "\x89PNG\r\n\x1a\n";
+		$pos = strpos($data, $sig);
+		if ($pos === false) {
+			return null;
+		}
+		if ($pos > 0) {
+			$data = substr($data, $pos);
+			@file_put_contents($file, $data);
+		}
+		return $data;
+	}
+
+	/**
+	 * Send PNG bytes with no leading output (BOM, notices, whitespace).
+	 *
+	 * @param	string	$png
+	 * @return	void
+	 */
+	private function send_order_qr_png($png)
+	{
+		while (ob_get_level() > 0) {
+			@ob_end_clean();
 		}
 		header('Content-Type: image/png');
-		header('Cache-Control: public, max-age=86400');
-		header('Content-Length: ' . filesize($file));
-		readfile($file);
+		header('Cache-Control: private, max-age=86400');
+		header('Content-Length: ' . strlen($png));
+		echo $png;
 		exit;
 	}
 
