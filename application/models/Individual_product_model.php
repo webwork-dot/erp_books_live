@@ -39,6 +39,9 @@ class Individual_product_model extends CI_Model
 		$this->db->select('erp_individual_products.*');
 		$this->db->from('erp_individual_products');
 		$this->db->where('erp_individual_products.vendor_id', $vendor_id);
+		if (function_exists('catalog_not_deleted')) {
+			catalog_not_deleted('erp_individual_products', 'erp_individual_products');
+		}
 		
 		if (isset($filters['status']))
 		{
@@ -142,24 +145,9 @@ class Individual_product_model extends CI_Model
 	 */
 	public function deleteProduct($product_id)
 	{
-		// Delete related data first
-		$this->db->where('product_id', $product_id);
-		$this->db->delete('erp_individual_product_category_mapping');
-		
-		$this->db->where('product_id', $product_id);
-		$this->db->delete('erp_individual_product_color_mapping');
-		
-		$this->db->where('product_id', $product_id);
-		$this->db->delete('erp_individual_product_size_color_prices');
-		
-		$this->db->where('product_id', $product_id);
-		$this->db->delete('erp_individual_product_images');
-		
-		// Delete product
-		$this->db->where('id', $product_id);
-		$this->db->delete('erp_individual_products');
-		
-		return $this->db->affected_rows() > 0;
+		$CI =& get_instance();
+		$CI->load->helper('common');
+		return catalog_soft_delete_legacy('erp_individual_products', $product_id);
 	}
 	
 	/**
@@ -671,6 +659,9 @@ class Individual_product_model extends CI_Model
 	{
 		$this->db->where('vendor_id', $vendor_id);
 		$this->db->where('status', $status);
+		if (function_exists('catalog_not_deleted')) {
+			catalog_not_deleted('erp_individual_products');
+		}
 		return $this->db->count_all_results('erp_individual_products');
 	}
 	

@@ -89,6 +89,9 @@ class School_requirement_model extends CI_Model
 			$this->db->order_by('g.name', 'ASC');
 		}
 		$this->db->where('bs.vendor_id', (int) $vendor_id);
+		if (function_exists('catalog_not_deleted')) {
+			catalog_not_deleted('erp_booksets', 'bs');
+		}
 		if ($this->db->field_exists('accounting_period', 'erp_booksets')) {
 			$this->db->where('bs.accounting_period', $period_key);
 		}
@@ -469,6 +472,9 @@ class School_requirement_model extends CI_Model
 		$this->db->join('erp_booksets bs', 'bs.id = r.bookset_id', 'inner');
 		$this->db->where('r.vendor_id', $vendor_id);
 		$this->db->where('bs.vendor_id', $vendor_id);
+		if (function_exists('catalog_not_deleted')) {
+			catalog_not_deleted('erp_booksets', 'bs');
+		}
 		$this->db->where('bs.accounting_period', $period_key);
 		$this->db->where('r.sets_required >', 0);
 		$reqs = $this->db->get()->result_array();
@@ -1040,6 +1046,9 @@ class School_requirement_model extends CI_Model
 		$this->db->join('erp_textbook_grades g', 'g.id = bs.grade_id', 'left');
 		$this->db->join('erp_bookset_requirements r', 'r.bookset_id = bs.id', 'left');
 		$this->db->where('bs.vendor_id', (int) $vendor_id);
+		if (function_exists('catalog_not_deleted')) {
+			catalog_not_deleted('erp_booksets', 'bs');
+		}
 		if ($this->db->field_exists('accounting_period', 'erp_booksets')) {
 			$this->db->where('bs.accounting_period', $period_key);
 		}

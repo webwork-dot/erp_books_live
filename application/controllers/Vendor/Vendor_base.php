@@ -386,11 +386,17 @@ class Vendor_base extends CI_Controller
 		$shoe_cnt = 0;
 
 		if ($this->db->table_exists('erp_booksets') && $this->db->field_exists('accounting_period', 'erp_booksets')) {
-			$bookset_cnt = (int) $this->db->where('accounting_period', $prev_key)->count_all_results('erp_booksets');
+			$this->db->where('accounting_period', $prev_key);
+			catalog_not_deleted('erp_booksets');
+			$bookset_cnt = (int) $this->db->count_all_results('erp_booksets');
 		}
 		if ($this->db->table_exists('erp_uniforms') && $this->db->field_exists('accounting_period', 'erp_uniforms')) {
-			$uniform_cnt = (int) $this->db->where('accounting_period', $prev_key)->where('product_kind', 'uniform')->count_all_results('erp_uniforms');
-			$shoe_cnt = (int) $this->db->where('accounting_period', $prev_key)->where('product_kind', 'shoe')->count_all_results('erp_uniforms');
+			$this->db->where('accounting_period', $prev_key)->where('product_kind', 'uniform');
+			catalog_not_deleted('erp_uniforms');
+			$uniform_cnt = (int) $this->db->count_all_results('erp_uniforms');
+			$this->db->where('accounting_period', $prev_key)->where('product_kind', 'shoe');
+			catalog_not_deleted('erp_uniforms');
+			$shoe_cnt = (int) $this->db->count_all_results('erp_uniforms');
 		}
 
 		if (($bookset_cnt + $uniform_cnt + $shoe_cnt) === 0) {
@@ -555,6 +561,13 @@ class Vendor_base extends CI_Controller
 						$this->tenant->switchDatabase($this->current_vendor);
 					}
 					
+					$catalog_schema_key = 'catalog_soft_delete_cols_checked_' . $this->current_vendor['database_name'];
+					if (!$this->session->userdata($catalog_schema_key)) {
+						$this->load->helper('common');
+						ensure_catalog_deleted_at_columns($this->db);
+						$this->session->set_userdata($catalog_schema_key, TRUE);
+					}
+
 					// Check and fix foreign key constraints on first access (one-time fix)
 					$constraint_fixed_key = 'fk_constraints_fixed_' . $this->current_vendor['database_name'];
 					if (!$this->session->userdata($constraint_fixed_key))

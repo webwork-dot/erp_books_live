@@ -434,7 +434,7 @@ class Uniforms extends Vendor_base
 		// Get uniform
 		$uniform = $this->Uniform_model->getUniformById($uniform_id);
 
-		if (!$uniform || $uniform['vendor_id'] != $this->current_vendor['id'] || !$this->assert_catalog_item($uniform)) {
+		if (!$uniform || $uniform['vendor_id'] != $this->current_vendor['id'] || !$this->assert_catalog_item($uniform) || catalog_row_deleted($uniform)) {
 			show_404();
 		}
 
@@ -678,15 +678,8 @@ class Uniforms extends Vendor_base
 	{
 		$uniform = $this->Uniform_model->getUniformById($uniform_id);
 
-		if (!$uniform || $uniform['vendor_id'] != $this->current_vendor['id'] || !$this->assert_catalog_item($uniform)) {
+		if (!$uniform || $uniform['vendor_id'] != $this->current_vendor['id'] || !$this->assert_catalog_item($uniform) || catalog_row_deleted($uniform)) {
 			show_404();
-		}
-
-		$unified = $this->Product_model->get_product_by_legacy('erp_uniforms', $uniform_id, $this->current_vendor['id']);
-		if ($unified)
-		{
-			$this->Product_model->delete_product_images($unified['id'], $this->current_vendor['id']);
-			$this->Product_model->delete_product($unified['id']);
 		}
 
 		if ($this->Uniform_model->deleteUniform($uniform_id)) {
@@ -1619,7 +1612,7 @@ class Uniforms extends Vendor_base
 		// Get the uniform
 		$uniform = $this->Uniform_model->getUniformById($uniform_id);
 
-		if (!$uniform || $uniform['vendor_id'] != $this->current_vendor['id'] || !$this->assert_catalog_item($uniform)) {
+		if (!$uniform || $uniform['vendor_id'] != $this->current_vendor['id'] || !$this->assert_catalog_item($uniform) || catalog_row_deleted($uniform)) {
 			echo json_encode(array('status' => 'error', 'message' => $this->entity_singular . ' not found or unauthorized access'));
 			return;
 		}

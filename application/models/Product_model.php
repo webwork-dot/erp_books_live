@@ -617,11 +617,9 @@ class Product_model extends CI_Model
 	 */
 	public function delete_product($product_id)
 	{
-		// Use soft delete by default
-		$this->db->where('id', (int) $product_id);
-		$this->db->update('erp_products', array('is_deleted' => 1, 'status' => 0));
-		
-		return $this->db->affected_rows() > 0;
+		$CI =& get_instance();
+		$CI->load->helper('common');
+		return catalog_mark_deleted('erp_products', $product_id);
 	}
 	
 	/**

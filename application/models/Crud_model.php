@@ -553,7 +553,8 @@ class Crud_model extends CI_Model{
                 }
             }
 
-            $query = $this->db->query("SELECT p.*,pvar.selling_price as selling,pvar.size_id as size,pvar.mrp FROM erp_uniforms as p INNER JOIN erp_uniform_size_prices as pvar ON p.id=pvar.uniform_id WHERE p.status='active' $keyword GROUP BY pvar.uniform_id ORDER BY pvar.id ASC");
+            $alive = $this->db->field_exists('is_deleted', 'erp_uniforms') ? ' AND p.is_deleted = 0' : ($this->db->field_exists('deleted_at', 'erp_uniforms') ? ' AND p.deleted_at IS NULL' : '');
+            $query = $this->db->query("SELECT p.*,pvar.selling_price as selling,pvar.size_id as size,pvar.mrp FROM erp_uniforms as p INNER JOIN erp_uniform_size_prices as pvar ON p.id=pvar.uniform_id WHERE p.status='active'" . $alive . " $keyword GROUP BY pvar.uniform_id ORDER BY pvar.id ASC");
             // echo $this->db->last_query(); exit();
             // print_r($query->result_array()); exit();
             
@@ -817,10 +818,12 @@ class Crud_model extends CI_Model{
         $resultdata = array();
         if ($search != '') {
             $safe_search = $this->db->escape_str($search);
+            $uniform_alive = $this->db->field_exists('is_deleted', 'erp_uniforms') ? ' AND p.is_deleted = 0' : ($this->db->field_exists('deleted_at', 'erp_uniforms') ? ' AND p.deleted_at IS NULL' : '');
             $query = $this->db->query("
                 SELECT p.id, p.product_name, p.slug, p.color, p.school_id, p.branch_id
                 FROM erp_uniforms as p
                 WHERE p.status = 'active'
+                  {$uniform_alive}
                   AND (p.product_name LIKE '%{$safe_search}%' OR p.slug LIKE '%{$safe_search}%')
                 ORDER BY p.id ASC
                 LIMIT 10
@@ -3262,6 +3265,7 @@ class Crud_model extends CI_Model{
 
 	public function get_uniforms_details($slug){
         $resultdata     = array();
+		$uniform_alive = $this->db->field_exists('is_deleted', 'erp_uniforms') ? ' AND p.is_deleted = 0' : ($this->db->field_exists('deleted_at', 'erp_uniforms') ? ' AND p.deleted_at IS NULL' : '');
 
 		$query = $this->db->query("
 			SELECT p.isbn as psku, '0' as is_stock, p.product_description, p.gender, p.isbn as sku, '999' as stock, '0' as out_of_stock, p.id, p.size_chart_id as size_chart,
@@ -3273,7 +3277,7 @@ class Crud_model extends CI_Model{
 				   p.uniform_type_id
 			FROM erp_uniforms as p
 			INNER JOIN erp_uniform_size_prices as pvar ON p.id = pvar.uniform_id
-			WHERE p.slug = '$slug' AND p.status = 'active'
+			WHERE p.slug = '$slug' AND p.status = 'active' {$uniform_alive}
 			ORDER BY pvar.id ASC
 			LIMIT 1
 		");

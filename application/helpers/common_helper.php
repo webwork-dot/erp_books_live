@@ -2303,6 +2303,173 @@ if (!function_exists('purchase_activity_detail_lines')) {
 	}
 }
 	
+if (!function_exists('catalog_soft_delete_tables')) {
+	function catalog_soft_delete_tables()
+	{
+		return array(
+			'erp_booksets',
+			'erp_products',
+			'erp_textbooks',
+			'erp_notebooks',
+			'erp_stationery',
+			'erp_uniforms',
+			'erp_individual_products',
+		);
+	}
+}
+
+if (!function_exists('ensure_catalog_deleted_at_columns')) {
+	function ensure_catalog_deleted_at_columns($db = NULL)
+	{
+		$CI =& get_instance();
+		if ($db === NULL) {
+			$db = $CI->db;
+		}
+		if (!$db) {
+			return;
+		}
+		foreach (catalog_soft_delete_tables() as $table) {
+			if (!$db->table_exists($table)) {
+				continue;
+			}
+			$changed = FALSE;
+			if (!$db->field_exists('is_deleted', $table)) {
+				$db->query("ALTER TABLE `{$table}` ADD COLUMN `is_deleted` TINYINT(1) NOT NULL DEFAULT 0, ADD KEY `idx_is_deleted` (`is_deleted`)");
+				$changed = TRUE;
+			}
+			if (!$db->field_exists('deleted_at', $table)) {
+				$db->query("ALTER TABLE `{$table}` ADD COLUMN `deleted_at` DATETIME NULL DEFAULT NULL, ADD KEY `idx_deleted_at` (`deleted_at`)");
+				$changed = TRUE;
+			}
+			if (!$db->field_exists('deleted_by', $table)) {
+				$db->query("ALTER TABLE `{$table}` ADD COLUMN `deleted_by` VARCHAR(150) NULL DEFAULT NULL");
+				$changed = TRUE;
+			}
+			if ($changed && isset($db->data_cache['field_names'][$table])) {
+				unset($db->data_cache['field_names'][$table]);
+			}
+		}
+	}
+}
+
+if (!function_exists('catalog_deleted_by_name')) {
+	function catalog_deleted_by_name()
+	{
+		$CI =& get_instance();
+		$staff_id = (int) $CI->session->userdata('vendor_staff_id');
+		$staff_name = trim((string) $CI->session->userdata('vendor_staff_name'));
+		if ($staff_id > 0) {
+			return $staff_name !== '' ? $staff_name : 'Staff';
+		}
+		$vendor_name = trim((string) $CI->session->userdata('vendor_name'));
+		if ($vendor_name === '' && !empty($CI->current_vendor['name'])) {
+			$vendor_name = trim((string) $CI->current_vendor['name']);
+		}
+		return $vendor_name !== '' ? $vendor_name : 'Vendor';
+	}
+}
+
+if (!function_exists('catalog_not_deleted')) {
+	function catalog_not_deleted($table, $alias = '')
+	{
+		$CI =& get_instance();
+		if (!$CI->db || !$CI->db->table_exists($table)) {
+			return;
+		}
+		$prefix = ($alias !== '' ? $alias . '.' : '');
+		if ($CI->db->field_exists('is_deleted', $table)) {
+			$CI->db->where($prefix . 'is_deleted', 0);
+			return;
+		}
+		if ($CI->db->field_exists('deleted_at', $table)) {
+			$CI->db->where($prefix . 'deleted_at IS NULL', NULL, FALSE);
+		}
+	}
+}
+
+if (!function_exists('catalog_row_deleted')) {
+	function catalog_row_deleted($row)
+	{
+		if (!is_array($row)) {
+			return FALSE;
+		}
+		if (array_key_exists('is_deleted', $row)) {
+			return (int) $row['is_deleted'] === 1;
+		}
+		return !empty($row['deleted_at']);
+	}
+}
+
+if (!function_exists('catalog_mark_deleted')) {
+	function catalog_mark_deleted($table, $id, $vendor_id = NULL)
+	{
+		$CI =& get_instance();
+		$id = (int) $id;
+		if ($id <= 0 || !$CI->db->table_exists($table)) {
+			return FALSE;
+		}
+		ensure_catalog_deleted_at_columns($CI->db);
+		$update = array();
+		if ($CI->db->field_exists('is_deleted', $table)) {
+			$update['is_deleted'] = 1;
+		}
+		if ($CI->db->field_exists('deleted_at', $table)) {
+			$update['deleted_at'] = date('Y-m-d H:i:s');
+		}
+		if ($CI->db->field_exists('deleted_by', $table)) {
+			$update['deleted_by'] = catalog_deleted_by_name();
+		}
+		if ($CI->db->field_exists('updated_at', $table)) {
+			$update['updated_at'] = date('Y-m-d H:i:s');
+		}
+		if ($table === 'erp_products') {
+			if ($CI->db->field_exists('status', $table)) {
+				$update['status'] = 0;
+			}
+		} elseif ($CI->db->field_exists('status', $table)) {
+			$update['status'] = 'inactive';
+		}
+		if (empty($update)) {
+			return FALSE;
+		}
+		$CI->db->where('id', $id);
+		if ($vendor_id !== NULL && $CI->db->field_exists('vendor_id', $table)) {
+			$CI->db->where('vendor_id', (int) $vendor_id);
+		}
+		if ($CI->db->field_exists('is_deleted', $table)) {
+			$CI->db->where('is_deleted', 0);
+		} elseif ($CI->db->field_exists('deleted_at', $table)) {
+			$CI->db->where('deleted_at IS NULL', NULL, FALSE);
+		}
+		return (bool) $CI->db->update($table, $update);
+	}
+}
+
+if (!function_exists('catalog_soft_delete_legacy')) {
+	function catalog_soft_delete_legacy($table, $id, $vendor_id = NULL)
+	{
+		$CI =& get_instance();
+		$id = (int) $id;
+		if ($id <= 0) {
+			return FALSE;
+		}
+		catalog_mark_deleted($table, $id, $vendor_id);
+		if ($table !== 'erp_products' && $CI->db->table_exists('erp_products')) {
+			$CI->db->select('id');
+			$CI->db->from('erp_products');
+			$CI->db->where('legacy_table', $table);
+			$CI->db->where('legacy_id', $id);
+			if ($vendor_id !== NULL) {
+				$CI->db->where('vendor_id', (int) $vendor_id);
+			}
+			foreach ($CI->db->get()->result_array() as $row) {
+				catalog_mark_deleted('erp_products', $row['id'], $vendor_id);
+			}
+		}
+		return TRUE;
+	}
+}
+
 // ------------------------------------------------------------------------
 /* End of file common_helper.php */
 /* Location: ./system/helpers/common.php */

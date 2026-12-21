@@ -46,6 +46,7 @@ class Year_rollover extends Vendor_base
 			$this->db->join('erp_school_boards b', 'b.id = bs.board_id', 'left');
 			$this->db->join('erp_textbook_grades g', 'g.id = bs.grade_id', 'left');
 			$this->db->where('bs.accounting_period', $src_key);
+			catalog_not_deleted('erp_booksets', 'bs');
 			$this->db->order_by('s.school_name', 'ASC');
 			$this->db->order_by('bs.id', 'ASC');
 			$booksets = $this->db->get()->result_array();
@@ -69,6 +70,7 @@ class Year_rollover extends Vendor_base
 			$this->db->join('erp_schools s', 's.id = u.school_id', 'left');
 			$this->db->join('erp_uniform_types ut', 'ut.id = u.uniform_type_id', 'left');
 			$this->db->where('u.accounting_period', $src_key);
+			catalog_not_deleted('erp_uniforms', 'u');
 			$this->db->order_by('s.school_name', 'ASC');
 			$this->db->order_by('u.product_name', 'ASC');
 			$rows = $this->db->get()->result_array();

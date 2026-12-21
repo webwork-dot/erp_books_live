@@ -82,6 +82,7 @@ class Search extends Vendor_base
 				$this->db->select('id, product_name, sku, isbn');
 				$this->db->from('erp_textbooks');
 				$this->db->where('vendor_id', $vendor_id);
+				catalog_not_deleted('erp_textbooks');
 				$this->db->group_start();
 				$this->db->like('product_name', $query);
 				$this->db->or_like('sku', $query);
@@ -340,6 +341,7 @@ class Search extends Vendor_base
 				$this->db->select('id, product_name, sku, isbn');
 				$this->db->from('erp_textbooks');
 				$this->db->where('vendor_id', $vendor_id);
+				catalog_not_deleted('erp_textbooks');
 				$this->db->group_start();
 				$this->db->like('product_name', $query);
 				$this->db->or_like('sku', $query);

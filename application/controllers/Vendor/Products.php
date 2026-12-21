@@ -5667,9 +5667,10 @@ class Products extends Vendor_base
 			if (!empty($orphan_product_ids)) {
 				$orphan_product_ids = array_values(array_unique(array_filter(array_map('intval', $orphan_product_ids))));
 				if (!empty($orphan_product_ids)) {
-					$this->db->where_in('id', $orphan_product_ids)
-						->where('vendor_id', (int)$this->current_vendor['id'])
-						->update('erp_products', array('is_deleted' => 1, 'status' => 0));
+					$this->load->helper('common');
+					foreach ($orphan_product_ids as $orphan_product_id) {
+						catalog_mark_deleted('erp_products', $orphan_product_id, $this->current_vendor['id']);
+					}
 				}
 			}
 		}
@@ -5714,6 +5715,7 @@ class Products extends Vendor_base
 		$this->db->from('erp_stationery s');
 		$this->db->join('erp_stationery_categories c', 'c.id = s.category_id', 'left');
 		$this->db->where('s.vendor_id', $this->current_vendor['id']);
+		catalog_not_deleted('erp_stationery', 's');
 		if (!empty($filters['status']))
 		{
 			$this->db->where('s.status', $filters['status']);
@@ -5736,6 +5738,7 @@ class Products extends Vendor_base
 		$this->db->from('erp_stationery s');
 		$this->db->join('erp_stationery_categories c', 'c.id = s.category_id', 'left');
 		$this->db->where('s.vendor_id', $this->current_vendor['id']);
+		catalog_not_deleted('erp_stationery', 's');
 		if (!empty($filters['status']))
 		{
 			$this->db->where('s.status', $filters['status']);
@@ -5829,6 +5832,7 @@ class Products extends Vendor_base
 			$this->db->select('t.id, t.product_name, t.status, t.sku, t.isbn, t.mrp, t.selling_price');
 			$this->db->from('erp_textbooks t');
 			$this->db->where('t.vendor_id', $this->current_vendor['id']);
+			catalog_not_deleted('erp_textbooks', 't');
 			$this->db->where('t.is_individual', 1);
 			
 			// Apply status filter
@@ -5982,6 +5986,7 @@ class Products extends Vendor_base
 			$this->db->select('n.id, n.product_name, n.status, n.sku, n.isbn, n.mrp, n.selling_price');
 			$this->db->from('erp_notebooks n');
 			$this->db->where('n.vendor_id', $this->current_vendor['id']);
+		catalog_not_deleted('erp_notebooks', 'n');
 			$this->db->where('n.is_individual', 1);
 			
 			// Apply status filter
@@ -6070,6 +6075,7 @@ class Products extends Vendor_base
 			$this->db->select('s.id, s.product_name, s.status, s.sku, s.mrp, s.selling_price');
 			$this->db->from('erp_stationery s');
 			$this->db->where('s.vendor_id', $this->current_vendor['id']);
+			catalog_not_deleted('erp_stationery', 's');
 			$this->db->where('s.is_individual', 1);
 			
 			// Apply status filter
@@ -6156,6 +6162,7 @@ class Products extends Vendor_base
 			$this->db->select('u.id, u.product_name, u.status, u.price');
 			$this->db->from('erp_uniforms u');
 			$this->db->where('u.vendor_id', $this->current_vendor['id']);
+			catalog_not_deleted('erp_uniforms', 'u');
 			$this->db->where('u.is_individual', 1);
 			
 			// Apply status filter
@@ -6708,7 +6715,7 @@ class Products extends Vendor_base
 			$this->db->where('vendor_id', $this->current_vendor['id']);
 			$this->db->where('is_individual', 1);
 			$textbook = $this->db->get('erp_textbooks')->row_array();
-			if ($textbook)
+			if ($textbook && !catalog_row_deleted($textbook))
 			{
 				$product = $textbook;
 				$product_type = 'textbook';
@@ -6721,7 +6728,7 @@ class Products extends Vendor_base
 				$this->db->where('vendor_id', $this->current_vendor['id']);
 				$this->db->where('is_individual', 1);
 				$notebook = $this->db->get('erp_notebooks')->row_array();
-				if ($notebook)
+				if ($notebook && !catalog_row_deleted($notebook))
 				{
 					$product = $notebook;
 					$product_type = 'notebook';
@@ -6735,7 +6742,7 @@ class Products extends Vendor_base
 				$this->db->where('vendor_id', $this->current_vendor['id']);
 				$this->db->where('is_individual', 1);
 				$stationery = $this->db->get('erp_stationery')->row_array();
-				if ($stationery)
+				if ($stationery && !catalog_row_deleted($stationery))
 				{
 					$product = $stationery;
 					$product_type = 'stationery';
@@ -6749,7 +6756,7 @@ class Products extends Vendor_base
 				$this->db->where('vendor_id', $this->current_vendor['id']);
 				$this->db->where('is_individual', 1);
 				$uniform = $this->db->get('erp_uniforms')->row_array();
-				if ($uniform)
+				if ($uniform && !catalog_row_deleted($uniform))
 				{
 					$product = $uniform;
 					$product_type = 'uniform';
@@ -6757,7 +6764,7 @@ class Products extends Vendor_base
 			}
 		}
 		
-		if (!$product)
+		if (!$product || catalog_row_deleted($product))
 		{
 			show_404();
 		}
@@ -7741,7 +7748,7 @@ class Products extends Vendor_base
 		$this->db->where('vendor_id', $this->current_vendor['id']);
 		$this->db->where('is_individual', 1);
 		$textbook = $this->db->get('erp_textbooks')->row_array();
-		if ($textbook)
+		if ($textbook && !catalog_row_deleted($textbook))
 		{
 			$product_type = 'textbook';
 			$product = $textbook;
@@ -7754,7 +7761,7 @@ class Products extends Vendor_base
 			$this->db->where('vendor_id', $this->current_vendor['id']);
 			$this->db->where('is_individual', 1);
 			$notebook = $this->db->get('erp_notebooks')->row_array();
-			if ($notebook)
+			if ($notebook && !catalog_row_deleted($notebook))
 			{
 				$product_type = 'notebook';
 				$product = $notebook;
@@ -7768,7 +7775,7 @@ class Products extends Vendor_base
 			$this->db->where('vendor_id', $this->current_vendor['id']);
 			$this->db->where('is_individual', 1);
 			$stationery = $this->db->get('erp_stationery')->row_array();
-			if ($stationery)
+			if ($stationery && !catalog_row_deleted($stationery))
 			{
 				$product_type = 'stationery';
 				$product = $stationery;
@@ -7782,7 +7789,7 @@ class Products extends Vendor_base
 			$this->db->where('vendor_id', $this->current_vendor['id']);
 			$this->db->where('is_individual', 1);
 			$uniform = $this->db->get('erp_uniforms')->row_array();
-			if ($uniform)
+			if ($uniform && !catalog_row_deleted($uniform))
 			{
 				$product_type = 'uniform';
 				$product = $uniform;
@@ -7795,7 +7802,7 @@ class Products extends Vendor_base
 			$this->db->where('id', $id);
 			$this->db->where('vendor_id', $this->current_vendor['id']);
 			$ind_product = $this->db->get('erp_individual_products')->row_array();
-			if ($ind_product)
+			if ($ind_product && !catalog_row_deleted($ind_product))
 			{
 				$product_type = 'individual';
 				$product = $ind_product;
@@ -7836,32 +7843,8 @@ class Products extends Vendor_base
 				redirect(base_url('products/individual-products'));
 				break;
 			case 'individual':
-				// Delete individual product
-				$this->load->model('Individual_product_model');
-
-				$unified = $this->Product_model->get_product_by_legacy('erp_individual_products', $id, $this->current_vendor['id']);
-				if ($unified)
-				{
-					$this->Product_model->delete_product_images($unified['id'], $this->current_vendor['id']);
-					$this->Product_model->delete_product($unified['id']);
-				}
-				
-				// Delete images
-				$images = $this->Individual_product_model->getProductImages($id);
-				foreach ($images as $image)
-				{
-					$image_path = FCPATH . 'assets/uploads/' . ltrim($image['image_path'], '/');
-					if (file_exists($image_path))
-					{
-						@unlink($image_path);
-					}
-				}
-				
-				// Delete product
-				$this->db->where('id', $id);
-				$this->db->where('vendor_id', $this->current_vendor['id']);
-				$this->db->delete('erp_individual_products');
-				
+				$this->load->helper('common');
+				catalog_soft_delete_legacy('erp_individual_products', $id, $this->current_vendor['id']);
 				$this->session->set_flashdata('success', 'Product deleted successfully.');
 				redirect(base_url('products/individual-products'));
 				break;
@@ -8491,7 +8474,7 @@ class Products extends Vendor_base
 		$this->db->where('vendor_id', $this->current_vendor['id']);
 		$stationery = $this->db->get('erp_stationery')->row_array();
 		
-		if (!$stationery)
+		if (!$stationery || catalog_row_deleted($stationery))
 		{
 			show_404();
 		}
@@ -8684,58 +8667,15 @@ class Products extends Vendor_base
 		$this->db->where('vendor_id', $this->current_vendor['id']);
 		$stationery = $this->db->get('erp_stationery')->row_array();
 		
-		if (!$stationery)
+		if (!$stationery || catalog_row_deleted($stationery))
 		{
 			$this->session->set_flashdata('error', 'Stationery not found.');
 			redirect(base_url('products/stationery'));
 			return;
 		}
-		
-		$this->config->load('upload');
-		$uploadCfg = $this->config->item('stationery_upload');
-		$vendor_folder = get_vendor_domain_folder();
-		
+
 		$this->db->trans_start();
-		
-		$this->db->where('stationery_id', $id);
-		$images = $this->db->get('erp_stationery_images')->result_array();
-		foreach ($images as $image)
-		{
-			$base_root = isset($uploadCfg['base_root']) ? rtrim($uploadCfg['base_root'], '/') : '/www/webwork';
-			$path1 = $base_root . '/' . $vendor_folder . '/' . $image['image_path'];
-			$path2 = rtrim(FCPATH, '/') . '/' . $vendor_folder . '/' . $image['image_path'];
-			$path3 = rtrim(FCPATH, '/') . '/' . $image['image_path'];
-			if (file_exists($path1))
-			{
-				@unlink($path1);
-			}
-			elseif (file_exists($path2))
-			{
-				@unlink($path2);
-			}
-			elseif (file_exists($path3))
-			{
-				@unlink($path3);
-			}
-			
-			$this->db->where('legacy_table', 'erp_stationery_images');
-			$this->db->where('legacy_id', $image['id']);
-			$this->db->delete('erp_product_images');
-		}
-		
-		// Soft delete corresponding unified product(s) by legacy link (covers orphans too)
-		$this->db->where('vendor_id', (int)$this->current_vendor['id']);
-		$this->db->where('legacy_table', 'erp_stationery');
-		$this->db->where('legacy_id', (int)$id);
-		$this->db->update('erp_products', array('is_deleted' => 1, 'status' => 0));
-		
-		$this->db->where('stationery_id', $id);
-		$this->db->delete('erp_stationery_images');
-		
-		$this->db->where('id', $id);
-		$this->db->where('vendor_id', $this->current_vendor['id']);
-		$this->db->delete('erp_stationery');
-		
+		catalog_soft_delete_legacy('erp_stationery', $id, $this->current_vendor['id']);
 		$this->db->trans_complete();
 		
 		if ($this->db->trans_status() === FALSE)
@@ -8889,6 +8829,7 @@ class Products extends Vendor_base
 		$this->db->select('COUNT(DISTINCT t.id) as total');
 		$this->db->from('erp_textbooks t');
 		$this->db->where('t.vendor_id', $this->current_vendor['id']);
+		catalog_not_deleted('erp_textbooks', 't');
 		
 		// Join mapping tables if needed for filtering
 		if (!empty($filters['type_id']))
@@ -8948,6 +8889,7 @@ class Products extends Vendor_base
 		$this->db->join('erp_textbook_publishers p', 'p.id = t.publisher_id', 'left');
 		$this->db->join('erp_school_boards b', 'b.id = t.board_id', 'left');
 		$this->db->where('t.vendor_id', $this->current_vendor['id']);
+		catalog_not_deleted('erp_textbooks', 't');
 		
 		// Join mapping tables if needed for filtering
 		if (!empty($filters['type_id']))
@@ -9498,7 +9440,7 @@ class Products extends Vendor_base
 		$this->db->where('vendor_id', $this->current_vendor['id']);
 		$textbook = $this->db->get('erp_textbooks')->row_array();
 		
-		if (!$textbook)
+		if (!$textbook || catalog_row_deleted($textbook))
 		{
 			show_404();
 		}
@@ -10035,81 +9977,14 @@ class Products extends Vendor_base
 		$this->db->where('vendor_id', $this->current_vendor['id']);
 		$textbook = $this->db->get('erp_textbooks')->row_array();
 		
-		if (!$textbook)
+		if (!$textbook || catalog_row_deleted($textbook))
 		{
 			show_404();
 		}
-		
-		// Load config for image upload paths
-		$this->config->load('upload');
-		$uploadCfg = $this->config->item('textbook_upload');
+
 		$this->load->helper('common');
-		$vendor_folder = get_vendor_domain_folder();
-		
-		// Start transaction
 		$this->db->trans_start();
-		
-		// Get and delete images physically
-		$this->db->where('textbook_id', $id);
-		$images = $this->db->get('erp_textbook_images')->result_array();
-		foreach ($images as $image)
-		{
-			// Try multiple paths to ensure physical file is deleted
-			$base_root = isset($uploadCfg['base_root']) ? rtrim($uploadCfg['base_root'], '/') : '/www/webwork';
-			$path1 = $base_root . '/' . $vendor_folder . '/' . $image['image_path'];
-			$path2 = rtrim(FCPATH, '/') . '/' . $vendor_folder . '/' . $image['image_path'];
-			$path3 = rtrim(FCPATH, '/') . '/' . $image['image_path'];
-			
-			if (file_exists($path1))
-			{
-				@unlink($path1);
-			}
-			elseif (file_exists($path2))
-			{
-				@unlink($path2);
-			}
-			elseif (file_exists($path3))
-			{
-				@unlink($path3);
-			}
-		}
-		
-		// Delete images from erp_product_images (unified table)
-		foreach ($images as $image)
-		{
-			$this->db->where('legacy_table', 'erp_textbook_images');
-			$this->db->where('legacy_id', $image['id']);
-			$this->db->delete('erp_product_images');
-		}
-		
-		// Delete textbook images from database
-		$this->db->where('textbook_id', $id);
-		$this->db->delete('erp_textbook_images');
-		
-		// Delete mappings
-		$this->db->where('textbook_id', $id);
-		$this->db->delete('erp_textbook_type_mapping');
-		
-		$this->db->where('textbook_id', $id);
-		$this->db->delete('erp_textbook_grade_mapping');
-		
-		$this->db->where('textbook_id', $id);
-		$this->db->delete('erp_textbook_age_mapping');
-		
-		$this->db->where('textbook_id', $id);
-		$this->db->delete('erp_textbook_subject_mapping');
-		
-		// Soft delete corresponding unified product(s) by legacy link (covers orphans too)
-		$this->db->where('vendor_id', (int)$this->current_vendor['id']);
-		$this->db->where('legacy_table', 'erp_textbooks');
-		$this->db->where('legacy_id', (int)$id);
-		$this->db->update('erp_products', array('is_deleted' => 1, 'status' => 0));
-		
-		// Delete textbook from database
-		$this->db->where('id', $id);
-		$this->db->where('vendor_id', $this->current_vendor['id']);
-		$this->db->delete('erp_textbooks');
-		
+		catalog_soft_delete_legacy('erp_textbooks', $id, $this->current_vendor['id']);
 		$this->db->trans_complete();
 		
 		if ($this->db->trans_status() === FALSE)
@@ -10140,7 +10015,7 @@ class Products extends Vendor_base
 			return;
 		}
 		$textbook = $this->db->where('id', $id)->where('vendor_id', $this->current_vendor['id'])->get('erp_textbooks')->row_array();
-		if (!$textbook) {
+		if (!$textbook || catalog_row_deleted($textbook)) {
 			echo json_encode(array('status' => 'error', 'message' => 'Textbook not found'));
 			return;
 		}
@@ -10172,7 +10047,7 @@ class Products extends Vendor_base
 			return;
 		}
 		$notebook = $this->db->where('id', $id)->where('vendor_id', $this->current_vendor['id'])->get('erp_notebooks')->row_array();
-		if (!$notebook) {
+		if (!$notebook || catalog_row_deleted($notebook)) {
 			echo json_encode(array('status' => 'error', 'message' => 'Notebook not found'));
 			return;
 		}
@@ -10717,6 +10592,7 @@ class Products extends Vendor_base
 		$this->db->join('erp_notebook_type_mapping ntm', 'ntm.notebook_id = n.id', 'left');
 		$this->db->join('erp_textbook_types tt', 'tt.id = ntm.type_id', 'left');
 		$this->db->where('n.vendor_id', $this->current_vendor['id']);
+		catalog_not_deleted('erp_notebooks', 'n');
 		
 		if (!empty($filters['status']))
 		{
@@ -10896,6 +10772,7 @@ class Products extends Vendor_base
 			$this->db->join('erp_school_boards b', 'b.id = bs.board_id', 'left');
 			$this->db->join('erp_textbook_grades tg', 'tg.id = bs.grade_id', 'left');
 			$this->db->where('bs.vendor_id', $this->current_vendor['id']);
+			catalog_not_deleted('erp_booksets', 'bs');
 			if ($this->db->field_exists('accounting_period', 'erp_booksets')) {
 				$this->db->where('bs.accounting_period', $this->getActivePeriodKey());
 			}
@@ -11199,6 +11076,7 @@ class Products extends Vendor_base
 			$this->db->from('erp_booksets');
 			$this->db->where('vendor_id', $vendor_id);
 			$this->db->where('accounting_period', $source);
+			catalog_not_deleted('erp_booksets');
 			foreach ($this->db->get()->result_array() as $row) {
 				$ids[] = (int) $row['id'];
 			}
@@ -11358,6 +11236,7 @@ class Products extends Vendor_base
 			$this->db->join('erp_school_boards b', 'b.id = t.board_id', 'left');
 			$this->db->join('erp_textbook_images ti', 'ti.textbook_id = t.id AND ti.is_main = 1', 'left');
 			$this->db->where('t.vendor_id', $this->current_vendor['id']);
+			catalog_not_deleted('erp_textbooks', 't');
 			$this->db->where('t.is_set', 1);
 			$this->db->where('t.status', 'active');
 			
@@ -11385,6 +11264,7 @@ class Products extends Vendor_base
 			$this->db->join('erp_textbook_publishers p', 'p.id = n.brand_id', 'left');
 			$this->db->join('erp_notebook_images ni', 'ni.notebook_id = n.id AND ni.is_main = 1', 'left');
 			$this->db->where('n.vendor_id', $this->current_vendor['id']);
+		catalog_not_deleted('erp_notebooks', 'n');
 			$this->db->where('n.is_set', 1);
 			$this->db->where('n.status', 'active');
 			
@@ -11480,6 +11360,7 @@ class Products extends Vendor_base
 					$this->db->join('erp_textbook_grade_mapping tgm', 'tgm.textbook_id = t.id', $has_show_col ? 'left' : 'inner');
 				}
 				$this->db->where('t.vendor_id', $this->current_vendor['id']);
+				catalog_not_deleted('erp_textbooks', 't');
 				$this->db->where('t.status', 'active');
 
 				if ($has_show_col)
@@ -11558,6 +11439,7 @@ class Products extends Vendor_base
 				$this->db->join('erp_notebook_type_mapping ntm', 'ntm.notebook_id = n.id', 'left');
 				$this->db->join('erp_textbook_types tt', 'tt.id = ntm.type_id', 'left');
 				$this->db->where('n.vendor_id', $this->current_vendor['id']);
+				catalog_not_deleted('erp_notebooks', 'n');
 				if ($this->db->field_exists('show_on_website', 'erp_notebooks'))
 				{
 					$this->db->group_start();
@@ -11613,6 +11495,7 @@ class Products extends Vendor_base
 				$this->db->join('erp_stationery_images si', 'si.stationery_id = s.id AND si.is_main = 1', 'left');
 				$this->db->join('erp_stationery_categories c', 'c.id = s.category_id', 'left');
 				$this->db->where('s.vendor_id', $this->current_vendor['id']);
+				catalog_not_deleted('erp_stationery', 's');
 				if ($this->db->field_exists('show_on_website', 'erp_stationery'))
 				{
 					$this->db->group_start();
@@ -12420,7 +12303,7 @@ class Products extends Vendor_base
 		$this->db->where('vendor_id', $this->current_vendor['id']);
 		$bookset = $this->db->get('erp_booksets')->row_array();
 		
-		if (!$bookset)
+		if (!$bookset || catalog_row_deleted($bookset))
 		{
 			$this->session->set_flashdata('error', 'Bookset not found.');
 			redirect(base_url('products/bookset?tab=with_product'));
@@ -13189,31 +13072,16 @@ class Products extends Vendor_base
 			return;
 		}
 		
-		// Start transaction
-		$this->db->trans_start();
-		
-		// Get all packages for this bookset
-		$this->db->select('id');
-		$this->db->from('erp_bookset_packages');
-		$this->db->where('bookset_id', $bookset_id);
-		$packages = $this->db->get()->result_array();
-		
-		// Delete package products first
-		foreach ($packages as $package)
+		if (catalog_row_deleted($bookset))
 		{
-			$this->db->where('package_id', $package['id']);
-			$this->db->delete('erp_bookset_package_products');
+			$this->session->set_flashdata('error', 'Bookset not found.');
+			redirect(vendor_base_url('products/bookset?tab=with_product', $vendor_domain));
+			return;
 		}
-		
-		// Delete packages
-		$this->db->where('bookset_id', $bookset_id);
-		$this->db->delete('erp_bookset_packages');
-		
-		// Delete bookset
-		$this->db->where('id', $bookset_id);
-		$this->db->where('vendor_id', $this->current_vendor['id']);
-		$this->db->delete('erp_booksets');
-		
+
+		// Keep packages and products so existing orders can still resolve this bookset.
+		$this->db->trans_start();
+		catalog_mark_deleted('erp_booksets', $bookset_id, $this->current_vendor['id']);
 		$this->db->trans_complete();
 		
 		if ($this->db->trans_status() === FALSE)
@@ -13383,7 +13251,7 @@ class Products extends Vendor_base
 		$this->db->where('vendor_id', $this->current_vendor['id']);
 		$notebook = $this->db->get('erp_notebooks')->row_array();
 		
-		if (!$notebook)
+		if (!$notebook || catalog_row_deleted($notebook))
 		{
 			show_404();
 		}
@@ -13661,72 +13529,14 @@ class Products extends Vendor_base
 		$this->db->where('vendor_id', $this->current_vendor['id']);
 		$notebook = $this->db->get('erp_notebooks')->row_array();
 		
-		if (!$notebook)
+		if (!$notebook || catalog_row_deleted($notebook))
 		{
 			show_404();
 		}
-		
-		// Load config for image upload paths
-		$this->config->load('upload');
-		$uploadCfg = $this->config->item('notebook_upload');
+
 		$this->load->helper('common');
-		$vendor_folder = get_vendor_domain_folder();
-		
-		// Start transaction
 		$this->db->trans_start();
-		
-		// Get and delete images physically
-		$this->db->where('notebook_id', $id);
-		$images = $this->db->get('erp_notebook_images')->result_array();
-		foreach ($images as $image)
-		{
-			// Try multiple paths to ensure physical file is deleted
-			$base_root = isset($uploadCfg['base_root']) ? rtrim($uploadCfg['base_root'], '/') : '/www/webwork';
-			$path1 = $base_root . '/' . $vendor_folder . '/' . $image['image_path'];
-			$path2 = rtrim(FCPATH, '/') . '/' . $vendor_folder . '/' . $image['image_path'];
-			$path3 = rtrim(FCPATH, '/') . '/' . $image['image_path'];
-			
-			if (file_exists($path1))
-			{
-				@unlink($path1);
-			}
-			elseif (file_exists($path2))
-			{
-				@unlink($path2);
-			}
-			elseif (file_exists($path3))
-			{
-				@unlink($path3);
-			}
-		}
-		
-		// Delete images from erp_product_images (unified table)
-		foreach ($images as $image)
-		{
-			$this->db->where('legacy_table', 'erp_notebook_images');
-			$this->db->where('legacy_id', $image['id']);
-			$this->db->delete('erp_product_images');
-		}
-		
-		// Delete type mappings
-		$this->db->where('notebook_id', $id);
-		$this->db->delete('erp_notebook_type_mapping');
-		
-		// Soft delete corresponding unified product(s) by legacy link (covers orphans too)
-		$this->db->where('vendor_id', (int)$this->current_vendor['id']);
-		$this->db->where('legacy_table', 'erp_notebooks');
-		$this->db->where('legacy_id', (int)$id);
-		$this->db->update('erp_products', array('is_deleted' => 1, 'status' => 0));
-		
-		// Delete images from database
-		$this->db->where('notebook_id', $id);
-		$this->db->delete('erp_notebook_images');
-		
-		// Delete notebook from database
-		$this->db->where('id', $id);
-		$this->db->where('vendor_id', $this->current_vendor['id']);
-		$this->db->delete('erp_notebooks');
-		
+		catalog_soft_delete_legacy('erp_notebooks', $id, $this->current_vendor['id']);
 		$this->db->trans_complete();
 		
 		if ($this->db->trans_status() === FALSE)
@@ -15099,6 +14909,7 @@ class Products extends Vendor_base
 		$this->db->where('school_id', $school_id);
 		$this->db->where('board_id', $board_id);
 		$this->db->where('grade_id', $grade_id);
+		catalog_not_deleted('erp_booksets');
 		$this->db->where('has_products', ((int)$has_products) ? 1 : 0);
 		if (!empty($exclude_id))
 		{

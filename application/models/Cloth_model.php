@@ -170,10 +170,15 @@ class Cloth_model extends CI_Model
 
 	public function deleteCloth($product_id)
 	{
+		$CI =& get_instance();
+		$CI->load->helper('common');
 		$this->db->where('id', (int) $product_id);
 		$this->db->where('type', self::PRODUCT_TYPE);
-		$this->db->update('erp_products', array('is_deleted' => 1, 'status' => 0, 'updated_at' => date('Y-m-d H:i:s')));
-		return $this->db->affected_rows() > 0;
+		$row = $this->db->get('erp_products')->row_array();
+		if (empty($row)) {
+			return FALSE;
+		}
+		return catalog_mark_deleted('erp_products', $product_id);
 	}
 
 	public function getClothSizePrices($product_id)

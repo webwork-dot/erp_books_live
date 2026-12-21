@@ -751,6 +751,11 @@ class Pos_books_model extends CI_Model
 		if ($this->db->table_exists('erp_booksets')) {
 			$cur_period = $this->get_current_accounting_period_key();
 			$join_cond = "bs.school_id = s.id AND bs.status = 'active'";
+			if ($this->db->field_exists('is_deleted', 'erp_booksets')) {
+				$join_cond .= " AND bs.is_deleted = 0";
+			} elseif ($this->db->field_exists('deleted_at', 'erp_booksets')) {
+				$join_cond .= " AND bs.deleted_at IS NULL";
+			}
 			if ($cur_period !== '' && $this->db->field_exists('accounting_period', 'erp_booksets')) {
 				$join_cond .= " AND bs.accounting_period = " . $this->db->escape($cur_period);
 			}
@@ -802,6 +807,7 @@ class Pos_books_model extends CI_Model
 			->join($table . ' b', 'b.id = bs.board_id', 'inner')
 			->where('bs.school_id', $school_id)
 			->where('bs.status', 'active');
+		catalog_not_deleted('erp_booksets', 'bs');
 		if ($has_period) {
 			$this->db->where('bs.accounting_period', $cur_period);
 		}
@@ -865,6 +871,7 @@ class Pos_books_model extends CI_Model
 		$this->db->from('erp_booksets bs');
 		$this->db->join($grade_table . ' g', 'g.id = bs.grade_id', 'inner');
 		$this->db->where('bs.status', 'active');
+		catalog_not_deleted('erp_booksets', 'bs');
 		$this->db->where('bs.school_id', $school_id);
 		if ($has_period) {
 			$this->db->where('bs.accounting_period', $cur_period);
@@ -997,6 +1004,7 @@ class Pos_books_model extends CI_Model
 			$this->db->join($grade_table . ' g', 'g.id = bs.grade_id', 'left');
 		}
 		$this->db->where('bs.status', 'active');
+		catalog_not_deleted('erp_booksets', 'bs');
 		$this->db->where('bs.school_id', $school_id);
 		if ($has_period) {
 			$this->db->where('bs.accounting_period', $cur_period);
@@ -1209,7 +1217,7 @@ class Pos_books_model extends CI_Model
 		if (empty($bs)) {
 			$bs = $this->db->where('id', $bookset_id)->get('erp_booksets')->row_array();
 		}
-		if (empty($bs)) {
+		if (empty($bs) || catalog_row_deleted($bs)) {
 			return NULL;
 		}
 

@@ -525,6 +525,9 @@ CREATE TABLE `erp_booksets` (
   `carried_from_id` int(11) unsigned DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `is_deleted` tinyint(1) NOT NULL DEFAULT 0,
+  `deleted_at` datetime DEFAULT NULL,
+  `deleted_by` varchar(150) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_vendor_id` (`vendor_id`),
   KEY `idx_school_id` (`school_id`),
@@ -532,7 +535,9 @@ CREATE TABLE `erp_booksets` (
   KEY `idx_grade_id` (`grade_id`),
   KEY `idx_status` (`status`),
   KEY `idx_has_products` (`has_products`),
-  KEY `idx_accounting_period` (`accounting_period`)
+  KEY `idx_accounting_period` (`accounting_period`),
+  KEY `idx_is_deleted` (`is_deleted`),
+  KEY `idx_deleted_at` (`deleted_at`)
 ) ENGINE=InnoDB AUTO_INCREMENT=87 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Booksets - Groups of Packages';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -895,10 +900,15 @@ CREATE TABLE `erp_individual_products` (
   `status` enum('active','inactive') NOT NULL DEFAULT 'active',
   `created_at` datetime NOT NULL,
   `updated_at` datetime DEFAULT NULL,
+  `is_deleted` tinyint(1) NOT NULL DEFAULT 0,
+  `deleted_at` datetime DEFAULT NULL,
+  `deleted_by` varchar(150) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `vendor_id` (`vendor_id`),
   KEY `size_chart_id` (`size_chart_id`),
-  KEY `status` (`status`)
+  KEY `status` (`status`),
+  KEY `idx_is_deleted` (`is_deleted`),
+  KEY `idx_deleted_at` (`deleted_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -1061,12 +1071,17 @@ CREATE TABLE `erp_notebooks` (
   `show_on_website` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1=Visible on website, 0=System/POS only',
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `is_deleted` tinyint(1) NOT NULL DEFAULT 0,
+  `deleted_at` datetime DEFAULT NULL,
+  `deleted_by` varchar(150) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_vendor_id` (`vendor_id`),
   KEY `idx_brand_id` (`brand_id`),
   KEY `idx_status` (`status`),
   KEY `idx_is_individual` (`is_individual`),
   KEY `idx_is_set` (`is_set`),
+  KEY `idx_is_deleted` (`is_deleted`),
+  KEY `idx_deleted_at` (`deleted_at`),
   CONSTRAINT `fk_notebooks_brand` FOREIGN KEY (`brand_id`) REFERENCES `erp_textbook_publishers` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Notebooks';
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -1370,6 +1385,8 @@ CREATE TABLE `erp_products` (
   `description` text DEFAULT NULL,
   `status` tinyint(1) NOT NULL DEFAULT 1,
   `is_deleted` tinyint(1) NOT NULL DEFAULT 0,
+  `deleted_at` datetime DEFAULT NULL,
+  `deleted_by` varchar(150) DEFAULT NULL,
   `brand_id` int(11) DEFAULT NULL,
   `board_id` varchar(200) DEFAULT NULL,
   `grade_age_type` varchar(20) DEFAULT NULL COMMENT 'grade|age',
@@ -1430,7 +1447,8 @@ CREATE TABLE `erp_products` (
   KEY `legacy_idx` (`legacy_table`,`legacy_id`),
   KEY `idx_is_set` (`is_set`),
   KEY `idx_is_individual` (`is_individual`),
-  KEY `idx_legacy` (`legacy_table`,`legacy_id`)
+  KEY `idx_legacy` (`legacy_table`,`legacy_id`),
+  KEY `idx_deleted_at` (`deleted_at`)
 ) ENGINE=InnoDB AUTO_INCREMENT=568 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -2171,8 +2189,13 @@ CREATE TABLE `erp_stationery` (
   `show_on_website` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1=Visible on website, 0=System/POS only',
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `is_deleted` tinyint(1) NOT NULL DEFAULT 0,
+  `deleted_at` datetime DEFAULT NULL,
+  `deleted_by` varchar(150) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_vendor_id` (`vendor_id`),
+  KEY `idx_is_deleted` (`is_deleted`),
+  KEY `idx_deleted_at` (`deleted_at`),
   KEY `idx_category_id` (`category_id`),
   KEY `idx_status` (`status`),
   KEY `idx_sku` (`sku`),
@@ -2567,8 +2590,13 @@ CREATE TABLE `erp_textbooks` (
   `show_on_website` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1=Visible on website, 0=System/POS only',
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `is_deleted` tinyint(1) NOT NULL DEFAULT 0,
+  `deleted_at` datetime DEFAULT NULL,
+  `deleted_by` varchar(150) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_vendor_id` (`vendor_id`),
+  KEY `idx_is_deleted` (`is_deleted`),
+  KEY `idx_deleted_at` (`deleted_at`),
   KEY `idx_publisher_id` (`publisher_id`),
   KEY `idx_board_id` (`board_id`),
   KEY `idx_status` (`status`),
@@ -2724,8 +2752,13 @@ CREATE TABLE `erp_uniforms` (
   `product_kind` enum('uniform','shoe') NOT NULL DEFAULT 'uniform',
   `accounting_period` varchar(16) DEFAULT NULL,
   `carried_from_id` int(11) unsigned DEFAULT NULL,
+  `is_deleted` tinyint(1) NOT NULL DEFAULT 0,
+  `deleted_at` datetime DEFAULT NULL,
+  `deleted_by` varchar(150) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_vendor_id` (`vendor_id`),
+  KEY `idx_is_deleted` (`is_deleted`),
+  KEY `idx_deleted_at` (`deleted_at`),
   KEY `idx_accounting_period` (`accounting_period`),
   KEY `idx_uniform_type_id` (`uniform_type_id`),
   KEY `idx_school_id` (`school_id`),

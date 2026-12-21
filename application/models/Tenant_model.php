@@ -657,6 +657,7 @@ class Tenant_model extends CI_Model
 		$master_connection->close();
 		if ($ok)
 		{
+			$this->ensureCatalogDeletedAtColumns($connection);
 			log_message('info', 'Completed required schema sync for vendor database ' . $database_name . '.');
 		}
 		return $ok;
@@ -2525,6 +2526,48 @@ class Tenant_model extends CI_Model
 		foreach ($backfills as $sql) {
 			if (!$connection->query($sql)) {
 				log_message('error', 'ensurePurchaseInExtraColumns backfill: ' . $connection->error);
+			}
+		}
+	}
+
+	/**
+	 * Soft-delete column for catalog tables on existing vendor databases.
+	 *
+	 * @param	mysqli	$connection
+	 * @return	void
+	 */
+	protected function ensureCatalogDeletedAtColumns($connection)
+	{
+		if (!$connection || !($connection instanceof mysqli)) {
+			return;
+		}
+		$tables = array(
+			'erp_booksets',
+			'erp_products',
+			'erp_textbooks',
+			'erp_notebooks',
+			'erp_stationery',
+			'erp_uniforms',
+			'erp_individual_products',
+		);
+		foreach ($tables as $table) {
+			$exists = @$connection->query("SHOW TABLES LIKE '" . $connection->real_escape_string($table) . "'");
+			if (!$exists || $exists->num_rows < 1) {
+				continue;
+			}
+			$alters = array(
+				'is_deleted' => "ALTER TABLE `" . $table . "` ADD COLUMN `is_deleted` TINYINT(1) NOT NULL DEFAULT 0, ADD KEY `idx_is_deleted` (`is_deleted`)",
+				'deleted_at' => "ALTER TABLE `" . $table . "` ADD COLUMN `deleted_at` DATETIME NULL DEFAULT NULL, ADD KEY `idx_deleted_at` (`deleted_at`)",
+				'deleted_by' => "ALTER TABLE `" . $table . "` ADD COLUMN `deleted_by` VARCHAR(150) NULL DEFAULT NULL",
+			);
+			foreach ($alters as $column => $sql) {
+				$col = @$connection->query("SHOW COLUMNS FROM `" . $table . "` LIKE '" . $connection->real_escape_string($column) . "'");
+				if ($col && $col->num_rows > 0) {
+					continue;
+				}
+				if (!$connection->query($sql)) {
+					log_message('error', 'ensureCatalogDeletedAtColumns ' . $table . '.' . $column . ': ' . $connection->error);
+				}
 			}
 		}
 	}
