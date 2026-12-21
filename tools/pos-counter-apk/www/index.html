@@ -31,7 +31,17 @@
 	(function () {
 		var cfg = window.POS_APP_CONFIG || {};
 		var login = cfg.loginUrl || 'https://erp.webwork.co.in/auth/login?redirect=pos-app';
-		setTimeout(function () { window.location.replace(login); }, 1100);
+		function openLogin() {
+			if (!navigator.onLine) {
+				window.location.replace('offline.html');
+				return;
+			}
+			window.location.replace(login);
+		}
+		setTimeout(openLogin, 1100);
+		window.addEventListener('offline', function () {
+			window.location.replace('offline.html');
+		});
 	})();
 	</script>
 </body>

@@ -582,6 +582,47 @@ if ('serviceWorker' in navigator) {
 	navigator.serviceWorker.register(<?php echo json_encode(base_url('pos-app/sw.js')); ?>, { scope: <?php echo json_encode(rtrim(base_url('pos-app'), '/') . '/'); ?> }).catch(function () {});
 }
 
+(function () {
+	var offlineUrl = <?php echo json_encode(base_url('pos-app/offline.html')); ?>;
+	var veil = document.createElement('div');
+	veil.id = 'posNetRetry';
+	veil.setAttribute('hidden', '');
+	veil.innerHTML = '<div class="pos-net-card" role="dialog" aria-modal="true" aria-labelledby="posNetTitle">'
+		+ '<h2 id="posNetTitle">No internet</h2>'
+		+ '<p>The counter cannot reach the server. Check the connection, then retry.</p>'
+		+ '<button type="button" id="posNetRetryBtn">Retry</button>'
+		+ '</div>';
+	document.body.appendChild(veil);
+	var style = document.createElement('style');
+	style.textContent = '#posNetRetry{position:fixed;inset:0;z-index:5000;display:grid;place-items:center;padding:24px;background:rgba(18,40,63,.42);color:#15202b}'
+		+ '#posNetRetry[hidden]{display:none}'
+		+ '.pos-net-card{width:min(100%,360px);background:#fff;border-radius:18px;padding:24px 20px;text-align:center;box-shadow:0 8px 28px rgba(18,40,63,.12);color:#15202b}'
+		+ '.pos-net-card h2{margin:0 0 8px;font-size:1.2rem;color:#15202b}'
+		+ '.pos-net-card p{margin:0 0 16px;color:#5a6673}'
+		+ '.pos-net-card button{width:100%;min-height:48px;border:0;border-radius:12px;background:#14548f;color:#fff;font:inherit;font-weight:700}';
+	document.head.appendChild(style);
+	function showRetry() { veil.hidden = false; }
+	function hideRetry() { veil.hidden = true; }
+	function retry() {
+		if (!navigator.onLine) { showRetry(); return; }
+		location.reload();
+	}
+	var btn = document.getElementById('posNetRetryBtn');
+	if (btn) btn.addEventListener('click', retry);
+	window.addEventListener('offline', showRetry);
+	window.addEventListener('online', function () { hideRetry(); });
+	if (!navigator.onLine) showRetry();
+	document.addEventListener('click', function (e) {
+		var link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+		if (!link || navigator.onLine) return;
+		var href = link.getAttribute('href') || '';
+		if (!href || href.charAt(0) === '#') return;
+		e.preventDefault();
+		try { sessionStorage.setItem('posRetryUrl', link.href); } catch (err) {}
+		location.href = offlineUrl;
+	}, true);
+})();
+
 /* Android app only. Prompts when version.json min_version_code is higher than this install. */
 (function () {
 	var ua = navigator.userAgent || '';

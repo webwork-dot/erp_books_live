@@ -63,6 +63,12 @@ class Vendor_base extends CI_Controller
 		// Set timezone to IST for all vendor operations
 		date_default_timezone_set('Asia/Kolkata');
 
+		// Public POS shell files must load even when the staff session is gone.
+		$public_uri = trim((string) uri_string(), '/');
+		if (preg_match('#(^|/)pos-app/(sw\.js|offline)$#', $public_uri)) {
+			return;
+		}
+
 		// Check authentication
 		$this->checkAuth();
 

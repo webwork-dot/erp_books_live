@@ -786,5 +786,68 @@ if ($initials === '') $initials = 'WW';
 			}
 		}
 	</script>
+	<?php if (!empty($is_pos_login)): ?>
+	<script>
+	(function () {
+		var swUrl = <?php echo json_encode(base_url('pos-app/sw.js')); ?>;
+		var authScope = <?php echo json_encode(rtrim(base_url('auth'), '/') . '/'); ?>;
+		if ('serviceWorker' in navigator) {
+			navigator.serviceWorker.getRegistrations().then(function (regs) {
+				regs.forEach(function (reg) {
+					var script = (reg.active && reg.active.scriptURL) || (reg.waiting && reg.waiting.scriptURL) || '';
+					if (script.indexOf('/pos-app/sw.js') !== -1 && reg.scope.replace(/\/$/, '') === <?php echo json_encode(rtrim(base_url(), '/')); ?>) {
+						reg.unregister();
+					}
+				});
+			}).catch(function () {});
+			navigator.serviceWorker.register(swUrl, { scope: authScope }).catch(function () {});
+		}
+		var veil = document.createElement('div');
+		veil.id = 'posNetRetry';
+		veil.hidden = true;
+		veil.innerHTML = '<div class="pos-net-card" role="dialog" aria-modal="true" aria-labelledby="posNetTitle">'
+			+ '<h2 id="posNetTitle">No internet</h2>'
+			+ '<p>Sign in needs a connection. Check the internet, then retry.</p>'
+			+ '<button type="button" id="posNetRetryBtn">Retry</button>'
+			+ '</div>';
+		document.body.appendChild(veil);
+		var style = document.createElement('style');
+		style.textContent = '#posNetRetry{position:fixed;inset:0;z-index:5000;display:grid;place-items:center;padding:24px;background:rgba(18,40,63,.42);color:#15202b}'
+			+ '#posNetRetry[hidden]{display:none}'
+			+ '.pos-net-card{width:min(100%,360px);background:#fff;border-radius:18px;padding:24px 20px;text-align:center;box-shadow:0 8px 28px rgba(18,40,63,.12);font-family:system-ui,sans-serif;color:#15202b}'
+			+ '.pos-net-card h2{margin:0 0 8px;font-size:1.2rem;color:#15202b}'
+			+ '.pos-net-card p{margin:0 0 16px;color:#5a6673}'
+			+ '.pos-net-card button{width:100%;min-height:48px;border:0;border-radius:12px;background:#14548f;color:#fff;font:inherit;font-weight:700}';
+		document.head.appendChild(style);
+		function showRetry() { veil.hidden = false; }
+		function hideRetry() { veil.hidden = true; }
+		function retry() {
+			if (!navigator.onLine) { showRetry(); return; }
+			location.reload();
+		}
+		var btn = document.getElementById('posNetRetryBtn');
+		if (btn) btn.addEventListener('click', retry);
+		window.addEventListener('offline', showRetry);
+		window.addEventListener('online', hideRetry);
+		if (!navigator.onLine) showRetry();
+		var form = document.querySelector('form.login-form');
+		if (form) {
+			form.addEventListener('submit', function (e) {
+				if (navigator.onLine) return;
+				e.preventDefault();
+				showRetry();
+			});
+		}
+		document.addEventListener('click', function (e) {
+			var link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+			if (!link || navigator.onLine) return;
+			var href = link.getAttribute('href') || '';
+			if (!href || href.charAt(0) === '#') return;
+			e.preventDefault();
+			showRetry();
+		}, true);
+	})();
+	</script>
+	<?php endif; ?>
 </body>
 </html>

@@ -1,0 +1,9 @@
+<IfModule mod_headers.c>
+	<Files "sw.js">
+		Header set Service-Worker-Allowed "/"
+		Header set Cache-Control "no-cache"
+	</Files>
+	<Files "offline.html">
+		Header set Cache-Control "no-cache"
+	</Files>
+</IfModule>

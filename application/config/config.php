@@ -394,7 +394,7 @@ $config['encryption_key'] = bin2hex(random_bytes(32));
 
 $config['sess_driver'] = 'files';
 $config['sess_cookie_name'] = 'erp_session';
-$config['sess_expiration'] = 7200;
+$config['sess_expiration'] = 604800; // 7 days
 $session_save_path = APPPATH . 'cache/sessions';
 
 if (!is_dir($session_save_path)) {

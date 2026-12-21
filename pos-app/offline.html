@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="theme-color" content="#12283f">
+	<title>No internet · Web Work POS</title>
+	<style>
+		html, body { margin: 0; min-height: 100%; background: #f3f4f6; color: #15202b; font: 500 16px/1.4 system-ui, sans-serif; }
+		body { display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
+		.card { width: min(100%, 360px); background: #fff; border-radius: 18px; padding: 28px 22px 22px; box-shadow: 0 8px 28px rgba(18, 40, 63, 0.08); text-align: center; }
+		.mark { width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 16px; background: #e7f0f9; color: #14548f; display: grid; place-items: center; font-weight: 800; }
+		h1 { margin: 0 0 8px; font-size: 1.25rem; }
+		p { margin: 0 0 18px; color: #5a6673; }
+		button { width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: #14548f; color: #fff; font: inherit; font-weight: 700; }
+		button:disabled { opacity: 0.65; }
+		.note { margin: 12px 0 0; font-size: 0.85rem; color: #5a6673; }
+	</style>
+</head>
+<body>
+	<div class="card">
+		<div class="mark" aria-hidden="true">POS</div>
+		<h1>No internet</h1>
+		<p>The counter cannot reach the server. Check the connection, then retry.</p>
+		<button type="button" id="retryBtn">Retry</button>
+		<p class="note" id="retryNote" hidden>Still offline. Try again when the signal is back.</p>
+	</div>
+	<script>
+	(function () {
+		var btn = document.getElementById('retryBtn');
+		var note = document.getElementById('retryNote');
+		function retry() {
+			if (btn) btn.disabled = true;
+			if (note) note.hidden = true;
+			var next = '';
+			try { next = sessionStorage.getItem('posRetryUrl') || ''; } catch (e) {}
+			if (!next) {
+				try {
+					var q = new URLSearchParams(location.search).get('from');
+					if (q) next = q;
+				} catch (e) {}
+			}
+			if (next && next.indexOf(location.origin) === 0) {
+				location.replace(next);
+				return;
+			}
+			location.reload();
+		}
+		if (btn) btn.addEventListener('click', retry);
+		window.addEventListener('online', retry);
+		setTimeout(function () {
+			if (btn) btn.disabled = false;
+			if (!navigator.onLine && note) note.hidden = false;
+		}, 1200);
+	})();
+	</script>
+</body>
+</html>
