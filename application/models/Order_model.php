@@ -1706,7 +1706,7 @@ class Order_model extends CI_Model
 	 */
 	public function get_deliver_later_pending_products($vendor_id, $filter_data = array(), $limit = 300, $include_delivered = true)
 	{
-		$limit = max(1, min(1000, (int) $limit));
+		$limit = max(1, min(20000, (int) $limit));
 		$type_scope_filter = $this->build_order_type_scope_sql(isset($filter_data['order_type_scope']) ? $filter_data['order_type_scope'] : 'bookset', 'd');
 
 		$keyword_filter = '';
@@ -1727,15 +1727,31 @@ class Order_model extends CI_Model
 		if (!empty($filter_data['order_id'])) {
 			$order_id_filter = ' AND d.id = ' . (int) $filter_data['order_id'];
 		}
+		$grade_filter = '';
+		if (!empty($filter_data['grade'])) {
+			$grade_id = (int) $filter_data['grade'];
+			$oi_grade_match = $this->db->field_exists('grade_id', 'tbl_order_items') ? "oi.grade_id = {$grade_id} OR " : '';
+			$grade_filter = " AND ({$oi_grade_match}EXISTS (
+				SELECT 1 FROM erp_booksets bs WHERE bs.id = oi.product_id AND oi.order_type = 'bookset' AND bs.grade_id = {$grade_id}
+			) OR EXISTS (
+				SELECT 1 FROM erp_bookset_packages bp WHERE bp.id = oi.product_id AND oi.order_type = 'package' AND bp.grade_id = {$grade_id}
+			))";
+		}
 
 		$remark_col = $this->db->field_exists('remark', 'tbl_order_details') ? ', d.remark' : '';
 		$payment_resp_col = $this->db->field_exists('payment_response', 'tbl_order_details') ? ', d.payment_response' : '';
+		$student_cols = '';
+		foreach (array('f_name', 'm_name', 's_name', 'roll_number', 'grade', 'grade_id') as $scol) {
+			if ($this->db->field_exists($scol, 'tbl_order_items')) {
+				$student_cols .= ', oi.' . $scol;
+			}
+		}
 
 		// Match pending OR already-handed-over deliver-later snapshots.
 		$sql = "
 			SELECT d.id AS order_id, d.order_unique_id, d.user_name, d.user_phone, d.order_date, d.order_status,
 				d.payment_status, oi.id AS order_item_id, oi.bookset_packages_json, oi.school_id
-				{$remark_col}{$payment_resp_col}
+				{$remark_col}{$payment_resp_col}{$student_cols}
 			FROM tbl_order_details d
 			INNER JOIN tbl_order_items oi ON oi.order_id = d.id
 			WHERE d.order_status NOT IN ('5')
@@ -1747,6 +1763,7 @@ class Order_model extends CI_Model
 				{$type_scope_filter}
 				{$keyword_filter}
 				{$school_filter}
+				{$grade_filter}
 				{$order_id_filter}
 			ORDER BY d.id DESC
 			LIMIT {$limit}
@@ -1772,6 +1789,29 @@ class Order_model extends CI_Model
 			}
 		}
 
+		$grade_by_item = array();
+		if (!empty($rows) && $this->db->table_exists('erp_textbook_grades')) {
+			$oi_ids = array();
+			foreach ($rows as $r) {
+				$oi_ids[] = (int) $r['order_item_id'];
+			}
+			$gid_join = $this->db->field_exists('grade_id', 'tbl_order_items') ? 'tg.id = oi.grade_id OR ' : '';
+			$gq = $this->db->query("
+				SELECT oi.id AS order_item_id, MAX(tg.name) AS grade_name
+				FROM tbl_order_items oi
+				LEFT JOIN erp_booksets bs ON (bs.id = oi.product_id AND oi.order_type = 'bookset')
+				LEFT JOIN erp_bookset_packages bp ON (bp.id = oi.product_id AND oi.order_type = 'package')
+				INNER JOIN erp_textbook_grades tg ON ({$gid_join}tg.id = bs.grade_id OR tg.id = bp.grade_id)
+				WHERE oi.id IN (" . implode(',', $oi_ids) . ")
+				GROUP BY oi.id
+			");
+			if ($gq) {
+				foreach ($gq->result_array() as $g) {
+					$grade_by_item[(int) $g['order_item_id']] = (string) $g['grade_name'];
+				}
+			}
+		}
+
 		$out = array();
 		$seen = array();
 		foreach ($rows as $row) {
@@ -1784,6 +1824,15 @@ class Order_model extends CI_Model
 			$school_name = '';
 			if (!empty($row['school_id']) && isset($school_names[(int) $row['school_id']])) {
 				$school_name = $school_names[(int) $row['school_id']];
+			}
+			$student_name = trim(preg_replace('/\s+/', ' ', implode(' ', array(
+				isset($row['f_name']) ? (string) $row['f_name'] : '',
+				isset($row['m_name']) ? (string) $row['m_name'] : '',
+				isset($row['s_name']) ? (string) $row['s_name'] : '',
+			))));
+			$student_grade = !empty($row['grade']) ? (string) $row['grade'] : '';
+			if ($student_grade === '' && !empty($grade_by_item[(int) $row['order_item_id']])) {
+				$student_grade = $grade_by_item[(int) $row['order_item_id']];
 			}
 			foreach ($decoded['packages'] as $pkg_idx => $pkg) {
 				$pkg_name = !empty($pkg['package_name']) ? (string) $pkg['package_name'] : '';
@@ -1846,6 +1895,10 @@ class Order_model extends CI_Model
 							'product_type' => $ptype,
 							'stock_key' => $stock_key,
 							'school_name' => $school_name,
+							'school_id' => !empty($row['school_id']) ? (int) $row['school_id'] : 0,
+							'student_name' => $student_name,
+							'roll_number' => !empty($row['roll_number']) ? (string) $row['roll_number'] : '',
+							'grade' => $student_grade,
 							'is_delivered' => $is_delivered ? 1 : 0,
 							'delivered_at' => !empty($dl['delivered_at']) ? (string) $dl['delivered_at'] : '',
 							'delivered_by' => !empty($dl['delivered_by']) ? (string) $dl['delivered_by'] : '',
@@ -1864,6 +1917,157 @@ class Order_model extends CI_Model
 		});
 
 		return $out;
+	}
+
+	/**
+	 * Pending-book reports built from get_deliver_later_pending_products() lines.
+	 * One bookset order line = one student. A student is "cleared" once every
+	 * deliver-later book on that line has been handed over.
+	 *
+	 * @param	array	$lines
+	 * @return	array	summary, schools, students, books
+	 */
+	public function build_pending_books_report(array $lines)
+	{
+		$students = array();
+		$schools = array();
+		$books = array();
+
+		foreach ($lines as $ln) {
+			$qty = isset($ln['quantity']) ? max(1, (int) $ln['quantity']) : 1;
+			$done = !empty($ln['is_delivered']);
+			$school_name = !empty($ln['school_name']) ? (string) $ln['school_name'] : 'No school';
+			$school_key = !empty($ln['school_id']) ? 's' . (int) $ln['school_id'] : 'n:' . $school_name;
+
+			$skey = (int) $ln['order_item_id'];
+			if (!isset($students[$skey])) {
+				$students[$skey] = array(
+					'student_name' => !empty($ln['student_name']) ? (string) $ln['student_name'] : '',
+					'parent_name' => isset($ln['user_name']) ? (string) $ln['user_name'] : '',
+					'phone' => isset($ln['user_phone']) ? (string) $ln['user_phone'] : '',
+					'roll_number' => isset($ln['roll_number']) ? (string) $ln['roll_number'] : '',
+					'grade' => isset($ln['grade']) ? (string) $ln['grade'] : '',
+					'school_name' => $school_name,
+					'school_key' => $school_key,
+					'order_id' => (int) $ln['order_id'],
+					'order_unique_id' => (string) $ln['order_unique_id'],
+					'order_date' => isset($ln['order_date']) ? (string) $ln['order_date'] : '',
+					'pending_books' => array(),
+					'collected_books' => array(),
+					'pending_qty' => 0,
+					'collected_qty' => 0,
+					'last_collected_at' => '',
+				);
+			}
+			$label = (string) $ln['product_name'] . ($qty > 1 ? ' × ' . $qty : '');
+			if ($done) {
+				$students[$skey]['collected_books'][] = $label;
+				$students[$skey]['collected_qty'] += $qty;
+				if (!empty($ln['delivered_at']) && $ln['delivered_at'] > $students[$skey]['last_collected_at']) {
+					$students[$skey]['last_collected_at'] = (string) $ln['delivered_at'];
+				}
+			} else {
+				$students[$skey]['pending_books'][] = $label;
+				$students[$skey]['pending_qty'] += $qty;
+			}
+
+			if (!isset($schools[$school_key])) {
+				$schools[$school_key] = array(
+					'school_name' => $school_name,
+					'school_id' => !empty($ln['school_id']) ? (int) $ln['school_id'] : 0,
+					'students_total' => 0,
+					'students_pending' => 0,
+					'students_cleared' => 0,
+					'pending_qty' => 0,
+					'collected_qty' => 0,
+				);
+			}
+			$schools[$school_key][$done ? 'collected_qty' : 'pending_qty'] += $qty;
+
+			$bkey = !empty($ln['stock_key']) ? (string) $ln['stock_key'] : ('n:' . strtolower(trim((string) $ln['product_name'])));
+			if (!isset($books[$bkey])) {
+				$books[$bkey] = array(
+					'product_name' => (string) $ln['product_name'],
+					'product_type' => isset($ln['product_type']) ? (string) $ln['product_type'] : '',
+					'pending_qty' => 0,
+					'collected_qty' => 0,
+					'students_waiting' => array(),
+					'schools' => array(),
+				);
+			}
+			if ($done) {
+				$books[$bkey]['collected_qty'] += $qty;
+			} else {
+				$books[$bkey]['pending_qty'] += $qty;
+				$books[$bkey]['students_waiting'][$skey] = true;
+				$books[$bkey]['schools'][$school_name] = true;
+			}
+		}
+
+		$summary = array(
+			'students_total' => count($students),
+			'students_pending' => 0,
+			'students_cleared' => 0,
+			'pending_qty' => 0,
+			'collected_qty' => 0,
+			'schools' => 0,
+		);
+		foreach ($students as &$st) {
+			$st['status'] = $st['pending_qty'] > 0 ? 'pending' : 'cleared';
+			$sc = &$schools[$st['school_key']];
+			$sc['students_total']++;
+			if ($st['status'] === 'pending') {
+				$sc['students_pending']++;
+				$summary['students_pending']++;
+			} else {
+				$sc['students_cleared']++;
+				$summary['students_cleared']++;
+			}
+			unset($sc);
+			$summary['pending_qty'] += $st['pending_qty'];
+			$summary['collected_qty'] += $st['collected_qty'];
+		}
+		unset($st);
+		$summary['schools'] = count($schools);
+
+		foreach ($books as &$bk) {
+			$bk['students_waiting'] = count($bk['students_waiting']);
+			$bk['schools'] = array_keys($bk['schools']);
+		}
+		unset($bk);
+
+		$students = array_values($students);
+		usort($students, function ($a, $b) {
+			if ($a['status'] !== $b['status']) {
+				return $a['status'] === 'pending' ? -1 : 1;
+			}
+			$c = strcasecmp($a['school_name'], $b['school_name']);
+			if ($c !== 0) return $c;
+			$c = strnatcasecmp($a['grade'], $b['grade']);
+			if ($c !== 0) return $c;
+			return strcasecmp($a['student_name'] !== '' ? $a['student_name'] : $a['parent_name'], $b['student_name'] !== '' ? $b['student_name'] : $b['parent_name']);
+		});
+		$schools = array_values($schools);
+		usort($schools, function ($a, $b) {
+			if ($a['students_pending'] !== $b['students_pending']) {
+				return $b['students_pending'] - $a['students_pending'];
+			}
+			return strcasecmp($a['school_name'], $b['school_name']);
+		});
+		$books = array_values($books);
+		usort($books, function ($a, $b) {
+			if ($a['pending_qty'] !== $b['pending_qty']) {
+				return $b['pending_qty'] - $a['pending_qty'];
+			}
+			return strcasecmp($a['product_name'], $b['product_name']);
+		});
+
+		return array(
+			'summary' => $summary,
+			'schools' => $schools,
+			'students' => $students,
+			'books' => $books,
+		);
 	}
 
 	/**

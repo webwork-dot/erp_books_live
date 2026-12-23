@@ -854,7 +854,7 @@ class Pos_app extends Vendor_base
 		$student = array(
 			'name' => '',
 			'roll' => '',
-			'dob' => '',
+			'm_name' => '',
 			'school' => '',
 			'grade' => '',
 		);
@@ -869,9 +869,7 @@ class Pos_app extends Vendor_base
 			} elseif (isset($first_item->roll_no) && trim((string)$first_item->roll_no) !== '') {
 				$student['roll'] = trim((string)$first_item->roll_no);
 			}
-			if (isset($first_item->dob) && trim((string)$first_item->dob) !== '' && trim((string)$first_item->dob) !== '0000-00-00') {
-				$student['dob'] = trim((string)$first_item->dob);
-			}
+			$student['m_name'] = $mn;
 			$school_id = isset($first_item->school_id) ? (int)$first_item->school_id : 0;
 			if ($school_id <= 0 && $this->db->field_exists('school_id', 'tbl_order_details') && !empty($o->school_id)) {
 				$school_id = (int)$o->school_id;

@@ -734,6 +734,58 @@ class Orders extends Vendor_base
 	}
 
 	/**
+	 * Stream one pending-books report as CSV.
+	 *
+	 * @param	array	$report	Order_model::build_pending_books_report() output
+	 * @param	string	$rpt	schools|students|pending|cleared|books
+	 * @return	void
+	 */
+	private function export_pending_books_report_csv(array $report, $rpt)
+	{
+		$rows = array();
+		if ($rpt === 'schools') {
+			$rows[] = array('School', 'Students', 'Still pending', 'Collected', 'Pending qty', 'Delivered qty');
+			foreach ($report['schools'] as $s) {
+				$rows[] = array($s['school_name'], $s['students_total'], $s['students_pending'], $s['students_cleared'], $s['pending_qty'], $s['collected_qty']);
+			}
+		} elseif ($rpt === 'books') {
+			$rows[] = array('Book', 'Type', 'Pending qty', 'Delivered qty', 'Students waiting', 'Schools');
+			foreach ($report['books'] as $b) {
+				$rows[] = array($b['product_name'], $b['product_type'], $b['pending_qty'], $b['collected_qty'], $b['students_waiting'], implode('; ', $b['schools']));
+			}
+		} else {
+			$rows[] = array('Student', 'Roll no.', 'Grade', 'School', 'Parent', 'Phone', 'Order', 'Order date', 'Pending books', 'Collected books', 'Pending qty', 'Status', 'Last collected');
+			foreach ($report['students'] as $st) {
+				if (($rpt === 'pending' || $rpt === 'cleared') && $st['status'] !== $rpt) {
+					continue;
+				}
+				$rows[] = array(
+					$st['student_name'] !== '' ? $st['student_name'] : $st['parent_name'],
+					$st['roll_number'], $st['grade'], $st['school_name'], $st['parent_name'], $st['phone'],
+					$st['order_unique_id'],
+					$st['order_date'] !== '' ? date('d-m-Y', strtotime($st['order_date'])) : '',
+					implode('; ', $st['pending_books']), implode('; ', $st['collected_books']),
+					$st['pending_qty'],
+					$st['status'] === 'pending' ? 'Pending' : 'Collected',
+					$st['last_collected_at'] !== '' ? date('d-m-Y H:i', strtotime($st['last_collected_at'])) : '',
+				);
+			}
+		}
+
+		$names = array('schools' => 'school-wise', 'books' => 'book-wise', 'students' => 'student-wise', 'pending' => 'students-still-pending', 'cleared' => 'students-collected');
+		$filename = 'pending-books-' . $names[$rpt] . '-' . date('Y-m-d') . '.csv';
+		header('Content-Type: text/csv; charset=utf-8');
+		header('Content-Disposition: attachment; filename="' . $filename . '"');
+		$out = fopen('php://output', 'w');
+		fwrite($out, "\xEF\xBB\xBF");
+		foreach ($rows as $r) {
+			fputcsv($out, $r);
+		}
+		fclose($out);
+		exit;
+	}
+
+	/**
 	 * Index - List all orders with filters
 	 *
 	 * @param	string	$param1	Order status (pending, processing, out_for_delivery, delivered, return)
@@ -814,10 +866,16 @@ class Orders extends Vendor_base
 		$page_data['is_pickup_flow'] = $is_pickup_flow;
 		$page_data['is_deliver_later_view'] = $is_deliver_later_view;
 		$dl_tab = strtolower(trim((string) $this->input->get('dl_tab')));
-		if (!in_array($dl_tab, array('orders', 'products'), true)) {
+		if (!in_array($dl_tab, array('orders', 'products', 'reports'), true)) {
 			$dl_tab = $is_deliver_later_view ? 'products' : 'orders';
 		}
 		$page_data['dl_tab'] = $dl_tab;
+		$dl_rpt = strtolower(trim((string) $this->input->get('rpt')));
+		if (!in_array($dl_rpt, array('schools', 'students', 'pending', 'cleared', 'books'), true)) {
+			$dl_rpt = 'schools';
+		}
+		$page_data['dl_rpt'] = $dl_rpt;
+		$page_data['pending_books_report'] = array();
 		$pickup_staff_wh = isset($filter_data['staff_warehouse_ids']) ? $filter_data['staff_warehouse_ids'] : array();
 		$page_data['pickup_counts'] = $is_pickup_flow
 			? $this->Order_model->get_pickup_flow_status_counts($vendor_id, $order_type_scope, $active_dt_norm, $pickup_staff_wh)
@@ -827,7 +885,15 @@ class Orders extends Vendor_base
 		$page_data['ov_stock_warehouses'] = array();
 		$page_data['ov_selected_stock_wh_id'] = 0;
 		$page_data['ov_stock_by_wh_key'] = array();
-		if ($is_deliver_later_view) {
+		if ($is_deliver_later_view && $dl_tab === 'reports') {
+			$dl_lines = $this->Order_model->get_deliver_later_pending_products($vendor_id, $filter_data, 20000, true);
+			$page_data['deliver_later_products'] = $dl_lines;
+			$page_data['pending_books_report'] = $this->Order_model->build_pending_books_report($dl_lines);
+			if ($this->input->get('export') === 'csv') {
+				$this->export_pending_books_report_csv($page_data['pending_books_report'], $dl_rpt);
+				return;
+			}
+		} elseif ($is_deliver_later_view) {
 			$page_data['deliver_later_products'] = $this->Order_model->get_deliver_later_pending_products($vendor_id, $filter_data, 500, true);
 			// Warehouses + stock map for Deliver Later mark-delivered modal
 			if ($this->db->table_exists('erp_purchase_warehouses') && $this->db->table_exists('inventory_locations') && $this->db->table_exists('inventory_stock_snapshot')) {

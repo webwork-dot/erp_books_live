@@ -534,7 +534,7 @@
 		S.customerLocked = !!on;
 		var cust = $('posSellCust');
 		if (cust) cust.classList.toggle('is-locked', S.customerLocked);
-		['posSellPhone', 'posSellName', 'posSellStu', 'posSellRoll', 'posSellDob'].forEach(function (id) {
+		['posSellPhone', 'posSellName', 'posSellStu', 'posSellMid', 'posSellRoll'].forEach(function (id) {
 			var el = $(id);
 			if (!el) return;
 			el.readOnly = S.customerLocked;
@@ -2163,7 +2163,7 @@
 			student: {
 				f_name: stuRaw[0] || '',
 				s_name: stuRaw.slice(1).join(' '),
-				dob: ($('posSellDob') && $('posSellDob').value) || '',
+				m_name: (($('posSellMid') && $('posSellMid').value) || '').trim(),
 				roll_no: ($('posSellRoll') && $('posSellRoll').value) || ''
 			},
 			shipping: give === 'home' ? {
@@ -2297,18 +2297,18 @@
 				var nameEl = $('posSellName');
 				var stuEl = $('posSellStu');
 				var rollEl = $('posSellRoll');
-				var dobEl = $('posSellDob');
+				var midEl = $('posSellMid');
 				if (phoneEl) phoneEl.value = String(res.order.user_phone || '').replace(/\D+/g, '').slice(-10);
 				if (nameEl) nameEl.value = String(res.order.user_name || '').trim();
 				var stu = res.student || {};
 				var stuName = [stu.f_name, stu.s_name].filter(Boolean).join(' ').trim();
 				if (stuEl && stuName) stuEl.value = stuName;
 				if (rollEl && stu.roll_no) rollEl.value = String(stu.roll_no);
-				if (dobEl && stu.dob) dobEl.value = String(stu.dob).slice(0, 10);
+				if (midEl && stu.m_name) midEl.value = String(stu.m_name);
 
 				var more = $('posSellMoreF');
 				var moreBtn = $('posSellMoreBtn');
-				if (more && (stu.roll_no || stu.dob)) {
+				if (more && (stu.roll_no || stu.m_name)) {
 					more.hidden = false;
 					if (moreBtn) moreBtn.hidden = true;
 				}
@@ -2408,14 +2408,14 @@
 				var nameEl = $('posSellName');
 				var stuEl = $('posSellStu');
 				var rollEl = $('posSellRoll');
-				var dobEl = $('posSellDob');
+				var midEl = $('posSellMid');
 				if (phoneEl) phoneEl.value = String(res.order.user_phone || '').replace(/\D+/g, '').slice(-10);
 				if (nameEl) nameEl.value = String(res.order.user_name || '').trim();
 				var stu = res.student || {};
 				var stuName = [stu.f_name, stu.s_name].filter(Boolean).join(' ').trim();
 				if (stuEl && stuName) stuEl.value = stuName;
 				if (rollEl && stu.roll_no) rollEl.value = String(stu.roll_no);
-				if (dobEl && stu.dob) dobEl.value = String(stu.dob).slice(0, 10);
+				if (midEl && stu.m_name) midEl.value = String(stu.m_name);
 				var addr = res.address || {};
 				if ($('posSellAline') && addr.address) $('posSellAline').value = String(addr.address);
 				if ($('posSellPin') && addr.pincode) $('posSellPin').value = String(addr.pincode);
@@ -2425,7 +2425,7 @@
 
 				var more = $('posSellMoreF');
 				var moreBtn = $('posSellMoreBtn');
-				if (more && (stu.roll_no || stu.dob)) {
+				if (more && (stu.roll_no || stu.m_name)) {
 					more.hidden = false;
 					if (moreBtn) moreBtn.hidden = true;
 				}
@@ -2544,7 +2544,7 @@
 		S.got = null;
 		S.disc = 0;
 		S.discOpen = false;
-		['posSellPhone', 'posSellName', 'posSellStu', 'posSellRoll', 'posSellDob', 'posSellAline', 'posSellPin', 'posSellCity', 'posSellLand'].forEach(function (id) {
+		['posSellPhone', 'posSellName', 'posSellStu', 'posSellMid', 'posSellRoll', 'posSellAline', 'posSellPin', 'posSellCity', 'posSellLand'].forEach(function (id) {
 			var el = $(id);
 			if (el) el.value = '';
 		});

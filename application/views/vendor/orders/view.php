@@ -4301,7 +4301,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           $ov_stu_name = trim(implode(' ', array_filter(array($_fn, $_mn, $_sn), function($v) { return $v !== ''; })));
           if (!empty($_st0->grade)) $ov_stu_meta[] = 'Grade: ' . trim((string) $_st0->grade);
           if (!empty($_st0->roll_number)) $ov_stu_meta[] = 'Roll: ' . trim((string) $_st0->roll_number);
-          if (!empty($_st0->dob)) $ov_stu_meta[] = 'DOB: ' . trim((string) $_st0->dob);
+          if ($_mn !== '') $ov_stu_meta[] = 'Middle name: ' . $_mn;
         } elseif (!empty($items_arr) && is_array($items_arr)) {
           $_it0 = $items_arr[0];
           $_fn = !empty($_it0->f_name) ? trim((string) $_it0->f_name) : (!empty($bookset_info->f_name) ? trim((string) $bookset_info->f_name) : '');
@@ -4318,7 +4318,7 @@ if (empty($cancellation_reason) && !empty($order_data[0]->remark)) {
           $ov_stu_name = trim(implode(' ', array_filter(array($_fn, $_mn, $_sn), function($v) { return $v !== ''; })));
           if (!empty($_it0->roll_number)) $ov_stu_meta[] = 'Roll: ' . trim((string) $_it0->roll_number);
           elseif (!empty($_it0->roll_no)) $ov_stu_meta[] = 'Roll: ' . trim((string) $_it0->roll_no);
-          if (!empty($_it0->dob)) $ov_stu_meta[] = 'DOB: ' . trim((string) $_it0->dob);
+          if ($_mn !== '') $ov_stu_meta[] = 'Middle name: ' . $_mn;
         }
         $ov_has_student = ($ov_stu_name !== '' || !empty($ov_stu_meta));
       ?>

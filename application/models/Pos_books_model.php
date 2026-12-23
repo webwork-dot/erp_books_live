@@ -1803,7 +1803,7 @@ class Pos_books_model extends CI_Model
 	/**
 	 * Checkout cart.
 	 * $payload: sale_ref, location_id, customer_name, customer_phone, sale_mode, payment_method, discount_amt, items[]
-	 * + order_only: student{f_name,s_name,dob,roll_no}, delivery_mode school|store|home, shipping{}
+	 * + order_only: student{f_name,m_name,s_name,roll_no}, delivery_mode school|store|home, shipping{}
 	 * sale_mode: order_deliver_pay | order_only | order_pay
 	 * item: line_type=product|bookset_package, product_id?, bookset_id?, package_id?, qty, unit_price, discount, name
 	 */
@@ -1861,7 +1861,7 @@ class Pos_books_model extends CI_Model
 		$delivery_mode = isset($payload['delivery_mode']) ? strtolower(trim((string)$payload['delivery_mode'])) : '';
 		$stu_first = isset($student['f_name']) ? trim((string)$student['f_name']) : '';
 		$stu_last = isset($student['s_name']) ? trim((string)$student['s_name']) : '';
-		$stu_dob = isset($student['dob']) ? trim((string)$student['dob']) : '';
+		$stu_mid = isset($student['m_name']) ? trim((string)$student['m_name']) : '';
 		$stu_roll = isset($student['roll_no']) ? trim((string)$student['roll_no']) : '';
 
 		$customer_phone = $this->normalize_phone($customer_phone);
@@ -2671,8 +2671,8 @@ class Pos_books_model extends CI_Model
 				if (isset($order_item_fields['s_name'])) {
 					$item_row['s_name'] = $stu_last;
 				}
-				if (isset($order_item_fields['dob']) && $stu_dob !== '') {
-					$item_row['dob'] = $stu_dob;
+				if (isset($order_item_fields['m_name'])) {
+					$item_row['m_name'] = $stu_mid;
 				}
 				if (isset($order_item_fields['roll_number'])) {
 					$item_row['roll_number'] = $stu_roll;
@@ -2837,7 +2837,7 @@ class Pos_books_model extends CI_Model
 			'student' => array(
 				'f_name' => $stu_first,
 				's_name' => $stu_last,
-				'dob' => $stu_dob,
+				'm_name' => $stu_mid,
 				'roll_no' => $stu_roll
 			),
 			'shipping' => $shipping,
@@ -3426,12 +3426,12 @@ class Pos_books_model extends CI_Model
 			$delivery_mode = 'store';
 		}
 
-		$student = array('f_name' => '', 's_name' => '', 'dob' => '', 'roll_no' => '');
+		$student = array('f_name' => '', 'm_name' => '', 's_name' => '', 'roll_no' => '');
 		if (!empty($detail['items'])) {
 			$first = $detail['items'][0];
 			$student['f_name'] = isset($first['f_name']) ? (string)$first['f_name'] : '';
 			$student['s_name'] = isset($first['s_name']) ? (string)$first['s_name'] : '';
-			$student['dob'] = isset($first['dob']) ? (string)$first['dob'] : '';
+			$student['m_name'] = isset($first['m_name']) ? (string)$first['m_name'] : '';
 			$student['roll_no'] = isset($first['roll_number']) ? (string)$first['roll_number'] : (isset($first['roll_no']) ? (string)$first['roll_no'] : '');
 		}
 
@@ -3837,12 +3837,12 @@ class Pos_books_model extends CI_Model
 			$delivery_mode = 'store';
 		}
 
-		$student = array('f_name' => '', 's_name' => '', 'dob' => '', 'roll_no' => '');
+		$student = array('f_name' => '', 'm_name' => '', 's_name' => '', 'roll_no' => '');
 		if (!empty($detail['items'])) {
 			$first = $detail['items'][0];
 			$student['f_name'] = isset($first['f_name']) ? (string)$first['f_name'] : '';
 			$student['s_name'] = isset($first['s_name']) ? (string)$first['s_name'] : '';
-			$student['dob'] = isset($first['dob']) ? (string)$first['dob'] : '';
+			$student['m_name'] = isset($first['m_name']) ? (string)$first['m_name'] : '';
 			$student['roll_no'] = isset($first['roll_number']) ? (string)$first['roll_number'] : (isset($first['roll_no']) ? (string)$first['roll_no'] : '');
 		}
 
@@ -3917,7 +3917,7 @@ class Pos_books_model extends CI_Model
 		}
 		$stu_first = isset($student['f_name']) ? trim((string)$student['f_name']) : '';
 		$stu_last = isset($student['s_name']) ? trim((string)$student['s_name']) : '';
-		$stu_dob = isset($student['dob']) ? trim((string)$student['dob']) : '';
+		$stu_mid = isset($student['m_name']) ? trim((string)$student['m_name']) : '';
 		$stu_roll = isset($student['roll_no']) ? trim((string)$student['roll_no']) : '';
 		$items = isset($payload['items']) && is_array($payload['items']) ? $payload['items'] : array();
 		if (empty($items)) {
@@ -4288,8 +4288,8 @@ class Pos_books_model extends CI_Model
 			if (isset($order_item_fields['s_name'])) {
 				$item_row['s_name'] = $stu_last;
 			}
-			if (isset($order_item_fields['dob']) && $stu_dob !== '') {
-				$item_row['dob'] = $stu_dob;
+			if (isset($order_item_fields['m_name'])) {
+				$item_row['m_name'] = $stu_mid;
 			}
 			if (isset($order_item_fields['roll_number'])) {
 				$item_row['roll_number'] = $stu_roll;

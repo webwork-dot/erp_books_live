@@ -298,7 +298,7 @@
    $pc = isset($pickup_counts) && is_array($pickup_counts) ? $pickup_counts : array();
    $deliver_later_products = isset($deliver_later_products) && is_array($deliver_later_products) ? $deliver_later_products : array();
    $dl_tab = isset($dl_tab) ? strtolower(trim((string) $dl_tab)) : 'products';
-   if (!in_array($dl_tab, array('orders', 'products'), true)) {
+   if (!in_array($dl_tab, array('orders', 'products', 'reports'), true)) {
       $dl_tab = 'products';
    }
    $dl_pending_count = 0;
@@ -378,6 +378,7 @@
       if (!empty($filter_data['per_page'])) $dl_base_qs['per_page'] = $filter_data['per_page'];
       $dl_orders_url = base_url($orders_base . '/all') . '?' . http_build_query(array_merge($dl_base_qs, array('dl_tab' => 'orders')));
       $dl_products_url = base_url($orders_base . '/all') . '?' . http_build_query(array_merge($dl_base_qs, array('dl_tab' => 'products')));
+      $dl_reports_url = base_url($orders_base . '/all') . '?' . http_build_query(array_merge($dl_base_qs, array('dl_tab' => 'reports')));
    ?>
    <div class="erp-tabs mb-3" role="tablist">
       <a class="erp-tab <?php echo $dl_tab === 'products' ? 'active' : ''; ?>" href="<?php echo htmlspecialchars($dl_products_url); ?>">
@@ -385,6 +386,9 @@
       </a>
       <a class="erp-tab <?php echo $dl_tab === 'orders' ? 'active' : ''; ?>" href="<?php echo htmlspecialchars($dl_orders_url); ?>">
          Orders <span class="badge"><?php echo (int) (isset($total_count) ? $total_count : 0); ?></span>
+      </a>
+      <a class="erp-tab <?php echo $dl_tab === 'reports' ? 'active' : ''; ?>" href="<?php echo htmlspecialchars($dl_reports_url); ?>">
+         <i class="isax isax-chart-2 me-1"></i>Reports
       </a>
    </div>
    <?php endif; ?>
@@ -573,6 +577,9 @@
          <?php endif; ?>
          <?php if ($is_deliver_later_view): ?>
             <input type="hidden" name="dl_tab" value="<?php echo htmlspecialchars($dl_tab); ?>">
+            <?php if ($dl_tab === 'reports' && !empty($dl_rpt)): ?>
+               <input type="hidden" name="rpt" value="<?php echo htmlspecialchars($dl_rpt); ?>">
+            <?php endif; ?>
          <?php endif; ?>
          <?php if (!empty($selected_stall_id)): ?>
             <input type="hidden" name="stall_id" value="<?php echo (int)$selected_stall_id; ?>">
@@ -585,7 +592,15 @@
       </div>
    </form>
 
-   <?php if ($is_deliver_later_view && $dl_tab === 'products'): ?>
+   <?php if ($is_deliver_later_view && $dl_tab === 'reports'): ?>
+   <?php $this->load->view('vendor/orders/_pending_books_report', array(
+      'report' => isset($pending_books_report) ? $pending_books_report : array(),
+      'dl_rpt' => isset($dl_rpt) ? $dl_rpt : 'schools',
+      'dl_report_base_qs' => array_merge($dl_base_qs, array('dl_tab' => 'reports')),
+      'dl_report_base_url' => base_url($orders_base . '/all'),
+      'order_type_scope' => isset($order_type_scope) ? $order_type_scope : '',
+   )); ?>
+   <?php elseif ($is_deliver_later_view && $dl_tab === 'products'): ?>
    <div class="row">
       <div class="col-12">
          <div class="erp-table-card card mrg_bottom">
@@ -605,6 +620,7 @@
                   <thead>
                      <tr>
                         <th>Order</th>
+                        <th>Student</th>
                         <th>Customer</th>
                         <th>Product</th>
                         <th>Package</th>
@@ -621,7 +637,7 @@
                      <?php if (empty($deliver_later_products)): ?>
                         <?php
                         $this->load->view('vendor/layouts/partials/empty_state', array(
-                           'colspan' => 11,
+                           'colspan' => 12,
                            'icon' => 'box-1',
                            'message' => 'No deliver-later products found.',
                            'submessage' => 'Create a POS order with Deliver Later items to see them here.'
@@ -648,6 +664,21 @@
                                  <?php echo htmlspecialchars($ouid !== '' ? $ouid : ('#' . (int) $dlp['order_id'])); ?>
                               </a>
                               <div class="small text-muted"><?php echo !empty($dlp['order_date']) ? htmlspecialchars(date('d M Y', strtotime($dlp['order_date']))) : ''; ?></div>
+                           </td>
+                           <td>
+                              <?php if (!empty($dlp['student_name'])): ?>
+                                 <div class="fw-semibold"><?php echo htmlspecialchars($dlp['student_name']); ?></div>
+                              <?php else: ?>
+                                 <span class="text-muted">—</span>
+                              <?php endif; ?>
+                              <?php
+                              $dl_st_meta = array();
+                              if (!empty($dlp['grade'])) $dl_st_meta[] = $dlp['grade'];
+                              if (!empty($dlp['roll_number'])) $dl_st_meta[] = 'Roll ' . $dlp['roll_number'];
+                              ?>
+                              <?php if (!empty($dl_st_meta)): ?>
+                                 <div class="small text-muted"><?php echo htmlspecialchars(implode(' · ', $dl_st_meta)); ?></div>
+                              <?php endif; ?>
                            </td>
                            <td>
                               <div><?php echo htmlspecialchars(isset($dlp['user_name']) ? $dlp['user_name'] : ''); ?></div>

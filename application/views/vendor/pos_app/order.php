@@ -60,15 +60,10 @@ $show_invoice = !empty($is_paid) && $invoice_no !== '';
 $stu = (isset($student) && is_array($student)) ? $student : array();
 $stu_name = isset($stu['name']) ? trim((string)$stu['name']) : '';
 $stu_roll = isset($stu['roll']) ? trim((string)$stu['roll']) : '';
-$stu_dob = isset($stu['dob']) ? trim((string)$stu['dob']) : '';
+$stu_m_name = isset($stu['m_name']) ? trim((string)$stu['m_name']) : '';
 $stu_school = isset($stu['school']) ? trim((string)$stu['school']) : '';
 $stu_grade = isset($stu['grade']) ? trim((string)$stu['grade']) : '';
-$stu_dob_fmt = '';
-if ($stu_dob !== '') {
-	$ts = strtotime($stu_dob);
-	$stu_dob_fmt = $ts ? date('d M Y', $ts) : $stu_dob;
-}
-$has_student = ($stu_name !== '' || $stu_roll !== '' || $stu_dob_fmt !== '' || $stu_grade !== '');
+$has_student = ($stu_name !== '' || $stu_roll !== '' || $stu_grade !== '');
 
 $ship = (isset($ship_address) && is_object($ship_address)) ? $ship_address : null;
 $home_addr_lines = array();
@@ -365,12 +360,12 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 							</div>
 						</div>
 					<?php endif; ?>
-					<?php if ($stu_dob_fmt !== ''): ?>
+					<?php if ($stu_m_name !== ''): ?>
 						<div class="pos-order-student-field">
-							<span class="pos-order-student-fico" aria-hidden="true"><svg class="i"><use href="#pos-i-cal"/></svg></span>
+							<span class="pos-order-student-fico" aria-hidden="true"><svg class="i"><use href="#pos-i-user"/></svg></span>
 							<div>
-								<em>Date of Birth</em>
-								<strong><?php echo htmlspecialchars($stu_dob_fmt); ?></strong>
+								<em>Middle Name</em>
+								<strong><?php echo htmlspecialchars($stu_m_name); ?></strong>
 							</div>
 						</div>
 					<?php endif; ?>

@@ -127,22 +127,22 @@ if ($default_school_name !== '') {
 						<label class="pos-f is-float" id="posSellFStu">
 							<input id="posSellStu" autocomplete="off" placeholder=" ">
 							<span class="pos-f-float">Student full name</span>
-							<em>Enter first and last name</em>
+							<em>Enter first name and surname</em>
 						</label>
 					</div>
 					<div class="pos-co-cust-extra-wrap" id="posSellExtraWrap">
 						<button type="button" class="pos-co-more" id="posSellMoreBtn">
 							<svg class="i"><use href="#pos-i-plus"/></svg>
-							<span>Add roll number &amp; birth date</span>
+							<span>Add middle name &amp; roll number</span>
 						</button>
 						<div class="pos-co-cust-extra" id="posSellMoreF" hidden>
 							<label class="pos-f is-float">
+								<input id="posSellMid" autocomplete="off" placeholder=" ">
+								<span class="pos-f-float">Middle name</span>
+							</label>
+							<label class="pos-f is-float">
 								<input id="posSellRoll" inputmode="numeric" placeholder=" ">
 								<span class="pos-f-float">Roll number</span>
-							</label>
-							<label class="pos-f is-float is-date">
-								<input id="posSellDob" type="date" placeholder=" ">
-								<span class="pos-f-float">Birth date</span>
 							</label>
 						</div>
 					</div>
@@ -338,4 +338,4 @@ window.POS_SELL_CFG = {
 	payment: <?php echo json_encode(isset($payment_config) && is_array($payment_config) ? $payment_config : array('configured' => false, 'checkout_method' => '', 'label' => 'Pay Online')); ?>
 };
 </script>
-<script src="<?php echo base_url('assets/js/pos-app-sell.js'); ?>?v=53"></script>
+<script src="<?php echo base_url('assets/js/pos-app-sell.js'); ?>?v=54"></script>

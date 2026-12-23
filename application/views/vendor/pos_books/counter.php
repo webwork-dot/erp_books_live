@@ -409,12 +409,12 @@
 								<input type="text" id="posStuFirst" class="form-control form-control-sm" autocomplete="off">
 							</div>
 							<div class="posb-field">
-								<label for="posStuLast">Last name <span id="posStuLastReq" class="posb-req">*</span><span id="posStuLastOpt" class="posb-opt is-hidden">(optional)</span></label>
-								<input type="text" id="posStuLast" class="form-control form-control-sm" autocomplete="off">
+								<label for="posStuMiddle">Middle name <span class="posb-opt">(optional)</span></label>
+								<input type="text" id="posStuMiddle" class="form-control form-control-sm" autocomplete="off">
 							</div>
 							<div class="posb-field">
-								<label for="posStuDob">Date of birth <span class="posb-opt">(optional)</span></label>
-								<input type="date" id="posStuDob" class="form-control form-control-sm" max="">
+								<label for="posStuLast">Surname <span id="posStuLastReq" class="posb-req">*</span><span id="posStuLastOpt" class="posb-opt is-hidden">(optional)</span></label>
+								<input type="text" id="posStuLast" class="form-control form-control-sm" autocomplete="off">
 							</div>
 							<div class="posb-field">
 								<label for="posStuRoll">Roll no <span class="posb-opt">(optional)</span></label>
@@ -4488,11 +4488,10 @@
 		if (needsStudentDeliverySteps()) {
 			var first = (document.getElementById('posStuFirst').value || '').trim();
 			var last = (document.getElementById('posStuLast').value || '').trim();
-			var dob = (document.getElementById('posStuDob').value || '').trim();
+			var middle = (document.getElementById('posStuMiddle').value || '').trim();
 			var roll = (document.getElementById('posStuRoll').value || '').trim();
-			var studentName = (first + ' ' + last).trim();
+			var studentName = [first, middle, last].filter(Boolean).join(' ');
 			if (studentName) cells.push({ label: 'Student', value: studentName, wide: false });
-			if (dob) cells.push({ label: 'DOB', value: dob, wide: false });
 			if (roll) cells.push({ label: 'Roll no', value: roll, wide: false });
 			cells.push({ label: 'Delivery', value: deliverLabel(getDeliverMode()) || '—', wide: false });
 			if (getDeliverMode() === 'home') {
@@ -4781,19 +4780,12 @@
 		if (needsStudentDeliverySteps()) {
 			var first = (document.getElementById('posStuFirst').value || '').trim();
 			var last = (document.getElementById('posStuLast').value || '').trim();
-			var dob = (document.getElementById('posStuDob').value || '').trim();
 			var deliver = getDeliverMode();
 			if (phone.length < 10) return 'Enter a valid 10-digit customer phone.';
 			if (!name) return 'Enter customer name (or select an existing customer).';
 			if (studentNamesRequired()) {
 				if (!first) return 'Enter student first name (required for bookset orders).';
-				if (!last) return 'Enter student last name (required for bookset orders).';
-			}
-			if (dob) {
-				var d = new Date(dob);
-				var today = new Date();
-				today.setHours(23, 59, 59, 999);
-				if (d > today) return 'Date of birth cannot be in the future.';
+				if (!last) return 'Enter student surname (required for bookset orders).';
 			}
 			if (mode === 'order_deliver_pay') {
 				if (deliver !== 'store') {
@@ -4873,12 +4865,6 @@
 		}
 		if (orderOnlyBlock) {
 			orderOnlyBlock.classList.toggle('is-hidden', !showStudentDelivery);
-			if (showStudentDelivery) {
-				var dob = document.getElementById('posStuDob');
-				if (dob && !dob.getAttribute('max')) {
-					dob.setAttribute('max', new Date().toISOString().slice(0, 10));
-				}
-			}
 		}
 		syncDeliverUI();
 		syncStudentNameRequiredUi();
@@ -5824,7 +5810,7 @@
 		var stu = collectOrder.student || {};
 		document.getElementById('posStuFirst').value = stu.f_name || '';
 		document.getElementById('posStuLast').value = stu.s_name || '';
-		document.getElementById('posStuDob').value = stu.dob || '';
+		document.getElementById('posStuMiddle').value = stu.m_name || '';
 		document.getElementById('posStuRoll').value = stu.roll_no || '';
 
 		var deliver = collectOrder.delivery_mode || 'store';
@@ -6002,7 +5988,7 @@
 				if (cuid) cuid.value = '0';
 				document.getElementById('posSaleMode').value = '';
 				document.querySelectorAll('#posSaleModeChips .posb-mode-btn').forEach(function (b) { b.classList.remove('active'); });
-				['posStuFirst','posStuLast','posStuDob','posStuRoll','posShipName','posShipMobile','posShipPincode','posShipAddressLine','posShipLandmark','posShipAltMobile','posPayAmtReceived'].forEach(function (id) {
+				['posStuFirst','posStuMiddle','posStuLast','posStuRoll','posShipName','posShipMobile','posShipPincode','posShipAddressLine','posShipLandmark','posShipAltMobile','posPayAmtReceived'].forEach(function (id) {
 					var el = document.getElementById(id);
 					if (el) el.value = '';
 				});
@@ -6086,7 +6072,7 @@
 			student = {
 				f_name: (document.getElementById('posStuFirst').value || '').trim(),
 				s_name: (document.getElementById('posStuLast').value || '').trim(),
-				dob: (document.getElementById('posStuDob').value || '').trim(),
+				m_name: (document.getElementById('posStuMiddle').value || '').trim(),
 				roll_no: (document.getElementById('posStuRoll').value || '').trim()
 			};
 			deliverMode = mode === 'order_deliver_pay' ? 'store' : getDeliverMode();
@@ -6215,7 +6201,7 @@
 				setCustomerHint('Enter phone to pick an existing customer, or continue to add a new one.');
 				document.getElementById('posSaleMode').value = '';
 				document.querySelectorAll('#posSaleModeChips .posb-mode-btn').forEach(function (b) { b.classList.remove('active'); });
-				['posStuFirst','posStuLast','posStuDob','posStuRoll','posShipName','posShipMobile','posShipPincode','posShipAddressLine','posShipLandmark','posShipAltMobile','posPayAmtReceived'].forEach(function (id) {
+				['posStuFirst','posStuMiddle','posStuLast','posStuRoll','posShipName','posShipMobile','posShipPincode','posShipAddressLine','posShipLandmark','posShipAltMobile','posPayAmtReceived'].forEach(function (id) {
 					var el = document.getElementById(id);
 					if (el) el.value = '';
 				});
