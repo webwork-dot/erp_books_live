@@ -20,6 +20,8 @@ $order = isset($d['order_obj']) ? $d['order_obj'] : (object) array();
 $products = isset($d['products']) ? $d['products'] : array();
 $page_size = !empty($d['page_size']) ? strtolower(trim((string) $d['page_size'])) : 'a4';
 $is_thermal = in_array($page_size, array('80mm', '58mm'), true);
+// ?mono=1: pure black-on-white for direct thermal printing, where pale greys print as nothing.
+$is_mono = $is_thermal && (string) get_instance()->input->get('mono') === '1';
 
 // Customer details: name only (no school/place suffix like "Name (School …)")
 $bill_name = isset($d['user_name']) ? trim((string) $d['user_name']) : '';
@@ -906,6 +908,17 @@ if (!empty($order->razorpay_order_id)) {
     }
     <?php endif; ?>
   </style>
+  <?php if ($is_mono): ?>
+  <style>
+    body.invoice-thermal, body.invoice-thermal * {
+      color: #000 !important;
+      border-color: #000 !important;
+      background-color: #fff !important;
+      box-shadow: none !important;
+      text-shadow: none !important;
+    }
+  </style>
+  <?php endif; ?>
 </head>
 
 <body class="invoice<?= $is_thermal ? ' invoice-thermal' : '' ?>">

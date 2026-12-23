@@ -700,6 +700,7 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 			Print
 		</button>
 		<button type="button" class="pos-btn lite" id="posPrintDone">Done</button>
+		<button type="button" class="pos-btn lite" id="posPrintChange" style="display:none; grid-column:1 / -1;">Change printer</button>
 	</div>
 </div>
 
@@ -774,9 +775,22 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 		if (s) s.classList.remove('open');
 	}
 
+	var appUa = navigator.userAgent || '';
+	var inAndroidApp = /WebworkPOS\//.test(appUa) || /;\s*wv\)/i.test(appUa);
+	var nativePrint = (window.WebworkPrint && typeof window.WebworkPrint.print === 'function') ? window.WebworkPrint : null;
+
+	/* Android app prints on a 3-inch (80mm) thermal roll, so it always uses the 80mm template. */
+	function printableInvoiceUrl() {
+		if (!invoiceUrl || !inAndroidApp) return invoiceUrl;
+		var abs = new URL(invoiceUrl, window.location.href);
+		abs.searchParams.set('template', 'tax_invoice_80mm');
+		abs.searchParams.set('mono', '1');
+		return abs.toString();
+	}
+
 	function openPrint() {
 		var frame = document.getElementById('posPrintFrame');
-		if (frame && invoiceUrl) frame.src = invoiceUrl;
+		if (frame && invoiceUrl) frame.src = printableInvoiceUrl();
 		openSheet('posPrintVeil', 'posPrintSheet');
 	}
 	function closePrint() {
@@ -785,6 +799,14 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 		if (frame) frame.src = 'about:blank';
 	}
 	function doBrowserPrint() {
+		if (nativePrint) {
+			nativePrint.print(printableInvoiceUrl(), 'Invoice ' + orderId);
+			return;
+		}
+		if (inAndroidApp) {
+			alert('Printing needs the latest Web Work POS app. Please update the app, then try again.');
+			return;
+		}
 		var frame = document.getElementById('posPrintFrame');
 		try {
 			if (frame && frame.contentWindow) frame.contentWindow.focus();
@@ -800,6 +822,11 @@ $delivery_status_class = $is_delivered ? 'is-ok' : ($is_paid && !$is_cancelled ?
 	var printDone = document.getElementById('posPrintDone');
 	var printDo = document.getElementById('posPrintDo');
 	var printVeil = document.getElementById('posPrintVeil');
+	var printChange = document.getElementById('posPrintChange');
+	if (printChange && nativePrint && typeof nativePrint.choosePrinter === 'function') {
+		printChange.style.display = '';
+		printChange.addEventListener('click', function () { nativePrint.choosePrinter(); });
+	}
 	if (printClose) printClose.addEventListener('click', closePrint);
 	if (printDone) printDone.addEventListener('click', closePrint);
 	if (printDo) printDo.addEventListener('click', doBrowserPrint);
