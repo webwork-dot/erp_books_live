@@ -1830,6 +1830,7 @@ class Purchase_in_model extends CI_Model
 						'hsn' => isset($item['hsn']) ? (string)$item['hsn'] : '',
 						'school_id' => $school_id > 0 ? $school_id : '',
 						'school_name' => $school_name,
+						'warehouse_id' => $this->po_line_warehouse_id($item, $po),
 						'gst_percent' => $gst,
 						'stock' => '',
 						'qty' => $qty,
@@ -1908,8 +1909,59 @@ class Purchase_in_model extends CI_Model
 		return $updated;
 	}
 
+	/**
+	 * Per-line delivery warehouse (NULL = the PO's main warehouse).
+	 * Checked on use, not only in ensureTables(), because that check is cached per login session.
+	 */
+	public function ensure_po_item_warehouse_column()
+	{
+		static $done = FALSE;
+		if ($done) {
+			return;
+		}
+		$done = TRUE;
+		$table = 'erp_purchase_order_items';
+		if (!$this->db->table_exists($table) || $this->db->field_exists('warehouse_id', $table)) {
+			return;
+		}
+		$this->db->query("ALTER TABLE `{$table}` ADD COLUMN `warehouse_id` INT UNSIGNED DEFAULT NULL AFTER `school_name`");
+		$this->db->query("ALTER TABLE `{$table}` ADD KEY `idx_warehouse_id` (`warehouse_id`)");
+		// list_fields() caches per request; without this the new column is filtered out of inserts.
+		unset($this->db->data_cache['field_names'][$table]);
+	}
+
+	/**
+	 * Warehouse a PO line is delivered to.
+	 */
+	public function po_line_warehouse_id($line, $po)
+	{
+		$wid = isset($line['warehouse_id']) ? (int)$line['warehouse_id'] : 0;
+		return $wid > 0 ? $wid : (int)(isset($po['warehouse_id']) ? $po['warehouse_id'] : 0);
+	}
+
+	/**
+	 * PO lines grouped by delivery warehouse, main warehouse first.
+	 *
+	 * @return array warehouse_id => list of lines
+	 */
+	public function group_po_lines_by_warehouse($po, $items)
+	{
+		$main = (int)(isset($po['warehouse_id']) ? $po['warehouse_id'] : 0);
+		$groups = array();
+		if ($main > 0) {
+			$groups[$main] = array();
+		}
+		foreach ((array)$items as $line) {
+			$groups[$this->po_line_warehouse_id($line, $po)][] = $line;
+		}
+		return array_filter($groups, function ($lines) {
+			return !empty($lines);
+		});
+	}
+
 	public function get_purchase_order_items($po_id)
 	{
+		$this->ensure_po_item_warehouse_column();
 		$this->db->from('erp_purchase_order_items');
 		$this->db->where('po_id', (int)$po_id);
 		$this->db->order_by('line_no', 'ASC');
@@ -2320,6 +2372,7 @@ class Purchase_in_model extends CI_Model
 	public function create_purchase_order($header, $items)
 	{
 		$this->ensureTables();
+		$this->ensure_po_item_warehouse_column();
 		$header = $this->normalize_purchase_order_header($header);
 		$this->db->trans_begin();
 		$this->db->insert('erp_purchase_orders', $header);
@@ -2352,6 +2405,7 @@ class Purchase_in_model extends CI_Model
 	public function update_purchase_order($po_id, $owner_vendor_id, $header, $items)
 	{
 		$this->ensureTables();
+		$this->ensure_po_item_warehouse_column();
 		$po_id = (int)$po_id;
 		$owner_vendor_id = (int)$owner_vendor_id;
 		$existing = $this->get_purchase_order($po_id, $owner_vendor_id);
@@ -2463,6 +2517,7 @@ class Purchase_in_model extends CI_Model
 	 */
 	protected function normalize_purchase_order_item(array $item, $po_id, $line_no)
 	{
+		$this->ensure_po_item_warehouse_column();
 		$item['po_id'] = (int)$po_id;
 		$item['line_no'] = (int)$line_no;
 		$product_id = isset($item['product_id']) ? (int)$item['product_id'] : 0;

@@ -4,9 +4,13 @@
 	$warehouse = isset($warehouse) && is_array($warehouse) ? $warehouse : array();
 	$supplier = isset($supplier) && is_array($supplier) ? $supplier : array();
 	$items = isset($items) && is_array($items) ? $items : array();
-	$school_pack = purchase_school_line_groups($items);
-	$school_grouped = !empty($school_pack['grouped']);
 	$site = isset($site) && is_array($site) ? $site : array();
+	$gst_split = isset($gst_split) && is_array($gst_split) ? $gst_split : array();
+	// One copy per delivery warehouse; a single-warehouse PO prints as before.
+	$copies = (isset($copies) && is_array($copies) && count($copies) > 1)
+		? $copies
+		: array(array('warehouse' => $warehouse, 'items' => $items, 'gst_split' => $gst_split));
+	$multi_copy = count($copies) > 1;
 	$fmt = function($n) { return number_format((float)$n, 2); };
 	$fmtQty = function($n) {
 		return rtrim(rtrim(number_format((float)$n, 3, '.', ''), '0'), '.');
@@ -26,13 +30,6 @@
 	$fssai = !empty($company['fssai_no']) ? $company['fssai_no'] : '';
 	$po_no = !empty($po['po_no']) ? $po['po_no'] : '-';
 	$po_date = !empty($po['po_date']) ? date('d-m-Y', strtotime($po['po_date'])) : '-';
-	$basic = (float)(isset($po['basic_amount']) ? $po['basic_amount'] : 0);
-	$taxable = (float)(isset($po['taxable_amount']) ? $po['taxable_amount'] : 0);
-	$gst_split = isset($gst_split) && is_array($gst_split) ? $gst_split : array();
-	$cgst = (float)(isset($gst_split['cgst']) ? $gst_split['cgst'] : (isset($po['cgst_amount']) ? $po['cgst_amount'] : 0));
-	$sgst = (float)(isset($gst_split['sgst']) ? $gst_split['sgst'] : (isset($po['sgst_amount']) ? $po['sgst_amount'] : 0));
-	$igst = (float)(isset($gst_split['igst']) ? $gst_split['igst'] : (isset($po['igst_amount']) ? $po['igst_amount'] : 0));
-	$gst_total = (float)(isset($gst_split['gst_total']) ? $gst_split['gst_total'] : ($cgst + $sgst + $igst));
 	$grand = (float)(isset($po['grand_total']) ? $po['grand_total'] : 0);
 	$narration = !empty($po['notes']) ? (string)$po['notes'] : '';
 	$terms = !empty($site['po_terms']) ? (string)$site['po_terms'] : '';
@@ -51,7 +48,6 @@
 			. "5. Any dispute arising out of this order shall be subject to the jurisdiction of the buyer's location.";
 	}
 	$sign_src = !empty($signature_src) ? $signature_src : '';
-	$words = function_exists('rupees_word') ? rupees_word($grand) : ('Rs. ' . $fmt($grand) . ' Only');
 	$rich = function($html) {
 		$html = trim((string)$html);
 		if ($html === '') {
@@ -63,19 +59,6 @@
 		}
 		return strip_tags($html, $allowed);
 	};
-
-	// Tax rate breakdown from lines
-	$tax_groups = array();
-	foreach ($items as $line) {
-		$rate = round((float)$line['gst_percent'], 2);
-		$key = number_format($rate, 2, '.', '');
-		if (!isset($tax_groups[$key])) {
-			$tax_groups[$key] = array('rate' => $rate, 'taxable' => 0, 'gst' => 0);
-		}
-		$tax_groups[$key]['taxable'] += (float)$line['taxable_amount'];
-		$tax_groups[$key]['gst'] += (float)$line['gst_amount'];
-	}
-	ksort($tax_groups);
 ?>
 <!DOCTYPE html>
 <html>
@@ -108,9 +91,57 @@ table { border-collapse: collapse; width: 100%; }
 .footer-box td { vertical-align: top; padding: 6px; }
 .sign { text-align: center; height: 70px; }
 .sign img { max-height: 55px; max-width: 140px; }
+.copy-break { page-break-before: always; }
 </style>
 </head>
 <body>
+<?php foreach ($copies as $copy_index => $copy):
+	$copy_warehouse = isset($copy['warehouse']) && is_array($copy['warehouse']) ? $copy['warehouse'] : array();
+	$copy_items = isset($copy['items']) && is_array($copy['items']) ? $copy['items'] : array();
+	$copy_gst = isset($copy['gst_split']) && is_array($copy['gst_split']) ? $copy['gst_split'] : array();
+	$school_pack = purchase_school_line_groups($copy_items);
+	$school_grouped = !empty($school_pack['grouped']);
+
+	if ($multi_copy) {
+		$basic = 0.0;
+		$taxable = 0.0;
+		$line_gst = 0.0;
+		foreach ($copy_items as $line) {
+			$basic += (float)(isset($line['basic_amount']) ? $line['basic_amount'] : 0);
+			$taxable += (float)(isset($line['taxable_amount']) ? $line['taxable_amount'] : 0);
+			$line_gst += (float)(isset($line['gst_amount']) ? $line['gst_amount'] : 0);
+		}
+		$cgst = (float)(isset($copy_gst['cgst']) ? $copy_gst['cgst'] : 0);
+		$sgst = (float)(isset($copy_gst['sgst']) ? $copy_gst['sgst'] : 0);
+		$igst = (float)(isset($copy_gst['igst']) ? $copy_gst['igst'] : 0);
+		$gst_total = (float)(isset($copy_gst['gst_total']) ? $copy_gst['gst_total'] : $line_gst);
+		$copy_total = round($taxable + $gst_total, 2);
+		$words_amount = $copy_total;
+	} else {
+		$basic = (float)(isset($po['basic_amount']) ? $po['basic_amount'] : 0);
+		$taxable = (float)(isset($po['taxable_amount']) ? $po['taxable_amount'] : 0);
+		$cgst = (float)(isset($copy_gst['cgst']) ? $copy_gst['cgst'] : (isset($po['cgst_amount']) ? $po['cgst_amount'] : 0));
+		$sgst = (float)(isset($copy_gst['sgst']) ? $copy_gst['sgst'] : (isset($po['sgst_amount']) ? $po['sgst_amount'] : 0));
+		$igst = (float)(isset($copy_gst['igst']) ? $copy_gst['igst'] : (isset($po['igst_amount']) ? $po['igst_amount'] : 0));
+		$gst_total = (float)(isset($copy_gst['gst_total']) ? $copy_gst['gst_total'] : ($cgst + $sgst + $igst));
+		$copy_total = $grand;
+		$words_amount = $grand;
+	}
+	$words = function_exists('rupees_word') ? rupees_word($words_amount) : ('Rs. ' . $fmt($words_amount) . ' Only');
+
+	$tax_groups = array();
+	foreach ($copy_items as $line) {
+		$rate = round((float)$line['gst_percent'], 2);
+		$key = number_format($rate, 2, '.', '');
+		if (!isset($tax_groups[$key])) {
+			$tax_groups[$key] = array('rate' => $rate, 'taxable' => 0, 'gst' => 0);
+		}
+		$tax_groups[$key]['taxable'] += (float)$line['taxable_amount'];
+		$tax_groups[$key]['gst'] += (float)$line['gst_amount'];
+	}
+	ksort($tax_groups);
+?>
+<?php if ($copy_index > 0): ?><div class="copy-break"></div><?php endif; ?>
 <table class="border" width="100%">
 	<tr>
 		<td colspan="3" class="topbar">
@@ -118,7 +149,13 @@ table { border-collapse: collapse; width: 100%; }
 				<tr>
 					<td width="30%"><strong>GSTIN:</strong> <?php echo htmlspecialchars($gstin); ?></td>
 					<td width="40%" class="center"><strong>PURCHASE ORDER</strong></td>
-					<td width="30%" class="right">Original Copy</td>
+					<td width="30%" class="right">
+						<?php if ($multi_copy): ?>
+							Copy <?php echo (int)$copy_index + 1; ?> of <?php echo count($copies); ?>
+						<?php else: ?>
+							Original Copy
+						<?php endif; ?>
+					</td>
 				</tr>
 			</table>
 		</td>
@@ -153,8 +190,8 @@ table { border-collapse: collapse; width: 100%; }
 		<td>
 			<h4>Ship To</h4>
 			<div class="val">
-				<strong><?php echo htmlspecialchars((string)($warehouse['warehouse_name'] ?? '-')); ?></strong><br>
-				<?php echo htmlspecialchars($addr($warehouse)); ?><br>
+				<strong><?php echo htmlspecialchars((string)($copy_warehouse['warehouse_name'] ?? '-')); ?></strong><br>
+				<?php echo htmlspecialchars($addr($copy_warehouse)); ?><br>
 				<?php if (!empty($company['contact_person_name'])): ?>
 					Contact: <?php echo htmlspecialchars((string)$company['contact_person_name']); ?>
 					<?php if (!empty($company['contact_person_number'])): ?>
@@ -169,6 +206,9 @@ table { border-collapse: collapse; width: 100%; }
 				PO No.: <strong><?php echo htmlspecialchars($po_no); ?></strong><br>
 				Date: <?php echo htmlspecialchars($po_date); ?><br>
 				Company GSTIN: <?php echo htmlspecialchars($gstin); ?>
+				<?php if ($multi_copy): ?>
+					<br>Delivery <?php echo (int)$copy_index + 1; ?> of <?php echo count($copies); ?> warehouses
+				<?php endif; ?>
 			</div>
 		</td>
 	</tr>
@@ -190,7 +230,7 @@ table { border-collapse: collapse; width: 100%; }
 	<tbody>
 		<?php
 			$sr = 1;
-			$render_groups = $school_grouped ? $school_pack['groups'] : array(array('school_name' => '', 'lines' => $items));
+			$render_groups = $school_grouped ? $school_pack['groups'] : array(array('school_name' => '', 'lines' => $copy_items));
 			foreach ($render_groups as $group):
 				if ($school_grouped):
 		?>
@@ -212,7 +252,7 @@ table { border-collapse: collapse; width: 100%; }
 			<td class="right"><?php echo $fmt($line['taxable_amount']); ?></td>
 		</tr>
 		<?php endforeach; endforeach; ?>
-		<?php for ($i = count($items); $i < 8; $i++): ?>
+		<?php for ($i = count($copy_items); $i < 8; $i++): ?>
 		<tr>
 			<td style="height:14px;">&nbsp;</td>
 			<td></td><td></td><td></td><td></td><td></td><td></td><td></td>
@@ -224,7 +264,7 @@ table { border-collapse: collapse; width: 100%; }
 <table class="border" width="100%" style="margin-top:-1px;">
 	<tr>
 		<td width="58%" style="padding:6px; vertical-align:top;">
-			<strong>Amount in Words:</strong><br>
+			<strong>Amount in Words<?php echo $multi_copy ? ' (this delivery)' : ''; ?>:</strong><br>
 			Rs : <?php echo htmlspecialchars($words); ?>
 		</td>
 		<td width="42%" style="padding:0;">
@@ -232,7 +272,12 @@ table { border-collapse: collapse; width: 100%; }
 				<tr><td class="label">Total Basic</td><td class="right"><?php echo $fmt($basic); ?></td></tr>
 				<tr><td class="label">Taxable</td><td class="right"><?php echo $fmt($taxable); ?></td></tr>
 				<tr><td class="label">Total GST</td><td class="right"><?php echo $fmt($gst_total); ?></td></tr>
-				<tr><td class="label">Grand Total</td><td class="right"><strong><?php echo $fmt($grand); ?></strong></td></tr>
+				<?php if ($multi_copy): ?>
+					<tr><td class="label">This Delivery Total</td><td class="right"><strong><?php echo $fmt($copy_total); ?></strong></td></tr>
+					<tr><td class="label">PO Grand Total (all <?php echo count($copies); ?> warehouses)</td><td class="right"><?php echo $fmt($grand); ?></td></tr>
+				<?php else: ?>
+					<tr><td class="label">Grand Total</td><td class="right"><strong><?php echo $fmt($grand); ?></strong></td></tr>
+				<?php endif; ?>
 			</table>
 		</td>
 	</tr>
@@ -294,5 +339,6 @@ table { border-collapse: collapse; width: 100%; }
 		</td>
 	</tr>
 </table>
+<?php endforeach; ?>
 </body>
 </html>

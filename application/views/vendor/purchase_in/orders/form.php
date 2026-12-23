@@ -318,6 +318,64 @@
 	border-color: #a5b4fc;
 	background-color: #f8faff;
 }
+.po-group-head .po-group-wh-wrap {
+	flex: 1 1 200px;
+	min-width: 170px;
+}
+.po-group-wh {
+	height: 38px;
+	min-height: 38px;
+	border-color: #cbd5e1;
+	background-color: #fff;
+	font-size: 0.78rem;
+	font-weight: 600;
+	color: #0f172a;
+}
+.po-group-wh.is-other {
+	border-color: #f59e0b;
+	background-color: #fffbeb;
+}
+.po-group-wh-wrap .select2-container { width: 100% !important; }
+.po-form .po-group-wh-wrap .select2-container--default .select2-selection--single {
+	height: 38px !important;
+	min-height: 38px;
+	border-color: #cbd5e1;
+	background-color: #fff;
+}
+.po-form .po-group-wh-wrap .select2-container--default .select2-selection--single .select2-selection__rendered {
+	line-height: 36px;
+	font-weight: 600;
+	color: #0f172a;
+}
+.po-form .po-group-wh-wrap .select2-container--default .select2-selection--single .select2-selection__arrow {
+	height: 36px;
+	top: 1px;
+}
+.po-form .po-group-wh-wrap.is-other .select2-container--default .select2-selection--single {
+	border-color: #f59e0b;
+	background-color: #fffbeb;
+}
+.po-form .po-group-wh-wrap .select2-container--disabled .select2-selection--single {
+	background-color: #f1f5f9;
+	cursor: not-allowed;
+}
+.po-wh-opt { display: inline-flex; align-items: center; gap: 0.4rem; min-width: 0; max-width: 100%; }
+.po-wh-opt i { flex: 0 0 auto; font-size: 0.95rem; color: #64748b; }
+.po-wh-opt-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.po-wh-opt-tag {
+	flex: 0 0 auto;
+	padding: 0 0.4rem;
+	border-radius: 999px;
+	font-size: 0.62rem;
+	font-weight: 700;
+	line-height: 1.35rem;
+	letter-spacing: 0.02em;
+	background: #e2e8f0;
+	color: #475569;
+}
+.po-wh-opt.is-other i { color: #d97706; }
+.po-wh-opt.is-other .po-wh-opt-tag { background: #fde68a; color: #92400e; }
+.po-wh-opt.is-locked .po-wh-opt-tag { background: #e2e8f0; color: #64748b; }
 .po-group-actions {
 	margin-left: auto;
 	display: flex;
@@ -335,7 +393,8 @@
 	white-space: nowrap;
 }
 @media (max-width: 767.98px) {
-	.po-group-head .po-group-school-wrap { flex: 1 1 100%; min-width: 0; }
+	.po-group-head .po-group-school-wrap,
+	.po-group-head .po-group-wh-wrap { flex: 1 1 100%; min-width: 0; }
 	.po-group-actions { margin-left: 0; width: 100%; }
 	.po-group-actions .btn { flex: 1 1 auto; justify-content: center; }
 }
@@ -1279,6 +1338,101 @@
 		html += '</select>';
 		return html;
 	}
+	var poWarehouseNames = <?php
+		$__po_wh_names = array();
+		foreach ($warehouses as $__w) {
+			$__po_wh_names[(string)(int)$__w['id']] = (string)$__w['warehouse_name'];
+		}
+		echo json_encode((object)$__po_wh_names, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+	?>;
+	/** Per-table delivery warehouse. Empty value = the PO's main warehouse. */
+	function groupWarehouseSelectHtml(selectedId){
+		return '<select class="form-select form-select-sm po-group-wh" data-selected="'+esc(String(selectedId || ''))+'" title="Warehouse this table\'s products are delivered to"></select>';
+	}
+	function mainWarehouseId(){
+		var main = document.getElementById('warehouse_id');
+		return main ? String(main.value || '') : '';
+	}
+	function syncGroupWarehouseSelect(sel){
+		var main = document.getElementById('warehouse_id');
+		var mainId = mainWarehouseId();
+		var want = sel.options.length ? String(sel.value || '') : String(sel.getAttribute('data-selected') || '');
+		if (want === mainId) want = '';
+		var mainName = mainId ? (poWarehouseNames[mainId] || '') : '';
+		var html = '<option value="">'+esc(mainName || 'Choose the PO warehouse first')+'</option>';
+		var seen = {};
+		var others = 0;
+		Array.prototype.forEach.call(main ? main.options : [], function(o){
+			if (!o.value || o.value === mainId) return;
+			seen[o.value] = true;
+			others++;
+			html += '<option value="'+esc(o.value)+'">'+esc(o.textContent)+'</option>';
+		});
+		if (want && !seen[want]) {
+			html += '<option value="'+esc(want)+'">'+esc((poWarehouseNames[want] || ('Warehouse #' + want)) + ' (not linked to company)')+'</option>';
+		}
+		sel.innerHTML = html;
+		sel.value = want;
+		sel.setAttribute('data-selected', want);
+		var locked = sel.getAttribute('data-locked') === '1';
+		sel.disabled = locked || (!others && !want);
+		if (locked) {
+			sel.title = 'Locked: stock for this table was already received into this warehouse.';
+		} else if (!others && !want) {
+			sel.title = mainId
+				? 'Only one warehouse is linked to this company. Link more warehouses to deliver a table elsewhere.'
+				: 'Choose the PO warehouse first.';
+		} else {
+			sel.title = "Warehouse this table's products are delivered to";
+		}
+		syncGroupWarehouseLook(sel);
+	}
+	function syncGroupWarehouseLook(sel){
+		var other = !!sel.value;
+		sel.classList.toggle('is-other', other);
+		var wrap = sel.closest ? sel.closest('.po-group-wh-wrap') : null;
+		if (wrap) {
+			wrap.classList.toggle('is-other', other);
+			wrap.title = sel.title;
+		}
+		if (select2Ready()) {
+			var $el = window.jQuery(sel);
+			if ($el.hasClass('select2-hidden-accessible')) $el.trigger('change.select2');
+		}
+	}
+	function warehouseOptionView(sel, opt){
+		var $ = window.jQuery;
+		var isMain = !opt.id;
+		var locked = sel.getAttribute('data-locked') === '1';
+		var tag = locked ? 'Received' : (isMain ? 'Same as PO' : 'Other');
+		var $row = $('<span class="po-wh-opt"></span>')
+			.toggleClass('is-other', !isMain)
+			.toggleClass('is-locked', locked);
+		$row.append('<i class="isax isax-building-4"></i>');
+		$row.append($('<span class="po-wh-opt-name"></span>').text(opt.text || ''));
+		if (mainWarehouseId()) $row.append($('<span class="po-wh-opt-tag"></span>').text(tag));
+		return $row;
+	}
+	function initGroupWarehouseSelect(group){
+		if (!group || !select2Ready()) return;
+		var sel = group.querySelector('.po-group-wh');
+		if (!sel) return;
+		var $el = window.jQuery(sel);
+		if ($el.hasClass('select2-hidden-accessible')) $el.select2('destroy');
+		$el.select2({
+			width: '100%',
+			minimumResultsForSearch: 8,
+			templateSelection: function(opt){ return warehouseOptionView(sel, opt); },
+			templateResult: function(opt){ return opt.id === undefined ? opt.text : warehouseOptionView(sel, opt); }
+		});
+	}
+	function syncGroupWarehouseOptions(){
+		Array.prototype.forEach.call(document.querySelectorAll('#poLineGroups .po-group-wh'), syncGroupWarehouseSelect);
+	}
+	function groupWarehouseId(group){
+		var sel = group ? group.querySelector('.po-group-wh') : null;
+		return sel ? String(sel.value || '') : '';
+	}
 	function lineRows(){
 		return document.querySelectorAll('#poLineGroups .po-lines tbody tr');
 	}
@@ -1356,7 +1510,10 @@
 		});
 	}
 	function initAllGroupSchoolSelects(){
-		Array.prototype.forEach.call(document.querySelectorAll('#poLineGroups .po-line-group'), initGroupSchoolSelect);
+		Array.prototype.forEach.call(document.querySelectorAll('#poLineGroups .po-line-group'), function(group){
+			initGroupSchoolSelect(group);
+			initGroupWarehouseSelect(group);
+		});
 	}
 	function bindGroup(group){
 		var sel = group.querySelector('.po-group-school');
@@ -1402,6 +1559,10 @@
 					if ($school.length && $school.hasClass('select2-hidden-accessible')) {
 						$school.select2('destroy');
 					}
+					var $wh = window.jQuery(group.querySelector('.po-group-wh'));
+					if ($wh.length && $wh.hasClass('select2-hidden-accessible')) {
+						$wh.select2('destroy');
+					}
 				}
 				group.remove();
 				renumber();
@@ -1412,7 +1573,7 @@
 			});
 		}
 	}
-	function addLineGroup(schoolId, schoolName, withEmptyRow){
+	function addLineGroup(schoolId, schoolName, withEmptyRow, warehouseId){
 		var wrap = document.getElementById('poLineGroups');
 		var group = document.createElement('div');
 		group.className = 'po-line-group';
@@ -1422,6 +1583,10 @@
 				'<span class="po-group-school-label">School</span>'+
 				'<div class="po-group-school-wrap">'+
 					schoolSelectHtml(schoolId || '')+
+				'</div>'+
+				'<span class="po-group-school-label">Deliver to</span>'+
+				'<div class="po-group-wh-wrap">'+
+					groupWarehouseSelectHtml(warehouseId || '')+
 				'</div>'+
 				'<div class="po-group-actions">'+
 					'<button type="button" class="btn btn-outline-primary btn-sm btn-add-table-row">Add row</button>'+
@@ -1461,10 +1626,22 @@
 			'</div>';
 		wrap.appendChild(group);
 		setGroupSchool(group, schoolId || '', schoolName || '');
+		var whSel = group.querySelector('.po-group-wh');
+		syncGroupWarehouseSelect(whSel);
+		var onWhChange = function(){
+			whSel.setAttribute('data-selected', whSel.value || '');
+			syncGroupWarehouseLook(whSel);
+		};
+		if (window.jQuery) {
+			window.jQuery(whSel).off('change.poGroupWh').on('change.poGroupWh', onWhChange);
+		} else {
+			whSel.addEventListener('change', onWhChange);
+		}
 		bindGroup(group);
 		if (withEmptyRow !== false) addRow(null, group);
 		syncGroupLook(group);
 		initGroupSchoolSelect(group);
+		initGroupWarehouseSelect(group);
 		renumber();
 		refreshGroupRemoveButtons();
 		return group;
@@ -1491,6 +1668,7 @@
 	}
 
 	function loadParty(type, id, boxId, stateCb){
+		if (type === 'warehouse') syncGroupWarehouseOptions();
 		if (!id) { renderParty(boxId, null); if (stateCb) stateCb(0); return; }
 		fetch(urls.party+'?type='+encodeURIComponent(type)+'&id='+id)
 			.then(function(r){ return r.json(); })
@@ -2399,6 +2577,7 @@
 				hsn: tr.querySelector('.prod-hsn').value || '',
 				school_id: sch.school_id || null,
 				school_name: sch.school_name || '',
+				warehouse_id: groupWarehouseId(groupOf(tr)) || null,
 				gst_percent: gst,
 				qty: qty,
 				rate: rate,
@@ -2569,6 +2748,7 @@
 				hsn: l.hsn,
 				school_id: l.school_id,
 				school_name: l.school_name,
+				warehouse_id: l.warehouse_id,
 				gst_percent: l.gst_percent,
 				qty: l.qty,
 				rate: l.rate,
@@ -2697,6 +2877,7 @@
 		seedLines.forEach(function (p) {
 			var key = String(p.school_id || p.schoolId || '');
 			if (!key && (p.school_name || p.schoolName)) key = 'name:' + String(p.school_name || p.schoolName);
+			key += '|wh:' + String(p.warehouse_id || '');
 			if (!seedGroups[key]) {
 				seedGroups[key] = [];
 				seedOrder.push(key);
@@ -2706,7 +2887,13 @@
 		seedOrder.forEach(function(key){
 			var rows = seedGroups[key];
 			var sample = rows[0] || {};
-			var group = addLineGroup(sample.school_id || sample.schoolId || '', sample.school_name || sample.schoolName || '', false);
+			var group = addLineGroup(sample.school_id || sample.schoolId || '', sample.school_name || sample.schoolName || '', false, sample.warehouse_id || '');
+			var receivedInGroup = rows.some(function(p){ return Number(p.qty_received) > 0; });
+			if (receivedInGroup) {
+				var lockWh = group.querySelector('.po-group-wh');
+				lockWh.setAttribute('data-locked', '1');
+				syncGroupWarehouseSelect(lockWh);
+			}
 			rows.forEach(function (p) {
 				var tr = addRow(p, group);
 				var qty = tr.querySelector('.qty');
@@ -2751,7 +2938,7 @@
 		parts.push('round=' + (roundEl && roundEl.checked ? '1' : '0'));
 		document.querySelectorAll('#poLineGroups .po-line-group').forEach(function(group, gi){
 			var school = group.querySelector('.po-group-school');
-			parts.push('g' + gi + '=' + (school ? String(school.value || '') : ''));
+			parts.push('g' + gi + '=' + (school ? String(school.value || '') : '') + '@' + groupWarehouseId(group));
 			group.querySelectorAll('.po-lines tbody tr').forEach(function(tr, ri){
 				var name = tr.querySelector('.prod-name');
 				var search = tr.querySelector('.prod-search');

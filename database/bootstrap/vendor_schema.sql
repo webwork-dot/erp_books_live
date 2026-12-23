@@ -1610,6 +1610,7 @@ CREATE TABLE `erp_purchase_order_items` (
   `hsn` varchar(50) DEFAULT NULL,
   `school_id` int(10) unsigned DEFAULT NULL,
   `school_name` varchar(255) DEFAULT NULL,
+  `warehouse_id` int(10) unsigned DEFAULT NULL,
   `gst_percent` decimal(8,2) NOT NULL DEFAULT 0.00,
   `qty` decimal(14,3) NOT NULL DEFAULT 1.000,
   `rate` decimal(14,2) NOT NULL DEFAULT 0.00,
@@ -1627,7 +1628,8 @@ CREATE TABLE `erp_purchase_order_items` (
   PRIMARY KEY (`id`),
   KEY `idx_po_id` (`po_id`),
   KEY `idx_product_id` (`product_id`),
-  KEY `idx_school_id` (`school_id`)
+  KEY `idx_school_id` (`school_id`),
+  KEY `idx_warehouse_id` (`warehouse_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

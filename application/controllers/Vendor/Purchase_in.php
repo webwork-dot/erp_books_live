@@ -708,6 +708,7 @@ class Purchase_in extends Vendor_base
 		$data['warehouse'] = $this->Purchase_in_model->get_warehouse((int)$item['warehouse_id'], $this->ownerId());
 		$data['supplier'] = $this->Purchase_in_model->get_vendor((int)$item['purchase_vendor_id'], $this->ownerId());
 		$data['gst_split'] = $this->purchaseGstSplit($item, $data['warehouse'], $data['supplier'], !empty($item['items']) ? $item['items'] : array());
+		$data['warehouse_sections'] = $this->poWarehouseSections($item, !empty($item['items']) ? $item['items'] : array());
 		$data['activity_logs'] = $this->Purchase_in_model->get_entity_activity_logs($this->ownerId(), 'purchase_order', (int)$item['id']);
 		$data['breadcrumb'] = array(
 			array('label' => 'Purchase In', 'url' => '#'),
@@ -759,6 +760,7 @@ class Purchase_in extends Vendor_base
 				'hsn' => isset($line['hsn']) ? $line['hsn'] : '',
 				'school_id' => !empty($line['school_id']) ? (int)$line['school_id'] : '',
 				'school_name' => !empty($line['school_name']) ? $line['school_name'] : '',
+				'warehouse_id' => !empty($line['warehouse_id']) ? (int)$line['warehouse_id'] : '',
 				'gst_percent' => isset($line['gst_percent']) ? $line['gst_percent'] : 0,
 				'qty' => $qty,
 				'rate' => $rate,
@@ -867,6 +869,11 @@ class Purchase_in extends Vendor_base
 		$taxable_total = 0.0;
 		$gst_total = 0.0;
 
+		$company_warehouses = array();
+		foreach ($this->Purchase_in_model->get_warehouses_for_company($this->ownerId(), $company_id) as $cw) {
+			$company_warehouses[(int)$cw['id']] = (string)$cw['warehouse_name'];
+		}
+
 		foreach ($items_raw as $row) {
 			$name = isset($row['product_name']) ? trim((string)$row['product_name']) : '';
 			if ($name === '') {
@@ -914,6 +921,14 @@ class Purchase_in extends Vendor_base
 			} else {
 				$school_name = $school_name !== '' ? substr($school_name, 0, 255) : NULL;
 			}
+			$line_warehouse_id = isset($row['warehouse_id']) ? (int)$row['warehouse_id'] : 0;
+			if ($line_warehouse_id === $warehouse_id) {
+				$line_warehouse_id = 0;
+			}
+			if ($line_warehouse_id > 0 && !isset($company_warehouses[$line_warehouse_id])) {
+				echo json_encode(array('status' => 'error', 'message' => 'The delivery warehouse for ' . $name . ' is not active or not linked to this company.'));
+				return;
+			}
 			$line_items[] = array(
 				'id' => isset($row['po_item_id']) ? (int)$row['po_item_id'] : (isset($row['id']) ? (int)$row['id'] : 0),
 				'product_id' => isset($row['product_id']) ? (int)$row['product_id'] : NULL,
@@ -922,6 +937,7 @@ class Purchase_in extends Vendor_base
 				'hsn' => isset($row['hsn']) ? substr((string)$row['hsn'], 0, 50) : NULL,
 				'school_id' => $school_id,
 				'school_name' => $school_name,
+				'warehouse_id' => $line_warehouse_id > 0 ? $line_warehouse_id : NULL,
 				'gst_percent' => $gst_percent,
 				'qty' => $qty,
 				'rate' => $rate,
@@ -1066,6 +1082,11 @@ class Purchase_in extends Vendor_base
 						echo json_encode(array('status' => 'error', 'message' => 'Quantity cannot be below received qty for ' . $li['product_name'] . '.'));
 						return;
 					}
+					if ($recv > 0 && isset($existing_by_id[$lid])
+						&& $this->Purchase_in_model->po_line_warehouse_id($existing_by_id[$lid], $edit_po) !== $this->Purchase_in_model->po_line_warehouse_id($li, $header)) {
+						echo json_encode(array('status' => 'error', 'message' => 'Delivery warehouse cannot change for ' . $li['product_name'] . ' because stock was already received there.'));
+						return;
+					}
 				}
 			}
 			foreach ($received_map as $lid => $recv) {
@@ -1197,6 +1218,15 @@ class Purchase_in extends Vendor_base
 		$supplier = $this->enrichPartyLocationNames($supplier);
 		$gst_split = $this->purchaseGstSplit($po, $warehouse, $supplier, $items ? $items : array());
 
+		$copies = array();
+		$sections = $this->poWarehouseSections($po, $items ? $items : array());
+		if (count($sections) > 1) {
+			foreach ($sections as $section) {
+				$section['gst_split'] = $this->purchaseGstSplit($po, $section['warehouse'], $supplier, $section['items']);
+				$copies[] = $section;
+			}
+		}
+
 		$this->load->model('Vendor_site_settings_model');
 		$site = $this->Vendor_site_settings_model->get_settings($this->ownerId());
 		if (!$site) {
@@ -1226,19 +1256,22 @@ class Purchase_in extends Vendor_base
 			'items' => $items ? $items : array(),
 			'site' => $site,
 			'signature_src' => $signature_src,
-			'gst_split' => $gst_split
+			'gst_split' => $gst_split,
+			'copies' => $copies
 		), TRUE);
 
 		try {
 			$this->load->library('pdf');
-			$this->pdf->set_paper('A4', 'portrait');
-			if (method_exists($this->pdf, 'set_option')) {
-				$this->pdf->set_option('isHtml5ParserEnabled', TRUE);
-				$this->pdf->set_option('isRemoteEnabled', TRUE);
+			// Dompdf renders only once per instance; a receive split writes several PDFs in one request.
+			$pdf = new Pdf();
+			$pdf->set_paper('A4', 'portrait');
+			if (method_exists($pdf, 'set_option')) {
+				$pdf->set_option('isHtml5ParserEnabled', TRUE);
+				$pdf->set_option('isRemoteEnabled', TRUE);
 			}
-			$this->pdf->load_html($html);
-			$this->pdf->render();
-			$output = $this->pdf->output();
+			$pdf->load_html($html);
+			$pdf->render();
+			$output = $pdf->output();
 			if ($output === '' || $output === NULL) {
 				return FALSE;
 			}
@@ -1791,6 +1824,7 @@ class Purchase_in extends Vendor_base
 		$warehouse = $this->Purchase_in_model->get_warehouse((int)$po['warehouse_id'], $this->ownerId());
 		$supplier = $this->Purchase_in_model->get_vendor((int)$po['purchase_vendor_id'], $this->ownerId());
 		$suggested = $this->Purchase_in_model->suggest_pr_no($this->ownerId());
+		$warehouse_names = $this->poWarehouseNames($po);
 		$lines = array();
 		$has_pending = FALSE;
 		foreach ($po['items'] as $line) {
@@ -1798,6 +1832,7 @@ class Purchase_in extends Vendor_base
 			if ($pending > 0) {
 				$has_pending = TRUE;
 			}
+			$line_wh = $this->Purchase_in_model->po_line_warehouse_id($line, $po);
 			$qty = (float)$line['qty'];
 			$rate = (float)$line['rate'];
 			$discount = isset($line['discount']) ? (float)$line['discount'] : 0.0;
@@ -1814,6 +1849,8 @@ class Purchase_in extends Vendor_base
 				'hsn' => isset($line['hsn']) ? $line['hsn'] : '',
 				'school_id' => isset($line['school_id']) ? (int)$line['school_id'] : 0,
 				'school_name' => isset($line['school_name']) ? (string)$line['school_name'] : '',
+				'warehouse_id' => $line_wh,
+				'warehouse_name' => isset($warehouse_names[$line_wh]) ? $warehouse_names[$line_wh] : '',
 				'gst_percent' => !empty($po['without_gst']) ? 0.0 : (isset($line['gst_percent']) ? (float)$line['gst_percent'] : 0.0),
 				'ordered_qty' => $qty,
 				'qty_received' => (float)$line['qty_received'],
@@ -1837,7 +1874,10 @@ class Purchase_in extends Vendor_base
 				'id' => (int)$po['id'],
 				'po_no' => $po['po_no'],
 				'company' => $company ? $company['company_name'] : '',
-				'warehouse' => $warehouse ? $warehouse['warehouse_name'] : '',
+				'warehouse' => count($warehouse_names) > 1
+					? implode(', ', $warehouse_names)
+					: ($warehouse ? $warehouse['warehouse_name'] : ''),
+				'multi_warehouse' => count($warehouse_names) > 1 ? 1 : 0,
 				'vendor' => $supplier ? $supplier['vendor_name'] : '',
 				'company_id' => (int)$po['company_id'],
 				'warehouse_id' => (int)$po['warehouse_id'],
@@ -1935,8 +1975,9 @@ class Purchase_in extends Vendor_base
 		}
 
 		$priced = $this->Purchase_in_model->price_receive_delivery($po, $overrides);
-		$receipt_items = array();
 		$po_line_updates = array();
+		// One receipt per delivery warehouse so each receipt posts and reverses stock in a single location.
+		$by_warehouse = array();
 		foreach ($overrides as $po_item_id => $override) {
 			$line = $po_items[$po_item_id];
 			$priced_line = isset($priced['lines'][$po_item_id]) ? $priced['lines'][$po_item_id] : NULL;
@@ -1944,7 +1985,11 @@ class Purchase_in extends Vendor_base
 				echo json_encode(array('status' => 'error', 'message' => 'Invalid PO line.'));
 				return;
 			}
-			$receipt_items[] = array(
+			$wid = $this->Purchase_in_model->po_line_warehouse_id($line, $po);
+			if (!isset($by_warehouse[$wid])) {
+				$by_warehouse[$wid] = array('items' => array(), 'items_total' => 0.0);
+			}
+			$by_warehouse[$wid]['items'][] = array(
 				'po_item_id' => $po_item_id,
 				'product_id' => !empty($line['product_id']) ? (int)$line['product_id'] : NULL,
 				'product_type' => isset($line['product_type']) ? $line['product_type'] : NULL,
@@ -1953,70 +1998,153 @@ class Purchase_in extends Vendor_base
 				'receive_qty' => (float)$override['receive_qty'],
 				'rate' => (float)$priced_line['rate']
 			);
+			$by_warehouse[$wid]['items_total'] += (float)$priced_line['line_total'];
 			if (isset($priced['po_updates'][$po_item_id])) {
 				$po_line_updates[$po_item_id] = $priced['po_updates'][$po_item_id];
 			}
 		}
+		$main_wid = (int)$po['warehouse_id'];
+		uksort($by_warehouse, function ($a, $b) use ($main_wid) {
+			if ($a === $main_wid) return -1;
+			if ($b === $main_wid) return 1;
+			return $a - $b;
+		});
 		$items_total = (float)$priced['items_total'];
 
 		$transport_percent = (float)$this->input->post('transport_percent');
 		$transport_amount = (float)$this->input->post('transport_amount');
-		$transport_effect = round($transport_amount + ($transport_amount * $transport_percent / 100), 2);
-		$grand_total = round($items_total + $transport_effect, 2);
+		$notes = trim((string)$this->input->post('notes', TRUE));
 
-		$suggested = $this->Purchase_in_model->suggest_pr_no($this->ownerId(), $received_date);
-		$header = array(
-			'vendor_id' => $this->ownerId(),
-			'po_id' => $po_id,
-			'pr_no' => $suggested['pr_no'],
-			'fy_label' => $suggested['fy_label'],
-			'pr_seq' => $suggested['pr_seq'],
-			'company_id' => (int)$po['company_id'],
-			'warehouse_id' => (int)$po['warehouse_id'],
-			'purchase_vendor_id' => (int)$po['purchase_vendor_id'],
-			'invoice_no' => $invoice_no,
-			'received_date' => $received_date,
-			'transport_percent' => $transport_percent,
-			'transport_amount' => $transport_amount,
-			'items_total' => round($items_total, 2),
-			'grand_total' => $grand_total,
-			'notes' => trim((string)$this->input->post('notes', TRUE)) ?: NULL,
-			'status' => 'posted'
-		);
+		// Transport is shared across the warehouse receipts in proportion to their item value.
+		$transport_left = round($transport_amount, 2);
+		$remaining = count($by_warehouse);
+		foreach ($by_warehouse as $wid => &$grp) {
+			$remaining--;
+			if ($remaining === 0) {
+				$share = $transport_left;
+			} else {
+				$share = $items_total > 0 ? round($transport_amount * $grp['items_total'] / $items_total, 2) : 0.0;
+				$transport_left = round($transport_left - $share, 2);
+			}
+			$grp['transport_amount'] = $share;
+		}
+		unset($grp);
 
+		$this->db->trans_begin();
 		if (!empty($po_line_updates)) {
 			$this->Purchase_in_model->update_purchase_order_item_amounts($po_id, $po_line_updates, $this->ownerId());
 		}
-
-		$receipt_id = $this->Purchase_in_model->create_purchase_receipt($header, $receipt_items, $this->ownerId(), TRUE);
-		if (!$receipt_id) {
+		$created = array();
+		foreach ($by_warehouse as $wid => $grp) {
+			$effect = round($grp['transport_amount'] + ($grp['transport_amount'] * $transport_percent / 100), 2);
+			$suggested = $this->Purchase_in_model->suggest_pr_no($this->ownerId(), $received_date);
+			$header = array(
+				'vendor_id' => $this->ownerId(),
+				'po_id' => $po_id,
+				'pr_no' => $suggested['pr_no'],
+				'fy_label' => $suggested['fy_label'],
+				'pr_seq' => $suggested['pr_seq'],
+				'company_id' => (int)$po['company_id'],
+				'warehouse_id' => (int)$wid,
+				'purchase_vendor_id' => (int)$po['purchase_vendor_id'],
+				'invoice_no' => $invoice_no,
+				'received_date' => $received_date,
+				'transport_percent' => $transport_percent,
+				'transport_amount' => $grp['transport_amount'],
+				'items_total' => round($grp['items_total'], 2),
+				'grand_total' => round($grp['items_total'] + $effect, 2),
+				'notes' => $notes !== '' ? $notes : NULL,
+				'status' => 'posted'
+			);
+			$receipt_id = $this->Purchase_in_model->create_purchase_receipt($header, $grp['items'], $this->ownerId(), TRUE);
+			if (!$receipt_id) {
+				$this->db->trans_rollback();
+				echo json_encode(array('status' => 'error', 'message' => 'Failed to save purchase receipt.'));
+				return;
+			}
+			$created[] = array('id' => (int)$receipt_id, 'header' => $header, 'lines' => count($grp['items']));
+		}
+		if ($this->db->trans_status() === FALSE) {
+			$this->db->trans_rollback();
 			echo json_encode(array('status' => 'error', 'message' => 'Failed to save purchase receipt.'));
 			return;
 		}
-
-		$pdf_path = $this->generate_pr_invoice_pdf((int)$receipt_id, FALSE);
-		if ($pdf_path) {
-			$this->db->where('id', (int)$receipt_id)->update('erp_purchase_receipts', array('invoice_pdf_path' => $pdf_path));
-		}
+		$this->db->trans_commit();
 
 		$po_after = $this->Purchase_in_model->get_purchase_order($po_id, $this->ownerId());
-		$this->piLog('purchase_receipt', (int)$receipt_id, $header['pr_no'], 'create', 'Purchase receipt created', array(
-			'po_no' => $po['po_no'],
-			'invoice_no' => $invoice_no,
-			'lines' => count($receipt_items),
-			'po_status' => $po_after ? $po_after['status'] : NULL,
-			'invoice_pdf' => $pdf_path ? $pdf_path : NULL
-		));
+		$warehouse_names = $this->poWarehouseNames($po);
+		$pr_nos = array();
+		$first_pdf = NULL;
+		foreach ($created as $rc) {
+			$pdf_path = $this->generate_pr_invoice_pdf($rc['id'], FALSE);
+			if ($pdf_path) {
+				$this->db->where('id', $rc['id'])->update('erp_purchase_receipts', array('invoice_pdf_path' => $pdf_path));
+				if ($first_pdf === NULL) {
+					$first_pdf = $pdf_path;
+				}
+			}
+			$wid = (int)$rc['header']['warehouse_id'];
+			$pr_nos[] = $rc['header']['pr_no'];
+			$this->piLog('purchase_receipt', $rc['id'], $rc['header']['pr_no'], 'create', 'Purchase receipt created', array(
+				'po_no' => $po['po_no'],
+				'invoice_no' => $invoice_no,
+				'warehouse' => isset($warehouse_names[$wid]) ? $warehouse_names[$wid] : NULL,
+				'lines' => $rc['lines'],
+				'po_status' => $po_after ? $po_after['status'] : NULL,
+				'invoice_pdf' => $pdf_path ? $pdf_path : NULL
+			));
+		}
 
+		$multi = count($created) > 1;
+		if ($multi) {
+			$this->session->set_flashdata('success', 'Delivery received into ' . count($created) . ' warehouses: ' . implode(', ', $pr_nos) . '.');
+		}
 		echo json_encode(array(
 			'status' => 'success',
-			'message' => 'Delivery received. Stock updated.',
-			'receipt_id' => $receipt_id,
-			'pr_no' => $header['pr_no'],
+			'message' => $multi
+				? 'Delivery received into ' . count($created) . ' warehouses (' . implode(', ', $pr_nos) . '). Stock updated.'
+				: 'Delivery received. Stock updated.',
+			'receipt_id' => $created[0]['id'],
+			'receipt_ids' => array_map(function ($rc) { return $rc['id']; }, $created),
+			'pr_no' => implode(', ', $pr_nos),
 			'po_status' => $po_after ? $po_after['status'] : 'pending',
-			'invoice_pdf' => $pdf_path ? base_url($pdf_path) : NULL,
-			'redirect' => base_url('purchase-in/receipts/view/' . $receipt_id)
+			'invoice_pdf' => $first_pdf ? base_url($first_pdf) : NULL,
+			'redirect' => $multi
+				? base_url('purchase-in/orders/view/' . $po_id)
+				: base_url('purchase-in/receipts/view/' . $created[0]['id'])
 		));
+	}
+
+	/**
+	 * PO lines split by delivery warehouse, main warehouse first.
+	 *
+	 * @return array list of array('warehouse' => row, 'items' => lines)
+	 */
+	private function poWarehouseSections($po, $items)
+	{
+		$sections = array();
+		foreach ($this->Purchase_in_model->group_po_lines_by_warehouse($po, $items) as $wid => $lines) {
+			$wh = $this->Purchase_in_model->get_warehouse((int)$wid, $this->ownerId());
+			$sections[] = array(
+				'warehouse' => $wh ? $this->enrichPartyLocationNames($wh) : array('id' => (int)$wid, 'warehouse_name' => 'Warehouse #' . (int)$wid),
+				'items' => $lines
+			);
+		}
+		return $sections;
+	}
+
+	/**
+	 * Warehouse id => name for every delivery warehouse on a PO, main warehouse first.
+	 */
+	private function poWarehouseNames($po)
+	{
+		$names = array();
+		$items = !empty($po['items']) ? $po['items'] : array();
+		foreach (array_keys($this->Purchase_in_model->group_po_lines_by_warehouse($po, $items)) as $wid) {
+			$wh = $this->Purchase_in_model->get_warehouse((int)$wid, $this->ownerId());
+			$names[(int)$wid] = $wh && !empty($wh['warehouse_name']) ? (string)$wh['warehouse_name'] : ('Warehouse #' . (int)$wid);
+		}
+		return $names;
 	}
 
 	/**
@@ -2128,14 +2256,16 @@ class Purchase_in extends Vendor_base
 
 		try {
 			$this->load->library('pdf');
-			$this->pdf->set_paper('A4', 'portrait');
-			if (method_exists($this->pdf, 'set_option')) {
-				$this->pdf->set_option('isHtml5ParserEnabled', TRUE);
-				$this->pdf->set_option('isRemoteEnabled', TRUE);
+			// Dompdf renders only once per instance; a receive split writes several PDFs in one request.
+			$pdf = new Pdf();
+			$pdf->set_paper('A4', 'portrait');
+			if (method_exists($pdf, 'set_option')) {
+				$pdf->set_option('isHtml5ParserEnabled', TRUE);
+				$pdf->set_option('isRemoteEnabled', TRUE);
 			}
-			$this->pdf->load_html($html);
-			$this->pdf->render();
-			$output = $this->pdf->output();
+			$pdf->load_html($html);
+			$pdf->render();
+			$output = $pdf->output();
 			if ($output === '' || $output === NULL) {
 				return FALSE;
 			}

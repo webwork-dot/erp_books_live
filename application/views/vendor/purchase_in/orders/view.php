@@ -30,6 +30,20 @@
 	$gst_total = (float)$view_cgst + (float)$view_sgst + (float)$view_igst;
 	$this->load->view('vendor/purchase_in/_doc_view_styles');
 ?>
+<style>
+.po-wh-section-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.35rem 0.6rem;
+	margin: 0.25rem 0 0.5rem;
+	padding: 0.45rem 0.7rem;
+	border-left: 3px solid #f59e0b;
+	background: #fffbeb;
+	border-radius: 6px;
+}
+.po-wh-section-head .po-group-kicker { color: #92400e; }
+</style>
 <div class="po-doc">
 <div class="po-page-head">
 	<div class="po-page-head-main">
@@ -86,7 +100,7 @@
 				</div>
 			</div>
 			<div class="po-party-col">
-				<div class="form-label">Warehouse</div>
+				<div class="form-label">Warehouse<?php echo (isset($warehouse_sections) && count($warehouse_sections) > 1) ? ' (main · ' . count($warehouse_sections) . ' delivery warehouses)' : ''; ?></div>
 				<div class="po-party-name"><?php echo htmlspecialchars((string)($warehouse['warehouse_name'] ?? '-')); ?></div>
 				<div class="po-party-detail">
 					<div class="po-party-address"><?php echo htmlspecialchars($addr($warehouse)); ?></div>
@@ -111,12 +125,28 @@
 <div class="card po-lines-card mb-2">
 	<div class="card-body">
 		<?php
-			$render_groups = $school_grouped ? $school_pack['groups'] : array(array('school_name' => '', 'lines' => $items));
+			$sections = (isset($warehouse_sections) && is_array($warehouse_sections) && count($warehouse_sections) > 1)
+				? $warehouse_sections
+				: array(array('warehouse' => NULL, 'items' => $items));
 			$sr = 1;
 			if (empty($items)):
 		?>
 			<div class="text-center text-muted py-3">No lines</div>
-		<?php else: foreach ($render_groups as $group): ?>
+		<?php else: foreach ($sections as $section):
+			if (!empty($section['warehouse'])):
+		?>
+			<div class="po-wh-section-head">
+				<span class="po-group-kicker">Deliver to</span>
+				<strong><?php echo htmlspecialchars((string)$section['warehouse']['warehouse_name']); ?></strong>
+				<span class="text-muted small"><?php echo htmlspecialchars($addr($section['warehouse'])); ?></span>
+			</div>
+		<?php
+			endif;
+			$school_pack = purchase_school_line_groups($section['items']);
+			$school_grouped = !empty($school_pack['grouped']);
+			$render_groups = $school_grouped ? $school_pack['groups'] : array(array('school_name' => '', 'lines' => $section['items']));
+			foreach ($render_groups as $group):
+		?>
 			<div class="po-line-group <?php echo $school_grouped ? 'has-school' : ''; ?>">
 				<?php if ($school_grouped): ?>
 					<div class="po-group-head">
@@ -173,7 +203,7 @@
 					</table>
 				</div>
 			</div>
-		<?php endforeach; endif; ?>
+		<?php endforeach; endforeach; endif; ?>
 
 		<div class="po-close-split">
 			<div class="po-notes">

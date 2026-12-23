@@ -325,6 +325,7 @@ $reset_url = base_url('purchase-in/orders');
 			</div>
 			<div class="modal-body">
 				<div id="recvError" class="alert alert-danger py-2 d-none"></div>
+				<div id="recvMultiWhNote" class="alert alert-warning py-2 d-none">This PO delivers to more than one warehouse. Saving creates a separate purchase receipt for each warehouse, and stock goes into that warehouse. Transport charges are split across the receipts by item value.</div>
 				<div class="row g-2 mb-3">
 					<div class="col-md-4">
 						<label class="form-label small fw-semibold mb-1">Company</label>
@@ -339,7 +340,7 @@ $reset_url = base_url('purchase-in/orders');
 						<input type="text" class="form-control form-control-sm" id="recvVendor" readonly>
 					</div>
 					<div class="col-md-4">
-						<label class="form-label small fw-semibold mb-1">Suggested PR No</label>
+						<label class="form-label small fw-semibold mb-1" id="recvPrNoLabel">Suggested PR No</label>
 						<input type="text" class="form-control form-control-sm" id="recvPrNo" readonly>
 					</div>
 					<div class="col-md-4">
@@ -579,25 +580,34 @@ $reset_url = base_url('purchase-in/orders');
 					};
 					var lines = res.lines || [];
 					lines.forEach(function(l){ recvPricing.lines[String(l.po_item_id)] = l; });
+					var multiWh = num(res.po.multi_warehouse) === 1;
+					var multiNote = document.getElementById('recvMultiWhNote');
+					multiNote.classList.toggle('d-none', !multiWh);
+					document.getElementById('recvPrNoLabel').textContent = multiWh ? 'Suggested PR No (first receipt)' : 'Suggested PR No';
 					var hasSchool = lines.some(function(l){ return Number(l.school_id) > 0 || String(l.school_name || '').trim() !== ''; });
+					var showHeads = hasSchool || multiWh;
 					var groups = [];
 					var groupIndex = {};
 					lines.forEach(function(l){
 						var key = 'none';
 						if (Number(l.school_id) > 0) key = 'id:' + l.school_id;
 						else if (String(l.school_name || '').trim() !== '') key = 'name:' + String(l.school_name).trim().toLowerCase();
+						if (multiWh) key += '|wh:' + String(l.warehouse_id || '');
 						if (groupIndex[key] === undefined) {
 							groupIndex[key] = groups.length;
-							groups.push({ name: String(l.school_name || '').trim() || 'No school', lines: [] });
+							groups.push({ name: String(l.school_name || '').trim() || 'No school', warehouse: String(l.warehouse_name || ''), lines: [] });
 						}
 						groups[groupIndex[key]].lines.push(l);
 					});
-					var renderGroups = hasSchool ? groups : [{ name: '', lines: lines }];
+					var renderGroups = showHeads ? groups : [{ name: '', lines: lines }];
 					var rowNo = 0;
 					document.getElementById('recvLinesBody').innerHTML = renderGroups.map(function(group){
 						var html = '';
-						if (hasSchool) {
-							html += '<tr class="recv-school-group"><td colspan="12"><span class="recv-school-kicker">School</span>'+esc(group.name)+'</td></tr>';
+						if (showHeads) {
+							html += '<tr class="recv-school-group"><td colspan="12">'+
+								(hasSchool ? '<span class="recv-school-kicker">School</span>'+esc(group.name) : '')+
+								(multiWh ? '<span class="recv-school-kicker ms-3">Deliver to</span>'+esc(group.warehouse) : '')+
+							'</td></tr>';
 						}
 						html += group.lines.map(function(l){
 							rowNo++;
@@ -615,7 +625,7 @@ $reset_url = base_url('purchase-in/orders');
 							return '<tr data-po-item-id="'+l.po_item_id+'" data-gst-percent="'+gstPct+'"'+(done ? ' class="table-light text-muted"' : '')+'>'+
 								'<td>'+rowNo+'</td>'+
 								'<td>'+esc(l.product_name)+(done ? ' <span class="badge bg-success-subtle text-success">Received</span>' : '')+
-									(!hasSchool && l.school_name ? '<div class="small text-muted">School: '+esc(l.school_name)+'</div>' : '')+
+									(!showHeads && l.school_name ? '<div class="small text-muted">School: '+esc(l.school_name)+'</div>' : '')+
 									(l.hsn ? '<div class="small text-muted">HSN '+esc(l.hsn)+'</div>' : '')+
 								'</td>'+
 								'<td class="text-end">'+fmtQty(l.ordered_qty)+'</td>'+

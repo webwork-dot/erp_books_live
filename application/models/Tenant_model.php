@@ -2150,6 +2150,7 @@ class Tenant_model extends CI_Model
 				`hsn` VARCHAR(50) DEFAULT NULL,
 				`school_id` INT UNSIGNED DEFAULT NULL,
 				`school_name` VARCHAR(255) DEFAULT NULL,
+				`warehouse_id` INT UNSIGNED DEFAULT NULL,
 				`gst_percent` DECIMAL(8,2) NOT NULL DEFAULT 0.00,
 				`qty` DECIMAL(14,3) NOT NULL DEFAULT 1.000,
 				`rate` DECIMAL(14,2) NOT NULL DEFAULT 0.00,
@@ -2162,7 +2163,8 @@ class Tenant_model extends CI_Model
 				PRIMARY KEY (`id`),
 				KEY `idx_po_id` (`po_id`),
 				KEY `idx_product_id` (`product_id`),
-				KEY `idx_school_id` (`school_id`)
+				KEY `idx_school_id` (`school_id`),
+				KEY `idx_warehouse_id` (`warehouse_id`)
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
 
 			"CREATE TABLE IF NOT EXISTS `erp_purchase_activity_log` (
@@ -2392,6 +2394,7 @@ class Tenant_model extends CI_Model
 				'hsn' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `hsn` VARCHAR(50) DEFAULT NULL",
 				'school_id' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `school_id` INT UNSIGNED DEFAULT NULL",
 				'school_name' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `school_name` VARCHAR(255) DEFAULT NULL",
+				'warehouse_id' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `warehouse_id` INT UNSIGNED DEFAULT NULL",
 				'gst_percent' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `gst_percent` DECIMAL(8,2) NOT NULL DEFAULT 0.00",
 				'qty' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `qty` DECIMAL(14,3) NOT NULL DEFAULT 1.000",
 				'rate' => "ALTER TABLE `erp_purchase_order_items` ADD COLUMN `rate` DECIMAL(14,2) NOT NULL DEFAULT 0.00",
