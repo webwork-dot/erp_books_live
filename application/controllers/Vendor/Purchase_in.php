@@ -1257,7 +1257,8 @@ class Purchase_in extends Vendor_base
 			'site' => $site,
 			'signature_src' => $signature_src,
 			'gst_split' => $gst_split,
-			'copies' => $copies
+			'copies' => $copies,
+			'profile' => $this->purchaseProfileHeader()
 		), TRUE);
 
 		try {
@@ -2251,7 +2252,8 @@ class Purchase_in extends Vendor_base
 			'items' => $items ? $items : array(),
 			'site' => $site,
 			'signature_src' => $signature_src,
-			'gst_split' => $gst_split
+			'gst_split' => $gst_split,
+			'profile' => $this->purchaseProfileHeader()
 		), TRUE);
 
 		try {
@@ -2337,6 +2339,27 @@ class Purchase_in extends Vendor_base
 		$this->load->model('School_model');
 		$school = $this->School_model->getSchoolById($school_id, $this->ownerId());
 		return ($school && !empty($school['state_id'])) ? (int)$school['state_id'] : 0;
+	}
+
+	/**
+	 * Letterhead fields from the vendor profile (tenant erp_clients).
+	 *
+	 * @return array
+	 */
+	private function purchaseProfileHeader()
+	{
+		$cols = array('name', 'address', 'pincode', 'pan', 'gstin');
+		if ($this->db->table_exists('erp_clients') && $this->db->field_exists('shop_2_address', 'erp_clients')) {
+			$cols[] = 'shop_2_address';
+		}
+		$row = NULL;
+		if ($this->db->table_exists('erp_clients')) {
+			$row = $this->db->select(implode(', ', $cols))->from('erp_clients')->limit(1)->get()->row_array();
+		}
+		if (!$row && is_array($this->current_vendor)) {
+			$row = $this->current_vendor;
+		}
+		return is_array($row) ? $row : array();
 	}
 
 	private function enrichPartyLocationNames($row)

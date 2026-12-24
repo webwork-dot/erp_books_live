@@ -5,6 +5,7 @@
 	$supplier = isset($supplier) && is_array($supplier) ? $supplier : array();
 	$items = isset($items) && is_array($items) ? $items : array();
 	$site = isset($site) && is_array($site) ? $site : array();
+	$profile = isset($profile) && is_array($profile) ? $profile : array();
 	$fmt = function($n) { return number_format((float)$n, 2); };
 	$fmtQty = function($n) {
 		return rtrim(rtrim(number_format((float)$n, 3, '.', ''), '0'), '.');
@@ -20,8 +21,19 @@
 		return $parts ? implode(', ', $parts) : '-';
 	};
 	$company_name = !empty($company['company_name']) ? $company['company_name'] : 'Company';
-	$gstin = !empty($company['gst_no']) ? $company['gst_no'] : '-';
+	$company_gstin = !empty($company['gst_no']) ? $company['gst_no'] : '-';
 	$fssai = !empty($company['fssai_no']) ? $company['fssai_no'] : '';
+	$profile_name = !empty($profile['name']) ? $profile['name'] : 'Company';
+	$profile_gstin = !empty($profile['gstin']) ? $profile['gstin'] : '-';
+	$profile_pan = !empty($profile['pan']) ? $profile['pan'] : '';
+	$profile_addr_parts = array();
+	if (!empty($profile['address'])) {
+		$profile_addr_parts[] = $profile['address'];
+	}
+	if (!empty($profile['pincode'])) {
+		$profile_addr_parts[] = $profile['pincode'];
+	}
+	$profile_addr = $profile_addr_parts ? implode(', ', $profile_addr_parts) : '-';
 	$pr_no = !empty($pr['pr_no']) ? $pr['pr_no'] : '-';
 	$po_no = !empty($pr['po_no']) ? $pr['po_no'] : '-';
 	$invoice_no = !empty($pr['invoice_no']) ? $pr['invoice_no'] : '-';
@@ -123,10 +135,26 @@ table { border-collapse: collapse; width: 100%; }
 .border { border: 1.5px solid #111; }
 .border td, .border th { border: 1px solid #111; }
 .no-border td { border: none; }
-.hdr { text-align: center; }
+.hdr { text-align: center; vertical-align: middle; padding: 8px; }
 .hdr .company { font-size: 16px; font-weight: bold; margin-top: 4px; }
 .hdr .meta { font-size: 9px; margin-top: 2px; }
-.topbar td { padding: 4px 6px; font-size: 9px; }
+.hdr-wrap { padding: 0; }
+.hdr-split td { border: none; }
+.hdr-split .hdr { border-right: 1px solid #111; width: 58%; }
+.hdr-side { width: 42%; vertical-align: middle; padding: 8px 10px; }
+.topbar { padding: 0; }
+.topbar-inner td { border: none; vertical-align: middle; padding: 7px 8px; }
+.doc-title { font-size: 13px; font-weight: bold; letter-spacing: 1.2px; }
+.doc-copy { text-align: right; font-size: 9px; font-weight: bold; }
+.doc-meta table.meta-grid { width: 100%; }
+.doc-meta .pair { width: 50%; vertical-align: middle; padding: 0; }
+.doc-meta .pair table { width: 100%; }
+.doc-meta td { padding: 2px 0; font-size: 9px; line-height: 1.45; vertical-align: middle; border: none; }
+.doc-meta .k { text-align: left; padding-right: 6px; white-space: nowrap; color: #333; }
+.doc-meta .v { text-align: left; font-weight: bold; white-space: nowrap; }
+.doc-meta .pair-left { padding-right: 8px; }
+.doc-meta .pair-left .k { width: 44px; }
+.doc-meta .pair-right .k { width: 56px; }
 .party td { vertical-align: top; padding: 6px; width: 33.33%; }
 .party h4 { margin: 0 0 4px; font-size: 10px; text-transform: uppercase; }
 .party .val { font-size: 9px; line-height: 1.35; }
@@ -148,25 +176,58 @@ table { border-collapse: collapse; width: 100%; }
 <table class="border" width="100%">
 	<tr>
 		<td colspan="3" class="topbar">
-			<table width="100%" class="no-border">
+			<table width="100%" class="no-border topbar-inner">
 				<tr>
-					<td width="30%"><strong>GSTIN:</strong> <?php echo htmlspecialchars($gstin); ?></td>
-					<td width="40%" class="center"><strong>PURCHASE RECEIPT</strong></td>
-					<td width="30%" class="right">Original Copy</td>
+					<td class="doc-title">PURCHASE RECEIPT</td>
+					<td class="doc-copy">Original Copy</td>
 				</tr>
 			</table>
 		</td>
 	</tr>
 	<tr>
-		<td colspan="3" class="hdr" style="padding:8px;">
-			<div class="company"><?php echo htmlspecialchars(strtoupper($company_name)); ?></div>
-			<div class="meta"><?php echo htmlspecialchars($addr($company)); ?></div>
-			<?php if (!empty($company['contact_person_number'])): ?>
-				<div class="meta">Mobile: <?php echo htmlspecialchars((string)$company['contact_person_number']); ?></div>
-			<?php endif; ?>
-			<?php if ($fssai !== ''): ?>
-				<div class="meta">FSSAI: <?php echo htmlspecialchars($fssai); ?></div>
-			<?php endif; ?>
+		<td colspan="3" class="hdr-wrap">
+			<table width="100%" class="no-border hdr-split">
+				<tr>
+					<td class="hdr">
+						<div class="company"><?php echo htmlspecialchars(strtoupper($profile_name)); ?></div>
+						<div class="meta"><?php echo htmlspecialchars($profile_addr); ?></div>
+						<div class="meta">GSTIN: <?php echo htmlspecialchars($profile_gstin); ?></div>
+						<?php if ($profile_pan !== ''): ?>
+							<div class="meta">PAN: <?php echo htmlspecialchars($profile_pan); ?></div>
+						<?php endif; ?>
+					</td>
+					<td class="hdr-side doc-meta">
+						<table class="no-border meta-grid">
+							<tr>
+								<td class="pair pair-left">
+									<table class="no-border">
+										<tr>
+											<td class="k">PR No.</td>
+											<td class="v"><?php echo htmlspecialchars($pr_no); ?></td>
+										</tr>
+										<tr>
+											<td class="k">PO No.</td>
+											<td class="v"><?php echo htmlspecialchars($po_no); ?></td>
+										</tr>
+									</table>
+								</td>
+								<td class="pair pair-right">
+									<table class="no-border">
+										<tr>
+											<td class="k">Invoice</td>
+											<td class="v"><?php echo htmlspecialchars($invoice_no); ?></td>
+										</tr>
+										<tr>
+											<td class="k">Received</td>
+											<td class="v"><?php echo htmlspecialchars($pr_date); ?></td>
+										</tr>
+									</table>
+								</td>
+							</tr>
+						</table>
+					</td>
+				</tr>
+			</table>
 		</td>
 	</tr>
 	<tr class="party">
@@ -185,26 +246,29 @@ table { border-collapse: collapse; width: 100%; }
 			</div>
 		</td>
 		<td>
-			<h4>Ship To</h4>
+			<h4>Bill To</h4>
 			<div class="val">
-				<strong><?php echo htmlspecialchars((string)($warehouse['warehouse_name'] ?? '-')); ?></strong><br>
-				<?php echo htmlspecialchars($addr($warehouse)); ?><br>
+				<strong><?php echo htmlspecialchars($company_name); ?></strong><br>
+				<?php echo htmlspecialchars($addr($company)); ?><br>
+				GSTIN: <?php echo htmlspecialchars($company_gstin); ?>
+				<?php if ($fssai !== ''): ?>
+					<br>FSSAI: <?php echo htmlspecialchars($fssai); ?>
+				<?php endif; ?>
 				<?php if (!empty($company['contact_person_name'])): ?>
-					Contact: <?php echo htmlspecialchars((string)$company['contact_person_name']); ?>
+					<br>Contact: <?php echo htmlspecialchars((string)$company['contact_person_name']); ?>
 					<?php if (!empty($company['contact_person_number'])): ?>
 						(<?php echo htmlspecialchars((string)$company['contact_person_number']); ?>)
 					<?php endif; ?>
+				<?php elseif (!empty($company['contact_person_number'])): ?>
+					<br>Mobile: <?php echo htmlspecialchars((string)$company['contact_person_number']); ?>
 				<?php endif; ?>
 			</div>
 		</td>
 		<td>
-			<h4>Receipt Details</h4>
+			<h4>Ship To</h4>
 			<div class="val">
-				PR No.: <strong><?php echo htmlspecialchars($pr_no); ?></strong><br>
-				PO No.: <?php echo htmlspecialchars($po_no); ?><br>
-				Invoice No.: <?php echo htmlspecialchars($invoice_no); ?><br>
-				Received: <?php echo htmlspecialchars($pr_date); ?><br>
-				Company GSTIN: <?php echo htmlspecialchars($gstin); ?>
+				<strong><?php echo htmlspecialchars((string)($warehouse['warehouse_name'] ?? '-')); ?></strong><br>
+				<?php echo htmlspecialchars($addr($warehouse)); ?>
 			</div>
 		</td>
 	</tr>
