@@ -4,6 +4,76 @@
 	$is_website_preview = (!isset($import_preview['import_target']) || $import_preview['import_target'] !== 'system');
 	$lookup_options = isset($import_preview['lookup_options']) && is_array($import_preview['lookup_options']) ? $import_preview['lookup_options'] : array();
 	$new_masters = isset($import_preview['new_masters']) && is_array($import_preview['new_masters']) ? $import_preview['new_masters'] : array();
+	$preview_columns = isset($import_preview['columns']) && is_array($import_preview['columns']) ? $import_preview['columns'] : array();
+
+	$column_labels = array(
+		'product_name' => 'Product Name',
+		'display_name' => 'Display Name',
+		'isbn' => 'ISBN',
+		'barcode' => 'Barcode',
+		'sku' => 'SKU',
+		'publisher' => 'Publisher',
+		'board' => 'Board',
+		'grade_age_type' => 'Grade/Age Type',
+		'grades' => 'Grades',
+		'ages' => 'Ages',
+		'subjects' => 'Subjects',
+		'types' => 'Types',
+		'brand' => 'Brand',
+		'category' => 'Category',
+		'subcategory' => 'Subcategory',
+		'colour' => 'Colour',
+		'min_quantity' => 'Min Quantity',
+		'product_origin' => 'Product Origin',
+		'product_description' => 'Description',
+		'gst_percentage' => 'GST %',
+		'gst_type' => 'GST Type',
+		'cost_price' => 'Cost Price',
+		'mrp' => 'MRP',
+		'selling_price' => 'Selling Price',
+		'product_code' => 'Product Code',
+		'hsn' => 'HSN',
+		'days_to_exchange' => 'Days to Exchange',
+		'pointers' => 'Pointers',
+		'size' => 'Size',
+		'binding_type' => 'Binding Type',
+		'no_of_pages' => 'Pages',
+		'packaging_length' => 'Length',
+		'packaging_width' => 'Width',
+		'packaging_height' => 'Height',
+		'packaging_weight' => 'Weight',
+		'meta_title' => 'Meta Title',
+		'meta_keywords' => 'Meta Keywords',
+		'meta_description' => 'Meta Description',
+		'is_individual' => 'Is Individual',
+		'is_set' => 'Is Set',
+		'status' => 'Status',
+	);
+
+	$master_option_keys = array(
+		'publisher' => 'publishers',
+		'board' => 'boards',
+		'brand' => 'brands',
+		'category' => 'categories',
+		'subcategory' => 'subcategories',
+		'colour' => 'colours',
+	);
+	$list_option_keys = array(
+		'grades' => 'grades',
+		'ages' => 'ages',
+		'subjects' => 'subjects',
+		'types' => 'types',
+	);
+	$select_options = array(
+		'status' => array('active', 'inactive'),
+		'grade_age_type' => array('grade', 'age'),
+		'binding_type' => array('center_binding', 'perfect_binding', 'spiral_binding'),
+		'gst_type' => array('igst', 'cgst_sgst'),
+		'is_individual' => array('0', '1'),
+		'is_set' => array('0', '1'),
+	);
+	$number_columns = array('min_quantity', 'gst_percentage', 'cost_price', 'mrp', 'selling_price', 'days_to_exchange', 'no_of_pages', 'packaging_length', 'packaging_width', 'packaging_height', 'packaging_weight');
+	$textarea_columns = array('product_description', 'pointers', 'meta_keywords', 'meta_description');
 
 	$render_master_select = function($name_attr, $current_val, $options, $is_new) {
 		$current_val = trim((string) $current_val);
@@ -15,7 +85,7 @@
 				break;
 			}
 		}
-		$html = '<select name="' . htmlspecialchars($name_attr, ENT_QUOTES, 'UTF-8') . '" class="form-select form-select-sm preview-master-select no-select2">';
+		$html = '<select name="' . htmlspecialchars($name_attr, ENT_QUOTES, 'UTF-8') . '" class="form-select form-select-sm preview-master-select no-select2" data-preview-field="1">';
 		$html .= '<option value="">-- Select --</option>';
 		if ($current_val !== '' && $matched_option === NULL) {
 			$html .= '<option value="' . htmlspecialchars($current_val, ENT_QUOTES, 'UTF-8') . '" data-is-new="1" selected>+ Add New: ' . htmlspecialchars($current_val, ENT_QUOTES, 'UTF-8') . '</option>';
@@ -82,27 +152,18 @@
 			border-color: #d1d5db;
 			border-radius: 6px;
 			width: 100%;
+			min-width: 140px;
+		}
+		.import-preview-wrap .import-preview-table textarea.form-control {
+			height: 68px;
+			min-height: 68px;
+			min-width: 220px;
+			white-space: pre-wrap;
 		}
 		.import-preview-wrap .import-preview-table .form-control:focus,
 		.import-preview-wrap .import-preview-table .form-select:focus {
 			border-color: #6366f1;
 			box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.14);
-		}
-		.import-preview-wrap .import-preview-table .select2-container {
-			width: 100% !important;
-			min-width: 190px;
-		}
-		.import-preview-wrap .import-preview-table .select2-container .select2-selection--single {
-			height: 34px !important;
-			border-color: #d1d5db !important;
-			border-radius: 6px !important;
-		}
-		.import-preview-wrap .import-preview-table .select2-container--default .select2-selection--single .select2-selection__rendered {
-			line-height: 32px !important;
-			font-size: 13px !important;
-		}
-		.import-preview-wrap .import-preview-table .select2-container--default .select2-selection--single .select2-selection__arrow {
-			height: 32px !important;
 		}
 		.import-preview-wrap .preview-new-badge {
 			display: inline-block;
@@ -122,7 +183,7 @@
 			<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom pb-3 mb-3">
 				<div>
 					<h2 class="mb-1">Import Preview &amp; Inline Edit</h2>
-					<small class="text-muted">Review matched products from your database. Edit any field inline, switch master dropdowns, or uncheck rows to skip before confirming.</small>
+					<small class="text-muted">Review every website column. Edit any field inline, switch master dropdowns, or uncheck rows to skip before confirming. Matching uses ISBN only.</small>
 				</div>
 				<span class="badge <?php echo ($import_preview['import_target'] === 'system') ? 'bg-dark' : 'bg-primary'; ?> fs-12 px-3 py-2">
 					Mode: <?php echo ($import_preview['import_target'] === 'system') ? 'System Only (POS / Internal)' : 'Website (Storefront)'; ?>
@@ -167,25 +228,23 @@
 				</div>
 			<?php endif; ?>
 
-			<?php echo form_open($preview_submit_url); ?>
+			<?php echo form_open($preview_submit_url, array('id' => 'catalogImportConfirmForm')); ?>
 				<input type="hidden" name="import_action" value="confirm">
 				<input type="hidden" name="import_target" value="<?php echo htmlspecialchars($import_preview['import_target']); ?>">
+				<input type="hidden" name="rows_json" id="catalogImportRowsJson" value="">
 
-				<?php if ($is_website_preview && $preview_type === 'textbook'): ?>
-					<datalist id="previewGradesList">
-						<?php foreach ((isset($lookup_options['grades']) ? $lookup_options['grades'] : array()) as $opt): ?>
-							<option value="<?php echo htmlspecialchars($opt); ?>">
-						<?php endforeach; ?>
-					</datalist>
-					<datalist id="previewSubjectsList">
-						<?php foreach ((isset($lookup_options['subjects']) ? $lookup_options['subjects'] : array()) as $opt): ?>
-							<option value="<?php echo htmlspecialchars($opt); ?>">
-						<?php endforeach; ?>
-					</datalist>
-				<?php endif; ?>
+				<?php foreach ($list_option_keys as $list_col => $option_key): ?>
+					<?php if (!empty($lookup_options[$option_key])): ?>
+						<datalist id="previewList_<?php echo htmlspecialchars($list_col); ?>">
+							<?php foreach ($lookup_options[$option_key] as $opt): ?>
+								<option value="<?php echo htmlspecialchars($opt); ?>">
+							<?php endforeach; ?>
+						</datalist>
+					<?php endif; ?>
+				<?php endforeach; ?>
 
 				<div class="import-preview-scroll">
-					<table class="table import-preview-table align-middle">
+					<table class="table import-preview-table align-middle" id="catalogImportPreviewTable">
 						<thead>
 							<tr>
 								<th style="min-width:44px;" class="text-center">
@@ -193,28 +252,9 @@
 								</th>
 								<th style="min-width:52px;">Row</th>
 								<th style="min-width:130px;">Action</th>
-								<th style="min-width:220px;">Product Name</th>
-								<th style="min-width:150px;">ISBN</th>
-								<th style="min-width:120px;">SKU</th>
-								<?php if ($preview_type === 'textbook'): ?>
-									<th style="min-width:205px;">Publisher</th>
-									<?php if ($is_website_preview): ?>
-										<th style="min-width:155px;">Board</th>
-										<th style="min-width:170px;">Grades</th>
-										<th style="min-width:170px;">Subjects</th>
-									<?php endif; ?>
-								<?php elseif ($is_website_preview && $preview_type === 'notebook'): ?>
-									<th style="min-width:205px;">Brand</th>
-								<?php elseif ($is_website_preview && $preview_type === 'stationery'): ?>
-									<th style="min-width:185px;">Category</th>
-									<th style="min-width:185px;">Brand</th>
-									<th style="min-width:155px;">Colour</th>
-								<?php endif; ?>
-								<th style="min-width:100px;">MRP</th>
-								<th style="min-width:115px;">Selling Price</th>
-								<th style="min-width:88px;">GST %</th>
-								<th style="min-width:110px;">HSN</th>
-								<th style="min-width:115px;">Status</th>
+								<?php foreach ($preview_columns as $column): ?>
+									<th style="min-width:150px;"><?php echo htmlspecialchars(isset($column_labels[$column]) ? $column_labels[$column] : ucwords(str_replace('_', ' ', $column))); ?></th>
+								<?php endforeach; ?>
 								<?php if (!empty($has_pos_books)): ?>
 									<th style="min-width:130px;">Website</th>
 								<?php endif; ?>
@@ -226,13 +266,14 @@
 								$is_err = ($pr['action'] === 'error');
 								$is_upd = ($pr['action'] === 'update');
 								$row_cls = $is_err ? 'table-danger' : ($is_upd ? 'table-info' : '');
+								$values = isset($pr['values']) && is_array($pr['values']) ? $pr['values'] : array();
 								$nf = isset($pr['new_flags']) && is_array($pr['new_flags']) ? $pr['new_flags'] : array();
 								?>
-								<tr class="<?php echo $row_cls; ?>">
+								<tr class="<?php echo $row_cls; ?>" data-preview-row="1">
 									<td class="text-center pt-2">
-										<input type="checkbox" name="rows[<?php echo $idx; ?>][include]" value="1" class="form-check-input preview-row-chk" <?php echo !$is_err ? 'checked' : ''; ?>>
-										<input type="hidden" name="rows[<?php echo $idx; ?>][line]" value="<?php echo (int) $pr['line']; ?>">
-										<input type="hidden" name="rows[<?php echo $idx; ?>][raw_json]" value="<?php echo htmlspecialchars(json_encode($pr['raw']), ENT_QUOTES, 'UTF-8'); ?>">
+										<input type="checkbox" name="rows[<?php echo $idx; ?>][include]" value="1" class="form-check-input preview-row-chk" data-preview-include="1" <?php echo !$is_err ? 'checked' : ''; ?>>
+										<input type="hidden" name="rows[<?php echo $idx; ?>][line]" value="<?php echo (int) $pr['line']; ?>" data-preview-line="1">
+										<input type="hidden" name="rows[<?php echo $idx; ?>][raw_json]" value="<?php echo htmlspecialchars(json_encode($pr['raw']), ENT_QUOTES, 'UTF-8'); ?>" data-preview-raw="1">
 									</td>
 									<td class="pt-2 fw-semibold text-muted"><?php echo (int) $pr['line']; ?></td>
 									<td class="pt-2">
@@ -246,72 +287,38 @@
 											<span class="badge bg-success">Add New</span>
 										<?php endif; ?>
 									</td>
-									<td>
-										<input type="text" name="rows[<?php echo $idx; ?>][product_name]" value="<?php echo htmlspecialchars($pr['product_name']); ?>" class="form-control form-control-sm">
-									</td>
-									<td>
-										<input type="text" name="rows[<?php echo $idx; ?>][isbn]" value="<?php echo htmlspecialchars($pr['isbn']); ?>" class="form-control form-control-sm">
-									</td>
-									<td>
-										<input type="text" name="rows[<?php echo $idx; ?>][sku]" value="<?php echo htmlspecialchars($pr['sku']); ?>" class="form-control form-control-sm">
-									</td>
-									<?php if ($preview_type === 'textbook'): ?>
+									<?php foreach ($preview_columns as $column): ?>
+										<?php
+										$current = isset($values[$column]) ? $values[$column] : (isset($pr[$column]) ? $pr[$column] : '');
+										$field_name = 'rows[' . $idx . '][' . $column . ']';
+										?>
 										<td>
-											<?php echo $render_master_select('rows[' . $idx . '][publisher]', isset($pr['publisher']) ? $pr['publisher'] : '', isset($lookup_options['publishers']) ? $lookup_options['publishers'] : array(), !empty($nf['publisher'])); ?>
-										</td>
-										<?php if ($is_website_preview): ?>
-											<td>
-												<?php echo $render_master_select('rows[' . $idx . '][board]', isset($pr['board']) ? $pr['board'] : '', isset($lookup_options['boards']) ? $lookup_options['boards'] : array(), !empty($nf['board'])); ?>
-											</td>
-											<td>
-												<input type="text" list="previewGradesList" name="rows[<?php echo $idx; ?>][grades]" value="<?php echo htmlspecialchars(isset($pr['grades']) ? $pr['grades'] : ''); ?>" class="form-control form-control-sm" placeholder="Comma-separated">
-												<?php if (!empty($nf['grades'])): ?>
-													<span class="badge bg-warning text-dark mt-1 preview-new-badge">New: <?php echo htmlspecialchars(implode(', ', $nf['grades'])); ?></span>
+											<?php if (isset($master_option_keys[$column]) && isset($lookup_options[$master_option_keys[$column]])): ?>
+												<?php echo $render_master_select($field_name, $current, $lookup_options[$master_option_keys[$column]], !empty($nf[$column])); ?>
+											<?php elseif (isset($select_options[$column])): ?>
+												<select name="<?php echo htmlspecialchars($field_name); ?>" class="form-select form-select-sm no-select2" data-preview-field="1" data-preview-column="<?php echo htmlspecialchars($column); ?>">
+													<?php if ($column !== 'status'): ?>
+														<option value="">-- Select --</option>
+													<?php endif; ?>
+													<?php foreach ($select_options[$column] as $opt): ?>
+														<option value="<?php echo htmlspecialchars($opt); ?>" <?php echo ((string) $current === (string) $opt) ? 'selected' : ''; ?>><?php echo htmlspecialchars($opt); ?></option>
+													<?php endforeach; ?>
+												</select>
+											<?php elseif (in_array($column, $textarea_columns, TRUE)): ?>
+												<textarea name="<?php echo htmlspecialchars($field_name); ?>" class="form-control form-control-sm" data-preview-field="1" data-preview-column="<?php echo htmlspecialchars($column); ?>"><?php echo htmlspecialchars($current); ?></textarea>
+											<?php elseif (in_array($column, $number_columns, TRUE)): ?>
+												<input type="number" step="<?php echo in_array($column, array('min_quantity', 'days_to_exchange', 'no_of_pages'), TRUE) ? '1' : '0.01'; ?>" name="<?php echo htmlspecialchars($field_name); ?>" value="<?php echo htmlspecialchars($current); ?>" class="form-control form-control-sm" data-preview-field="1" data-preview-column="<?php echo htmlspecialchars($column); ?>">
+											<?php else: ?>
+												<input type="text" <?php echo isset($list_option_keys[$column]) ? 'list="previewList_' . htmlspecialchars($column) . '"' : ''; ?> name="<?php echo htmlspecialchars($field_name); ?>" value="<?php echo htmlspecialchars($current); ?>" class="form-control form-control-sm" data-preview-field="1" data-preview-column="<?php echo htmlspecialchars($column); ?>" <?php echo isset($list_option_keys[$column]) ? 'placeholder="Comma-separated"' : ''; ?>>
+												<?php if (!empty($nf[$column]) && is_array($nf[$column])): ?>
+													<span class="badge bg-warning text-dark mt-1 preview-new-badge">New: <?php echo htmlspecialchars(implode(', ', $nf[$column])); ?></span>
 												<?php endif; ?>
-											</td>
-											<td>
-												<input type="text" list="previewSubjectsList" name="rows[<?php echo $idx; ?>][subjects]" value="<?php echo htmlspecialchars(isset($pr['subjects']) ? $pr['subjects'] : ''); ?>" class="form-control form-control-sm" placeholder="Comma-separated">
-												<?php if (!empty($nf['subjects'])): ?>
-													<span class="badge bg-warning text-dark mt-1 preview-new-badge">New: <?php echo htmlspecialchars(implode(', ', $nf['subjects'])); ?></span>
-												<?php endif; ?>
-											</td>
-										<?php endif; ?>
-									<?php elseif ($is_website_preview && $preview_type === 'notebook'): ?>
-										<td>
-											<?php echo $render_master_select('rows[' . $idx . '][brand]', isset($pr['brand']) ? $pr['brand'] : '', isset($lookup_options['brands']) ? $lookup_options['brands'] : array(), !empty($nf['brand'])); ?>
+											<?php endif; ?>
 										</td>
-									<?php elseif ($is_website_preview && $preview_type === 'stationery'): ?>
-										<td>
-											<?php echo $render_master_select('rows[' . $idx . '][category]', isset($pr['category']) ? $pr['category'] : '', isset($lookup_options['categories']) ? $lookup_options['categories'] : array(), !empty($nf['category'])); ?>
-										</td>
-										<td>
-											<?php echo $render_master_select('rows[' . $idx . '][brand]', isset($pr['brand']) ? $pr['brand'] : '', isset($lookup_options['brands']) ? $lookup_options['brands'] : array(), !empty($nf['brand'])); ?>
-										</td>
-										<td>
-											<?php echo $render_master_select('rows[' . $idx . '][colour]', isset($pr['colour']) ? $pr['colour'] : '', isset($lookup_options['colours']) ? $lookup_options['colours'] : array(), !empty($nf['colour'])); ?>
-										</td>
-									<?php endif; ?>
-									<td>
-										<input type="number" step="0.01" name="rows[<?php echo $idx; ?>][mrp]" value="<?php echo htmlspecialchars($pr['mrp']); ?>" class="form-control form-control-sm">
-									</td>
-									<td>
-										<input type="number" step="0.01" name="rows[<?php echo $idx; ?>][selling_price]" value="<?php echo htmlspecialchars($pr['selling_price']); ?>" class="form-control form-control-sm">
-									</td>
-									<td>
-										<input type="number" step="0.01" name="rows[<?php echo $idx; ?>][gst_percentage]" value="<?php echo htmlspecialchars($pr['gst_percentage']); ?>" class="form-control form-control-sm">
-									</td>
-									<td>
-										<input type="text" name="rows[<?php echo $idx; ?>][hsn]" value="<?php echo htmlspecialchars($pr['hsn']); ?>" class="form-control form-control-sm">
-									</td>
-									<td>
-										<select name="rows[<?php echo $idx; ?>][status]" class="form-select form-select-sm no-select2">
-											<option value="active" <?php echo ($pr['status'] === 'active') ? 'selected' : ''; ?>>Active</option>
-											<option value="inactive" <?php echo ($pr['status'] === 'inactive') ? 'selected' : ''; ?>>Inactive</option>
-										</select>
-									</td>
+									<?php endforeach; ?>
 									<?php if (!empty($has_pos_books)): ?>
 										<td>
-											<select name="rows[<?php echo $idx; ?>][show_on_website]" class="form-select form-select-sm no-select2">
+											<select name="rows[<?php echo $idx; ?>][show_on_website]" class="form-select form-select-sm no-select2" data-preview-website="1">
 												<option value="1" <?php echo ((int) $pr['show_on_website'] === 1) ? 'selected' : ''; ?>>Visible</option>
 												<option value="0" <?php echo ((int) $pr['show_on_website'] === 0) ? 'selected' : ''; ?>>System Only</option>
 											</select>
@@ -324,7 +331,7 @@
 				</div>
 
 				<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
-					<small class="text-muted">Tip: Scroll horizontally to review all columns. Fix invalid rows inline, switch dropdowns to existing master items, and check their box to include them.</small>
+					<small class="text-muted">Scroll horizontally to review all website columns. ISBN is required. The same ISBN updates that product; a new ISBN creates one.</small>
 					<div class="d-flex gap-2">
 						<a href="<?php echo htmlspecialchars($preview_submit_url); ?>" class="btn btn-outline-secondary">Cancel</a>
 						<button type="submit" class="btn btn-success">
@@ -354,6 +361,40 @@
 					badge.style.display = (opt && opt.getAttribute('data-is-new') === '1') ? '' : 'none';
 				}
 			});
+		});
+		var form = document.getElementById('catalogImportConfirmForm');
+		if (!form) return;
+		form.addEventListener('submit', function() {
+			var rows = [];
+			document.querySelectorAll('#catalogImportPreviewTable tbody tr[data-preview-row]').forEach(function(tr) {
+				var include = tr.querySelector('[data-preview-include]');
+				var line = tr.querySelector('[data-preview-line]');
+				var raw = tr.querySelector('[data-preview-raw]');
+				var row = {
+					include: include && include.checked ? 1 : 0,
+					line: line ? line.value : '',
+					raw_json: raw ? raw.value : ''
+				};
+				tr.querySelectorAll('[data-preview-field]').forEach(function(field) {
+					var column = field.getAttribute('data-preview-column');
+					if (!column && field.name) {
+						var match = field.name.match(/\[([^\]]+)\]$/);
+						column = match ? match[1] : '';
+					}
+					if (column) {
+						row[column] = field.value;
+					}
+				});
+				var website = tr.querySelector('[data-preview-website]');
+				if (website) {
+					row.show_on_website = website.value;
+				}
+				rows.push(row);
+			});
+			var jsonField = document.getElementById('catalogImportRowsJson');
+			if (jsonField) {
+				jsonField.value = JSON.stringify(rows);
+			}
 		});
 	})();
 	</script>

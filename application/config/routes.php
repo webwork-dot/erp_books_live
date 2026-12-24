@@ -318,6 +318,7 @@ $route['shipping/bigship_token/(:any)'] = 'shipping/bigship_token/$1';
 $route['cron/bigship_assign_courier/(:any)'] = 'cron/bigship_assign_courier/$1';
 $route['cron/bigship_update_failed_awb_courier/(:any)'] = 'cron/bigship_update_failed_awb_courier/$1';
 $route['cron/shiprocket_update_failed_awb_courier/(:any)'] = 'cron/shiprocket_update_failed_awb_courier/$1';
+$route['cron/shiprocket_token'] = 'cron/shiprocket_token';
 $route['cron/shiprocket_token/(:any)'] = 'cron/shiprocket_token/$1';
 $route['cron/bigship_tracking/(:any)'] = 'cron/bigship_tracking/$1';
 $route['cron/velocity_tracking/(:any)'] = 'cron/velocity_tracking/$1';
@@ -413,6 +414,7 @@ $route['products/stationery/add_brand'] = 'Vendor/products/stationery_add_brand'
 $route['products/stationery/add_colour'] = 'Vendor/products/stationery_add_colour';
 $route['products/stationery/delete_image/(:num)'] = 'Vendor/products/stationery_delete_image/$1';
 $route['products/stationery/import/template'] = 'Vendor/products/stationery_import_template';
+$route['products/stationery/import/all'] = 'Vendor/products/stationery_import_all';
 $route['products/stationery/import'] = 'Vendor/products/stationery_import';
 
 // Textbook routes under products
@@ -429,6 +431,7 @@ $route['products/textbook/add_age'] = 'Vendor/products/textbook_add_age';
 $route['products/textbook/add_subject'] = 'Vendor/products/textbook_add_subject';
 $route['products/textbook/delete_image/(:num)'] = 'Vendor/products/textbook_delete_image/$1';
 $route['products/textbook/import/template'] = 'Vendor/products/textbook_import_template';
+$route['products/textbook/import/all'] = 'Vendor/products/textbook_import_all';
 $route['products/textbook/import'] = 'Vendor/products/textbook_import';
 
 // Notebook routes under products
@@ -442,6 +445,7 @@ $route['products/notebooks/add_type'] = 'Vendor/products/notebook_add_type';
 $route['products/notebooks/add_brand'] = 'Vendor/products/notebook_add_brand';
 $route['products/notebooks/delete_image/(:num)'] = 'Vendor/products/notebook_delete_image/$1';
 $route['products/notebooks/import/template'] = 'Vendor/products/notebook_import_template';
+$route['products/notebooks/import/all'] = 'Vendor/products/notebook_import_all';
 $route['products/notebooks/import'] = 'Vendor/products/notebook_import';
 
 // Bookset routes under products/books
@@ -607,6 +611,9 @@ $route['products/individual-products/get_subcategories'] = 'Vendor/products/indi
 $route['products/individual-products/add_color'] = 'Vendor/products/individual_products_add_color';
 $route['products/individual-products/get_sizes'] = 'Vendor/products/individual_products_get_sizes';
 $route['products/individual-products/delete/(:num)'] = 'Vendor/products/individual_products_delete/$1';
+$route['products/individual-products/import/template'] = 'Vendor/products/individual_products_import_template';
+$route['products/individual-products/import/all'] = 'Vendor/products/individual_products_import_all';
+$route['products/individual-products/import'] = 'Vendor/products/individual_products_import';
 $route['products/stock_management'] = 'Vendor/products/stock_management';
 $route['products/stock_management/update'] = 'Vendor/products/stock_management_update';
 $route['products/stock_management/import'] = 'Vendor/products/stock_management_import';

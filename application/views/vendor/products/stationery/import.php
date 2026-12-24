@@ -4,6 +4,9 @@
 		<h6><a href="<?php echo base_url('products/stationery'); ?>"><i class="isax isax-arrow-left me-2"></i>Bulk Import Stationery</a></h6>
 	</div>
 	<div class="d-flex gap-2">
+		<a href="<?php echo base_url('products/stationery/import/all'); ?>" class="btn btn-primary">
+			<i class="isax isax-document-download"></i> Download all products
+		</a>
 		<a href="<?php echo base_url('products/stationery/import/template?target=website'); ?>"
 		   id="downloadTemplateBtn"
 		   data-base-url="<?php echo base_url('products/stationery/import/template'); ?>"
@@ -45,7 +48,7 @@
 					<div class="mb-3">
 						<label class="form-label">Excel file (.xlsx) <span class="text-danger">*</span></label>
 						<input type="file" name="import_file" class="form-control" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
-						<small class="text-muted fs-13">Use the downloaded template. Row 1 must contain column headers. Images are not imported.</small>
+						<small class="text-muted fs-13">Upload the all-products file or the blank template. Row 1 must contain column headers. Maximum size is 15 MB. Images are not imported.</small>
 					</div>
 					<button type="submit" class="btn btn-primary">
 						<i class="isax isax-eye me-1"></i> Preview Import
@@ -59,11 +62,10 @@
 			<div class="card-body">
 				<h2 class="border-bottom pb-3 mb-3">Instructions</h2>
 				<ul class="mb-0 ps-3">
-					<li class="mb-2">Download the template and fill the <strong>Stationery</strong> sheet.</li>
-					<li class="mb-2">Required columns match the add form: category, product name, brand, colour, min quantity, description, GST, MRP, and selling price.</li>
+					<li class="mb-2">Download <strong>all products</strong> to edit the current stationery, or download the blank website template to add rows.</li>
+					<li class="mb-2">Required columns match the add form, and <strong>ISBN is required</strong>. Cost price is included so an update can keep or change it.</li>
 					<li class="mb-2">Use dropdowns for category, brand, and colour, or type a <strong>new name</strong> — it will be created automatically.</li>
-					<li class="mb-2">Reference sheets list existing categories, brands, and colours.</li>
-					<li class="mb-2">If <strong>Product Name</strong> or <strong>ISBN</strong> (or SKU) already exists, the row will <strong>update</strong> that product; otherwise a new product is created.</li>
+					<li class="mb-2">The same ISBN updates that stationery item. A new ISBN creates a product. A blank ISBN is an error.</li>
 					<li>Products are saved to both the stationery catalog and the unified product table.</li>
 				</ul>
 			</div>

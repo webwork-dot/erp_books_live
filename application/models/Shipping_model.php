@@ -39,11 +39,13 @@ class Shipping_model extends CI_Model {
 		$update_date = date('Y-m-d H:i:s');
 			
 		$token=$client_db->get_where('erp_shipping_providers', array('client_id' => $vendor_id,'provider' => 'bigship'))->row_array();
-		$token_expiry = date('Y-m-d H:i:s',strtotime($token['token_expiry']));	
-		// echo '11'.json_encode($client_db);exit();
-		// echo '11'.$client_db->last_query();exit();
+		if (empty($token) || empty($token['id'])) {
+			log_message('error', 'bigship_token: BigShip provider is not configured for vendor_id=' . (int) $vendor_id);
+			return false;
+		}
+		$token_expiry = !empty($token['token_expiry']) ? date('Y-m-d H:i:s', strtotime($token['token_expiry'])) : '';
 		
-		if($token_expiry < $curr_date){
+		if ($token_expiry === '' || $token_expiry < $curr_date) {
 			$url = $this->bigship_url ."login/user";
 			
 			$ip_addr=$this->input->ip_address();
@@ -71,20 +73,28 @@ class Shipping_model extends CI_Model {
 			));
 			
 			$result = curl_exec($curl);
-			$api_data = json_decode($result, TRUE);
-			//echo json_encode($api_data);exit();  
-			if(!empty($api_data)){
-				$token_expiry = date('Y-m-d H:i:s', strtotime('+8 hours', strtotime($curr_date)));
-				$data_update=array();
-				$data_update['token'] 		 = $api_data['data']['token'];
-				$data_update['token_expiry'] = $token_expiry;
-				$data_update['created_at'] 	 = $curr_date;
-				$data_update['last_updated'] = $update_date;
-				$client_db->where('id', $token['id']);
-				$client_db->update('erp_shipping_providers', $data_update);  
-				// echo '11'.$client_db->last_query();exit();
+			$curl_error = curl_error($curl);
+			curl_close($curl);
+			if ($curl_error) {
+				log_message('error', 'bigship_token: cURL error for vendor_id=' . (int) $vendor_id . ': ' . $curl_error);
+				return false;
 			}
+			$api_data = json_decode($result, TRUE);
+			if (empty($api_data['data']['token'])) {
+				log_message('error', 'bigship_token: login response had no token for vendor_id=' . (int) $vendor_id);
+				return false;
+			}
+			$token_expiry = date('Y-m-d H:i:s', strtotime('+8 hours', strtotime($curr_date)));
+			$data_update=array();
+			$data_update['token'] 		 = $api_data['data']['token'];
+			$data_update['token_expiry'] = $token_expiry;
+			$data_update['created_at'] 	 = $curr_date;
+			$data_update['last_updated'] = $update_date;
+			$client_db->where('id', $token['id']);
+			$client_db->update('erp_shipping_providers', $data_update);
 		  }
+
+		return true;
     }
 
 	public function get_bigship_warehouses($client_id){

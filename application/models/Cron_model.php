@@ -806,11 +806,13 @@ class Cron_model extends CI_Model {
 		$update_date = date('Y-m-d H:i:s');
 			
 		$token=$client_db->get_where('erp_shipping_providers', array('client_id' => $vendor_id,'provider' => 'bigship'))->row_array();
-		$token_expiry = date('Y-m-d H:i:s',strtotime($token['token_expiry']));	
-		// echo '11'.json_encode($client_db);exit();
-		// echo '11'.$client_db->last_query();exit();
+		if (empty($token) || empty($token['id'])) {
+			log_message('error', 'bigship_token: BigShip provider is not configured for vendor_id=' . (int) $vendor_id);
+			return false;
+		}
+		$token_expiry = !empty($token['token_expiry']) ? date('Y-m-d H:i:s', strtotime($token['token_expiry'])) : '';
 		
-		if($token_expiry < $curr_date){
+		if ($token_expiry === '' || $token_expiry < $curr_date) {
 			$url = $this->bigship_url ."login/user";
 			
 			$ip_addr=$this->input->ip_address();
@@ -838,20 +840,28 @@ class Cron_model extends CI_Model {
 			));
 			
 			$result = curl_exec($curl);
-			$api_data = json_decode($result, TRUE);
-			//echo json_encode($api_data);exit();  
-			if(!empty($api_data)){
-				$token_expiry = date('Y-m-d H:i:s', strtotime('+8 hours', strtotime($curr_date)));
-				$data_update=array();
-				$data_update['token'] 		 = $api_data['data']['token'];
-				$data_update['token_expiry'] = $token_expiry;
-				$data_update['created_at'] 	 = $curr_date;
-				$data_update['last_updated'] = $update_date;
-				$client_db->where('id', $token['id']);
-				$client_db->update('erp_shipping_providers', $data_update);  
-				// echo '11'.$client_db->last_query();exit();
+			$curl_error = curl_error($curl);
+			curl_close($curl);
+			if ($curl_error) {
+				log_message('error', 'bigship_token: cURL error for vendor_id=' . (int) $vendor_id . ': ' . $curl_error);
+				return false;
 			}
+			$api_data = json_decode($result, TRUE);
+			if (empty($api_data['data']['token'])) {
+				log_message('error', 'bigship_token: login response had no token for vendor_id=' . (int) $vendor_id);
+				return false;
+			}
+			$token_expiry = date('Y-m-d H:i:s', strtotime('+8 hours', strtotime($curr_date)));
+			$data_update=array();
+			$data_update['token'] 		 = $api_data['data']['token'];
+			$data_update['token_expiry'] = $token_expiry;
+			$data_update['created_at'] 	 = $curr_date;
+			$data_update['last_updated'] = $update_date;
+			$client_db->where('id', $token['id']);
+			$client_db->update('erp_shipping_providers', $data_update);
 		  }
+
+		return true;
     }
 
 	private function getBigshipToken($vendor_id){
@@ -2173,6 +2183,82 @@ class Cron_model extends CI_Model {
 
 		// Use vendor client DB provider config (erp_shipping_providers).
 		return $this->getShiprocketToken((int)$vendor_id);
+	}
+
+	/**
+	 * Refresh Shiprocket tokens for every active vendor that has the provider configured.
+	 * Vendors without a Shiprocket row are skipped and are not logged as errors.
+	 *
+	 * @return array
+	 */
+	public function refresh_shiprocket_tokens_all()
+	{
+		$vendors = $this->db
+			->select('id')
+			->from('erp_clients')
+			->where('status', 'active')
+			->order_by('id', 'asc')
+			->get()
+			->result_array();
+
+		$checked = 0;
+		$refreshed = 0;
+		$skipped = 0;
+		$failed = 0;
+
+		foreach ($vendors as $vendor) {
+			$vendor_id = (int) ($vendor['id'] ?? 0);
+			if ($vendor_id <= 0) {
+				continue;
+			}
+			$checked++;
+
+			$vendor_row = $this->Erp_client_model->getClientById($vendor_id);
+			$database_name = is_array($vendor_row) ? trim((string) ($vendor_row['database_name'] ?? '')) : '';
+			if ($database_name === '' || !preg_match('/^[a-zA-Z0-9_]+$/', $database_name)) {
+				$skipped++;
+				continue;
+			}
+			$schema = $this->db->query(
+				'SELECT SCHEMA_NAME FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = ?',
+				array($database_name)
+			)->row_array();
+			if (empty($schema)) {
+				$skipped++;
+				continue;
+			}
+
+			$client_db = $this->getVendorDB($vendor_id);
+			if (!is_object($client_db) || empty($client_db->conn_id) || !$client_db->table_exists('erp_shipping_providers')) {
+				$skipped++;
+				continue;
+			}
+
+			$provider = $client_db->get_where('erp_shipping_providers', array(
+				'client_id' => $vendor_id,
+				'provider' => 'shiprocket',
+			))->row_array();
+
+			if (empty($provider)) {
+				$skipped++;
+				continue;
+			}
+
+			$token = $this->getShiprocketToken($vendor_id);
+			if ($token) {
+				$refreshed++;
+			} else {
+				$failed++;
+			}
+		}
+
+		return array(
+			'status' => 'ok',
+			'vendors_checked' => $checked,
+			'refreshed' => $refreshed,
+			'skipped' => $skipped,
+			'failed' => $failed,
+		);
 	}
 
 }

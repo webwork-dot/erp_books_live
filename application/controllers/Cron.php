@@ -98,9 +98,38 @@ class Cron extends CI_Controller {
 			echo "Done (legacy output)";
 		}
 	}
-	public function shiprocket_token() {
-        $this->cron_model->get_shiprocket_token();
-    } 
+	/**
+	 * Refresh Shiprocket tokens.
+	 * URL: cron/shiprocket_token/{SECURE_KEY}_{vendorId}
+	 * With no token, every active vendor that has Shiprocket configured is refreshed.
+	 */
+	public function shiprocket_token($token = null) {
+		header('Content-Type: text/plain; charset=utf-8');
+
+		if ($token !== null && $token !== '') {
+			$pos = strrpos($token, '_');
+			if ($pos === false) {
+				show_error('Unauthorized', 403);
+			}
+			$key = substr($token, 0, $pos);
+			$vendor_id = substr($token, $pos + 1);
+
+			if ($key !== SECURE_KEY || !is_numeric($vendor_id)) {
+				show_error('Unauthorized', 403);
+			}
+
+			$refreshed = $this->cron_model->get_shiprocket_token((int) $vendor_id);
+			echo $refreshed ? "Done\n" : "Failed\n";
+			return;
+		}
+
+		$result = $this->cron_model->refresh_shiprocket_tokens_all();
+		echo "Status: " . $result['status'] . "\n";
+		echo "VendorsChecked: " . (int) $result['vendors_checked'] . "\n";
+		echo "Refreshed: " . (int) $result['refreshed'] . "\n";
+		echo "Skipped: " . (int) $result['skipped'] . "\n";
+		echo "Failed: " . (int) $result['failed'] . "\n";
+	} 
 
 	/**
 	 * Public cron endpoint (no token, no vendor id).

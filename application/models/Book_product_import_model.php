@@ -9,14 +9,15 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
 /**
- * Bulk import for textbooks, notebooks, and stationery (legacy + erp_products dual-write).
+ * Bulk import for textbooks, notebooks, stationery, and individual products
+ * (legacy tables + erp_products dual-write). Matching is by ISBN only.
  */
 class Book_product_import_model extends CI_Model
 {
 	const TEXTBOOK_HEADERS = array(
 		'product_name*', 'isbn*', 'publisher*', 'board*', 'grade_age_type*',
 		'grades', 'ages', 'subjects*', 'types',
-		'min_quantity*', 'product_description*', 'gst_percentage*', 'mrp*', 'selling_price*',
+		'min_quantity*', 'product_description*', 'gst_percentage*', 'cost_price', 'mrp*', 'selling_price*',
 		'sku', 'product_code', 'hsn', 'days_to_exchange', 'pointers',
 		'packaging_length', 'packaging_width', 'packaging_height', 'packaging_weight',
 		'meta_title', 'meta_keywords', 'meta_description',
@@ -25,8 +26,8 @@ class Book_product_import_model extends CI_Model
 
 	const NOTEBOOK_HEADERS = array(
 		'product_name*', 'brand*', 'min_quantity*', 'product_description*',
-		'gst_percentage*', 'mrp*', 'selling_price*',
-		'types', 'isbn', 'sku', 'size', 'binding_type', 'no_of_pages',
+		'gst_percentage*', 'cost_price', 'mrp*', 'selling_price*',
+		'types', 'isbn*', 'sku', 'size', 'binding_type', 'no_of_pages',
 		'days_to_exchange', 'pointers',
 		'packaging_length', 'packaging_width', 'packaging_height', 'packaging_weight',
 		'product_code', 'hsn',
@@ -38,12 +39,20 @@ class Book_product_import_model extends CI_Model
 
 	const STATIONERY_HEADERS = array(
 		'category*', 'product_name*', 'brand*', 'colour*',
-		'min_quantity*', 'product_description*', 'gst_percentage*', 'mrp*', 'selling_price*',
-		'isbn', 'sku', 'product_code', 'days_to_exchange', 'pointers',
+		'min_quantity*', 'product_description*', 'gst_percentage*', 'cost_price', 'mrp*', 'selling_price*',
+		'isbn*', 'sku', 'product_code', 'days_to_exchange', 'pointers',
 		'packaging_length', 'packaging_width', 'packaging_height', 'packaging_weight',
 		'gst_type', 'hsn',
 		'meta_title', 'meta_keywords', 'meta_description',
 		'is_individual', 'is_set', 'status',
+	);
+
+	const INDIVIDUAL_HEADERS = array(
+		'category*', 'subcategory*', 'product_name*', 'display_name', 'isbn*', 'barcode', 'sku',
+		'min_quantity*', 'days_to_exchange', 'product_origin*', 'product_description*',
+		'packaging_length', 'packaging_width', 'packaging_height', 'packaging_weight',
+		'gst_percentage*', 'hsn', 'cost_price', 'mrp*', 'selling_price*',
+		'meta_title', 'meta_keywords', 'meta_description', 'status',
 	);
 
 	const STATIONERY_GST_TYPES = array('igst', 'cgst_sgst');
@@ -136,12 +145,13 @@ class Book_product_import_model extends CI_Model
 		$sheet->fromArray(array(
 			'Sample Mathematics Book', '9780000000001', 'Sample Publisher', 'CBSE', 'grade',
 			'Class 5, Class 6', '', 'Mathematics', 'Textbook',
-			'1', 'Sample product description', '5', '500', '450',
+			'1', 'Sample product description', '5', '400', '500', '450',
 			'SKU-001', 'PC-001', '4901', '7', 'Key highlights here',
 			'25', '20', '2', '400',
 			'Meta title', 'math, textbook', 'Meta description',
 			'1', '1', 'active',
 		), NULL, 'A2');
+		$this->attachWebsiteTemplateExtras($spreadsheet, 'textbook', $vendor_id, self::TEMPLATE_DATA_ROWS);
 
 		return $spreadsheet;
 	}
@@ -168,7 +178,7 @@ class Book_product_import_model extends CI_Model
 		$this->writeHeaderRow($sheet, self::NOTEBOOK_HEADERS);
 		$sheet->fromArray(array(
 			'Sample Ruled Notebook', 'Sample Brand', '1', 'Sample notebook description',
-			'5', '120', '100',
+			'5', '80', '120', '100',
 			'Notebook', '9780000000002', 'NB-001', 'A4', 'spiral_binding', '200',
 			'7', 'Durable cover',
 			'30', '21', '1', '250',
@@ -176,6 +186,7 @@ class Book_product_import_model extends CI_Model
 			'Meta title', 'notebook', 'Meta description',
 			'1', '1', 'active',
 		), NULL, 'A2');
+		$this->attachWebsiteTemplateExtras($spreadsheet, 'notebook', $vendor_id, self::TEMPLATE_DATA_ROWS);
 
 		return $spreadsheet;
 	}
@@ -202,15 +213,95 @@ class Book_product_import_model extends CI_Model
 		$this->writeHeaderRow($sheet, self::STATIONERY_HEADERS);
 		$sheet->fromArray(array(
 			'Pens & Pencils', 'Sample Ballpoint Pen', 'Sample Brand', 'Blue',
-			'1', 'Smooth writing ballpoint pen', '12', '50', '45',
+			'1', 'Smooth writing ballpoint pen', '12', '40', '50', '45',
 			'9780000000003', 'ST-001', 'PC-ST-001', '7', 'Key features here',
 			'15', '2', '2', '20',
 			'igst', '9608',
 			'Meta title', 'pen, stationery', 'Meta description',
 			'1', '1', 'active',
 		), NULL, 'A2');
+		$this->attachWebsiteTemplateExtras($spreadsheet, 'stationery', $vendor_id, self::TEMPLATE_DATA_ROWS);
 
 		return $spreadsheet;
+	}
+
+	/**
+	 * Blank website template for individual products.
+	 *
+	 * @param	int	$vendor_id
+	 * @return	Spreadsheet
+	 */
+	public function buildIndividualTemplate($vendor_id)
+	{
+		$this->bootstrapSpreadsheet();
+		$spreadsheet = new Spreadsheet();
+		$sheet = $spreadsheet->getActiveSheet();
+		$sheet->setTitle('Individual Products');
+		$this->writeHeaderRow($sheet, self::INDIVIDUAL_HEADERS);
+		$sheet->fromArray(array(
+			'Sample Category', 'Sample Subcategory', 'Sample Individual Product', 'Sample Display Name',
+			'9780000000004', '8900000000004', 'IND-001',
+			'1', '7', 'India', 'Sample individual product description',
+			'20', '15', '5', '300',
+			'18', '6109', '250', '499', '449',
+			'Meta title', 'individual, product', 'Meta description', 'active',
+		), NULL, 'A2');
+		$this->attachWebsiteTemplateExtras($spreadsheet, 'individual', $vendor_id, self::TEMPLATE_DATA_ROWS);
+
+		return $spreadsheet;
+	}
+
+	/**
+	 * Website-column workbook filled with the vendor's current products.
+	 *
+	 * @param	string	$type		textbook|notebook|stationery|individual
+	 * @param	int		$vendor_id
+	 * @return	Spreadsheet
+	 */
+	public function buildCatalogExport($type, $vendor_id)
+	{
+		$this->bootstrapSpreadsheet();
+		$headers = $this->websiteHeaders($type);
+		$rows = $this->exportCatalogRows($type, $vendor_id);
+		$data_rows = max(count($rows) + 25, 25);
+
+		$spreadsheet = new Spreadsheet();
+		$sheet = $spreadsheet->getActiveSheet();
+		$sheet->setTitle($this->catalogSheetTitle($type));
+		$this->writeHeaderRow($sheet, $headers, $data_rows);
+
+		$excel_row = 2;
+		foreach ($rows as $row)
+		{
+			$this->writeExportDataRow($sheet, $headers, $row, $excel_row);
+			$excel_row++;
+		}
+
+		$this->attachWebsiteTemplateExtras($spreadsheet, $type, $vendor_id, $data_rows);
+		return $spreadsheet;
+	}
+
+	/**
+	 * Website header list for a catalog type.
+	 *
+	 * @param	string	$type
+	 * @return	array
+	 */
+	public function websiteHeaders($type)
+	{
+		if ($type === 'textbook')
+		{
+			return self::TEXTBOOK_HEADERS;
+		}
+		if ($type === 'notebook')
+		{
+			return self::NOTEBOOK_HEADERS;
+		}
+		if ($type === 'individual')
+		{
+			return self::INDIVIDUAL_HEADERS;
+		}
+		return self::STATIONERY_HEADERS;
 	}
 
 	/**
@@ -327,7 +418,7 @@ class Book_product_import_model extends CI_Model
 	 * Dry-run preview of a bulk import file against the vendor's current database.
 	 * Returns counts (to_create, to_update, errors) and editable row payloads.
 	 *
-	 * @param	string	$type			'textbook'|'notebook'|'stationery'
+	 * @param	string	$type			'textbook'|'notebook'|'stationery'|'individual'
 	 * @param	string	$file_path
 	 * @param	int		$vendor_id
 	 * @param	string	$import_target	'website'|'system'
@@ -336,31 +427,20 @@ class Book_product_import_model extends CI_Model
 	public function previewImport($type, $file_path, $vendor_id, $import_target = 'website')
 	{
 		$this->bootstrapSpreadsheet();
+		if ($type === 'individual')
+		{
+			$import_target = 'website';
+		}
 		$is_system = (strtolower(trim((string) $import_target)) === 'system');
-
-		if ($type === 'textbook')
-		{
-			$headers = self::TEXTBOOK_HEADERS;
-			$table = 'erp_textbooks';
-			$lookups = $this->loadTextbookLookups($vendor_id);
-		}
-		elseif ($type === 'notebook')
-		{
-			$headers = self::NOTEBOOK_HEADERS;
-			$table = 'erp_notebooks';
-			$lookups = $this->loadNotebookLookups($vendor_id);
-		}
-		else
-		{
-			$headers = self::STATIONERY_HEADERS;
-			$table = 'erp_stationery';
-			$lookups = $this->loadStationeryLookups($vendor_id);
-		}
+		$headers = $this->websiteHeaders($type);
+		$table = $this->catalogTable($type);
+		$lookups = $this->loadCatalogLookups($type, $vendor_id);
 
 		$rows = $this->parseImportFile($file_path, $this->expectedHeadersForParse($headers, $is_system));
 		$preview = array(
 			'type' => $type,
 			'import_target' => $is_system ? 'system' : 'website',
+			'columns' => $this->websiteColumnKeys($type),
 			'total' => 0,
 			'to_create' => 0,
 			'to_update' => 0,
@@ -369,6 +449,7 @@ class Book_product_import_model extends CI_Model
 			'new_masters' => array(),
 			'rows' => array(),
 		);
+		$seen_isbns = array();
 
 		$trackNewMaster = function($label, $value) use (&$preview) {
 			$clean = trim((string) $value);
@@ -428,6 +509,9 @@ class Book_product_import_model extends CI_Model
 				$trackNewMaster('Publishers', $entry['publisher']);
 			}
 
+			$entry['values'] = $this->previewValuesFromRaw($raw, $preview['columns']);
+			$entry['subcategory'] = isset($raw['subcategory']) ? trim((string) $raw['subcategory']) : '';
+
 			if (!$is_system)
 			{
 				if ($type === 'textbook')
@@ -462,6 +546,18 @@ class Book_product_import_model extends CI_Model
 						$trackNewMaster('Brands', $entry['brand']);
 					}
 				}
+				elseif ($type === 'individual')
+				{
+					if ($entry['subcategory'] !== '')
+					{
+						$sub_key = $this->normalizeLookupName($entry['subcategory']);
+						if (empty($lookups['subcategory_names'][$sub_key]))
+						{
+							$entry['new_flags']['subcategory'] = TRUE;
+							$trackNewMaster('Subcategories', $entry['subcategory']);
+						}
+					}
+				}
 				else
 				{
 					if ($entry['category'] !== '' && !isset($lookups['categories'][$this->normalizeLookupName($entry['category'])]))
@@ -484,37 +580,25 @@ class Book_product_import_model extends CI_Model
 
 			try
 			{
-				if ($type === 'textbook')
+				$parsed = $this->parseCatalogRow($type, $raw, $lookups, $is_system, TRUE);
+				$isbn_key = strtolower(trim((string) $parsed['isbn']));
+				if ($isbn_key === '')
 				{
-					$parsed = $this->validateAndParseTextbookRow($raw, $lookups, $is_system, TRUE);
+					throw new RuntimeException('ISBN is required.');
 				}
-				elseif ($type === 'notebook')
+				if (isset($seen_isbns[$isbn_key]))
 				{
-					$parsed = $this->validateAndParseNotebookRow($raw, $lookups, $is_system, TRUE);
+					throw new RuntimeException('ISBN "' . $parsed['isbn'] . '" is repeated in this file (also on row ' . $seen_isbns[$isbn_key] . ').');
 				}
-				else
-				{
-					$parsed = $this->validateAndParseStationeryRow($raw, $lookups, $is_system, TRUE);
-				}
+				$seen_isbns[$isbn_key] = $line;
 
-				$existing = $this->findExistingLegacyRow($table, $vendor_id, $parsed['isbn'], $parsed['sku'], $parsed['product_name']);
+				$existing = $this->findExistingLegacyRow($table, $vendor_id, $parsed['isbn']);
 				if (!empty($existing))
 				{
 					$entry['action'] = 'update';
 					$entry['existing_id'] = (int) $existing['id'];
 					$entry['existing_name'] = isset($existing['product_name']) ? (string) $existing['product_name'] : '';
-					if (!empty($parsed['isbn']) && isset($existing['isbn']) && (string) $existing['isbn'] === (string) $parsed['isbn'])
-					{
-						$entry['matched_by'] = 'ISBN';
-					}
-					elseif (isset($existing['product_name']) && strtolower(trim((string) $existing['product_name'])) === strtolower(trim((string) $parsed['product_name'])))
-					{
-						$entry['matched_by'] = 'Product Name';
-					}
-					else
-					{
-						$entry['matched_by'] = 'SKU';
-					}
+					$entry['matched_by'] = 'ISBN';
 					$preview['to_update']++;
 				}
 				else
@@ -524,16 +608,27 @@ class Book_product_import_model extends CI_Model
 				}
 
 				$parsed = $this->withKeptSystemFields($parsed, $existing);
+				if (empty($parsed['cost_price_provided']) && !empty($existing) && array_key_exists('cost_price', $existing))
+				{
+					$parsed['cost_price'] = $existing['cost_price'];
+				}
 
 				$entry['product_name'] = $parsed['product_name'];
 				$entry['isbn'] = (string) ($parsed['isbn'] !== NULL ? $parsed['isbn'] : '');
-				$entry['sku'] = (string) ($parsed['sku'] !== NULL ? $parsed['sku'] : '');
+				$entry['sku'] = (string) (isset($parsed['sku']) && $parsed['sku'] !== NULL ? $parsed['sku'] : '');
 				$entry['mrp'] = (string) $parsed['mrp'];
 				$entry['selling_price'] = (string) $parsed['selling_price'];
 				$entry['gst_percentage'] = (string) $parsed['gst_percentage'];
-				$entry['hsn'] = (string) ($parsed['hsn'] !== NULL ? $parsed['hsn'] : '');
+				$entry['hsn'] = (string) (isset($parsed['hsn']) && $parsed['hsn'] !== NULL ? $parsed['hsn'] : '');
 				$entry['status'] = $parsed['status'];
 				$entry['show_on_website'] = isset($parsed['show_on_website']) ? (int) $parsed['show_on_website'] : ($is_system ? 0 : 1);
+				$entry['values']['isbn'] = $entry['isbn'];
+				$entry['values']['product_name'] = $entry['product_name'];
+				$entry['values']['status'] = $entry['status'];
+				if (isset($parsed['cost_price']) && $parsed['cost_price'] !== NULL && $parsed['cost_price'] !== '')
+				{
+					$entry['values']['cost_price'] = (string) $parsed['cost_price'];
+				}
 			}
 			catch (Exception $e)
 			{
@@ -551,7 +646,7 @@ class Book_product_import_model extends CI_Model
 	/**
 	 * Commit edited rows submitted from the preview screen.
 	 *
-	 * @param	string	$type			'textbook'|'notebook'|'stationery'
+	 * @param	string	$type			'textbook'|'notebook'|'stationery'|'individual'
 	 * @param	int		$vendor_id
 	 * @param	array	$submitted_rows
 	 * @param	string	$import_target	'website'|'system'
@@ -559,21 +654,16 @@ class Book_product_import_model extends CI_Model
 	 */
 	public function commitPreviewRows($type, $vendor_id, array $submitted_rows, $import_target = 'website')
 	{
+		if ($type === 'individual')
+		{
+			$import_target = 'website';
+		}
 		$is_system = (strtolower(trim((string) $import_target)) === 'system');
-		if ($type === 'textbook')
-		{
-			$lookups = $this->loadTextbookLookups($vendor_id);
-		}
-		elseif ($type === 'notebook')
-		{
-			$lookups = $this->loadNotebookLookups($vendor_id);
-		}
-		else
-		{
-			$lookups = $this->loadStationeryLookups($vendor_id);
-		}
+		$lookups = $this->loadCatalogLookups($type, $vendor_id);
+		$columns = $this->websiteColumnKeys($type);
 
 		$results = array('total' => 0, 'created' => 0, 'updated' => 0, 'failed' => 0, 'rows' => array());
+		$seen_isbns = array();
 
 		foreach ($submitted_rows as $sub)
 		{
@@ -593,9 +683,12 @@ class Book_product_import_model extends CI_Model
 					$raw = $decoded;
 				}
 			}
+			elseif (!empty($sub['raw']) && is_array($sub['raw']))
+			{
+				$raw = $sub['raw'];
+			}
 
-			// Apply inline edits from preview screen
-			foreach (array('product_name', 'isbn', 'sku', 'mrp', 'selling_price', 'gst_percentage', 'hsn', 'status', 'publisher', 'board', 'grades', 'ages', 'subjects', 'types', 'brand', 'category', 'colour') as $field)
+			foreach ($columns as $field)
 			{
 				if (isset($sub[$field]))
 				{
@@ -603,40 +696,34 @@ class Book_product_import_model extends CI_Model
 						? implode(', ', array_filter(array_map('trim', $sub[$field])))
 						: trim((string) $sub[$field]);
 				}
+				elseif (isset($sub['values'][$field]))
+				{
+					$raw[$field] = is_array($sub['values'][$field])
+						? implode(', ', array_filter(array_map('trim', $sub['values'][$field])))
+						: trim((string) $sub['values'][$field]);
+				}
 			}
 
 			try
 			{
-				if ($type === 'textbook')
+				$parsed = $this->parseCatalogRow($type, $raw, $lookups, $is_system, FALSE);
+				$isbn_key = strtolower(trim((string) $parsed['isbn']));
+				if ($isbn_key === '')
 				{
-					$parsed = $this->validateAndParseTextbookRow($raw, $lookups, $is_system);
+					throw new RuntimeException('ISBN is required.');
 				}
-				elseif ($type === 'notebook')
+				if (isset($seen_isbns[$isbn_key]))
 				{
-					$parsed = $this->validateAndParseNotebookRow($raw, $lookups, $is_system);
+					throw new RuntimeException('ISBN "' . $parsed['isbn'] . '" is repeated in this file (also on row ' . $seen_isbns[$isbn_key] . ').');
 				}
-				else
-				{
-					$parsed = $this->validateAndParseStationeryRow($raw, $lookups, $is_system);
-				}
+				$seen_isbns[$isbn_key] = $line;
 
-				if (isset($sub['show_on_website']) && ($sub['show_on_website'] === '0' || $sub['show_on_website'] === '1'))
+				if (isset($sub['show_on_website']) && ($sub['show_on_website'] === '0' || $sub['show_on_website'] === '1' || $sub['show_on_website'] === 0 || $sub['show_on_website'] === 1))
 				{
 					$parsed['show_on_website'] = (int) $sub['show_on_website'];
 				}
 
-				if ($type === 'textbook')
-				{
-					$status = $this->upsertTextbook($vendor_id, $parsed);
-				}
-				elseif ($type === 'notebook')
-				{
-					$status = $this->upsertNotebook($vendor_id, $parsed);
-				}
-				else
-				{
-					$status = $this->upsertStationery($vendor_id, $parsed);
-				}
+				$status = $this->upsertCatalogRow($type, $vendor_id, $parsed);
 
 				$results[$status]++;
 				$results['rows'][] = array(
@@ -664,16 +751,20 @@ class Book_product_import_model extends CI_Model
 	 * formatted as Text for the data rows so Excel shows 13-digit ISBNs in full
 	 * instead of scientific notation (e.g. 9.78E+12).
 	 */
-	protected function writeHeaderRow($sheet, array $headers)
+	protected function writeHeaderRow($sheet, array $headers, $data_rows = NULL)
 	{
-		$text_cols = array('isbn', 'sku', 'product_code', 'hsn');
+		if ($data_rows === NULL)
+		{
+			$data_rows = self::TEMPLATE_DATA_ROWS;
+		}
+		$text_cols = array('isbn', 'sku', 'product_code', 'hsn', 'barcode');
 		foreach ($headers as $i => $header)
 		{
 			$sheet->setCellValueByColumnAndRow($i + 1, 1, $header);
 			if (in_array($this->stripRequiredMarker($header), $text_cols, TRUE))
 			{
 				$letter = Coordinate::stringFromColumnIndex($i + 1);
-				$sheet->getStyle($letter . '2:' . $letter . (self::TEMPLATE_DATA_ROWS + 1))
+				$sheet->getStyle($letter . '2:' . $letter . ((int) $data_rows + 1))
 					->getNumberFormat()
 					->setFormatCode(NumberFormat::FORMAT_TEXT);
 			}
@@ -764,10 +855,10 @@ class Book_product_import_model extends CI_Model
 		return $map;
 	}
 
-	protected function applyTextbookDropdowns($sheet, array $refSheets)
+	protected function applyTextbookDropdowns($sheet, array $refSheets, $data_rows = NULL)
 	{
 		$cols = $this->headerColumnMap(self::TEXTBOOK_HEADERS);
-		$endRow = self::TEMPLATE_DATA_ROWS + 1;
+		$endRow = (($data_rows === NULL) ? self::TEMPLATE_DATA_ROWS : (int) $data_rows) + 1;
 
 		if (isset($refSheets['Publishers']))
 		{
@@ -799,10 +890,10 @@ class Book_product_import_model extends CI_Model
 		$this->applyListValidation($sheet, $cols['status'], 2, $endRow, '"active,inactive"', TRUE, 'Status', 'Product visibility status.');
 	}
 
-	protected function applyNotebookDropdowns($sheet, array $refSheets)
+	protected function applyNotebookDropdowns($sheet, array $refSheets, $data_rows = NULL)
 	{
 		$cols = $this->headerColumnMap(self::NOTEBOOK_HEADERS);
-		$endRow = self::TEMPLATE_DATA_ROWS + 1;
+		$endRow = (($data_rows === NULL) ? self::TEMPLATE_DATA_ROWS : (int) $data_rows) + 1;
 
 		if (isset($refSheets['Publishers']))
 		{
@@ -828,10 +919,10 @@ class Book_product_import_model extends CI_Model
 		return $refs;
 	}
 
-	protected function applyStationeryDropdowns($sheet, array $refSheets)
+	protected function applyStationeryDropdowns($sheet, array $refSheets, $data_rows = NULL)
 	{
 		$cols = $this->headerColumnMap(self::STATIONERY_HEADERS);
-		$endRow = self::TEMPLATE_DATA_ROWS + 1;
+		$endRow = (($data_rows === NULL) ? self::TEMPLATE_DATA_ROWS : (int) $data_rows) + 1;
 
 		if (isset($refSheets['Categories']))
 		{
@@ -1052,6 +1143,36 @@ class Book_product_import_model extends CI_Model
 			return array(
 				'brands' => $this->fetchNames('erp_textbook_publishers', $vendor_id),
 				'types' => $this->fetchNames('erp_textbook_types', $vendor_id),
+			);
+		}
+		if ($type === 'individual')
+		{
+			$parents = array();
+			$subs = array();
+			$this->db->select('name, parent_id');
+			$this->db->from('erp_individual_product_categories');
+			$this->db->where('vendor_id', (int) $vendor_id);
+			$this->db->where('status', 'active');
+			$this->db->order_by('name', 'ASC');
+			foreach ($this->db->get()->result_array() as $cat)
+			{
+				$name = trim((string) $cat['name']);
+				if ($name === '')
+				{
+					continue;
+				}
+				if (empty($cat['parent_id']))
+				{
+					$parents[] = $name;
+				}
+				else
+				{
+					$subs[] = $name;
+				}
+			}
+			return array(
+				'categories' => $parents,
+				'subcategories' => $subs,
 			);
 		}
 		return array(
@@ -1299,6 +1420,7 @@ class Book_product_import_model extends CI_Model
 		$gst_percentage = ($gst_raw !== '') ? (float) $gst_raw : 0.0;
 		$mrp = (float) $this->requireField($row, 'mrp', 'mrp');
 		$selling_price = (float) $this->requireField($row, 'selling_price', 'selling_price');
+		$cost = $this->parseCostPriceField($row);
 
 		if ($mrp < $selling_price)
 		{
@@ -1311,6 +1433,8 @@ class Book_product_import_model extends CI_Model
 			'is_system' => $is_system ? 1 : 0,
 			'gst_percentage_provided' => $gst_raw !== '',
 			'hsn_provided' => $this->optionalField($row, 'hsn') !== '',
+			'cost_price_provided' => $cost['provided'],
+			'cost_price' => $cost['value'],
 			'publisher_provided' => $publisher_provided,
 			'board_provided' => $board_provided,
 			'product_name' => $product_name,
@@ -1371,6 +1495,7 @@ class Book_product_import_model extends CI_Model
 		$gst_percentage = ($gst_raw !== '') ? (float) $gst_raw : 0.0;
 		$mrp = (float) $this->requireField($row, 'mrp', 'mrp');
 		$selling_price = (float) $this->requireField($row, 'selling_price', 'selling_price');
+		$cost = $this->parseCostPriceField($row);
 
 		if ($mrp < $selling_price)
 		{
@@ -1384,18 +1509,15 @@ class Book_product_import_model extends CI_Model
 		}
 
 		$type_ids = $this->resolveOrCreateNames($this->splitList($this->optionalField($row, 'types')), 'erp_textbook_types', $vendor_id, $lookups['types'], $dry_run);
-		$isbn = $is_system ? $this->requireField($row, 'isbn', 'isbn') : $this->nullable($this->optionalField($row, 'isbn'));
+		$isbn = $this->requireField($row, 'isbn', 'isbn');
 		$sku = $this->nullable($this->optionalField($row, 'sku'));
-
-		if (!$is_system && $isbn === NULL && $sku === NULL)
-		{
-			throw new RuntimeException('At least one of isbn or sku is required for duplicate detection.');
-		}
 
 		return array(
 			'is_system' => $is_system ? 1 : 0,
 			'gst_percentage_provided' => $gst_raw !== '',
 			'hsn_provided' => $this->optionalField($row, 'hsn') !== '',
+			'cost_price_provided' => $cost['provided'],
+			'cost_price' => $cost['value'],
 			'brand_provided' => $brand_provided,
 			'product_name' => $product_name,
 			'brand_id' => $brand_id,
@@ -1488,13 +1610,14 @@ class Book_product_import_model extends CI_Model
 		$gst_percentage = ($gst_raw !== '') ? (float) $gst_raw : 0.0;
 		$mrp = (float) $this->requireField($row, 'mrp', 'mrp');
 		$selling_price = (float) $this->requireField($row, 'selling_price', 'selling_price');
+		$cost = $this->parseCostPriceField($row);
 
 		if ($mrp < $selling_price)
 		{
 			throw new RuntimeException('MRP must be greater than or equal to selling_price.');
 		}
 
-		$isbn = $is_system ? $this->requireField($row, 'isbn', 'isbn') : $this->nullable($this->optionalField($row, 'isbn'));
+		$isbn = $this->requireField($row, 'isbn', 'isbn');
 
 		$gst_type = $this->nullable($this->optionalField($row, 'gst_type'));
 		if ($gst_type !== NULL && !in_array($gst_type, self::STATIONERY_GST_TYPES, TRUE))
@@ -1506,6 +1629,8 @@ class Book_product_import_model extends CI_Model
 			'is_system' => $is_system ? 1 : 0,
 			'gst_percentage_provided' => $gst_raw !== '',
 			'hsn_provided' => $this->optionalField($row, 'hsn') !== '',
+			'cost_price_provided' => $cost['provided'],
+			'cost_price' => $cost['value'],
 			'category_provided' => $category_provided,
 			'brand_provided' => $brand_provided,
 			'colour_provided' => $colour_provided,
@@ -1675,55 +1800,30 @@ class Book_product_import_model extends CI_Model
 		return (float) $value;
 	}
 
-	protected function findExistingLegacyRow($table, $vendor_id, $isbn, $sku, $product_name = NULL)
+	protected function findExistingLegacyRow($table, $vendor_id, $isbn, $sku = NULL, $product_name = NULL)
 	{
-		if ($isbn !== NULL && $isbn !== '')
+		$isbn = trim((string) $isbn);
+		if ($isbn === '')
 		{
-			$this->db->from($table);
-			$this->db->where('vendor_id', (int) $vendor_id);
-			$this->db->where('isbn', $isbn);
-			$matches = $this->db->get()->result_array();
-			if (count($matches) > 1)
-			{
-				throw new RuntimeException('Multiple products found with ISBN "' . $isbn . '".');
-			}
-			if (count($matches) === 1)
-			{
-				return $matches[0];
-			}
+			throw new RuntimeException('ISBN is required.');
 		}
 
-		if ($product_name !== NULL && trim((string) $product_name) !== '')
+		$this->load->helper('common');
+		$this->db->from($table);
+		$this->db->where('vendor_id', (int) $vendor_id);
+		$this->db->where('TRIM(isbn) = ' . $this->db->escape($isbn), NULL, FALSE);
+		if (function_exists('catalog_not_deleted'))
 		{
-			$clean_name = trim((string) $product_name);
-			$this->db->from($table);
-			$this->db->where('vendor_id', (int) $vendor_id);
-			$this->db->where('LOWER(TRIM(product_name))', strtolower($clean_name));
-			$matches = $this->db->get()->result_array();
-			if (count($matches) > 1)
-			{
-				throw new RuntimeException('Multiple products found with product_name "' . $clean_name . '".');
-			}
-			if (count($matches) === 1)
-			{
-				return $matches[0];
-			}
+			catalog_not_deleted($table);
 		}
-
-		if ($sku !== NULL && $sku !== '')
+		$matches = $this->db->get()->result_array();
+		if (count($matches) > 1)
 		{
-			$this->db->from($table);
-			$this->db->where('vendor_id', (int) $vendor_id);
-			$this->db->where('sku', $sku);
-			$matches = $this->db->get()->result_array();
-			if (count($matches) > 1)
-			{
-				throw new RuntimeException('Multiple products found with SKU "' . $sku . '".');
-			}
-			if (count($matches) === 1)
-			{
-				return $matches[0];
-			}
+			throw new RuntimeException('Multiple products found with ISBN "' . $isbn . '".');
+		}
+		if (count($matches) === 1)
+		{
+			return $matches[0];
 		}
 
 		return NULL;
@@ -1733,7 +1833,7 @@ class Book_product_import_model extends CI_Model
 	{
 		$this->db->trans_start();
 
-		$existing = $this->findExistingLegacyRow('erp_textbooks', $vendor_id, $parsed['isbn'], $parsed['sku'], $parsed['product_name']);
+		$existing = $this->findExistingLegacyRow('erp_textbooks', $vendor_id, $parsed['isbn']);
 		$is_update = !empty($existing);
 		$parsed = $this->withKeptSystemFields($parsed, $existing);
 		if (!empty($parsed['is_system']) && ((int) $parsed['board_id'] <= 0 || (int) $parsed['publisher_id'] <= 0))
@@ -1767,7 +1867,7 @@ class Book_product_import_model extends CI_Model
 			'sku' => $parsed['sku'],
 			'mrp' => $parsed['mrp'],
 			'selling_price' => $parsed['selling_price'],
-			'cost_price' => isset($parsed['cost_price']) ? (float) $parsed['cost_price'] : 0,
+			'cost_price' => $this->resolvedCostPrice($parsed, $existing, $is_update),
 			'meta_title' => $parsed['meta_title'],
 			'meta_keywords' => $parsed['meta_keywords'],
 			'meta_description' => $parsed['meta_description'],
@@ -1906,7 +2006,7 @@ class Book_product_import_model extends CI_Model
 	{
 		$this->db->trans_start();
 
-		$existing = $this->findExistingLegacyRow('erp_notebooks', $vendor_id, $parsed['isbn'], $parsed['sku'], $parsed['product_name']);
+		$existing = $this->findExistingLegacyRow('erp_notebooks', $vendor_id, $parsed['isbn']);
 		$is_update = !empty($existing);
 		$parsed = $this->withKeptSystemFields($parsed, $existing);
 		if (!empty($parsed['is_system']) && (int) $parsed['brand_id'] <= 0)
@@ -1941,7 +2041,7 @@ class Book_product_import_model extends CI_Model
 			'sku' => $parsed['sku'],
 			'mrp' => $parsed['mrp'],
 			'selling_price' => $parsed['selling_price'],
-			'cost_price' => isset($parsed['cost_price']) ? (float) $parsed['cost_price'] : 0,
+			'cost_price' => $this->resolvedCostPrice($parsed, $existing, $is_update),
 			'meta_title' => $parsed['meta_title'],
 			'meta_keywords' => $parsed['meta_keywords'],
 			'meta_description' => $parsed['meta_description'],
@@ -2053,7 +2153,7 @@ class Book_product_import_model extends CI_Model
 	{
 		$this->db->trans_start();
 
-		$existing = $this->findExistingLegacyRow('erp_stationery', $vendor_id, $parsed['isbn'], $parsed['sku'], $parsed['product_name']);
+		$existing = $this->findExistingLegacyRow('erp_stationery', $vendor_id, $parsed['isbn']);
 		$is_update = !empty($existing);
 		$parsed = $this->withKeptSystemFields($parsed, $existing);
 		if (!empty($parsed['is_system']) && (int) $parsed['category_id'] <= 0)
@@ -2099,7 +2199,7 @@ class Book_product_import_model extends CI_Model
 			'hsn' => $parsed['hsn'],
 			'mrp' => $parsed['mrp'],
 			'selling_price' => $parsed['selling_price'],
-			'cost_price' => isset($parsed['cost_price']) ? (float) $parsed['cost_price'] : 0,
+			'cost_price' => $this->resolvedCostPrice($parsed, $existing, $is_update),
 			'meta_title' => $parsed['meta_title'],
 			'meta_keywords' => $parsed['meta_keywords'],
 			'meta_description' => $parsed['meta_description'],
@@ -2235,5 +2335,778 @@ class Book_product_import_model extends CI_Model
 		{
 			header('Content-Length: ' . (int) $content_length);
 		}
+	}
+
+	protected function websiteColumnKeys($type)
+	{
+		$keys = array();
+		foreach ($this->websiteHeaders($type) as $header)
+		{
+			$keys[] = $this->stripRequiredMarker($header);
+		}
+		return $keys;
+	}
+
+	protected function catalogTable($type)
+	{
+		if ($type === 'textbook')
+		{
+			return 'erp_textbooks';
+		}
+		if ($type === 'notebook')
+		{
+			return 'erp_notebooks';
+		}
+		if ($type === 'individual')
+		{
+			return 'erp_individual_products';
+		}
+		return 'erp_stationery';
+	}
+
+	protected function catalogSheetTitle($type)
+	{
+		if ($type === 'textbook')
+		{
+			return 'Textbooks';
+		}
+		if ($type === 'notebook')
+		{
+			return 'Notebooks';
+		}
+		if ($type === 'individual')
+		{
+			return 'Individual Products';
+		}
+		return 'Stationery';
+	}
+
+	protected function loadCatalogLookups($type, $vendor_id)
+	{
+		if ($type === 'textbook')
+		{
+			return $this->loadTextbookLookups($vendor_id);
+		}
+		if ($type === 'notebook')
+		{
+			return $this->loadNotebookLookups($vendor_id);
+		}
+		if ($type === 'individual')
+		{
+			return $this->loadIndividualLookups($vendor_id);
+		}
+		return $this->loadStationeryLookups($vendor_id);
+	}
+
+	protected function parseCatalogRow($type, array $raw, array &$lookups, $is_system, $dry_run)
+	{
+		if ($type === 'textbook')
+		{
+			return $this->validateAndParseTextbookRow($raw, $lookups, $is_system, $dry_run);
+		}
+		if ($type === 'notebook')
+		{
+			return $this->validateAndParseNotebookRow($raw, $lookups, $is_system, $dry_run);
+		}
+		if ($type === 'individual')
+		{
+			return $this->validateAndParseIndividualRow($raw, $lookups, $dry_run);
+		}
+		return $this->validateAndParseStationeryRow($raw, $lookups, $is_system, $dry_run);
+	}
+
+	protected function upsertCatalogRow($type, $vendor_id, array $parsed)
+	{
+		if ($type === 'textbook')
+		{
+			return $this->upsertTextbook($vendor_id, $parsed);
+		}
+		if ($type === 'notebook')
+		{
+			return $this->upsertNotebook($vendor_id, $parsed);
+		}
+		if ($type === 'individual')
+		{
+			return $this->upsertIndividual($vendor_id, $parsed);
+		}
+		return $this->upsertStationery($vendor_id, $parsed);
+	}
+
+	protected function previewValuesFromRaw(array $raw, array $columns)
+	{
+		$values = array();
+		foreach ($columns as $column)
+		{
+			$values[$column] = isset($raw[$column]) ? (string) $raw[$column] : '';
+		}
+		if ($values['status'] === '')
+		{
+			$values['status'] = 'active';
+		}
+		return $values;
+	}
+
+	protected function parseCostPriceField(array $row)
+	{
+		$raw = $this->optionalField($row, 'cost_price');
+		if ($raw === '')
+		{
+			return array('provided' => FALSE, 'value' => NULL);
+		}
+		if (!is_numeric($raw))
+		{
+			throw new RuntimeException('cost_price must be a number.');
+		}
+		return array('provided' => TRUE, 'value' => (float) $raw);
+	}
+
+	protected function resolvedCostPrice(array $parsed, $existing, $is_update)
+	{
+		if (!empty($parsed['cost_price_provided']))
+		{
+			return (float) $parsed['cost_price'];
+		}
+		if ($is_update && is_array($existing) && array_key_exists('cost_price', $existing) && $existing['cost_price'] !== NULL && $existing['cost_price'] !== '')
+		{
+			return (float) $existing['cost_price'];
+		}
+		return 0;
+	}
+
+	protected function attachWebsiteTemplateExtras(Spreadsheet $spreadsheet, $type, $vendor_id, $data_rows)
+	{
+		$sheet = $spreadsheet->getSheet(0);
+		if ($type === 'textbook')
+		{
+			$refs = $this->addReferenceSheets($spreadsheet, $vendor_id, TRUE);
+			$this->applyTextbookDropdowns($sheet, $refs, $data_rows);
+		}
+		elseif ($type === 'notebook')
+		{
+			$refs = $this->addReferenceSheets($spreadsheet, $vendor_id, FALSE);
+			$this->applyNotebookDropdowns($sheet, $refs, $data_rows);
+		}
+		elseif ($type === 'individual')
+		{
+			$refs = $this->addIndividualReferenceSheets($spreadsheet, $vendor_id);
+			$this->applyIndividualDropdowns($sheet, $refs, $data_rows);
+		}
+		else
+		{
+			$refs = $this->addStationeryReferenceSheets($spreadsheet, $vendor_id);
+			$this->applyStationeryDropdowns($sheet, $refs, $data_rows);
+		}
+		$spreadsheet->setActiveSheetIndex(0);
+	}
+
+	protected function addIndividualReferenceSheets(Spreadsheet $spreadsheet, $vendor_id)
+	{
+		$options = $this->loadLookupOptionLists('individual', $vendor_id);
+		$refs = array();
+		$refs['Categories'] = $this->addNameSheet($spreadsheet, 'Categories', $options['categories']);
+		$refs['Subcategories'] = $this->addNameSheet($spreadsheet, 'Subcategories', $options['subcategories']);
+		return $refs;
+	}
+
+	protected function applyIndividualDropdowns($sheet, array $refSheets, $data_rows = NULL)
+	{
+		$cols = $this->headerColumnMap(self::INDIVIDUAL_HEADERS);
+		$endRow = (($data_rows === NULL) ? self::TEMPLATE_DATA_ROWS : (int) $data_rows) + 1;
+		if (isset($refSheets['Categories']))
+		{
+			$this->applyListValidation($sheet, $cols['category'], 2, $endRow, $this->sheetListFormula($refSheets['Categories']), FALSE, 'Category', 'Select an existing parent category.');
+		}
+		if (isset($refSheets['Subcategories']))
+		{
+			$this->applyListValidation($sheet, $cols['subcategory'], 2, $endRow, $this->sheetListFormula($refSheets['Subcategories']), FALSE, 'Subcategory', 'Select a subcategory of the chosen category, or type a new name.');
+		}
+		$this->applyListValidation($sheet, $cols['status'], 2, $endRow, '"active,inactive"', TRUE, 'Status', 'Product visibility status.');
+	}
+
+	protected function writeExportDataRow($sheet, array $headers, array $row, $excel_row)
+	{
+		$text_cols = array('isbn', 'sku', 'product_code', 'hsn', 'barcode');
+		foreach ($headers as $i => $header)
+		{
+			$key = $this->stripRequiredMarker($header);
+			$value = isset($row[$key]) ? $row[$key] : '';
+			if ($value === NULL)
+			{
+				$value = '';
+			}
+			if (in_array($key, $text_cols, TRUE))
+			{
+				$sheet->setCellValueExplicitByColumnAndRow($i + 1, $excel_row, (string) $value, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+			}
+			else
+			{
+				$sheet->setCellValueByColumnAndRow($i + 1, $excel_row, $value);
+			}
+		}
+	}
+
+	protected function exportCatalogRows($type, $vendor_id)
+	{
+		if ($type === 'textbook')
+		{
+			return $this->exportTextbookRows($vendor_id);
+		}
+		if ($type === 'notebook')
+		{
+			return $this->exportNotebookRows($vendor_id);
+		}
+		if ($type === 'individual')
+		{
+			return $this->exportIndividualRows($vendor_id);
+		}
+		return $this->exportStationeryRows($vendor_id);
+	}
+
+	protected function exportScalar($value)
+	{
+		if ($value === NULL)
+		{
+			return '';
+		}
+		return $value;
+	}
+
+	protected function loadMappingNames(array $ids, $map_table, $parent_col, $lookup_table, $lookup_fk, $name_col = 'name')
+	{
+		$out = array();
+		if (empty($ids))
+		{
+			return $out;
+		}
+		$this->db->select('m.' . $parent_col . ' AS parent_id, l.' . $name_col . ' AS name');
+		$this->db->from($map_table . ' m');
+		$this->db->join($lookup_table . ' l', 'l.id = m.' . $lookup_fk, 'inner');
+		$this->db->where_in('m.' . $parent_col, $ids);
+		$this->db->order_by('l.' . $name_col, 'ASC');
+		foreach ($this->db->get()->result_array() as $row)
+		{
+			$parent_id = (int) $row['parent_id'];
+			$name = trim((string) $row['name']);
+			if ($name === '')
+			{
+				continue;
+			}
+			if (!isset($out[$parent_id]))
+			{
+				$out[$parent_id] = array();
+			}
+			$out[$parent_id][] = $name;
+		}
+		return $out;
+	}
+
+	protected function joinedNames(array $map, $id)
+	{
+		$id = (int) $id;
+		if (empty($map[$id]))
+		{
+			return '';
+		}
+		return implode(', ', $map[$id]);
+	}
+
+	protected function exportTextbookRows($vendor_id)
+	{
+		$this->load->helper('common');
+		$this->db->select('t.*, p.name AS publisher_name, b.board_name');
+		$this->db->from('erp_textbooks t');
+		$this->db->join('erp_textbook_publishers p', 'p.id = t.publisher_id', 'left');
+		$this->db->join('erp_school_boards b', 'b.id = t.board_id', 'left');
+		$this->db->where('t.vendor_id', (int) $vendor_id);
+		if (function_exists('catalog_not_deleted'))
+		{
+			catalog_not_deleted('erp_textbooks', 't');
+		}
+		$this->db->order_by('t.product_name', 'ASC');
+		$products = $this->db->get()->result_array();
+		$ids = array();
+		foreach ($products as $product)
+		{
+			$ids[] = (int) $product['id'];
+		}
+		$grades = $this->loadMappingNames($ids, 'erp_textbook_grade_mapping', 'textbook_id', 'erp_textbook_grades', 'grade_id');
+		$ages = $this->loadMappingNames($ids, 'erp_textbook_age_mapping', 'textbook_id', 'erp_textbook_ages', 'age_id');
+		$subjects = $this->loadMappingNames($ids, 'erp_textbook_subject_mapping', 'textbook_id', 'erp_textbook_subjects', 'subject_id');
+		$types = $this->loadMappingNames($ids, 'erp_textbook_type_mapping', 'textbook_id', 'erp_textbook_types', 'type_id');
+
+		$rows = array();
+		foreach ($products as $product)
+		{
+			$id = (int) $product['id'];
+			$rows[] = array(
+				'product_name' => $this->exportScalar($product['product_name']),
+				'isbn' => $this->exportScalar($product['isbn']),
+				'publisher' => $this->exportScalar(isset($product['publisher_name']) ? $product['publisher_name'] : ''),
+				'board' => $this->exportScalar(isset($product['board_name']) ? $product['board_name'] : ''),
+				'grade_age_type' => $this->exportScalar($product['grade_age_type']),
+				'grades' => $this->joinedNames($grades, $id),
+				'ages' => $this->joinedNames($ages, $id),
+				'subjects' => $this->joinedNames($subjects, $id),
+				'types' => $this->joinedNames($types, $id),
+				'min_quantity' => $this->exportScalar($product['min_quantity']),
+				'product_description' => $this->exportScalar($product['product_description']),
+				'gst_percentage' => $this->exportScalar($product['gst_percentage']),
+				'cost_price' => $this->exportScalar(isset($product['cost_price']) ? $product['cost_price'] : ''),
+				'mrp' => $this->exportScalar($product['mrp']),
+				'selling_price' => $this->exportScalar($product['selling_price']),
+				'sku' => $this->exportScalar($product['sku']),
+				'product_code' => $this->exportScalar($product['product_code']),
+				'hsn' => $this->exportScalar($product['hsn']),
+				'days_to_exchange' => $this->exportScalar($product['days_to_exchange']),
+				'pointers' => $this->exportScalar($product['pointers']),
+				'packaging_length' => $this->exportScalar($product['packaging_length']),
+				'packaging_width' => $this->exportScalar($product['packaging_width']),
+				'packaging_height' => $this->exportScalar($product['packaging_height']),
+				'packaging_weight' => $this->exportScalar($product['packaging_weight']),
+				'meta_title' => $this->exportScalar($product['meta_title']),
+				'meta_keywords' => $this->exportScalar($product['meta_keywords']),
+				'meta_description' => $this->exportScalar($product['meta_description']),
+				'is_individual' => $this->exportScalar($product['is_individual']),
+				'is_set' => $this->exportScalar($product['is_set']),
+				'status' => $this->exportScalar($product['status']),
+			);
+		}
+		return $rows;
+	}
+
+	protected function exportNotebookRows($vendor_id)
+	{
+		$this->load->helper('common');
+		$this->db->select('n.*, p.name AS brand_name');
+		$this->db->from('erp_notebooks n');
+		$this->db->join('erp_textbook_publishers p', 'p.id = n.brand_id', 'left');
+		$this->db->where('n.vendor_id', (int) $vendor_id);
+		if (function_exists('catalog_not_deleted'))
+		{
+			catalog_not_deleted('erp_notebooks', 'n');
+		}
+		$this->db->order_by('n.product_name', 'ASC');
+		$products = $this->db->get()->result_array();
+		$ids = array();
+		foreach ($products as $product)
+		{
+			$ids[] = (int) $product['id'];
+		}
+		$types = $this->loadMappingNames($ids, 'erp_notebook_type_mapping', 'notebook_id', 'erp_textbook_types', 'type_id');
+
+		$rows = array();
+		foreach ($products as $product)
+		{
+			$id = (int) $product['id'];
+			$rows[] = array(
+				'product_name' => $this->exportScalar($product['product_name']),
+				'brand' => $this->exportScalar(isset($product['brand_name']) ? $product['brand_name'] : ''),
+				'min_quantity' => $this->exportScalar($product['min_quantity']),
+				'product_description' => $this->exportScalar($product['product_description']),
+				'gst_percentage' => $this->exportScalar($product['gst_percentage']),
+				'cost_price' => $this->exportScalar(isset($product['cost_price']) ? $product['cost_price'] : ''),
+				'mrp' => $this->exportScalar($product['mrp']),
+				'selling_price' => $this->exportScalar($product['selling_price']),
+				'types' => $this->joinedNames($types, $id),
+				'isbn' => $this->exportScalar($product['isbn']),
+				'sku' => $this->exportScalar($product['sku']),
+				'size' => $this->exportScalar($product['size']),
+				'binding_type' => $this->exportScalar($product['binding_type']),
+				'no_of_pages' => $this->exportScalar($product['no_of_pages']),
+				'days_to_exchange' => $this->exportScalar($product['days_to_exchange']),
+				'pointers' => $this->exportScalar($product['pointers']),
+				'packaging_length' => $this->exportScalar($product['packaging_length']),
+				'packaging_width' => $this->exportScalar($product['packaging_width']),
+				'packaging_height' => $this->exportScalar($product['packaging_height']),
+				'packaging_weight' => $this->exportScalar($product['packaging_weight']),
+				'product_code' => $this->exportScalar($product['product_code']),
+				'hsn' => $this->exportScalar($product['hsn']),
+				'meta_title' => $this->exportScalar($product['meta_title']),
+				'meta_keywords' => $this->exportScalar($product['meta_keywords']),
+				'meta_description' => $this->exportScalar($product['meta_description']),
+				'is_individual' => $this->exportScalar($product['is_individual']),
+				'is_set' => $this->exportScalar($product['is_set']),
+				'status' => $this->exportScalar($product['status']),
+			);
+		}
+		return $rows;
+	}
+
+	protected function exportStationeryRows($vendor_id)
+	{
+		$this->load->helper('common');
+		$this->db->select('s.*, c.name AS category_name, b.name AS brand_name, col.name AS colour_name');
+		$this->db->from('erp_stationery s');
+		$this->db->join('erp_stationery_categories c', 'c.id = s.category_id', 'left');
+		$this->db->join('erp_stationery_brands b', 'b.id = s.brand_id', 'left');
+		$this->db->join('erp_stationery_colours col', 'col.id = s.colour_id', 'left');
+		$this->db->where('s.vendor_id', (int) $vendor_id);
+		if (function_exists('catalog_not_deleted'))
+		{
+			catalog_not_deleted('erp_stationery', 's');
+		}
+		$this->db->order_by('s.product_name', 'ASC');
+		$products = $this->db->get()->result_array();
+
+		$rows = array();
+		foreach ($products as $product)
+		{
+			$rows[] = array(
+				'category' => $this->exportScalar(isset($product['category_name']) ? $product['category_name'] : ''),
+				'product_name' => $this->exportScalar($product['product_name']),
+				'brand' => $this->exportScalar(isset($product['brand_name']) ? $product['brand_name'] : ''),
+				'colour' => $this->exportScalar(isset($product['colour_name']) ? $product['colour_name'] : ''),
+				'min_quantity' => $this->exportScalar($product['min_quantity']),
+				'product_description' => $this->exportScalar($product['product_description']),
+				'gst_percentage' => $this->exportScalar($product['gst_percentage']),
+				'cost_price' => $this->exportScalar(isset($product['cost_price']) ? $product['cost_price'] : ''),
+				'mrp' => $this->exportScalar($product['mrp']),
+				'selling_price' => $this->exportScalar($product['selling_price']),
+				'isbn' => $this->exportScalar($product['isbn']),
+				'sku' => $this->exportScalar($product['sku']),
+				'product_code' => $this->exportScalar($product['product_code']),
+				'days_to_exchange' => $this->exportScalar($product['days_to_exchange']),
+				'pointers' => $this->exportScalar($product['pointers']),
+				'packaging_length' => $this->exportScalar($product['packaging_length']),
+				'packaging_width' => $this->exportScalar($product['packaging_width']),
+				'packaging_height' => $this->exportScalar($product['packaging_height']),
+				'packaging_weight' => $this->exportScalar($product['packaging_weight']),
+				'gst_type' => $this->exportScalar($product['gst_type']),
+				'hsn' => $this->exportScalar($product['hsn']),
+				'meta_title' => $this->exportScalar($product['meta_title']),
+				'meta_keywords' => $this->exportScalar($product['meta_keywords']),
+				'meta_description' => $this->exportScalar($product['meta_description']),
+				'is_individual' => $this->exportScalar($product['is_individual']),
+				'is_set' => $this->exportScalar($product['is_set']),
+				'status' => $this->exportScalar($product['status']),
+			);
+		}
+		return $rows;
+	}
+
+	protected function exportIndividualRows($vendor_id)
+	{
+		$this->load->helper('common');
+		$this->db->from('erp_individual_products');
+		$this->db->where('vendor_id', (int) $vendor_id);
+		if (function_exists('catalog_not_deleted'))
+		{
+			catalog_not_deleted('erp_individual_products');
+		}
+		$this->db->order_by('product_name', 'ASC');
+		$products = $this->db->get()->result_array();
+		$ids = array();
+		foreach ($products as $product)
+		{
+			$ids[] = (int) $product['id'];
+		}
+		$category_map = $this->loadIndividualCategoryNames($ids);
+
+		$rows = array();
+		foreach ($products as $product)
+		{
+			$id = (int) $product['id'];
+			$cats = isset($category_map[$id]) ? $category_map[$id] : array('category' => '', 'subcategory' => '');
+			$rows[] = array(
+				'category' => $cats['category'],
+				'subcategory' => $cats['subcategory'],
+				'product_name' => $this->exportScalar($product['product_name']),
+				'display_name' => $this->exportScalar($product['display_name']),
+				'isbn' => $this->exportScalar($product['isbn']),
+				'barcode' => $this->exportScalar($product['barcode']),
+				'sku' => $this->exportScalar($product['sku']),
+				'min_quantity' => $this->exportScalar($product['min_quantity']),
+				'days_to_exchange' => $this->exportScalar($product['days_to_exchange']),
+				'product_origin' => $this->exportScalar($product['product_origin']),
+				'product_description' => $this->exportScalar($product['product_description']),
+				'packaging_length' => $this->exportScalar($product['packaging_length']),
+				'packaging_width' => $this->exportScalar($product['packaging_width']),
+				'packaging_height' => $this->exportScalar($product['packaging_height']),
+				'packaging_weight' => $this->exportScalar($product['packaging_weight']),
+				'gst_percentage' => $this->exportScalar($product['gst_percentage']),
+				'hsn' => $this->exportScalar($product['hsn']),
+				'cost_price' => $this->exportScalar($product['cost_price']),
+				'mrp' => $this->exportScalar($product['mrp']),
+				'selling_price' => $this->exportScalar($product['selling_price']),
+				'meta_title' => $this->exportScalar($product['meta_title']),
+				'meta_keywords' => $this->exportScalar($product['meta_keywords']),
+				'meta_description' => $this->exportScalar($product['meta_description']),
+				'status' => $this->exportScalar($product['status']),
+			);
+		}
+		return $rows;
+	}
+
+	protected function loadIndividualCategoryNames(array $ids)
+	{
+		$out = array();
+		if (empty($ids))
+		{
+			return $out;
+		}
+		$this->db->select('m.product_id, c.name, c.parent_id');
+		$this->db->from('erp_individual_product_category_mapping m');
+		$this->db->join('erp_individual_product_categories c', 'c.id = m.category_id', 'inner');
+		$this->db->where_in('m.product_id', $ids);
+		foreach ($this->db->get()->result_array() as $row)
+		{
+			$product_id = (int) $row['product_id'];
+			if (!isset($out[$product_id]))
+			{
+				$out[$product_id] = array('category' => '', 'subcategory' => '');
+			}
+			$name = trim((string) $row['name']);
+			if (empty($row['parent_id']))
+			{
+				$out[$product_id]['category'] = $name;
+			}
+			else
+			{
+				$out[$product_id]['subcategory'] = $name;
+			}
+		}
+		return $out;
+	}
+
+	protected function loadIndividualLookups($vendor_id)
+	{
+		$lookups = array(
+			'vendor_id' => (int) $vendor_id,
+			'categories' => array(),
+			'subcategories' => array(),
+			'subcategory_names' => array(),
+		);
+		$this->db->select('id, name, parent_id');
+		$this->db->from('erp_individual_product_categories');
+		$this->db->where('vendor_id', (int) $vendor_id);
+		$this->db->where('status', 'active');
+		foreach ($this->db->get()->result_array() as $row)
+		{
+			$key = $this->normalizeLookupName($row['name']);
+			if ($key === '')
+			{
+				continue;
+			}
+			if (empty($row['parent_id']))
+			{
+				$lookups['categories'][$key] = (int) $row['id'];
+			}
+			else
+			{
+				$parent_id = (int) $row['parent_id'];
+				$lookups['subcategories'][$parent_id . '|' . $key] = (int) $row['id'];
+				$lookups['subcategory_names'][$key] = TRUE;
+			}
+		}
+		return $lookups;
+	}
+
+	protected function validateAndParseIndividualRow(array $row, array &$lookups, $dry_run = FALSE)
+	{
+		$vendor_id = isset($lookups['vendor_id']) ? (int) $lookups['vendor_id'] : 0;
+		$category_name = $this->requireField($row, 'category', 'category');
+		$category_key = $this->normalizeLookupName($category_name);
+		if (empty($lookups['categories'][$category_key]))
+		{
+			throw new RuntimeException('category "' . $category_name . '" was not found. Choose an existing parent category.');
+		}
+		$category_id = (int) $lookups['categories'][$category_key];
+
+		$subcategory_name = $this->requireField($row, 'subcategory', 'subcategory');
+		$sub_key = $category_id . '|' . $this->normalizeLookupName($subcategory_name);
+		$subcategory_id = 0;
+		if (!empty($lookups['subcategories'][$sub_key]))
+		{
+			$subcategory_id = (int) $lookups['subcategories'][$sub_key];
+		}
+		elseif ($dry_run)
+		{
+			$subcategory_id = 0;
+		}
+		else
+		{
+			$this->load->model('Individual_product_model');
+			$created = $this->Individual_product_model->createCategory(array(
+				'vendor_id' => $vendor_id,
+				'parent_id' => $category_id,
+				'name' => $subcategory_name,
+				'status' => 'active',
+			));
+			if (!$created)
+			{
+				throw new RuntimeException('Failed to create subcategory "' . $subcategory_name . '".');
+			}
+			$subcategory_id = (int) $created;
+			$lookups['subcategories'][$sub_key] = $subcategory_id;
+			$lookups['subcategory_names'][$this->normalizeLookupName($subcategory_name)] = TRUE;
+		}
+
+		$product_name = $this->requireField($row, 'product_name', 'product_name');
+		$isbn = $this->requireField($row, 'isbn', 'isbn');
+		$min_quantity = (int) $this->requireField($row, 'min_quantity', 'min_quantity');
+		if ($min_quantity < 1)
+		{
+			throw new RuntimeException('min_quantity must be at least 1.');
+		}
+		$product_origin = $this->requireField($row, 'product_origin', 'product_origin');
+		$product_description = $this->requireField($row, 'product_description', 'product_description');
+		$gst_percentage = (float) $this->requireField($row, 'gst_percentage', 'gst_percentage');
+		$mrp = (float) $this->requireField($row, 'mrp', 'mrp');
+		$selling_price = (float) $this->requireField($row, 'selling_price', 'selling_price');
+		if ($mrp < $selling_price)
+		{
+			throw new RuntimeException('MRP must be greater than or equal to selling_price.');
+		}
+		$cost = $this->parseCostPriceField($row);
+		$sku = $this->nullable($this->optionalField($row, 'sku'));
+
+		return array(
+			'is_system' => 0,
+			'cost_price_provided' => $cost['provided'],
+			'cost_price' => $cost['value'],
+			'category_id' => $category_id,
+			'subcategory_id' => $subcategory_id,
+			'product_name' => $product_name,
+			'display_name' => $this->nullable($this->optionalField($row, 'display_name')),
+			'isbn' => $isbn,
+			'barcode' => $this->nullable($this->optionalField($row, 'barcode')),
+			'sku' => $sku,
+			'min_quantity' => $min_quantity,
+			'days_to_exchange' => $this->nullableInt($this->optionalField($row, 'days_to_exchange')),
+			'product_origin' => $product_origin,
+			'product_description' => $product_description,
+			'packaging_length' => $this->nullableFloat($this->optionalField($row, 'packaging_length')),
+			'packaging_width' => $this->nullableFloat($this->optionalField($row, 'packaging_width')),
+			'packaging_height' => $this->nullableFloat($this->optionalField($row, 'packaging_height')),
+			'packaging_weight' => $this->nullableFloat($this->optionalField($row, 'packaging_weight')),
+			'gst_percentage' => $gst_percentage,
+			'hsn' => $this->nullable($this->optionalField($row, 'hsn')),
+			'mrp' => $mrp,
+			'selling_price' => $selling_price,
+			'meta_title' => $this->nullable($this->optionalField($row, 'meta_title')),
+			'meta_keywords' => $this->nullable($this->optionalField($row, 'meta_keywords')),
+			'meta_description' => $this->nullable($this->optionalField($row, 'meta_description')),
+			'status' => $this->parseStatus($this->optionalField($row, 'status')),
+			'show_on_website' => 1,
+		);
+	}
+
+	protected function upsertIndividual($vendor_id, array $parsed)
+	{
+		$this->load->model('Individual_product_model');
+		$this->load->model('Product_model');
+		$this->Product_model->ensure_cost_price_columns();
+
+		$this->db->trans_start();
+		$existing = $this->findExistingLegacyRow('erp_individual_products', $vendor_id, $parsed['isbn']);
+		$is_update = !empty($existing);
+		$product_id = $is_update ? (int) $existing['id'] : 0;
+
+		if (!empty($parsed['sku']) && $this->Individual_product_model->checkSkuExists($parsed['sku'], $vendor_id, $is_update ? $product_id : NULL))
+		{
+			$this->db->trans_complete();
+			throw new RuntimeException('SKU "' . $parsed['sku'] . '" already exists.');
+		}
+
+		$legacy_data = array(
+			'product_name' => $parsed['product_name'],
+			'display_name' => $parsed['display_name'],
+			'isbn' => $parsed['isbn'],
+			'barcode' => $parsed['barcode'],
+			'sku' => $parsed['sku'],
+			'min_quantity' => $parsed['min_quantity'],
+			'days_to_exchange' => $parsed['days_to_exchange'],
+			'product_origin' => $parsed['product_origin'],
+			'product_description' => $parsed['product_description'],
+			'packaging_length' => $parsed['packaging_length'],
+			'packaging_width' => $parsed['packaging_width'],
+			'packaging_height' => $parsed['packaging_height'],
+			'packaging_weight' => $parsed['packaging_weight'],
+			'gst_percentage' => $parsed['gst_percentage'],
+			'hsn' => $parsed['hsn'],
+			'cost_price' => $this->resolvedCostPrice($parsed, $existing, $is_update),
+			'mrp' => $parsed['mrp'],
+			'selling_price' => $parsed['selling_price'],
+			'meta_title' => $parsed['meta_title'],
+			'meta_keywords' => $parsed['meta_keywords'],
+			'meta_description' => $parsed['meta_description'],
+			'status' => $parsed['status'],
+		);
+
+		if ($is_update)
+		{
+			$this->Individual_product_model->updateProduct($product_id, $legacy_data);
+			$this->db->where('product_id', $product_id);
+			$this->db->delete('erp_individual_product_category_mapping');
+		}
+		else
+		{
+			$legacy_data['vendor_id'] = (int) $vendor_id;
+			$legacy_data['variation_type'] = 'none';
+			$product_id = (int) $this->Individual_product_model->createProduct($legacy_data);
+		}
+
+		if ($product_id <= 0)
+		{
+			$this->db->trans_complete();
+			throw new RuntimeException('Failed to save individual product.');
+		}
+
+		$category_ids = array();
+		if (!empty($parsed['category_id']))
+		{
+			$category_ids[] = (int) $parsed['category_id'];
+		}
+		if (!empty($parsed['subcategory_id']))
+		{
+			$category_ids[] = (int) $parsed['subcategory_id'];
+		}
+		if (!empty($category_ids))
+		{
+			$this->Individual_product_model->addProductCategories($product_id, $category_ids);
+		}
+
+		$payload = array(
+			'vendor_id' => (int) $vendor_id,
+			'category_id' => NULL,
+			'type' => 'individual',
+			'product_name' => $legacy_data['product_name'],
+			'description' => $legacy_data['product_description'],
+			'status' => $this->Product_model->normalize_product_status($legacy_data['status']),
+			'selling_price' => $legacy_data['selling_price'],
+			'product_mrp' => $legacy_data['mrp'],
+			'cost_price' => $legacy_data['cost_price'],
+			'gst' => $legacy_data['gst_percentage'],
+			'isbn' => $legacy_data['isbn'],
+			'hsn' => $legacy_data['hsn'],
+			'sku' => $legacy_data['sku'],
+			'barcode' => $legacy_data['barcode'],
+			'quantity' => 0,
+			'length' => $legacy_data['packaging_length'],
+			'width' => $legacy_data['packaging_width'],
+			'height' => $legacy_data['packaging_height'],
+			'weight' => $legacy_data['packaging_weight'],
+			'meta_title' => $legacy_data['meta_title'],
+			'meta_keyword' => $legacy_data['meta_keywords'],
+			'meta_description' => $legacy_data['meta_description'],
+			'min_quantity' => $legacy_data['min_quantity'],
+			'days_to_exchange' => $legacy_data['days_to_exchange'],
+			'product_origin' => $legacy_data['product_origin'],
+			'is_individual' => 1,
+			'is_set' => 0,
+			'show_on_website' => 1,
+			'legacy_table' => 'erp_individual_products',
+			'legacy_id' => $product_id,
+		);
+		$this->Product_model->upsert_product_by_legacy('erp_individual_products', $product_id, $vendor_id, $payload);
+		$this->Product_model->sync_product_maps_from_legacy('erp_individual_products', $product_id, $vendor_id);
+
+		$this->db->trans_complete();
+		if ($this->db->trans_status() === FALSE)
+		{
+			throw new RuntimeException('Database error while saving individual product.');
+		}
+
+		return $is_update ? 'updated' : 'created';
 	}
 }

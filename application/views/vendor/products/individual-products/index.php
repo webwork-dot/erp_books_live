@@ -1,6 +1,9 @@
 <?php
 ob_start();
 ?>
+<a href="<?php echo base_url('products/individual-products/import'); ?>" class="btn btn-outline-primary btn-sm">
+	<i class="isax isax-import me-1"></i> Bulk Import
+</a>
 <a href="<?php echo base_url('products/individual-products/add'); ?>" class="btn btn-primary btn-sm">
 	<i class="isax isax-add me-1"></i> Add Product
 </a>

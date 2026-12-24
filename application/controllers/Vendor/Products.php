@@ -6461,6 +6461,131 @@ class Products extends Vendor_base
 		// Load main layout
 		$this->load->view('vendor/layouts/index_template', $data);
 	}
+
+	/**
+	 * Individual product bulk import — preview and confirm by ISBN.
+	 */
+	public function individual_products_import()
+	{
+		$this->load->model('Book_product_import_model');
+		$data = array(
+			'title' => 'Bulk Import Individual Products - ' . $this->current_vendor['name'],
+			'current_vendor' => $this->current_vendor,
+			'vendor_domain' => $this->getVendorDomainForUrl(),
+			'has_pos_books' => FALSE,
+			'import_preview' => NULL,
+			'import_results' => NULL,
+			'preview_submit_url' => base_url('products/individual-products/import'),
+			'breadcrumb' => array(
+				array('label' => 'Dashboard', 'url' => base_url($this->config->item('base_url') . '/dashboard')),
+				array('label' => 'Products', 'url' => '#'),
+				array('label' => 'Individual Products', 'url' => base_url('products/individual-products')),
+				array('label' => 'Bulk Import', 'active' => true),
+			),
+		);
+
+		if ($this->input->method() === 'post')
+		{
+			$import_action = strtolower(trim((string) $this->input->post('import_action')));
+			if ($import_action === 'confirm')
+			{
+				$submitted_rows = $this->readCatalogImportConfirmRows();
+				if (!is_array($submitted_rows) || empty($submitted_rows))
+				{
+					$this->session->set_flashdata('error', 'No rows selected for import.');
+				}
+				else
+				{
+					try
+					{
+						$data['import_results'] = $this->Book_product_import_model->commitPreviewRows(
+							'individual',
+							$this->current_vendor['id'],
+							$submitted_rows,
+							'website'
+						);
+						$summary = $data['import_results'];
+						$this->session->set_flashdata(
+							'success',
+							'Import finished: ' . (int) $summary['created'] . ' created, '
+							. (int) $summary['updated'] . ' updated, '
+							. (int) $summary['failed'] . ' failed.'
+						);
+					}
+					catch (Exception $e)
+					{
+						$this->session->set_flashdata('error', $e->getMessage());
+					}
+				}
+			}
+			else
+			{
+				$upload = $this->processBookImportUpload();
+				if ($upload['error'])
+				{
+					$this->session->set_flashdata('error', $upload['error']);
+				}
+				else
+				{
+					try
+					{
+						$data['import_preview'] = $this->Book_product_import_model->previewImport(
+							'individual',
+							$upload['path'],
+							$this->current_vendor['id'],
+							'website'
+						);
+					}
+					catch (Exception $e)
+					{
+						$this->session->set_flashdata('error', $e->getMessage());
+					}
+					@unlink($upload['path']);
+				}
+			}
+		}
+
+		$data['content'] = $this->load->view('vendor/products/individual-products/import', $data, TRUE);
+		$this->load->view('vendor/layouts/index_template', $data);
+	}
+
+	/**
+	 * Download individual-product import template (.xlsx).
+	 */
+	public function individual_products_import_template()
+	{
+		$this->output->enable_profiler(FALSE);
+		$this->load->model('Book_product_import_model');
+		try
+		{
+			$spreadsheet = $this->Book_product_import_model->buildIndividualTemplate($this->current_vendor['id']);
+			$this->Book_product_import_model->streamSpreadsheet($spreadsheet, 'individual_products_import_template.xlsx');
+		}
+		catch (Exception $e)
+		{
+			$this->session->set_flashdata('error', $e->getMessage());
+			redirect(base_url('products/individual-products/import'));
+		}
+	}
+
+	/**
+	 * Download every current individual product in the website import columns.
+	 */
+	public function individual_products_import_all()
+	{
+		$this->output->enable_profiler(FALSE);
+		$this->load->model('Book_product_import_model');
+		try
+		{
+			$spreadsheet = $this->Book_product_import_model->buildCatalogExport('individual', $this->current_vendor['id']);
+			$this->Book_product_import_model->streamSpreadsheet($spreadsheet, 'individual_products_all.xlsx');
+		}
+		catch (Exception $e)
+		{
+			$this->session->set_flashdata('error', $e->getMessage());
+			redirect(base_url('products/individual-products/import'));
+		}
+	}
 	
 	/**
 	 * Individual Products Add - Show add form
@@ -10466,7 +10591,7 @@ class Products extends Vendor_base
 
 			if ($import_action === 'confirm')
 			{
-				$submitted_rows = $this->input->post('rows');
+				$submitted_rows = $this->readCatalogImportConfirmRows();
 				if (!is_array($submitted_rows) || empty($submitted_rows))
 				{
 					$this->session->set_flashdata('error', 'No rows selected for import.');
@@ -10543,6 +10668,25 @@ class Products extends Vendor_base
 		{
 			$spreadsheet = $this->Book_product_import_model->buildTextbookTemplate($this->current_vendor['id'], $target);
 			$this->Book_product_import_model->streamSpreadsheet($spreadsheet, 'textbook_import_template_' . $target . '.xlsx');
+		}
+		catch (Exception $e)
+		{
+			$this->session->set_flashdata('error', $e->getMessage());
+			redirect(base_url('products/textbook/import'));
+		}
+	}
+
+	/**
+	 * Download every current textbook in the website import columns.
+	 */
+	public function textbook_import_all()
+	{
+		$this->output->enable_profiler(FALSE);
+		$this->load->model('Book_product_import_model');
+		try
+		{
+			$spreadsheet = $this->Book_product_import_model->buildCatalogExport('textbook', $this->current_vendor['id']);
+			$this->Book_product_import_model->streamSpreadsheet($spreadsheet, 'textbook_all_products.xlsx');
 		}
 		catch (Exception $e)
 		{
@@ -14637,7 +14781,7 @@ class Products extends Vendor_base
 
 			if ($import_action === 'confirm')
 			{
-				$submitted_rows = $this->input->post('rows');
+				$submitted_rows = $this->readCatalogImportConfirmRows();
 				if (!is_array($submitted_rows) || empty($submitted_rows))
 				{
 					$this->session->set_flashdata('error', 'No rows selected for import.');
@@ -14723,6 +14867,25 @@ class Products extends Vendor_base
 	}
 
 	/**
+	 * Download every current stationery product in the website import columns.
+	 */
+	public function stationery_import_all()
+	{
+		$this->output->enable_profiler(FALSE);
+		$this->load->model('Book_product_import_model');
+		try
+		{
+			$spreadsheet = $this->Book_product_import_model->buildCatalogExport('stationery', $this->current_vendor['id']);
+			$this->Book_product_import_model->streamSpreadsheet($spreadsheet, 'stationery_all_products.xlsx');
+		}
+		catch (Exception $e)
+		{
+			$this->session->set_flashdata('error', $e->getMessage());
+			redirect(base_url('products/stationery/import'));
+		}
+	}
+
+	/**
 	 * Notebook bulk import — upload Excel and upsert legacy + erp_products rows.
 	 */
 	public function notebook_import()
@@ -14755,7 +14918,7 @@ class Products extends Vendor_base
 
 			if ($import_action === 'confirm')
 			{
-				$submitted_rows = $this->input->post('rows');
+				$submitted_rows = $this->readCatalogImportConfirmRows();
 				if (!is_array($submitted_rows) || empty($submitted_rows))
 				{
 					$this->session->set_flashdata('error', 'No rows selected for import.');
@@ -14841,6 +15004,25 @@ class Products extends Vendor_base
 	}
 
 	/**
+	 * Download every current notebook in the website import columns.
+	 */
+	public function notebook_import_all()
+	{
+		$this->output->enable_profiler(FALSE);
+		$this->load->model('Book_product_import_model');
+		try
+		{
+			$spreadsheet = $this->Book_product_import_model->buildCatalogExport('notebook', $this->current_vendor['id']);
+			$this->Book_product_import_model->streamSpreadsheet($spreadsheet, 'notebook_all_products.xlsx');
+		}
+		catch (Exception $e)
+		{
+			$this->session->set_flashdata('error', $e->getMessage());
+			redirect(base_url('products/notebooks/import'));
+		}
+	}
+
+	/**
 	 * Validate uploaded .xlsx for book product import.
 	 *
 	 * @return	array{path: string|null, error: string|null}
@@ -14863,10 +15045,10 @@ class Products extends Vendor_base
 			return array('path' => NULL, 'error' => 'Only .xlsx files are supported.');
 		}
 
-		$max_size = 5 * 1024 * 1024;
+		$max_size = 15 * 1024 * 1024;
 		if ((int) $_FILES['import_file']['size'] > $max_size)
 		{
-			return array('path' => NULL, 'error' => 'File is too large. Maximum size is 5 MB.');
+			return array('path' => NULL, 'error' => 'File is too large. Maximum size is 15 MB.');
 		}
 
 		$dest = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'book_import_' . uniqid() . '.xlsx';
@@ -14876,6 +15058,27 @@ class Products extends Vendor_base
 		}
 
 		return array('path' => $dest, 'error' => NULL);
+	}
+
+	/**
+	 * Rows posted from a catalog import preview. Prefers rows_json so a full
+	 * website-column confirm is not cut off by max_input_vars.
+	 *
+	 * @return	array
+	 */
+	private function readCatalogImportConfirmRows()
+	{
+		$json = $this->input->post('rows_json');
+		if (is_string($json) && trim($json) !== '')
+		{
+			$decoded = json_decode($json, TRUE);
+			if (is_array($decoded))
+			{
+				return $decoded;
+			}
+		}
+		$rows = $this->input->post('rows');
+		return is_array($rows) ? $rows : array();
 	}
 
 	/**

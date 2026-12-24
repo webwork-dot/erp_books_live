@@ -4,6 +4,9 @@
 		<h6><a href="<?php echo base_url('products/textbook'); ?>"><i class="isax isax-arrow-left me-2"></i>Bulk Import Textbooks</a></h6>
 	</div>
 	<div class="d-flex gap-2">
+		<a href="<?php echo base_url('products/textbook/import/all'); ?>" class="btn btn-primary">
+			<i class="isax isax-document-download"></i> Download all products
+		</a>
 		<a href="<?php echo base_url('products/textbook/import/template?target=website'); ?>"
 		   id="downloadTemplateBtn"
 		   data-base-url="<?php echo base_url('products/textbook/import/template'); ?>"
@@ -45,7 +48,7 @@
 					<div class="mb-3">
 						<label class="form-label">Excel file (.xlsx) <span class="text-danger">*</span></label>
 						<input type="file" name="import_file" class="form-control" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
-						<small class="text-muted fs-13">Use the downloaded template. Row 1 must contain column headers. Images are not imported in this version.</small>
+						<small class="text-muted fs-13">Upload the all-products file or the blank template. Row 1 must contain column headers. Maximum size is 15 MB. Images are not imported.</small>
 					</div>
 					<button type="submit" class="btn btn-primary">
 						<i class="isax isax-eye me-1"></i> Preview Import
@@ -59,11 +62,11 @@
 			<div class="card-body">
 				<h2 class="border-bottom pb-3 mb-3">Instructions</h2>
 				<ul class="mb-0 ps-3">
-					<li class="mb-2">Download the template and fill the <strong>Textbooks</strong> sheet.</li>
-					<li class="mb-2">Use the <strong>dropdown arrows</strong> on Publisher, Board, Grade/Age, Status, etc. (rows 2–501).</li>
+					<li class="mb-2">Download <strong>all products</strong> to edit the current textbooks, or download the blank website template to add rows.</li>
+					<li class="mb-2">Fill the <strong>Textbooks</strong> sheet. Website columns match the product form, including cost price.</li>
+					<li class="mb-2">Use the <strong>dropdown arrows</strong> on Publisher, Board, Grade/Age, Status, etc.</li>
 					<li class="mb-2">For grades, ages, subjects, or types you can pick one from the list or type several names separated by commas.</li>
-					<li class="mb-2">Reference sheets (Publishers, Boards, Grades, etc.) list all valid names.</li>
-					<li class="mb-2">If <strong>Product Name</strong> or <strong>ISBN</strong> (or SKU) already exists, the row will <strong>update</strong> that product; otherwise a new product is created.</li>
+					<li class="mb-2"><strong>ISBN is required.</strong> The same ISBN updates that textbook. A new ISBN creates a product. A blank ISBN is an error.</li>
 					<li>Products are saved to both the textbook catalog and the unified product table.</li>
 				</ul>
 			</div>
