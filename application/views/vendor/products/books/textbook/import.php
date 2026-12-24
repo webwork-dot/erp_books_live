@@ -64,8 +64,8 @@
 				<ul class="mb-0 ps-3">
 					<li class="mb-2">Download <strong>all products</strong> to edit the current textbooks, or download the blank website template to add rows.</li>
 					<li class="mb-2">Fill the <strong>Textbooks</strong> sheet. Website columns match the product form, including cost price.</li>
-					<li class="mb-2">Use the <strong>dropdown arrows</strong> on Publisher, Board, Grade/Age, Status, etc.</li>
-					<li class="mb-2">For grades, ages, subjects, or types you can pick one from the list or type several names separated by commas.</li>
+					<li class="mb-2">Publisher, board, grades, ages, subjects, and types can be picked from the list or typed. An existing name saves that master id. A new name is added on confirm.</li>
+					<li class="mb-2">Grade/Age, Is Individual, Is Set, and Status stay as fixed choices. Grades, ages, subjects, and types can use several names separated by commas.</li>
 					<li class="mb-2"><strong>ISBN is required.</strong> The same ISBN updates that textbook. A new ISBN creates a product. A blank ISBN is an error.</li>
 					<li>Products are saved to both the textbook catalog and the unified product table.</li>
 				</ul>

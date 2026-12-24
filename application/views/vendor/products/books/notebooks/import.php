@@ -64,7 +64,7 @@
 				<ul class="mb-0 ps-3">
 					<li class="mb-2">Download <strong>all products</strong> to edit the current notebooks, or download the blank website template to add rows.</li>
 					<li class="mb-2">Fill the <strong>Notebooks</strong> sheet. Website columns match the product form, including cost price.</li>
-					<li class="mb-2">Use the <strong>dropdown arrows</strong> on Brand, Binding Type, Status, etc.</li>
+					<li class="mb-2">Brand and types can be picked from the list or typed. An existing name saves that master id. A new name is added on confirm. Binding Type, Is Individual, Is Set, and Status stay as fixed choices.</li>
 					<li class="mb-2">Binding types: <code>center_binding</code>, <code>perfect_binding</code>, <code>spiral_binding</code>.</li>
 					<li><strong>ISBN is required.</strong> The same ISBN updates that notebook. A new ISBN creates a product. A blank ISBN is an error.</li>
 				</ul>

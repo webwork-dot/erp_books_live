@@ -548,10 +548,17 @@ class Book_product_import_model extends CI_Model
 				}
 				elseif ($type === 'individual')
 				{
+					$category_key = $this->normalizeLookupName($entry['category']);
+					$category_id = ($category_key !== '' && isset($lookups['categories'][$category_key])) ? (int) $lookups['categories'][$category_key] : 0;
+					if ($entry['category'] !== '' && $category_id <= 0)
+					{
+						$entry['new_flags']['category'] = TRUE;
+						$trackNewMaster('Categories', $entry['category']);
+					}
 					if ($entry['subcategory'] !== '')
 					{
-						$sub_key = $this->normalizeLookupName($entry['subcategory']);
-						if (empty($lookups['subcategory_names'][$sub_key]))
+						$sub_key = $category_id . '|' . $this->normalizeLookupName($entry['subcategory']);
+						if ($category_id <= 0 || empty($lookups['subcategories'][$sub_key]))
 						{
 							$entry['new_flags']['subcategory'] = TRUE;
 							$trackNewMaster('Subcategories', $entry['subcategory']);
@@ -808,12 +815,15 @@ class Book_product_import_model extends CI_Model
 		return $refs;
 	}
 
-	protected function fetchNames($table, $vendor_id)
+	protected function fetchNames($table, $vendor_id, $active_only = TRUE)
 	{
 		$this->db->select('name');
 		$this->db->from($table);
 		$this->db->where('vendor_id', (int) $vendor_id);
-		$this->db->where('status', 'active');
+		if ($active_only)
+		{
+			$this->db->where('status', 'active');
+		}
 		$this->db->order_by('name', 'ASC');
 		return array_column($this->db->get()->result_array(), 'name');
 	}
@@ -862,28 +872,28 @@ class Book_product_import_model extends CI_Model
 
 		if (isset($refSheets['Publishers']))
 		{
-			$this->applyListValidation($sheet, $cols['publisher'], 2, $endRow, $this->sheetListFormula($refSheets['Publishers']), TRUE, 'Publisher', 'Select a publisher from your catalog.');
+			$this->applyListValidation($sheet, $cols['publisher'], 2, $endRow, $this->sheetListFormula($refSheets['Publishers']), FALSE, 'Publisher', 'Pick an existing publisher or type a new name. An existing name keeps its saved id. A new name is added on import.');
 		}
 		if (isset($refSheets['Boards']))
 		{
-			$this->applyListValidation($sheet, $cols['board'], 2, $endRow, $this->sheetListFormula($refSheets['Boards']), TRUE, 'Board', 'Select a school board.');
+			$this->applyListValidation($sheet, $cols['board'], 2, $endRow, $this->sheetListFormula($refSheets['Boards']), FALSE, 'Board', 'Pick an existing board or type a new name. An existing name keeps its saved id. A new name is added on import.');
 		}
 		$this->applyListValidation($sheet, $cols['grade_age_type'], 2, $endRow, '"grade,age"', TRUE, 'Grade or Age', 'Choose grade or age.');
 		if (isset($refSheets['Grades']))
 		{
-			$this->applyListValidation($sheet, $cols['grades'], 2, $endRow, $this->sheetListFormula($refSheets['Grades']), FALSE, 'Grades', 'Pick from list or type multiple comma-separated grade names.');
+			$this->applyListValidation($sheet, $cols['grades'], 2, $endRow, $this->sheetListFormula($refSheets['Grades']), FALSE, 'Grades', 'Pick an existing grade or type names, comma-separated. An existing name keeps its saved id. A new name is added on import.');
 		}
 		if (isset($refSheets['Ages']))
 		{
-			$this->applyListValidation($sheet, $cols['ages'], 2, $endRow, $this->sheetListFormula($refSheets['Ages']), FALSE, 'Ages', 'Pick from list or type multiple comma-separated age names.');
+			$this->applyListValidation($sheet, $cols['ages'], 2, $endRow, $this->sheetListFormula($refSheets['Ages']), FALSE, 'Ages', 'Pick an existing age or type names, comma-separated. An existing name keeps its saved id. A new name is added on import.');
 		}
 		if (isset($refSheets['Subjects']))
 		{
-			$this->applyListValidation($sheet, $cols['subjects'], 2, $endRow, $this->sheetListFormula($refSheets['Subjects']), FALSE, 'Subjects', 'Pick from list or type multiple comma-separated subject names.');
+			$this->applyListValidation($sheet, $cols['subjects'], 2, $endRow, $this->sheetListFormula($refSheets['Subjects']), FALSE, 'Subjects', 'Pick an existing subject or type names, comma-separated. An existing name keeps its saved id. A new name is added on import.');
 		}
 		if (isset($refSheets['Types']))
 		{
-			$this->applyListValidation($sheet, $cols['types'], 2, $endRow, $this->sheetListFormula($refSheets['Types']), FALSE, 'Types', 'Pick from list or type multiple comma-separated type names.');
+			$this->applyListValidation($sheet, $cols['types'], 2, $endRow, $this->sheetListFormula($refSheets['Types']), FALSE, 'Types', 'Pick an existing type or type names, comma-separated. An existing name keeps its saved id. A new name is added on import.');
 		}
 		$this->applyListValidation($sheet, $cols['is_individual'], 2, $endRow, '"0,1"', TRUE, 'Is Individual', '1 = yes, 0 = no.');
 		$this->applyListValidation($sheet, $cols['is_set'], 2, $endRow, '"0,1"', TRUE, 'Is Set', '1 = yes, 0 = no.');
@@ -897,11 +907,11 @@ class Book_product_import_model extends CI_Model
 
 		if (isset($refSheets['Publishers']))
 		{
-			$this->applyListValidation($sheet, $cols['brand'], 2, $endRow, $this->sheetListFormula($refSheets['Publishers']), TRUE, 'Brand', 'Select a brand from your catalog.');
+			$this->applyListValidation($sheet, $cols['brand'], 2, $endRow, $this->sheetListFormula($refSheets['Publishers']), FALSE, 'Brand', 'Pick an existing brand or type a new name. An existing name keeps its saved id. A new name is added on import.');
 		}
 		if (isset($refSheets['Types']))
 		{
-			$this->applyListValidation($sheet, $cols['types'], 2, $endRow, $this->sheetListFormula($refSheets['Types']), FALSE, 'Types', 'Pick from list or type multiple comma-separated type names.');
+			$this->applyListValidation($sheet, $cols['types'], 2, $endRow, $this->sheetListFormula($refSheets['Types']), FALSE, 'Types', 'Pick an existing type or type names, comma-separated. An existing name keeps its saved id. A new name is added on import.');
 		}
 		$this->applyListValidation($sheet, $cols['binding_type'], 2, $endRow, '"center_binding,perfect_binding,spiral_binding"', FALSE, 'Binding Type', 'Select binding type or type the value manually.');
 		$this->applyListValidation($sheet, $cols['is_individual'], 2, $endRow, '"0,1"', TRUE, 'Is Individual', '1 = yes, 0 = no.');
@@ -926,15 +936,15 @@ class Book_product_import_model extends CI_Model
 
 		if (isset($refSheets['Categories']))
 		{
-			$this->applyListValidation($sheet, $cols['category'], 2, $endRow, $this->sheetListFormula($refSheets['Categories']), FALSE, 'Category', 'Pick from list or type a new category name.');
+			$this->applyListValidation($sheet, $cols['category'], 2, $endRow, $this->sheetListFormula($refSheets['Categories']), FALSE, 'Category', 'Pick an existing category or type a new name. An existing name keeps its saved id. A new name is added on import.');
 		}
 		if (isset($refSheets['Brands']))
 		{
-			$this->applyListValidation($sheet, $cols['brand'], 2, $endRow, $this->sheetListFormula($refSheets['Brands']), FALSE, 'Brand', 'Pick from list or type a new brand name.');
+			$this->applyListValidation($sheet, $cols['brand'], 2, $endRow, $this->sheetListFormula($refSheets['Brands']), FALSE, 'Brand', 'Pick an existing brand or type a new name. An existing name keeps its saved id. A new name is added on import.');
 		}
 		if (isset($refSheets['Colours']))
 		{
-			$this->applyListValidation($sheet, $cols['colour'], 2, $endRow, $this->sheetListFormula($refSheets['Colours']), FALSE, 'Colour', 'Pick from list or type a new colour name.');
+			$this->applyListValidation($sheet, $cols['colour'], 2, $endRow, $this->sheetListFormula($refSheets['Colours']), FALSE, 'Colour', 'Pick an existing colour or type a new name. An existing name keeps its saved id. A new name is added on import.');
 		}
 		$this->applyListValidation($sheet, $cols['gst_type'], 2, $endRow, '"igst,cgst_sgst"', FALSE, 'GST Type', 'Select igst or cgst_sgst, or leave blank.');
 		$this->applyListValidation($sheet, $cols['is_individual'], 2, $endRow, '"0,1"', TRUE, 'Is Individual', '1 = yes, 0 = no.');
@@ -944,7 +954,7 @@ class Book_product_import_model extends CI_Model
 
 	/**
 	 * @param	string	$column		Column letter
-	 * @param	bool	$strict		When FALSE, user can still type values not in the list (for comma-separated fields).
+	 * @param	bool	$strict		When FALSE, a name that is not in the list can still be typed. Import then saves the existing id or adds the new name.
 	 */
 	protected function applyListValidation($sheet, $column, $startRow, $endRow, $formula, $strict, $promptTitle = '', $prompt = '')
 	{
@@ -1120,7 +1130,6 @@ class Book_product_import_model extends CI_Model
 			$this->db->select('board_name');
 			$this->db->from('erp_school_boards');
 			$this->db->where('(vendor_id IS NULL OR vendor_id = ' . (int) $vendor_id . ')', NULL, FALSE);
-			$this->db->where('status', 'active');
 			$this->db->order_by('board_name', 'ASC');
 			foreach ($this->db->get()->result_array() as $b)
 			{
@@ -1130,19 +1139,19 @@ class Book_product_import_model extends CI_Model
 				}
 			}
 			return array(
-				'publishers' => $this->fetchNames('erp_textbook_publishers', $vendor_id),
+				'publishers' => $this->fetchNames('erp_textbook_publishers', $vendor_id, FALSE),
 				'boards' => $boards,
-				'grades' => $this->fetchNames('erp_textbook_grades', $vendor_id),
-				'ages' => $this->fetchNames('erp_textbook_ages', $vendor_id),
-				'subjects' => $this->fetchNames('erp_textbook_subjects', $vendor_id),
-				'types' => $this->fetchNames('erp_textbook_types', $vendor_id),
+				'grades' => $this->fetchNames('erp_textbook_grades', $vendor_id, FALSE),
+				'ages' => $this->fetchNames('erp_textbook_ages', $vendor_id, FALSE),
+				'subjects' => $this->fetchNames('erp_textbook_subjects', $vendor_id, FALSE),
+				'types' => $this->fetchNames('erp_textbook_types', $vendor_id, FALSE),
 			);
 		}
 		if ($type === 'notebook')
 		{
 			return array(
-				'brands' => $this->fetchNames('erp_textbook_publishers', $vendor_id),
-				'types' => $this->fetchNames('erp_textbook_types', $vendor_id),
+				'brands' => $this->fetchNames('erp_textbook_publishers', $vendor_id, FALSE),
+				'types' => $this->fetchNames('erp_textbook_types', $vendor_id, FALSE),
 			);
 		}
 		if ($type === 'individual')
@@ -1152,7 +1161,6 @@ class Book_product_import_model extends CI_Model
 			$this->db->select('name, parent_id');
 			$this->db->from('erp_individual_product_categories');
 			$this->db->where('vendor_id', (int) $vendor_id);
-			$this->db->where('status', 'active');
 			$this->db->order_by('name', 'ASC');
 			foreach ($this->db->get()->result_array() as $cat)
 			{
@@ -1176,9 +1184,9 @@ class Book_product_import_model extends CI_Model
 			);
 		}
 		return array(
-			'categories' => $this->fetchNames('erp_stationery_categories', $vendor_id),
-			'brands' => $this->fetchNames('erp_stationery_brands', $vendor_id),
-			'colours' => $this->fetchNames('erp_stationery_colours', $vendor_id),
+			'categories' => $this->fetchNames('erp_stationery_categories', $vendor_id, FALSE),
+			'brands' => $this->fetchNames('erp_stationery_brands', $vendor_id, FALSE),
+			'colours' => $this->fetchNames('erp_stationery_colours', $vendor_id, FALSE),
 		);
 	}
 
@@ -1241,28 +1249,48 @@ class Book_product_import_model extends CI_Model
 
 	protected function nameIdMap($table, $vendor_id)
 	{
-		$this->db->select('id, name');
+		$this->db->select('id, name, status');
 		$this->db->from($table);
 		$this->db->where('vendor_id', (int) $vendor_id);
-		$this->db->where('status', 'active');
-		$map = array();
-		foreach ($this->db->get()->result_array() as $row)
-		{
-			$map[$this->normalizeLookupName($row['name'])] = (int) $row['id'];
-		}
-		return $map;
+		$this->db->order_by('status', 'DESC');
+		$this->db->order_by('id', 'ASC');
+		return $this->preferActiveNameIdMap($this->db->get()->result_array(), 'name');
 	}
 
 	protected function boardNameIdMap($vendor_id)
 	{
-		$this->db->select('id, board_name');
+		$this->db->select('id, board_name, status');
 		$this->db->from('erp_school_boards');
 		$this->db->where('(vendor_id IS NULL OR vendor_id = ' . (int) $vendor_id . ')', NULL, FALSE);
-		$this->db->where('status', 'active');
+		$this->db->order_by('status', 'DESC');
+		$this->db->order_by('id', 'ASC');
+		return $this->preferActiveNameIdMap($this->db->get()->result_array(), 'board_name');
+	}
+
+	/**
+	 * Map a normalized master name to its stored id. An active row wins when the same name exists more than once.
+	 *
+	 * @param	array	$rows
+	 * @param	string	$name_col
+	 * @return	array
+	 */
+	protected function preferActiveNameIdMap(array $rows, $name_col)
+	{
 		$map = array();
-		foreach ($this->db->get()->result_array() as $row)
+		$active = array();
+		foreach ($rows as $row)
 		{
-			$map[$this->normalizeLookupName($row['board_name'])] = (int) $row['id'];
+			$key = $this->normalizeLookupName(isset($row[$name_col]) ? $row[$name_col] : '');
+			if ($key === '')
+			{
+				continue;
+			}
+			$is_active = (isset($row['status']) && $row['status'] === 'active');
+			if (!isset($map[$key]) || ($is_active && empty($active[$key])))
+			{
+				$map[$key] = (int) $row['id'];
+				$active[$key] = $is_active;
+			}
 		}
 		return $map;
 	}
@@ -2514,11 +2542,11 @@ class Book_product_import_model extends CI_Model
 		$endRow = (($data_rows === NULL) ? self::TEMPLATE_DATA_ROWS : (int) $data_rows) + 1;
 		if (isset($refSheets['Categories']))
 		{
-			$this->applyListValidation($sheet, $cols['category'], 2, $endRow, $this->sheetListFormula($refSheets['Categories']), FALSE, 'Category', 'Select an existing parent category.');
+			$this->applyListValidation($sheet, $cols['category'], 2, $endRow, $this->sheetListFormula($refSheets['Categories']), FALSE, 'Category', 'Pick an existing parent category or type a new name. An existing name keeps its saved id. A new name is added on import.');
 		}
 		if (isset($refSheets['Subcategories']))
 		{
-			$this->applyListValidation($sheet, $cols['subcategory'], 2, $endRow, $this->sheetListFormula($refSheets['Subcategories']), FALSE, 'Subcategory', 'Select a subcategory of the chosen category, or type a new name.');
+			$this->applyListValidation($sheet, $cols['subcategory'], 2, $endRow, $this->sheetListFormula($refSheets['Subcategories']), FALSE, 'Subcategory', 'Pick an existing subcategory or type a new name. An existing name keeps its saved id. A new name is added on import.');
 		}
 		$this->applyListValidation($sheet, $cols['status'], 2, $endRow, '"active,inactive"', TRUE, 'Status', 'Product visibility status.');
 	}
@@ -2875,11 +2903,16 @@ class Book_product_import_model extends CI_Model
 			'categories' => array(),
 			'subcategories' => array(),
 			'subcategory_names' => array(),
+			'active_parent_count' => 0,
+			'pending_parents' => array(),
 		);
-		$this->db->select('id, name, parent_id');
+		$this->db->select('id, name, parent_id, status');
 		$this->db->from('erp_individual_product_categories');
 		$this->db->where('vendor_id', (int) $vendor_id);
-		$this->db->where('status', 'active');
+		$this->db->order_by('status', 'DESC');
+		$this->db->order_by('id', 'ASC');
+		$category_active = array();
+		$sub_active = array();
 		foreach ($this->db->get()->result_array() as $row)
 		{
 			$key = $this->normalizeLookupName($row['name']);
@@ -2887,14 +2920,28 @@ class Book_product_import_model extends CI_Model
 			{
 				continue;
 			}
+			$is_active = (isset($row['status']) && $row['status'] === 'active');
 			if (empty($row['parent_id']))
 			{
-				$lookups['categories'][$key] = (int) $row['id'];
+				if (!isset($lookups['categories'][$key]) || ($is_active && empty($category_active[$key])))
+				{
+					$lookups['categories'][$key] = (int) $row['id'];
+					$category_active[$key] = $is_active;
+				}
+				if ($is_active)
+				{
+					$lookups['active_parent_count']++;
+				}
 			}
 			else
 			{
 				$parent_id = (int) $row['parent_id'];
-				$lookups['subcategories'][$parent_id . '|' . $key] = (int) $row['id'];
+				$sub_key = $parent_id . '|' . $key;
+				if (!isset($lookups['subcategories'][$sub_key]) || ($is_active && empty($sub_active[$sub_key])))
+				{
+					$lookups['subcategories'][$sub_key] = (int) $row['id'];
+					$sub_active[$sub_key] = $is_active;
+				}
 				$lookups['subcategory_names'][$key] = TRUE;
 			}
 		}
@@ -2906,16 +2953,25 @@ class Book_product_import_model extends CI_Model
 		$vendor_id = isset($lookups['vendor_id']) ? (int) $lookups['vendor_id'] : 0;
 		$category_name = $this->requireField($row, 'category', 'category');
 		$category_key = $this->normalizeLookupName($category_name);
-		if (empty($lookups['categories'][$category_key]))
+		$category_id = 0;
+		if (!empty($lookups['categories'][$category_key]))
 		{
-			throw new RuntimeException('category "' . $category_name . '" was not found. Choose an existing parent category.');
+			$category_id = (int) $lookups['categories'][$category_key];
 		}
-		$category_id = (int) $lookups['categories'][$category_key];
+		elseif ($dry_run)
+		{
+			$this->rememberPendingIndividualParent($lookups, $category_key, $category_name);
+			$category_id = 0;
+		}
+		else
+		{
+			$category_id = $this->createIndividualParentCategory($lookups, $vendor_id, $category_name, $category_key);
+		}
 
 		$subcategory_name = $this->requireField($row, 'subcategory', 'subcategory');
 		$sub_key = $category_id . '|' . $this->normalizeLookupName($subcategory_name);
 		$subcategory_id = 0;
-		if (!empty($lookups['subcategories'][$sub_key]))
+		if ($category_id > 0 && !empty($lookups['subcategories'][$sub_key]))
 		{
 			$subcategory_id = (int) $lookups['subcategories'][$sub_key];
 		}
@@ -2989,6 +3045,43 @@ class Book_product_import_model extends CI_Model
 			'status' => $this->parseStatus($this->optionalField($row, 'status')),
 			'show_on_website' => 1,
 		);
+	}
+
+	protected function rememberPendingIndividualParent(array &$lookups, $category_key, $category_name)
+	{
+		if ($category_key === '' || !empty($lookups['pending_parents'][$category_key]))
+		{
+			return;
+		}
+		$used = (int) $lookups['active_parent_count'] + count($lookups['pending_parents']);
+		if ($used >= 3)
+		{
+			throw new RuntimeException('category "' . $category_name . '" cannot be added. A vendor can have at most 3 parent categories.');
+		}
+		$lookups['pending_parents'][$category_key] = TRUE;
+	}
+
+	protected function createIndividualParentCategory(array &$lookups, $vendor_id, $category_name, $category_key)
+	{
+		$this->load->model('Individual_product_model');
+		if ($this->Individual_product_model->countParentCategories((int) $vendor_id) >= 3)
+		{
+			throw new RuntimeException('category "' . $category_name . '" cannot be added. A vendor can have at most 3 parent categories.');
+		}
+		$created = $this->Individual_product_model->createCategory(array(
+			'vendor_id' => (int) $vendor_id,
+			'parent_id' => NULL,
+			'name' => $category_name,
+			'status' => 'active',
+		));
+		if (!$created)
+		{
+			throw new RuntimeException('Failed to create category "' . $category_name . '".');
+		}
+		$lookups['categories'][$category_key] = (int) $created;
+		$lookups['active_parent_count'] = (int) $lookups['active_parent_count'] + 1;
+		unset($lookups['pending_parents'][$category_key]);
+		return (int) $created;
 	}
 
 	protected function upsertIndividual($vendor_id, array $parsed)

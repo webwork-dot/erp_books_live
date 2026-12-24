@@ -40,7 +40,7 @@
 				<ul class="mb-0 ps-3">
 					<li class="mb-2">Download <strong>all products</strong> to edit the current individual products, or download the blank website template to add rows.</li>
 					<li class="mb-2">Fill the <strong>Individual Products</strong> sheet. Columns follow the add form, without images or variation grids.</li>
-					<li class="mb-2">Category must be an existing parent category. A new subcategory name under that category is created on confirm.</li>
+					<li class="mb-2">Category and subcategory can be picked from the list or typed. An existing name saves that master id. A new name is added on confirm. A vendor can have at most 3 parent categories.</li>
 					<li class="mb-2">A product that already has size or colour prices is updated on these base fields only. Variation prices stay unchanged.</li>
 					<li><strong>ISBN is required.</strong> The same ISBN updates that product. A new ISBN creates a product with no variations. A blank ISBN is an error.</li>
 				</ul>

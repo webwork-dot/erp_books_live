@@ -64,7 +64,7 @@
 				<ul class="mb-0 ps-3">
 					<li class="mb-2">Download <strong>all products</strong> to edit the current stationery, or download the blank website template to add rows.</li>
 					<li class="mb-2">Required columns match the add form, and <strong>ISBN is required</strong>. Cost price is included so an update can keep or change it.</li>
-					<li class="mb-2">Use dropdowns for category, brand, and colour, or type a <strong>new name</strong> — it will be created automatically.</li>
+					<li class="mb-2">Category, brand, and colour can be picked from the list or typed. An existing name saves that master id. A new name is added on confirm.</li>
 					<li class="mb-2">The same ISBN updates that stationery item. A new ISBN creates a product. A blank ISBN is an error.</li>
 					<li>Products are saved to both the stationery catalog and the unified product table.</li>
 				</ul>
